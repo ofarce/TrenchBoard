@@ -301,7 +301,7 @@ const UI = {
     if(type === 'fight'){ G.mode.targets = touching(u); if(G.mode.targets.length === 1 && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)){ this.run(async () => { await doFight(u, G.mode.targets[0]); G.mode = null; }); return; } }
     refresh();
   },
-  shoot(wid){ if(G.busy) return; const u = G.cur; G.reachCells = []; G.mode = {type:'shoot', wid, targets:validShootTargets(u, wid)}; if(!G.mode.targets.length) log('<small>Aucune cible en vue et à portée.</small>'); refresh(); },
+  shoot(wid){ if(G.busy) return; const u = G.cur; G.losUnit = u; G.reachCells = []; G.mode = {type:'shoot', wid, targets:validShootTargets(u, wid)}; if(!G.mode.targets.length) log('<small>Aucune cible en vue et à portée.</small>'); refresh(); },
   async dash(){ if(G.busy) return; const u = G.cur; await this.run(async () => { if(await doDashRoll(u)){ G.mode = {type:'dashmove'}; setReach(u, 'move'); } }); },
   async special(key){
     if(G.busy) return; const u = G.cur; G.reachCells = [];
