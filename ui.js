@@ -2,28 +2,133 @@
 // ===== Interface : composition, rendu, entrées =====
 let cv, ctx;
 
+let deedBannerTimer=null;
+const deedText=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function resetDeedBanners(){
+  clearTimeout(deedBannerTimer);deedBannerTimer=null;
+  G.deedNotifications=[];G.deedBannerActive=false;
+  const banner=$('#deedBanner');if(banner){banner.classList.add('hidden');banner.replaceChildren();}
+}
+function queueDeedBanner(deed,side){
+  G.deedNotifications=G.deedNotifications || [];G.deedNotifications.push({deed,side});
+  if(!G.deedBannerActive)showNextDeedBanner();
+}
+function showNextDeedBanner(){
+  const game=G,banner=$('#deedBanner'),entry=game.deedNotifications.shift();
+  if(!banner || !entry){game.deedBannerActive=false;return;}
+  game.deedBannerActive=true;
+  const kicker=document.createElement('p'),title=document.createElement('h1'),description=document.createElement('p'),score=document.createElement('p');
+  kicker.className='deed-kicker';kicker.textContent='★ Haut Fait accompli ★';title.textContent=entry.deed.name;
+  description.textContent=entry.deed.description;score.textContent=SETUP[entry.side].name+' : +1 VP';score.style.color=OWNER_COL[entry.side];
+  banner.replaceChildren(kicker,title,description,score);banner.classList.remove('hidden');banner.style.animation='none';void banner.offsetWidth;banner.style.animation='';
+  deedBannerTimer=setTimeout(()=>{
+    if(G!==game)return;
+    banner.classList.add('hidden');
+    if(game.deedNotifications.length)deedBannerTimer=setTimeout(()=>{if(G===game)showNextDeedBanner();},200);
+    else game.deedBannerActive=false;
+  },5000);
+}
+function claimDeedsHTML(open=false){
+  if(G.scn.id!=='claim' || G.phase==='terrain')return '';
+  const keys=Object.keys(CLAIM_DEEDS),counts=[0,1].map(side=>keys.filter(key=>claimDeedCompleted(key,side)).length);
+  return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts[0]} / ${counts[1]} VP</summary><p><small>+1 VP immédiatement, une fois par Haut Fait et par bande. Hold Your Ground est réservé à la première bande qui le réalise.</small></p>${keys.map(key=>{
+    const d=CLAIM_DEEDS[key],states=[0,1].map(side=>`<span style="color:${OWNER_COL[side]}">${deedText(SETUP[side].name)} : ${claimDeedCompleted(key,side)?'✓ +1 VP':'—'}</span>`).join(' · ');
+    const manual=d.manual?`<p>Déclaration manuelle : les hauteurs et chutes ne sont pas simulées.</p>${[0,1].map(side=>`<button onclick="recordClaimFall(${side})" ${G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted(key,side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:'';
+    return `<div class="deed-row" data-deed="${key}"><b>${d.name}</b><p>${d.description}</p><div class="deed-states">${states}</div>${manual}</div>`;
+  }).join('')}</details>`;
+}
+async function recordClaimFall(side){
+  if(!G || G.scn.id!=='claim' || G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted('cast',side))return;
+  const game=G;G.busy=true;refresh();
+  try{
+    const yes=await ask('Cast Them Down',[{label:'Confirmer la chute ≥ 3″',value:true},{label:'Annuler',value:false}],`${deedText(SETUP[side].name)} : un modèle ami a-t-il provoqué la chute d’un ennemi d’une hauteur d’au moins 3″ ? Ce fait est déclaré manuellement car les hauteurs ne sont pas simulées.`);
+    if(yes && G===game)completeClaimDeed('cast',side);
+  }finally{if(G===game){G.busy=false;refresh();}}
+}
+
 // ---------- Composition des bandes ----------
 function renderBuilder(){
   const keep = {top:window.scrollY};
   $('#builder').innerHTML = [0, 1].map(sideHTML).join('');
   const bad = [0, 1].some(s => validate(s).errs.length);
-  $('#startBtn').disabled = bad;
-  $('#startBtn').title = bad ? 'Corrigez les erreurs de composition' : '';
+  for(const id of ['startBtn','startBtnTop']){const button=$('#'+id);button.disabled=bad;button.title=bad?'Corrigez les erreurs de composition':'';}
   window.scrollTo(0, keep.top);
 }
 // ---------- Rosters favoris (localStorage) ----------
 const FAV_KEY = 'tc_favs';
-const favLoad = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch(e){ return []; } };
-const favSave = l => { try { localStorage.setItem(FAV_KEY, JSON.stringify(l)); } catch(e){} };
-const favOpts = () => { const l = favLoad(); return `<option value="">— choisir un roster favori${l.length ? '' : ' (aucun)'} —</option>` + l.map(f => `<option value="${f.id}">★ ${f.name.replace(/</g, '&lt;')} — ${FACTIONS[f.fid] ? FACTIONS[f.fid].name : f.fid}</option>`).join(''); };
-function favAdd(s){
-  const S = SETUP[s]; if(!S.roster.length){ alert('Roster vide.'); return; }
-  const name = prompt('Nom du favori :', FACTIONS[S.fid].name + ' — ' + validate(s).total + ' d.'); if(!name) return;
-  const l = favLoad(), ex = l.find(f => f.name === name), item = {id:ex ? ex.id : 'f' + Date.now(), name, fid:S.fid, budget:S.budget || BUDGET, roster:JSON.parse(JSON.stringify(S.roster))};
-  favSave(ex ? l.map(f => f === ex ? item : f) : [...l, item]);
+const favLoad = () => { try { const list=JSON.parse(localStorage.getItem(FAV_KEY));return Array.isArray(list)?list.filter(f=>f && typeof f.id==='string' && typeof f.name==='string'):[]; } catch(e){ return []; } };
+const favSave = list => { try { localStorage.setItem(FAV_KEY,JSON.stringify(list));return {ok:true}; }catch(error){return {ok:false,msg:'Impossible d’enregistrer les favoris : '+error.message};} };
+const favOpts = (selected='') => { const list=favLoad();return `<option value="">— choisir un roster favori${list.length?'':' (aucun)'} —</option>`+list.map(f=>`<option value="${deedText(f.id)}" ${f.id===selected?'selected':''}>★ ${deedText(f.name)} — ${deedText(FACTIONS[f.fid]?FACTIONS[f.fid].name:f.fid)}</option>`).join(''); };
+function saveRosterFavorite(side,name){
+  const S=SETUP[side];name=String(name || '').trim();
+  if(!name)return {ok:false,msg:'Donnez un nom au favori.'};
+  if(!S.roster.length)return {ok:false,msg:'Le roster est vide.'};
+  const list=favLoad(),existing=list.find(f=>f.name===name),id=existing?existing.id:'f'+Date.now()+'_'+Math.random().toString(36).slice(2,8);
+  const item={id,name,fid:S.fid,budget:S.budget || BUDGET,roster:JSON.parse(JSON.stringify(S.roster)),warnings:(S.importWarnings || []).slice()};
+  const result=favSave(existing?list.map(f=>f===existing?item:f):[...list,item]);
+  if(!result.ok)return result;
+  S.favoriteId=id;if(!['import','favorite'].includes(S.rosterSource))S.rosterSource='favorite';return {ok:true,id,msg:`Favori « ${name} » enregistré.`};
 }
-function favApply(s, id){ const f = favLoad().find(x => x.id === id); if(!f || !FACTIONS[f.fid]) return false; const S = SETUP[s]; S.fid = f.fid; S.roster = JSON.parse(JSON.stringify(f.roster)); S.budget = f.budget; return true; }
-function favDel(id){ favSave(favLoad().filter(f => f.id !== id)); }
+function favAdd(side){
+  const S=SETUP[side];if(!S.roster.length)return {ok:false,msg:'Le roster est vide.'};
+  const name=prompt('Nom du favori :',FACTIONS[S.fid].name+' — '+validate(side).total+' d.');
+  return name===null?null:saveRosterFavorite(side,name);
+}
+function favApply(side,id){
+  const previous=JSON.parse(JSON.stringify(SETUP[side]));
+  try{
+    const favorite=favLoad().find(f=>f.id===id);
+    if(!favorite || !FACTIONS[favorite.fid] || !Array.isArray(favorite.roster) || !favorite.roster.length)throw Error('Favori introuvable ou roster vide/invalide.');
+    const roster=favorite.roster.map(entry=>{
+      if(!entry || !unitDef(favorite.fid,entry.t))throw Error('Modèle inconnu dans le favori : '+(entry && entry.t));
+      const copy={...newEntry(entry.t),...JSON.parse(JSON.stringify(entry))};
+      for(const field of ['eq','ups','gp'])if(!Array.isArray(copy[field]))throw Error('Équipement ou améliorations invalides dans le favori.');
+      return copy;
+    });
+    const S=SETUP[side];S.fid=favorite.fid;S.roster=roster;S.budget=Number.isFinite(+favorite.budget)?Math.max(100,+favorite.budget):BUDGET;
+    S.rosterSource='favorite';S.favoriteId=id;S.importWarnings=Array.isArray(favorite.warnings)?favorite.warnings.slice():[];
+    const v=validate(side);S.pickMessage=`Favori « ${favorite.name} » chargé : ${roster.length} modèles, ${v.total} ducats.`+(S.importWarnings.length?' À vérifier : '+S.importWarnings.join(' · '):'');S.pickMessageError=false;
+    return true;
+  }catch(error){SETUP[side]={...previous,pickMessage:'Chargement impossible : '+error.message,pickMessageError:true};return false;}
+}
+function favDel(id){return favSave(favLoad().filter(f=>f.id!==id));}
+function rosterEdited(side){
+  SETUP[side].rosterSource=null;SETUP[side].favoriteId=null;SETUP[side].importWarnings=[];SETUP[side].pickMessage='';SETUP[side].pickMessageError=false;
+}
+let rosterImportDialog=null;
+function closeRosterImport(){
+  if(!rosterImportDialog)return;
+  const {side,onKey}=rosterImportDialog;document.removeEventListener('keydown',onKey);
+  const modal=$('#modal');modal.classList.add('hidden');modal.replaceChildren();modal.onclick=null;rosterImportDialog=null;
+  const trigger=document.querySelector(`[data-pimport="${side}"]`);if(trigger)trigger.focus();
+}
+function openRosterImport(side){
+  if(rosterImportDialog)closeRosterImport();
+  const modal=$('#modal');
+  modal.innerHTML=`<div class="box wide roster-import" role="dialog" aria-modal="true" aria-labelledby="rosterImportTitle"><button class="close-dialog" type="button" onclick="closeRosterImport()" aria-label="Fermer l’import">✕</button><h3 id="rosterImportTitle">Importer le roster — ${side===0?'Joueur 1':'Joueur 2'}</h3>
+    <form id="rosterImportForm"><label for="rosterImportCode">Code d’import / export texte Trench Companion</label><textarea id="rosterImportCode" spellcheck="false" placeholder="Faction: …&#10;Nom du modèle - 97D&#10;Battlekit: …"></textarea><div class="btns"><button type="submit">Importer</button><button type="button" onclick="closeRosterImport()">Fermer</button></div></form>
+    <div id="rosterImportResult" class="impmsg" role="status" aria-live="polite"></div>
+    <form id="importFavoriteForm" class="hidden"><label for="importFavoriteName">Nom du favori</label><input id="importFavoriteName" type="text" maxlength="120"><div class="btns"><button type="submit">★ Ajouter aux favoris</button></div><div id="importFavoriteResult" class="impmsg" role="status" aria-live="polite"></div></form></div>`;
+  const onKey=event=>{
+    if(event.key==='Escape'){event.preventDefault();closeRosterImport();}
+    if(event.key==='Tab'){
+      const nodes=modal.querySelectorAll('button:not([disabled]),textarea,input'),visible=[...nodes].filter(n=>n.getClientRects().length),first=visible[0],last=visible[visible.length-1];
+      if(event.shiftKey && document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first.focus();}
+    }
+  };
+  rosterImportDialog={side,onKey};document.addEventListener('keydown',onKey);modal.onclick=event=>{if(event.target===modal)closeRosterImport();};modal.classList.remove('hidden');
+  $('#rosterImportForm').onsubmit=event=>{
+    event.preventDefault();const result=importWarband($('#rosterImportCode').value,side),message=$('#rosterImportResult');
+    message.textContent=result.msg;message.className='impmsg '+(!result.ok?'bad':(result.warnings || []).length || (result.errors || []).length?'warn':'okm');
+    $('#importFavoriteForm').classList.toggle('hidden',!result.ok);$('#importFavoriteResult').textContent='';
+    if(result.ok){$('#importFavoriteName').value=result.title || FACTIONS[SETUP[side].fid].name+' — '+validate(side).total+' d.';renderPick();}
+  };
+  $('#importFavoriteForm').onsubmit=event=>{
+    event.preventDefault();const result=saveRosterFavorite(side,$('#importFavoriteName').value),message=$('#importFavoriteResult');
+    message.textContent=result.msg;message.className='impmsg '+(result.ok?'okm':'bad');if(result.ok)renderPick();
+  };
+  $('#rosterImportCode').focus();
+}
 function opt(v, label, cur){ return `<option value="${v}" ${v === cur ? 'selected' : ''}>${label}</option>`; }
 function sideHTML(s){
   const S = SETUP[s], F = FACTIONS[S.fid], v = validate(s);
@@ -31,6 +136,7 @@ function sideHTML(s){
   const bySec = {}; buildable(S.fid).forEach(d => (bySec[d.sec] = bySec[d.sec] || []).push(d));
   return `<div class="side" style="border-color:${OWNER_COL[s]}">
     <h2 style="color:${OWNER_COL[s]}">${S.name}</h2>
+    ${(S.importWarnings || []).length?`<div class="warn"><b>Import à vérifier</b><ul>${S.importWarnings.map(w=>`<li>${deedText(w)}</li>`).join('')}</ul></div>`:''}
     <div class="line">
       <b class="fname">${F.name}</b> <small style="color:var(--mut)">${F.parent ? '(' + FACTIONS[F.parent].name + ')' : ''}</small>
       <label><input type="checkbox" data-s="${s}" data-f="ai" ${S.ai ? 'checked' : ''}> IA</label>
@@ -105,17 +211,17 @@ function builderEvents(){
     if(t.dataset.act === 'eqdel'){ const e = S.roster[+t.dataset.i]; e.eq = e.eq.filter(x => x !== t.dataset.id); }
     if(t.dataset.act === 'preset') S.roster = presetRoster(S.fid);
     if(t.dataset.act === 'clear') S.roster = [];
-    if(t.dataset.act === 'fav'){ favAdd(s); renderBuilder(); return; }
-    if(t.dataset.act === 'import'){ const r = importWarband($('#imp' + s).value, s); renderBuilder(); const m = $('#impmsg' + s); m.textContent = r.msg; m.className = 'impmsg ' + (r.ok ? 'okm' : 'bad'); return; }
-    renderBuilder();
+    if(t.dataset.act === 'fav'){const result=favAdd(s);if(result && !result.ok)alert(result.msg);renderBuilder();return;}
+    if(t.dataset.act === 'import'){ const r = importWarband($('#imp' + s).value, s); renderBuilder(); const m = $('#impmsg' + s); m.textContent = r.msg; m.className = 'impmsg ' + (!r.ok?'bad':(r.warnings || []).length || (r.errors || []).length?'warn':'okm'); return; }
+    rosterEdited(s);renderBuilder();
   });
   b.addEventListener('change', ev => {
     const t = ev.target; const f = t.dataset.f; if(!f) return; const s = +t.dataset.s, S = SETUP[s];
     if(f === 'ai') S.ai = t.checked;
-    else if(f === 'favload'){ if(t.value) favApply(s, t.value); }
+    else if(f === 'favload'){if(t.value && !favApply(s,t.value))alert(SETUP[s].pickMessage);}
     else if(f === 'budget') S.budget = Math.max(100, +t.value || BUDGET);
     else {
-      const e = S.roster[+t.dataset.i];
+      rosterEdited(s);const e = S.roster[+t.dataset.i];
       if(f === 'gp'){ const n = t.dataset.n.replace(/&quot;/g, '"'); e.gp = (e.gp || []).filter(x => x !== n); if(t.checked) e.gp.push(n); }
       else if(f === 'up'){ const n = t.dataset.n.replace(/&quot;/g, '"'); e.ups = e.ups.filter(x => x !== n); if(t.checked) e.ups.push(n); }
       else if(f === 'eqadd'){ if(t.value) e.eq.push(t.value); }
@@ -135,66 +241,220 @@ function factionGroups(){
 const VERIFIED = new Set(['fc_newantioch_fv_papalstatesinterventionforce', 'fc_hereticlegion_fv_knightsofavarice', 'fc_cf_processionofthesacredaffliction', 'fc_courtofthesevenheadedserpent_fv_fleshdivanoflust']);
 const fmark = k => VERIFIED.has(k) ? '✅ ' : '🚧 ';
 const subsOf = g => FACTION_ORDER.filter(k => FACTIONS[k].parent === g);
+function pickRostersLoaded(){return SETUP.every(S=>['import','favorite'].includes(S.rosterSource) && S.roster.length);}
+function pickRostersReady(){return pickRostersLoaded() && [0,1].every(side=>!validate(side).errs.length && !(SETUP[side].importWarnings || []).length);}
 function renderPick(){
-  const col = s => {
-    const S = SETUP[s], F = FACTIONS[S.fid], g = F.parent || F.key, subs = subsOf(g);
-    const gOpts = factionGroups().map(k => `<option value="${k}" ${k === g ? 'selected' : ''}>${fmark(k)}${FACTIONS[k].name}</option>`).join('');
-    const sOpts = `<option value="${g}" ${S.fid === g ? 'selected' : ''}>${FACTIONS[g].name} (bande de base)</option>`.replace('>' + FACTIONS[g].name, '>' + fmark(g) + FACTIONS[g].name) + subs.map(k => `<option value="${k}" ${S.fid === k ? 'selected' : ''}>${fmark(k)}${FACTIONS[k].name}</option>`).join('');
-    const units = F.units.filter(u => !u.merc).map(u => `<div class="pu">${u.img ? `<img src="${IMG_BASE}${u.img}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<div style="width:64px;height:64px"></div>'}<br>${u.n}<br>${u.cost}${u.est ? '*' : ''} d.</div>`).join('');
-    return `<div class="pcol" style="border-color:${OWNER_COL[s]}">
-      <h3 style="color:${OWNER_COL[s]}">${s === 0 ? 'Vous' : 'Adversaire'}</h3>
-      ${s === 1 ? `<label class="ck"><input type="checkbox" data-ps="1" data-pf="ai" ${S.ai ? 'checked' : ''}> Contrôlé par l'IA (décocher : second joueur humain)</label>` : '<label class="ck"><input type="checkbox" data-ps="0" data-pf="ai" ' + (S.ai ? 'checked' : '') + '> Contrôlé par l\'IA</label>'}
-      <div class="plab">★ Rosters favoris</div><select data-ps="${s}" data-pf="fav">${favOpts()}</select> <button data-pdel="${s}" title="Supprimer le favori sélectionné">🗑</button>
-      <div class="plab">Faction <small style="color:var(--mut)">(✅ vérifiée et déboguée · 🚧 en cours)</small></div><select data-ps="${s}" data-pf="group">${gOpts}</select>
-      <div class="plab">Sous-faction / variante</div><select data-ps="${s}" data-pf="sub">${sOpts}</select>
-      <div class="plab">Règles de la bande (${F.rules.length})</div><ul class="prules">${F.rules.map(r => `<li>${r}</li>`).join('')}</ul>
-      <div class="plab">Modèles (coût en ducats)</div><div class="punits">${units}</div>
-    </div>`;
+  const col=side=>{
+    const S=SETUP[side],F=FACTIONS[S.fid],group=F.parent || F.key,subs=subsOf(group),loaded=S.roster.length>0;
+    const gOpts=factionGroups().map(key=>`<option value="${key}" ${key===group?'selected':''}>${fmark(key)}${deedText(FACTIONS[key].name)}</option>`).join('');
+    const sOpts=`<option value="${group}" ${S.fid===group?'selected':''}>${fmark(group)}${deedText(FACTIONS[group].name)} (bande de base)</option>`+subs.map(key=>`<option value="${key}" ${key===S.fid?'selected':''}>${fmark(key)}${deedText(FACTIONS[key].name)}</option>`).join('');
+    const gallery=loaded?S.roster.map(entry=>({def:unitDef(S.fid,entry.t),cost:unitDef(S.fid,entry.t).merc?unitDef(S.fid,entry.t).glory:entryCost(S.fid,entry)})):F.units.filter(def=>!def.merc).map(def=>({def,cost:def.cost}));
+    const units=gallery.map(({def,cost})=>`<div class="pu">${def.img?`<img src="${IMG_BASE}${def.img}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:'<div style="width:64px;height:64px"></div>'}<br>${deedText(def.n)}<br>${cost}${def.est?'*':''} ${def.merc?'G':'d.'}</div>`).join('');
+    const validation=loaded?validate(side):null;
+    return `<div class="pcol" style="border-color:${OWNER_COL[side]}"><h3 style="color:${OWNER_COL[side]}">${side===0?'Vous':'Adversaire'}</h3>
+      <label class="ck"><input type="checkbox" data-ps="${side}" data-pf="ai" ${S.ai?'checked':''}> Contrôlé par l’IA</label>
+      <div class="pick-actions"><button data-pimport="${side}">Importer...</button>${loaded?`<button data-pfavadd="${side}">★ Ajouter aux favoris</button>`:''}</div>
+      <div class="plab">★ Rosters favoris</div><select data-ps="${side}" data-pf="fav">${favOpts(S.favoriteId)}</select> <button data-pdel="${side}" title="Supprimer le favori sélectionné">🗑</button>
+      <div class="plab">Faction <small style="color:var(--mut)">(✅ vérifiée et déboguée · 🚧 en cours)</small></div><select data-ps="${side}" data-pf="group">${gOpts}</select>
+      <div class="plab">Sous-faction / variante</div><select data-ps="${side}" data-pf="sub">${sOpts}</select>
+      ${loaded?`<div class="pick-roster-summary"><b>${S.rosterSource==='favorite'?'Favori chargé':S.rosterSource==='import'?'Roster importé':'Roster en cours'}</b> — ${S.roster.length} modèles · ${validation.total}/${S.budget || BUDGET} ducats</div>`:''}
+      ${S.pickMessage?`<div class="pick-roster-message ${S.pickMessageError?'bad':(S.importWarnings || []).length?'warn':'okm'}" role="status">${deedText(S.pickMessage)}</div>`:''}
+      ${(S.importWarnings || []).filter(w=>!(S.pickMessage || '').includes(w)).length?`<ul class="warn pick-roster-message">${S.importWarnings.filter(w=>!(S.pickMessage || '').includes(w)).map(w=>`<li>${deedText(w)}</li>`).join('')}</ul>`:''}
+      ${validation && validation.errs.length?`<ul class="errs">${validation.errs.map(error=>`<li>${deedText(error)}</li>`).join('')}</ul>`:''}
+      <div class="plab">Règles de la bande (${F.rules.length})</div><ul class="prules">${F.rules.map(rule=>`<li>${rule}</li>`).join('')}</ul>
+      <div class="plab">${loaded?'Modèles du roster ('+S.roster.length+')':'Modèles disponibles'} (coût en ducats)</div><div class="punits">${units}</div></div>`;
   };
-  $('#pickgrid').innerHTML = col(0) + col(1);
+  $('#pickgrid').innerHTML=col(0)+col(1);
+  const loaded=pickRostersLoaded(),ready=loaded && pickRostersReady(),button=$('#pickScenarioBtn');
+  button.classList.toggle('hidden',!loaded);button.disabled=!ready;button.title=loaded && !ready?'Vérifiez les erreurs ou avertissements dans la composition des bandes.':'';
+  $('#pickReadyMessage').textContent=loaded && !ready?'Vérifiez les erreurs ou avertissements dans la composition des bandes avant de passer au scénario.':'';
 }
 function pickEvents(){
-  $('#pickgrid').addEventListener('click', ev => { const b = ev.target.closest('button[data-pdel]'); if(!b) return; const sel = $('#pickgrid').querySelector(`select[data-ps="${b.dataset.pdel}"][data-pf="fav"]`); if(sel && sel.value && confirm('Supprimer ce favori ?')){ favDel(sel.value); renderPick(); } });
-  $('#pickgrid').addEventListener('change', ev => {
-    const t = ev.target, s = +t.dataset.ps, f = t.dataset.pf; if(f === undefined) return;
-    if(f === 'fav'){ if(t.value && favApply(s, t.value)){ renderPick(); const sel = $('#pickgrid').querySelector(`select[data-ps="${s}"][data-pf="fav"]`); if(sel) sel.value = t.value; } return; }
-    if(f === 'group') SETUP[s].fid = t.value; else if(f === 'sub') SETUP[s].fid = t.value; else if(f === 'ai') SETUP[s].ai = t.checked;
-    SETUP[s].roster = []; renderPick();
+  $('#pickgrid').addEventListener('click',event=>{
+    const button=event.target.closest('button');if(!button)return;
+    if(button.dataset.pimport!==undefined){openRosterImport(+button.dataset.pimport);return;}
+    if(button.dataset.pfavadd!==undefined){const side=+button.dataset.pfavadd,result=favAdd(side);if(result){SETUP[side].pickMessage=result.msg;SETUP[side].pickMessageError=!result.ok;renderPick();}return;}
+    if(button.dataset.pdel!==undefined){
+      const side=+button.dataset.pdel,select=$('#pickgrid').querySelector(`select[data-ps="${side}"][data-pf="fav"]`);
+      if(select.value && confirm('Supprimer ce favori ?')){const result=favDel(select.value);if(!result.ok){SETUP[side].pickMessage=result.msg;SETUP[side].pickMessageError=true;}renderPick();}
+    }
+  });
+  $('#pickgrid').addEventListener('change',event=>{
+    const t=event.target,side=+t.dataset.ps,field=t.dataset.pf;if(field===undefined)return;
+    if(field==='fav'){if(t.value){favApply(side,t.value);renderPick();}return;}
+    if(field==='ai'){SETUP[side].ai=t.checked;return;}
+    if(field==='group' || field==='sub'){SETUP[side].fid=t.value;SETUP[side].roster=[];rosterEdited(side);renderPick();}
   });
 }
+function setPlayerNames(){[0,1].forEach(side=>{SETUP[side].name='Joueur '+(side+1)+(SETUP[side].ai?' (IA)':'');});}
 function pickContinue(){
-  [0, 1].forEach(s => { if(!SETUP[s].roster.length) SETUP[s].roster = presetRoster(SETUP[s].fid); SETUP[s].name = (s === 0 ? 'Joueur 1' : 'Joueur 2') + (SETUP[s].ai ? ' (IA)' : ''); });
-  $('#pick').classList.add('hidden'); $('#setup').classList.remove('hidden'); renderBuilder(); window.scrollTo(0, 0);
+  [0,1].forEach(side=>{if(!SETUP[side].roster.length)SETUP[side].roster=presetRoster(SETUP[side].fid);});setPlayerNames();
+  $('#pick').classList.add('hidden');$('#setup').classList.remove('hidden');renderBuilder();window.scrollTo(0,0);
 }
-function backToPick(){ $('#setup').classList.add('hidden'); $('#pick').classList.remove('hidden'); renderPick(); }
+function pickToScenario(){
+  if(!pickRostersReady()){renderPick();return;}
+  setPlayerNames();$('#pick').classList.add('hidden');toScenario();
+}
+function backToPick(){$('#setup').classList.add('hidden');$('#pick').classList.remove('hidden');renderPick();}
 
 // ---------- Lancement ----------
 function newGame(roles){
+  closeRotationControls();
   for(const k in staticCache) delete staticCache[k];
   G = {units:[], terrain:[], turn:0, players:[{shaken:false, since:0}, {shaken:false, since:0}], fx:[], act:null, mode:null, reach:null, reachCells:[], hover:null,
-       fast:$('#fast').checked, phase:'deploy', cur:null, busy:false, forced:null, init:0, hint:''};
+       fast:$('#fast').checked, ignoreTerrainSpacing:false, phase:'deploy', cur:null, busy:false, forced:null, init:0, hint:''};
   G.attacker = roles.attacker; G.defender = roles.defender;
   G.scn = {id:SCN_CFG.id, layout:SCN_CFG.layout};
   const claim = SCN_CFG.id === 'claim', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';
   const dz = SCN_CFG.zone === 'top' ? A : SCN_CFG.zone === 'bottom' ? B : (Math.random() < .5 ? A : B); G.zones = {[G.defender]:dz, [G.attacker]:dz === A ? B : A};
   G.vp = [0, 0]; G.deeds = {}; G.maxTurns = G.scn.id === 'trench' ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;
-  G.deco = []; G.layer = null;
-  if(claim && SCN_CFG.layout === 'claimmap'){ const m = claimMap(); G.objectives = m.objs; G.terrain = m.T; G.deco = m.deco; }
-  else if(SCN_CFG.id === 'supply'){ G.objectives = []; G.terrain = genTerrain([], SCN_CFG.layout === 'claimmap' ? 'nml' : SCN_CFG.layout, true); }
-  else if(claim){ G.objectives = claimObjectives(); G.terrain = genTerrain(claimTerrain(G.objectives), SCN_CFG.layout, true); }
-  else { G.objectives = []; G.terrain = genTerrain(G.scn.id === 'trench' ? scenarioTrenches(G.defender, G.zones) : [], SCN_CFG.layout === 'claimmap' ? 'nml' : SCN_CFG.layout); }
+  resetDeedBanners();
+  generateGameTerrain();
   let id = 0;
   [0, 1].forEach(s => {
     const S = SETUP[s]; const tot = {}, seen = {}; S.roster.forEach(e => tot[e.t] = (tot[e.t]||0) + 1);
     S.roster.forEach(e => { seen[e.t] = (seen[e.t]||0) + 1; const u = makeUnit(s, e, id++, tot[e.t] > 1 ? seen[e.t] : 1); if(claim) u.kw.delete('infiltrator'); G.units.push(u); });
   });
 }
+function generateGameTerrain(){
+  for(const k in staticCache) delete staticCache[k];
+  G.deco = []; G.layer = null; G.terrainPlacement = null; G.terrainPieces = []; G.manualTerrain = []; G.terrainNotice = ''; G.terrainSelected = null; G.terrainMoving = false;
+  if(G.scn.layout==='decimated'){const m=decimatedRuinsMap(G.scn.id==='claim'?claimObjectives():[],['l','r'].includes(G.zones[G.defender]));G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
+  else if(G.scn.id === 'claim'){ const m = claimRandomMap(); G.scn.layout = 'claimrandom'; G.objectives = m.objs; G.terrain = m.T; G.deco = m.deco; G.terrainPieces = m.pieces; }
+  else if(G.scn.id === 'supply'){ G.objectives = []; G.terrain = genTerrain([], G.scn.layout === 'claimmap' || G.scn.layout === 'claimrandom' ? 'nml' : G.scn.layout, true); }
+  else { G.objectives = []; G.terrain = genTerrain(G.scn.id === 'trench' ? scenarioTrenches(G.defender, G.zones) : [], (G.scn.layout === 'claimmap' || G.scn.layout === 'claimrandom') ? 'nml' : G.scn.layout); }
+  if(!G.terrainPieces.length){
+    const groups=new Map();
+    for(const t of G.terrain){if(!groups.has(t.pieceId))groups.set(t.pieceId,[]);groups.get(t.pieceId).push(t);}
+    for(const [id,parts] of groups){
+      const x=Math.min(...parts.map(t=>t.x)),y=Math.min(...parts.map(t=>t.y));
+      const kind=parts.some(t=>t.k==='wall')?'corner':({low:'linear',wire:'dangerous',crater:'difficult',rubble:'difficult',landmark:'landmark',trench:'trench'}[parts[0].k]);
+      G.terrainPieces[id]={x,y,w:Math.max(...parts.map(t=>t.x+t.w))-x,h:Math.max(...parts.map(t=>t.y+t.h))-y,kind,variant:parts[0].style || (kind==='difficult'?parts[0].k:undefined),turn:0};
+    }
+  }
+  const originalCount=G.terrainPieces.length;
+  G.terrainPieces=deploymentTerrainPieces(G.terrainPieces,[zoneOf(0),zoneOf(1)],G.scn.layout!=='decimated');
+  G.terrain.push(...G.terrainPieces.slice(originalCount).flatMap((p,i)=>terrainPieceParts(p,originalCount+i)));
+}
+function regenerateTerrain(){
+  if(!G || G.phase !== 'terrain') return;
+  generateGameTerrain();
+  refresh();
+}
+function toggleTerrainSpacing(enabled){
+  if(!G || G.phase!=='terrain')return;
+  G.ignoreTerrainSpacing=enabled;G.terrainNotice='';refresh();
+}
+function selectTerrainPlacement(key){
+  if(!G || G.phase !== 'terrain') return;
+  G.terrainPlacement = TERRAIN_PALETTE[key] && (G.scn.layout!=='decimated' || DECIMATED_KINDS.includes(TERRAIN_PALETTE[key].kind)) ? {key,turn:0} : null;
+  G.terrainSelected = null; G.terrainMoving = false;
+  G.terrainNotice = ''; refresh();
+}
+function rotateTerrainPlacement(){
+  if(!G || G.phase !== 'terrain' || !G.terrainPlacement) return;
+  if(G.terrainPlacement.key !== 'wire') G.terrainPlacement.turn = (G.terrainPlacement.turn+1)%4;
+  refresh();
+}
+function placeTerrain(x,y){
+  if(!G || G.phase !== 'terrain' || !G.terrainPlacement) return;
+  const p = terrainPlacementPiece(x,y), error = terrainPlacementError(p);
+  if(error){ G.terrainNotice = error; refresh(); return; }
+  const pieceId = G.terrainPieces.length;
+  G.terrainPieces.push(p); G.manualTerrain.push(pieceId);
+  G.terrain = [...G.terrain, ...terrainPieceParts(p,pieceId)];
+  for(const k in staticCache) delete staticCache[k];
+  G.layer = null; G.terrainNotice = 'Élément placé. Cliquez pour en ajouter un autre.'; refresh();
+}
+function terrainChanged(){
+  for(const k in staticCache) delete staticCache[k];
+  G.terrain = G.terrain.slice(); G.layer=null; refresh();
+}
+function terrainPieceLabel(p){
+  return p.name || (p.kind==='landmark' ? {statue:'Statue',shrine:'Sanctuaire',altar:'Autel'}[p.variant] : p.variant==='crater' ? `Cratère (${p.w}″)` : {building:'Bâtiment en ruine',corner:'Angle en ruine',linear:'Terrain linéaire',dangerous:'Barbelés',difficult:'Décombres',trench:'Tranchée'}[p.kind]) || 'Décor';
+}
+function selectTerrainAt(x,y){
+  G.terrainSelected = G.terrainPieces.findIndex(p=>x>=p.x && x<=p.x+p.w && y>=p.y && y<=p.y+p.h);
+  if(G.terrainSelected<0)G.terrainSelected=null;
+  G.terrainMoving=false;G.terrainNotice='';refresh();
+}
+function startMovingTerrain(){
+  if(!G || G.phase!=='terrain' || G.terrainSelected===null)return;
+  G.terrainMoving=true;G.terrainNotice='Cliquez sur la nouvelle position du décor.';refresh();
+}
+function cancelTerrainEdit(){
+  if(!G || G.phase!=='terrain')return;
+  G.terrainMoving=false;G.terrainSelected=null;G.terrainNotice='';refresh();
+}
+function moveTerrain(x,y){
+  if(!G || G.phase!=='terrain' || !G.terrainMoving || G.terrainSelected===null)return;
+  const id=G.terrainSelected,old=G.terrainPieces[id],p={...old,x:x-old.w/2,y:y-old.h/2};
+  const error=terrainPlacementError(p,id);
+  if(error){G.terrainNotice=error;refresh();return;}
+  const dx=p.x-old.x,dy=p.y-old.y;
+  G.terrainPieces[id]=p;G.terrain=G.terrain.map(t=>t.pieceId===id?{...t,x:t.x+dx,y:t.y+dy}:t);
+  G.terrainMoving=false;G.terrainNotice='Décor déplacé.';terrainChanged();
+}
+function rotateSelectedTerrain(){
+  if(!G || G.phase!=='terrain' || G.terrainSelected===null)return;
+  const id=G.terrainSelected,old=G.terrainPieces[id],steps=old.kind==='dangerous'?2:1;
+  const cx=old.x+old.w/2,cy=old.y+old.h/2;
+  const w=steps===1?old.h:old.w,h=steps===1?old.w:old.h;
+  const p={...old,x:cx-w/2,y:cy-h/2,w,h,turn:((old.turn||0)+steps)%4};
+  const error=terrainPlacementError(p,id);
+  if(error){G.terrainNotice=error;refresh();return;}
+  G.terrainPieces[id]=p;
+  G.terrain=G.terrain.map(t=>{
+    if(t.pieceId!==id)return t;
+    let r={...t};for(let i=0;i<steps;i++)r={...r,x:cx-(r.y+r.h-cy),y:cy+(r.x-cx),w:r.h,h:r.w};
+    return {...r,turn:((t.turn||0)+steps)%4};
+  });
+  G.terrainMoving=false;G.terrainNotice='Décor tourné.';terrainChanged();
+}
+function removeTerrainPiece(id){
+  if(G.scn.layout==='decimated'){const error=decimatedTerrainError(G.terrainPieces.filter((p,i)=>i!==id));if(error){G.terrainNotice=error;refresh();return;}}
+  G.terrainPieces.splice(id,1);
+  G.terrain=G.terrain.filter(t=>t.pieceId!==id).map(t=>t.pieceId>id?{...t,pieceId:t.pieceId-1}:t);
+  G.manualTerrain=G.manualTerrain.filter(i=>i!==id).map(i=>i>id?i-1:i);
+  G.terrainSelected=null;G.terrainMoving=false;G.terrainNotice='Décor supprimé.';terrainChanged();
+}
+function deleteSelectedTerrain(){
+  if(!G || G.phase!=='terrain' || G.terrainSelected===null)return;
+  removeTerrainPiece(G.terrainSelected);
+}
+function undoTerrainPlacement(){
+  if(!G || G.phase !== 'terrain' || !G.manualTerrain.length) return;
+  removeTerrainPiece(G.manualTerrain[G.manualTerrain.length-1]);
+}
+function terrainSetupHTML(){
+  const choice = G.terrainPlacement, selected=G.terrainSelected===null ? null : G.terrainPieces[G.terrainSelected];
+  return `<div class="hint">Vérifiez le terrain avant de déployer vos bandes.</div>
+    <div class="btns"><button onclick="regenerateTerrain()">Régénérer le terrain</button><button onclick="beginDeployment()">Commencer le déploiement</button></div>
+    <p>Cliquez sur un décor pour le modifier.</p>
+    ${selected ? `<div class="card"><b>${terrainPieceLabel(selected)}</b><div class="btns"><button onclick="startMovingTerrain()">Déplacer</button><button onclick="rotateSelectedTerrain()">Tourner de ${selected.kind==='dangerous'?'180':'90'}°</button><button onclick="deleteSelectedTerrain()">Supprimer</button><button onclick="cancelTerrainEdit()">${G.terrainMoving?'Annuler le déplacement':'Désélectionner'}</button></div></div>` : ''}
+    <p>Ajouter un élément : choisissez son type puis cliquez sur le plateau. ${G.ignoreTerrainSpacing ? 'Espacement libre, sans chevauchement.' : 'Espace minimum : 3″.'}</p>
+    <label class="ck"><input type="checkbox" id="ignoreTerrainSpacing" ${G.ignoreTerrainSpacing ? 'checked' : ''} onchange="toggleTerrainSpacing(this.checked)"> Ignorer l’espacement de 3″ pour les ajouts et modifications manuels (sans chevauchement)</label>
+    <select aria-label="Élément de terrain" onchange="selectTerrainPlacement(this.value)"><option value="">— Choisir un élément —</option>${Object.entries(TERRAIN_PALETTE).filter(([key,p])=>G.scn.layout!=='decimated' || DECIMATED_KINDS.includes(p.kind)).map(([key,p]) => `<option value="${key}" ${choice && choice.key===key ? 'selected' : ''}>${p.name}</option>`).join('')}</select>
+    <div class="btns"><button onclick="rotateTerrainPlacement()" ${!choice || choice.key==='wire' ? 'disabled' : ''}>Tourner de 90°</button><button onclick="selectTerrainPlacement('')" ${!choice ? 'disabled' : ''}>Terminer le placement</button><button onclick="undoTerrainPlacement()" ${!G.manualTerrain.length ? 'disabled' : ''}>Annuler le dernier ajout</button></div>
+    ${choice && choice.key==='wire' ? '<p>Les barbelés restent parallèles aux zones de déploiement.</p>' : ''}
+    <p role="status">${G.terrainNotice || (choice ? 'Aperçu vert : placement autorisé. Rouge : emplacement invalide.' : '')}</p>`;
+}
+async function beginDeployment(){
+  if(!G || G.phase !== 'terrain') return;
+  if(G.scn.layout==='decimated'){const error=decimatedTerrainError(G.terrainPieces,true);if(error){G.terrainNotice=error;refresh();return;}}
+  G.terrainPlacement = null; G.terrainSelected=null;G.terrainMoving=false;
+  G.phase = 'deploy';
+  log('Terrain validé. Déployez vos bandes.');
+  refresh();
+  await playGame();
+}
 async function startGame(){
   const roles = pickRoles();
   newGame(roles);
+  G.phase = 'terrain';
   $('#scn').classList.add('hidden'); $('#game').classList.remove('hidden');
-  $('#log').innerHTML = ''; log('<b>La guerre commence.</b> Scénario : ' + SCENARIOS[G.scn.id].name + ' — ' + (LAYOUTS[G.scn.layout] || LAYOUTS.nml).name + '. Déployez vos bandes.');
-  refresh(); await playGame();
+  $('#log').innerHTML = ''; log('<b>La guerre commence.</b> Scénario : ' + SCENARIOS[G.scn.id].name + ' — ' + (LAYOUTS[G.scn.layout] || LAYOUTS.nml).name + '.');
+  refresh();
 }
 
 // ---------- Écran 3 : scénario et disposition du terrain ----------
@@ -203,7 +463,7 @@ function backToRosters(){ $('#scn').classList.add('hidden'); $('#setup').classLi
 function renderScenario(){
   const c = SCN_CFG, trench = c.id === 'trench', roles = pickRoles_preview();
   const sc = SCN_LIST.map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
-  const lay = Object.keys(LAYOUTS).filter(k => !LAYOUTS[k].claimOnly || c.id === 'claim').map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
+  const lay = Object.keys(LAYOUTS).filter(k => c.id === 'claim' ? (k === 'claimrandom' || k === 'decimated') : !LAYOUTS[k].claimOnly).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
   const dc = validate(roles.defender).total, half = BUDGET / 2, over = trench && c.half && dc > half;
   $('#scnbody').innerHTML = `<div class="scol"><h3>Scénario</h3>${sc}</div>
     <div class="scol"><h3>Disposition du terrain</h3>${lay}</div>
@@ -223,7 +483,7 @@ function pickRoles_preview(){ const a = SETUP[0].roster.length, b = SETUP[1].ros
 function scenarioEvents(){
   $('#scnbody').addEventListener('change', e => {
     const t = e.target;
-    if(t.name === 'scn'){ SCN_CFG.id = t.value; SCN_CFG.layout = t.value === 'claim' ? 'claimmap' : (SCN_CFG.layout === 'claimmap' ? 'nml' : SCN_CFG.layout); } else if(t.name === 'lay') SCN_CFG.layout = t.value; else if(t.id === 'oatt') SCN_CFG.att = t.value; else if(t.id === 'ohalf') SCN_CFG.half = t.checked; else if(t.id === 'ozone') SCN_CFG.zone = t.value;
+    if(t.name === 'scn'){ SCN_CFG.id = t.value; SCN_CFG.layout = SCN_CFG.layout==='decimated' ? 'decimated' : t.value === 'claim' ? 'claimrandom' : ((SCN_CFG.layout === 'claimmap' || SCN_CFG.layout === 'claimrandom') ? 'nml' : SCN_CFG.layout); } else if(t.name === 'lay') SCN_CFG.layout = t.value; else if(t.id === 'oatt') SCN_CFG.att = t.value; else if(t.id === 'ohalf') SCN_CFG.half = t.checked; else if(t.id === 'ozone') SCN_CFG.zone = t.value;
     renderScenario();
   });
 }
@@ -242,11 +502,13 @@ function unitCard(u){
 // ---------- Panneau ----------
 function refresh(){
   if(!G) return;
-  if(G.scn && G.scn.id === 'supply' && G.phase !== 'deploy') G.vp = supplyVP();
+  if(G.rotationUnit && (G.rotationUnit.dead || !G.units.includes(G.rotationUnit)))closeRotationControls();
+  if(G.scn && G.scn.id === 'supply' && G.phase !== 'deploy' && G.phase !== 'terrain') G.vp = supplyVP();
   const st = $('#status');
   const ps = [0, 1].map(s => `<span style="color:${OWNER_COL[s]}">${SETUP[s].name}</span> : ${alive(s).length}/${G.units.filter(u => u.side === s).length} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`).join(' &nbsp;|&nbsp; ');
-  st.innerHTML = `<b>${G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`}`;
+  st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`}`;
   $('#panel').innerHTML = panelHTML();
+  const deeds=$('#deeds');if(deeds){const open=!!deeds.querySelector('details[open]');deeds.innerHTML=claimDeedsHTML(open);}
   renderHist();
 }
 function renderHist(){
@@ -254,6 +516,7 @@ function renderHist(){
   el.innerHTML = G.hist.slice(0, 14).map(h => `<div class="hrow" data-uid="${h.uid}"><span class="ht">T${h.turn}</span> <b style="color:${OWNER_COL[h.side]}">${h.name}</b> <small>${h.notes.length ? h.notes.join(' · ') : (G.act && G.hist[0] === h ? 'en cours…' : 'sans action')}</small></div>`).join('');
 }
 function panelHTML(){
+  if(G.phase === 'terrain') return terrainSetupHTML();
   if(G.phase === 'deploy' && G.deploy){
     const u = G.deploy.queue[0];
     return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau. ${u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement (6\'\').'}</p>` : ''}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
@@ -331,9 +594,39 @@ function unitAt(x, y, side){
   return best;
 }
 function toggleLOS(u){ G.losUnit = G.losUnit === u ? null : u; }
+// Orientation visuelle indépendante des actions et de la sélection de cible.
+function rotationControls(u){
+  let box=document.getElementById('unitRotation');
+  if(!box){box=document.createElement('div');box.id='unitRotation';box.style='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:40;background:#26231eee;border:1px solid #b9a36c;border-radius:8px;padding:10px;box-shadow:0 4px 18px #0009;max-width:90vw';document.body.append(box);}
+  G.rotationUnit=u;
+  box.innerHTML=`<b>${deedText(u.name)}</b> · Orientation <button onclick="rotateSelected(-45)" title="Tourner de 45° à gauche">↶ 45°</button> <button onclick="rotateSelected(45)" title="Tourner de 45° à droite">↷ 45°</button> <button onclick="G.rotatingUnit=G.rotationUnit;this.textContent='Cliquez vers où regarder…'">Orienter vers…</button> <button onclick="G.rotationUnit.facing=null;G.rotatingUnit=null;rotationControls(G.rotationUnit)">Auto</button> <button onclick="closeRotationControls()" aria-label="Fermer l’orientation">×</button>`;
+}
+function closeRotationControls(){
+  if(G){G.rotationUnit=null;G.rotatingUnit=null;}
+  document.getElementById('unitRotation')?.remove();
+}
+function rotateSelected(degrees){
+  const u=G.rotationUnit;if(!u || u.dead || !u.placed)return closeRotationControls();
+  let angle=u.facing;
+  if(!Number.isFinite(angle)){
+    const target=alive(1-u.side).filter(e=>e.placed).sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[0];
+    angle=target?Math.atan2(target.x-u.x,target.y-u.y):0;
+  }
+  u.facing=angle+degrees*Math.PI/180;
+}
 async function boardClick(x, y){
   if(!G || G.busy) return;
+  if(G.rotatingUnit){
+    const u=G.rotatingUnit;
+    if(!u.dead && u.placed && Math.hypot(x-u.x,y-u.y)>.01)u.facing=Math.atan2(x-u.x,y-u.y);
+    G.rotatingUnit=null;rotationControls(u);return;
+  }
+  if(G.phase === 'terrain'){
+    if(G.terrainPlacement)placeTerrain(x,y);else if(G.terrainMoving)moveTerrain(x,y);else selectTerrainAt(x,y);
+    return;
+  }
   const hit = unitAt(x, y);
+  if(hit && hit.placed)rotationControls(hit);
   if(G.phase === 'deploy'){ if(hit){ toggleLOS(hit); return; } deployClick(x, y); return; }
   if(G.waitSelect){ const u = unitAt(x, y, G.waitSelect.side); if(u && !u.acted){ const r = G.waitSelect.res; G.waitSelect = null; G.losUnit = null; r(u); } else if(hit) toggleLOS(hit); return; }
   if(!G.act || isAI(G.act.unit.side)) return;
@@ -395,15 +688,24 @@ function tokenImg(u){
 function draw(){
   const V3 = typeof VIEW3D !== 'undefined' && VIEW3D && !!R3;   // en 3D, ce canvas ne sert que de surcouche transparente posée sur le sol
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
-  if(!V3){ ctx.fillStyle = '#39342a'; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if(!V3){ ctx.fillStyle = '#39342a'; ctx.fillRect(0, 0, cv.width, cv.height); drawTerrain(); }
   ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
   if(!V3) for(let i = 0; i <= BW; i += 6){ ctx.beginPath(); ctx.moveTo(px(i), 0); ctx.lineTo(px(i), cv.height); ctx.moveTo(0, px(i)); ctx.lineTo(cv.width, px(i)); ctx.stroke(); }
-  if(G.phase === 'deploy'){ [0, 1].forEach(s => { const z = zoneOf(s); ctx.fillStyle = OWNER_COL[s] + '22'; ctx.fillRect(px(z.x0), px(z.y0), px(z.x1 - z.x0), px(z.y1 - z.y0)); }); }
+  if(G.phase === 'deploy' || G.phase === 'terrain'){ [0, 1].forEach(s => { const z = zoneOf(s); ctx.fillStyle = OWNER_COL[s] + '22'; ctx.fillRect(px(z.x0), px(z.y0), px(z.x1 - z.x0), px(z.y1 - z.y0)); }); }
   (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
     if(G.cur && G.mode && (G.mode.type === 'fight' || G.mode.type === 'shoot') && cacheTargets(G.cur, G.mode.type === 'fight' ? 'melee' : 'ranged').includes(c)){ ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(c.x), px(c.y), s + 6, 0, 7); ctx.stroke(); } });
   (G.objectives || []).forEach(o => { const c = claimControl(o), col = c < 0 ? '#e8d27a' : OWNER_COL[c]; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col + '22'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.fillRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.strokeRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.setLineDash([]); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px(o.cx - 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx + 0.6), px(o.cy + 0.6)); ctx.moveTo(px(o.cx + 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx - 0.6), px(o.cy + 0.6)); ctx.stroke(); ctx.restore(); });
-  if(!V3) drawTerrain();
   if(G.reachCells.length){ ctx.fillStyle = G.mode && G.mode.type === 'retreat' ? 'rgba(240,180,60,.28)' : 'rgba(90,220,130,.28)'; G.reachCells.forEach(k => { const [cx, cy] = cellXY(k); ctx.fillRect(px(cx-CS/2), px(cy-CS/2), px(CS), px(CS)); }); }
+  if(G.phase==='terrain'){
+    const selected=G.terrainSelected===null?null:G.terrainPieces[G.terrainSelected];
+    if(selected){ctx.save();ctx.strokeStyle='#ffe17a';ctx.lineWidth=3;ctx.strokeRect(px(selected.x),px(selected.y),px(selected.w),px(selected.h));ctx.restore();}
+    if((G.terrainPlacement || G.terrainMoving && selected) && G.hover){
+      const p=G.terrainMoving?{...selected,x:G.hover.x-selected.w/2,y:G.hover.y-selected.h/2}:terrainPlacementPiece(G.hover.x,G.hover.y);
+      const error=terrainPlacementError(p,G.terrainMoving?G.terrainSelected:null);
+      ctx.save();ctx.fillStyle=error?'rgba(255,70,60,.25)':'rgba(100,230,150,.25)';ctx.strokeStyle=error?'#ff5544':'#7dff9b';ctx.lineWidth=2;ctx.setLineDash([5,3]);
+      ctx.fillRect(px(p.x),px(p.y),px(p.w),px(p.h));ctx.strokeRect(px(p.x),px(p.y),px(p.w),px(p.h));ctx.restore();
+    }
+  }
   const cu = G.cur, m = G.mode;
   if(m && cu && !isAI(cu.side)){
     if(m.type === 'shoot'){ ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([6, 6]); const w = WEAPONS[m.wid]; ctx.beginPath(); ctx.arc(px(cu.x), px(cu.y), px(w.range), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(px(cu.x), px(cu.y), px(w.range/2), 0, 7); ctx.stroke(); ctx.setLineDash([]); }
@@ -437,14 +739,69 @@ function draw(){
 }
 // ---------- Rendu détaillé du terrain (couche statique mise en cache) ----------
 function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// Le tapis reste stable lorsque l’on déplace un décor. Calculé une seule fois par résolution.
+let battlefieldMatCache;
+function battlefieldMat(W,H){
+  if(battlefieldMatCache && battlefieldMatCache.width===W && battlefieldMatCache.height===H) return battlefieldMatCache;
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const g=c.getContext('2d'), random=mulberry(17491), R=(a,b)=>a+random()*(b-a);
+  const fields=[7,17,39,83,193].map(n=>({n,data:Float32Array.from({length:(n+1)*(n+1)},()=>random())}));
+  const noise=(field,x,y)=>{
+    const n=field.n, fx=x/W*n, fy=y/H*n, ix=Math.floor(fx), iy=Math.floor(fy);
+    const sx=fx-ix, sy=fy-iy, u=sx*sx*(3-2*sx), v=sy*sy*(3-2*sy), k=iy*(n+1)+ix, d=field.data;
+    return (d[k]*(1-u)+d[k+1]*u)*(1-v)+(d[k+n+1]*(1-u)+d[k+n+2]*u)*v;
+  };
+  const pixels=g.createImageData(W,H);
+  const relief=document.createElement('canvas');relief.width=W;relief.height=H;
+  const reliefContext=relief.getContext('2d'), heights=reliefContext.createImageData(W,H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const a=noise(fields[0],x,y), b=noise(fields[1],x,y), fine=noise(fields[3],x,y), grit=random()-.5;
+    const grass=Math.max(0,Math.min(1,(a*.65+b*.35-.49)*2.5));
+    const mud=Math.max(0,(noise(fields[2],x,y)-.39)*1.8);
+    const light=(a-.5)*17+(b-.5)*13+(fine-.5)*12+(noise(fields[4],x,y)-.5)*9+grit*13;
+    const k=(y*W+x)*4;
+    pixels.data[k]=78+light-grass*14-mud*25;
+    pixels.data[k+1]=68+light-grass*2-mud*25;
+    pixels.data[k+2]=50+light-grass*12-mud*19;
+    pixels.data[k+3]=255;
+    const height=126+(fine-.5)*38+(noise(fields[4],x,y)-.5)*22-mud*24;
+    heights.data[k]=heights.data[k+1]=heights.data[k+2]=height;heights.data[k+3]=255;
+  }
+  g.putImageData(pixels,0,0);reliefContext.putImageData(heights,0,0);c.relief=relief;
+  // Ornières irrégulières, avec une lèvre sèche et un fond sombre.
+  g.save(); g.lineCap='round';
+  for(let i=0;i<11;i++){
+    const x=R(-60,W),y=R(0,H),length=R(65,180),angle=R(-.8,.8),bend=R(-18,18);
+    g.save();g.translate(x,y);g.rotate(angle);
+    for(const offset of [-5,5]){
+      for(const [dy,width,color] of [[1,3,'rgba(179,155,111,.13)'],[0,1.5,'rgba(26,22,16,.27)']]){
+        g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(0,offset+dy);g.bezierCurveTo(length*.3,offset+bend+dy,length*.7,offset-bend+dy,length,offset+dy);g.stroke();
+      }
+    }
+    g.restore();
+  }
+  // Herbe sèche en petites colonies, gravillons et débris minéraux.
+  for(let i=0;i<W*H/95;i++){
+    const x=R(0,W),y=R(0,H),vegetation=noise(fields[0],x,y)*.65+noise(fields[1],x,y)*.35;
+    if(vegetation>.55 && random()<.7){
+      g.strokeStyle=random()<.5?'rgba(152,143,88,.32)':'rgba(39,47,24,.38)';g.lineWidth=.65;
+      g.beginPath();for(let j=0;j<3;j++){const dx=R(-2,2);g.moveTo(x+dx,y);g.lineTo(x+dx+R(-2,2),y-R(1.5,4));}g.stroke();
+    }else{
+      const r=R(.35,1.3);g.fillStyle='rgba(22,20,15,.24)';g.beginPath();g.ellipse(x+.6,y+.7,r*1.2,r*.7,0,0,7);g.fill();
+      g.fillStyle=random()<.5?'rgba(177,162,130,.35)':'rgba(112,104,84,.4)';g.beginPath();g.ellipse(x,y,r,r*.65,R(0,3),0,7);g.fill();
+    }
+  }
+  g.restore(); battlefieldMatCache=c;return c;
+}
 function buildTerrainLayer(){
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d');
   let seed = 7; G.terrain.forEach(t => { seed = (seed * 31 + Math.round(t.x * 10) + Math.round(t.y * 17)) | 0; }); const rnd = mulberry(seed), R = (a, b) => a + rnd() * (b - a);
   const W = cv.width, H = cv.height;
-  // --- sol : taches de boue / herbe rase, cailloux, touffes, ornières
-  for(let i = 0; i < 220; i++){ const dark = rnd() < .55; g.fillStyle = dark ? `rgba(20,14,8,${R(.05, .14)})` : `rgba(120,110,70,${R(.03, .09)})`; g.beginPath(); g.ellipse(R(0, W), R(0, H), R(10, 46), R(6, 28), R(0, 3), 0, 7); g.fill(); }
-  for(let i = 0; i < 620; i++){ const x = R(0, W), y = R(0, H); if(rnd() < .5){ g.fillStyle = `rgba(150,140,110,${R(.15, .4)})`; g.fillRect(x, y, R(1, 3.2), R(1, 2.4)); } else { g.strokeStyle = `rgba(95,105,55,${R(.25, .5)})`; g.lineWidth = 1; g.beginPath(); for(let k = -1; k <= 1; k++){ g.moveTo(x + k*2, y); g.lineTo(x + k*3, y - R(3, 7)); } g.stroke(); } }
-  for(let i = 0; i < 9; i++){ const x = R(0, W), y = R(0, H); g.strokeStyle = 'rgba(15,10,5,.16)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 40, y + R(-10, 10), x + 80, y + R(-14, 14), x + R(100, 170), y + R(-20, 20)); g.stroke(); }
+  g.drawImage(battlefieldMat(W,H),0,0);
+  // Conserver la séquence aléatoire des textures des décors existants.
+  for(let i=0;i<220;i++)for(let j=0;j<7;j++)rnd();
+  for(let i=0;i<620;i++){rnd();rnd();if(rnd()<.5){rnd();rnd();rnd();}else{rnd();rnd();rnd();rnd();}}
+  for(let i=0;i<9;i++)for(let j=0;j<6;j++)rnd();
   const shadow = (x, y, w, h) => { g.fillStyle = 'rgba(0,0,0,.33)'; g.fillRect(x + 3, y + 4, w, h); };
   for(const t of G.terrain){
     const x = px(t.x), y = px(t.y), w = px(t.w), h = px(t.h), horiz = w >= h;
@@ -457,28 +814,168 @@ function buildTerrainLayer(){
       g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x, y, w, 1.5);
       for(let i = 0; i < Math.max(w, h)/22; i++){ g.fillStyle = 'rgba(30,26,20,.8)'; g.fillRect(horiz ? x + R(0, w) : x + R(-1, w - 2), horiz ? y + R(-1, h - 2) : y + R(0, h), R(2, 4.5), R(2, 4.5)); }
       g.strokeStyle = '#2a2925'; g.lineWidth = 1.6; g.strokeRect(x, y, w, h);
+      const grain = mulberry(Math.round(t.x*541+t.y*919));
+      g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+      for(let i = 0; i < w*h/5; i++){
+        g.fillStyle = grain()<.5 ? 'rgba(30,26,20,.28)' : 'rgba(224,213,185,.25)';
+        g.fillRect(x+grain()*w, y+grain()*h, 1+grain()*2, 1+grain());
+      }
+      g.strokeStyle = 'rgba(35,29,23,.7)'; g.lineWidth = 1;
+      for(let i = 0; i < Math.max(w,h)/30; i++){
+        const cx = x+grain()*w, cy = y+grain()*h;
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx+3, cy+4); g.lineTo(cx+1, cy+8); g.stroke();
+      }
+      const piece = G.terrainPieces && G.terrainPieces[t.pieceId];
+      if(piece && piece.kind === 'corner'){
+        for(let i = 0; i < Math.max(w,h)/7; i++){
+          const cx = x+grain()*w, cy = y+grain()*h;
+          g.fillStyle = i%2 ? 'rgba(199,179,140,.5)' : 'rgba(42,33,25,.65)';
+          g.beginPath(); g.moveTo(cx-3, cy); g.lineTo(cx, cy-3); g.lineTo(cx+5, cy+1); g.lineTo(cx+1, cy+4); g.closePath(); g.fill();
+          g.strokeStyle = '#393128'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx+4, cy+4); g.lineTo(cx+2, cy+9); g.stroke();
+        }
+      }
+      g.restore();
     } else if(t.k === 'rubble'){
+      const debrisRandom = mulberry(Math.round(t.x*331+t.y*733)), D = (a, b) => a+debrisRandom()*(b-a);
+      g.save(); g.beginPath();
+      // Bord irrégulier contenu dans l'emprise de terrain difficile.
+      for(let side = 0; side < 4; side++) for(let j = 0; j <= 12; j++){
+        const along = j/12, inset = 1+debrisRandom()*3;
+        const bx = side===0 ? x+along*w : side===1 ? x+w-inset : side===2 ? x+(1-along)*w : x+inset;
+        const by = side===0 ? y+inset : side===1 ? y+along*h : side===2 ? y+h-inset : y+(1-along)*h;
+        g[side===0 && j===0 ? 'moveTo' : 'lineTo'](bx, by);
+      }
+      g.closePath(); g.clip();
       g.fillStyle = '#5b5143'; g.fillRect(x, y, w, h);
       for(let i = 0; i < 18; i++){ g.fillStyle = `rgba(${R(30, 60)|0},${R(25, 45)|0},${R(15, 30)|0},.35)`; g.beginPath(); g.ellipse(x + R(0, w), y + R(0, h), R(6, 16), R(4, 11), R(0, 3), 0, 7); g.fill(); }
       for(let i = 0; i < w*h/110; i++){ const sx = x + R(0, w - 4), sy = y + R(0, h - 4), s = R(2.5, 7), tone = R(95, 150) | 0; g.fillStyle = `rgb(${tone},${tone - 12 | 0},${tone - 30 | 0})`; g.beginPath(); g.moveTo(sx, sy + s*.4); g.lineTo(sx + s*.5, sy); g.lineTo(sx + s, sy + s*.35); g.lineTo(sx + s*.8, sy + s*.9); g.lineTo(sx + s*.2, sy + s); g.closePath(); g.fill(); g.strokeStyle = 'rgba(20,15,10,.5)'; g.lineWidth = .7; g.stroke(); }
       for(let i = 0; i < 4; i++){ g.save(); g.translate(x + R(4, w - 4), y + R(4, h - 4)); g.rotate(R(0, 3.14)); g.fillStyle = '#6e5636'; g.fillRect(-R(6, 12), -1.5, R(12, 24), 3); g.strokeStyle = '#2d2113'; g.lineWidth = .8; g.strokeRect(-6, -1.5, 12, 3); g.restore(); }
-      g.strokeStyle = 'rgba(25,20,14,.6)'; g.lineWidth = 1.5; g.strokeRect(x, y, w, h);
+      // Poussière, petits éclats et briques cassées mêlés aux pierres.
+      for(let i = 0; i < w*h/4; i++){
+        g.fillStyle = debrisRandom()<.5 ? 'rgba(20,16,12,.32)' : 'rgba(170,150,117,.35)';
+        g.fillRect(D(x,x+w), D(y,y+h), D(.5,2), D(.5,1.5));
+      }
+      for(let i = 0; i < w*h/200; i++){
+        g.save(); g.translate(D(x,x+w), D(y,y+h)); g.rotate(D(0,Math.PI));
+        g.fillStyle = ['#79614b','#8b7560','#62594b'][i%3]; g.fillRect(-3,-1.7,6,3.4);
+        g.strokeStyle = '#b29b79'; g.lineWidth = .6; g.beginPath(); g.moveTo(-3,1.2); g.lineTo(-3,-1.7); g.lineTo(3,-1.7); g.stroke();
+        g.restore();
+      }
+      g.restore();
     } else if(t.k === 'low'){
       shadow(x, y, w, h);
       const bw = 11, bh = 7, rows = Math.max(1, Math.round((horiz ? h : w) / bh)); g.fillStyle = '#7e6b46'; g.fillRect(x, y, w, h);
       if(horiz){ for(let r = 0; r < rows; r++) for(let bx = x + (r % 2 ? -bw/2 : 0); bx < x + w; bx += bw){ g.fillStyle = `rgb(${R(150, 175)|0},${R(130, 150)|0},${R(88, 108)|0})`; g.beginPath(); g.roundRect ? g.roundRect(Math.max(x, bx) + .5, y + r*bh + .5, Math.min(bw, x + w - bx) - 1, bh - 1, 3) : g.rect(bx, y + r*bh, bw - 1, bh - 1); g.fill(); g.strokeStyle = '#4b3f28'; g.lineWidth = .8; g.stroke(); } }
       else { for(let r = 0; r < rows; r++) for(let by = y + (r % 2 ? -bw/2 : 0); by < y + h; by += bw){ g.fillStyle = `rgb(${R(150, 175)|0},${R(130, 150)|0},${R(88, 108)|0})`; g.beginPath(); g.roundRect ? g.roundRect(x + r*bh + .5, Math.max(y, by) + .5, bh - 1, Math.min(bw, y + h - by) - 1, 3) : g.rect(x + r*bh, by, bh - 1, bw - 1); g.fill(); g.strokeStyle = '#4b3f28'; g.lineWidth = .8; g.stroke(); } }
+      const fabric=mulberry(Math.round(t.x*311+t.y*811));
+      g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
+      if(t.style==='wall'){
+        g.fillStyle='#777368';g.fillRect(x,y,w,h);g.strokeStyle='#3e3a32';g.lineWidth=1;
+        for(let i=0;i<Math.max(w,h);i+=12){g.beginPath();if(horiz){g.moveTo(x+i,y);g.lineTo(x+i,y+h);}else{g.moveTo(x,y+i);g.lineTo(x+w,y+i);}g.stroke();}
+      }
+      for(let i=0;i<w*h/3;i++){
+        g.fillStyle=fabric()<.5?'rgba(30,24,15,.25)':'rgba(235,219,176,.3)';
+        g.fillRect(x+fabric()*w,y+fabric()*h,1,1);
+      }
+      g.setLineDash([2,2]);g.strokeStyle='rgba(50,39,23,.55)';g.lineWidth=.7;
+      g.strokeRect(x+2,y+2,w-4,h-4);g.restore();
     } else if(t.k === 'wire'){
-      g.fillStyle = 'rgba(120,40,30,.18)'; g.fillRect(x, y, w, h); g.strokeStyle = '#b8b2a8'; g.lineWidth = 1.1;
-      for(let l = 0; l < 3; l++){ g.beginPath(); const off = (l + .5) * (horiz ? h : w) / 3; if(horiz){ for(let i = 0; i <= w; i += 7){ g.lineTo(x + i, y + off + (i/7 % 2 ? -4 : 4)); } } else { for(let i = 0; i <= h; i += 7){ g.lineTo(x + off + (i/7 % 2 ? -4 : 4), y + i); } } g.stroke(); }
-      g.strokeStyle = '#8c3a2c'; g.lineWidth = 1; for(let i = 0; i < Math.max(w, h); i += 9){ const bx = horiz ? x + i : x + w/2 + R(-6, 6), by = horiz ? y + h/2 + R(-6, 6) : y + i; g.beginPath(); g.moveTo(bx - 2, by - 2); g.lineTo(bx + 2, by + 2); g.moveTo(bx + 2, by - 2); g.lineTo(bx - 2, by + 2); g.stroke(); }
-      for(let i = 0; i <= Math.max(w, h); i += 28){ const bx = horiz ? x + i : x + w/2, by = horiz ? y + h/2 : y + i; g.fillStyle = '#3b2c1c'; g.beginPath(); g.arc(bx, by, 3.2, 0, 7); g.fill(); g.strokeStyle = '#150f08'; g.lineWidth = 1; g.stroke(); }
+      const random = mulberry(Math.round(t.x*307+t.y*631)), D = (a,b) => a+random()*(b-a);
+      const len = horiz ? w : h, width = horiz ? h : w;
+      g.save(); g.beginPath(); g.rect(x,y,w,h); g.clip();
+      g.translate(x,y); if(!horiz){ g.translate(w,0); g.rotate(Math.PI/2); }
+      const mud = g.createLinearGradient(0,0,0,width);
+      mud.addColorStop(0,'rgba(47,35,23,.15)');mud.addColorStop(.3,'rgba(41,30,20,.7)');mud.addColorStop(.7,'rgba(53,37,24,.75)');mud.addColorStop(1,'rgba(47,35,23,.15)');
+      g.fillStyle = mud; g.fillRect(0,0,len,width);
+      for(let i=0;i<len*width/5;i++){
+        g.fillStyle = random()<.5 ? 'rgba(16,12,8,.35)' : 'rgba(143,118,77,.35)';
+        g.fillRect(D(0,len),D(0,width),D(.5,2.5),D(.5,2));
+      }
+      // Boucles de fil rouillé et reflets d'acier, dessinés dans l'emprise.
+      for(const offset of [.35,.65]){
+        for(let i=5;i<len-3;i+=8){
+          g.beginPath();g.ellipse(i,width*offset,6,width*.27,-.2,0,Math.PI*2);
+          g.strokeStyle='#5e3926';g.lineWidth=2.3;g.stroke();g.strokeStyle='#aaa596';g.lineWidth=.8;g.stroke();
+        }
+        g.beginPath();g.moveTo(0,width*offset);g.lineTo(len,width*offset);g.strokeStyle='#8d8677';g.lineWidth=1;g.stroke();
+        for(let i=6;i<len;i+=12){
+          const cy=width*offset;
+          g.strokeStyle='#d0c8b5';g.lineWidth=.9;g.beginPath();g.moveTo(i-2,cy-3);g.lineTo(i+2,cy+3);g.moveTo(i-2,cy+3);g.lineTo(i+2,cy-3);g.stroke();
+        }
+      }
+      for(let i=3;i<len;i+=26){
+        g.fillStyle='rgba(0,0,0,.4)';g.fillRect(i+2,width*.18+2,4,width*.64);
+        g.fillStyle='#534332';g.fillRect(i,width*.18,3,width*.64);
+        g.fillStyle='#a48b64';g.fillRect(i,width*.18,1,width*.64);
+      }
+      g.restore();
+      // Préserver le hasard des décors qui suivent ce terrain.
+      for(let i=0;i<Math.max(w,h);i+=9) rnd();
     } else if(t.k === 'crater'){
-      const cx = x + w/2, cy = y + h/2, rx = w/2, ry = h/2;
-      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx + 3, cy + 3, rx, ry, 0, 0, 7); g.fill();
-      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, Math.max(rx, ry)); gr.addColorStop(0, '#15120d'); gr.addColorStop(.7, '#2b261e'); gr.addColorStop(1, '#4a4132'); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill();
-      g.strokeStyle = '#6b5d46'; g.lineWidth = 3; g.beginPath(); for(let a = 0; a <= 6.4; a += .25){ const k = 1 + R(-.05, .06); g[a ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k); } g.stroke();
-      for(let i = 0; i < 12; i++){ const a = R(0, 6.28), d = R(1.02, 1.25); g.fillStyle = `rgba(110,98,76,${R(.5, .9)})`; g.fillRect(cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d, R(2, 4), R(2, 3.5)); }
+      // Aléatoire local : améliorer un cratère ne modifie pas les motifs du tapis.
+      const cr = mulberry(Math.round(t.x*173 + t.y*977 + t.w*619 + t.h*317)), C = (a, b) => a+cr()*(b-a);
+      const outline = Array.from({length:64}, (_, i) => .93 + .035*Math.sin(i*1.7) + .025*Math.cos(i*2.3));
+      g.save(); g.translate(x+w/2, y+h/2); g.scale(Math.min(w,h)/2, Math.min(w,h)/2);
+      g.beginPath(); outline.forEach((r, i) => { const a = i/64*Math.PI*2; g[i ? 'lineTo' : 'moveTo'](Math.cos(a)*r, Math.sin(a)*r); }); g.closePath(); g.clip();
+      const gr = g.createRadialGradient(-.12, -.14, .05, 0, 0, 1);
+      gr.addColorStop(0, '#171613'); gr.addColorStop(.38, '#25221b'); gr.addColorStop(.62, '#4b3b2b');
+      gr.addColorStop(.78, '#8a7454'); gr.addColorStop(.87, '#6a583e'); gr.addColorStop(1, '#494132');
+      g.fillStyle = gr; g.fillRect(-1, -1, 2, 2);
+      // Stries d'érosion sur les parois et fissures dans la terre éjectée.
+      for(let i = 0; i < 48; i++){
+        const a = C(0, Math.PI*2), r = C(.37, .64);
+        g.strokeStyle = i%3 ? 'rgba(20,14,9,.32)' : 'rgba(197,169,115,.28)'; g.lineWidth = C(.008, .022);
+        g.beginPath(); g.moveTo(Math.cos(a)*r, Math.sin(a)*r);
+        g.lineTo(Math.cos(a+.035)*.75, Math.sin(a+.035)*.75); g.lineTo(Math.cos(a-.02)*C(.85, 1), Math.sin(a-.02)*.94); g.stroke();
+      }
+      // Grain de terre et fragments, confinés à l'emprise du cratère.
+      for(let i = 0; i < 650; i++){
+        const a = C(0, Math.PI*2), r = Math.sqrt(cr()), sx = Math.cos(a)*r, sy = Math.sin(a)*r, size = C(.005, .025);
+        g.fillStyle = cr()<.5 ? 'rgba(16,12,8,.35)' : 'rgba(178,155,112,.3)';
+        g.beginPath(); g.ellipse(sx, sy, size, size*.65, a, 0, Math.PI*2); g.fill();
+      }
+      for(let i = 0; i < 32; i++){
+        const a = C(0, Math.PI*2), r = C(.7, .97), sx = Math.cos(a)*r, sy = Math.sin(a)*r, size = C(.025, .065);
+        g.fillStyle = '#30291f'; g.beginPath(); g.ellipse(sx+.015, sy+.02, size, size*.65, a, 0, Math.PI*2); g.fill();
+        g.fillStyle = ['#74664d', '#938267', '#5f5646'][i%3];
+        g.beginPath(); g.moveTo(sx-size, sy); g.lineTo(sx-size*.3, sy-size*.65); g.lineTo(sx+size, sy-size*.2); g.lineTo(sx+size*.5, sy+size*.5); g.closePath(); g.fill();
+      }
+      // Boue humide au fond, avec un reflet discret.
+      const mud = g.createRadialGradient(-.1, -.08, 0, 0, 0, .32);
+      mud.addColorStop(0, 'rgba(83,79,61,.65)'); mud.addColorStop(1, 'rgba(23,23,19,0)');
+      g.fillStyle = mud; g.beginPath(); g.ellipse(-.03, .04, .34, .25, -.25, 0, Math.PI*2); g.fill();
+      g.restore();
+      // Garder la séquence utilisée par l’ancien dessin pour les autres décors.
+      for(let i = 0; i < 86; i++) rnd();
+    } else if(t.k === 'hill'){
+      const cx = x+w/2, cy = y+h/2;
+      const gr = g.createRadialGradient(cx-w*.12, cy-h*.12, 0, cx, cy, Math.max(w, h)/2);
+      gr.addColorStop(0, '#827952'); gr.addColorStop(1, '#484333');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, w/2, h/2, 0, 0, Math.PI*2); g.fill();
+      g.strokeStyle = 'rgba(180,163,110,.35)'; g.lineWidth = 1;
+      for(const r of [.65, .85]){ g.beginPath(); g.ellipse(cx, cy, w/2*r, h/2*r, 0, 0, Math.PI*2); g.stroke(); }
+    } else if(t.k === 'landmark'){
+      shadow(x,y,w,h); const style=t.style || 'statue', random=mulberry(Math.round(t.x*637+t.y*347));
+      g.save();g.beginPath();g.rect(x,y,w,h);g.clip();
+      g.translate(x+w/2,y+h/2);g.rotate(-(t.turn || 0)*Math.PI/2);g.translate(-x-w/2,-y-h/2);
+      g.fillStyle='#777264';g.fillRect(x,y,w,h);g.strokeStyle='#343027';g.lineWidth=2;g.strokeRect(x+1,y+1,w-2,h-2);
+      for(let i=0;i<w*h/3;i++){g.fillStyle=random()<.5?'rgba(20,17,12,.3)':'rgba(220,207,175,.3)';g.fillRect(x+random()*w,y+random()*h,1,1);}
+      g.strokeStyle='#40382a';g.lineWidth=1;g.beginPath();g.moveTo(x+w*.1,y);g.lineTo(x+w*.3,y+h*.3);g.lineTo(x+w*.2,y+h*.5);g.stroke();
+      if(style==='altar'){
+        g.fillStyle='#3b3227';g.fillRect(x+w*.15,y+h*.3,w*.75,h*.45);
+        g.fillStyle='#b2a78b';g.fillRect(x+w*.1,y+h*.23,w*.8,h*.4);
+        g.fillStyle='#dbc592';g.fillRect(x+w*.2,y+h*.29,2,3);g.fillRect(x+w*.7,y+h*.29,2,3);
+      } else if(style==='shrine'){
+        g.fillStyle='#a49a80';g.fillRect(x+w*.15,y+h*.12,w*.7,h*.7);
+        g.fillStyle='#29251e';g.fillRect(x+w*.3,y+h*.3,w*.4,h*.5);
+        g.fillStyle='#b6a67c';g.fillRect(x+w*.47,y+h*.4,w*.08,h*.3);g.fillRect(x+w*.38,y+h*.48,w*.26,h*.07);
+        g.fillStyle='#b2a78b';g.beginPath();g.moveTo(x+w*.08,y+h*.3);g.lineTo(x+w*.5,y+h*.03);g.lineTo(x+w*.92,y+h*.3);g.closePath();g.fill();
+      } else {
+        g.fillStyle='#4c473b';g.fillRect(x+w*.25,y+h*.22,w*.5,h*.6);
+        g.fillStyle='#b8ad90';g.beginPath();g.ellipse(x+w*.5,y+h*.49,w*.16,h*.28,0,0,Math.PI*2);g.fill();
+        g.fillStyle='#d0c3a1';g.beginPath();g.arc(x+w*.5,y+h*.31,w*.12,0,Math.PI*2);g.fill();
+      }
+      g.restore();
     } else if(t.k === 'trench'){
       g.fillStyle = '#211c15'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(95,72,40,.8)'; g.lineWidth = 1; for(let i = 0; i < w; i += 7){ g.beginPath(); g.moveTo(x + i, y + 2); g.lineTo(x + i, y + h - 2); g.stroke(); }
       g.strokeStyle = '#5a4c36'; g.lineWidth = 3; g.strokeRect(x, y, w, h);
@@ -486,7 +983,7 @@ function buildTerrainLayer(){
   }
   // --- décors (sans effet de jeu) : croix, arbres morts, tonneaux, débris
   const items = (G.deco || []).slice();
-  for(let i = 0, tries = 0; i < 16 && tries < 200; tries++){ const d = {k:['cross', 'cross', 'tree', 'barrel', 'debris', 'debris'][(rnd() * 6) | 0], x:R(1, BW - 1), y:R(1, BH - 1)}; if(G.terrain.some(t => d.x > t.x - 1 && d.x < t.x + t.w + 1 && d.y > t.y - 1 && d.y < t.y + t.h + 1) || (G.objectives || []).some(o => d.x > o.x - 1 && d.x < o.x + o.w + 1 && d.y > o.y - 1 && d.y < o.y + o.h + 1)) continue; items.push(d); i++; }
+  for(let i = 0, tries = 0; i < (G.scn && G.scn.id === 'claim' ? 0 : 16) && tries < 200; tries++){ const d = {k:['cross', 'cross', 'tree', 'barrel', 'debris', 'debris'][(rnd() * 6) | 0], x:R(1, BW - 1), y:R(1, BH - 1)}; if(G.terrain.some(t => d.x > t.x - 1 && d.x < t.x + t.w + 1 && d.y > t.y - 1 && d.y < t.y + t.h + 1) || (G.objectives || []).some(o => d.x > o.x - 1 && d.x < o.x + o.w + 1 && d.y > o.y - 1 && d.y < o.y + o.h + 1)) continue; items.push(d); i++; }
   for(const d of items){
     const x = px(d.x), y = px(d.y);
     if(d.k === 'cross'){ g.fillStyle = 'rgba(60,45,25,.55)'; g.beginPath(); g.ellipse(x, y + 6, 7, 3.5, 0, 0, 7); g.fill(); g.save(); g.translate(x, y); g.rotate(R(-.35, .35)); g.fillStyle = '#8b6b3d'; g.fillRect(-1.7, -10, 3.4, 16); g.fillRect(-6, -6, 12, 3); g.strokeStyle = '#2d2010'; g.lineWidth = .8; g.strokeRect(-1.7, -10, 3.4, 16); g.strokeRect(-6, -6, 12, 3); g.restore(); }
@@ -510,6 +1007,7 @@ function drawUnit(u){
   ctx.beginPath(); ctx.arc(x, y, vr, 0, 7);
   ctx.lineWidth = u.kw.has('leader') ? 3 : u.kw.has('elite') ? 2.5 : 1.5; ctx.strokeStyle = u.kw.has('leader') ? '#fff' : u.kw.has('elite') ? '#fff7c0' : '#111'; ctx.stroke();
   ctx.restore();
+  if(Number.isFinite(u.facing)){ctx.save();ctx.translate(x,y);ctx.rotate(-u.facing);ctx.fillStyle='#f0dfab';ctx.strokeStyle='#27231a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,vr+7);ctx.lineTo(-4,vr+1);ctx.lineTo(4,vr+1);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
   if(G.phase === 'play'){ ctx.strokeStyle = u.acted ? '#ff9f1a' : '#4cd964'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, vr + 3.5, 0, 7); ctx.stroke(); }
   if(G.hl === u.id){ const k = 0.5 + 0.5*Math.sin(Date.now()/160); ctx.strokeStyle = `rgba(255,235,80,${0.55 + 0.45*k})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, vr + 9 + k*3, 0, 7); ctx.stroke(); }
   if(!img){ ctx.fillStyle = '#111'; ctx.font = `bold ${Math.max(10, r*0.95)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(u.def.n.split(' ').map(w => w[0]).join('').slice(0, 2), x, y); }
@@ -562,5 +1060,5 @@ window.addEventListener('DOMContentLoaded', () => {
   $('#hist').addEventListener('mouseover', e => { const r = e.target.closest('.hrow'); G && (G.hl = r ? +r.dataset.uid : null); });
   $('#hist').addEventListener('mouseleave', () => { if(G) G.hl = null; });
   $('#fast').addEventListener('change', () => { if(G) G.fast = $('#fast').checked; });
-  window.addEventListener('keydown', e => { if((e.key === 'l' || e.key === 'L') && G && G.hover){ const u = unitAt(G.hover.x, G.hover.y); if(u) toggleLOS(u); } if(e.key === 'Escape' && G && G.mode && !G.busy){ G.mode = null; G.reachCells = []; refresh(); } });
+  window.addEventListener('keydown', e => { if((e.key === 'l' || e.key === 'L') && G && G.hover){ const u = unitAt(G.hover.x, G.hover.y); if(u) toggleLOS(u); } if(e.key === 'Escape' && G){closeRotationControls();} if(e.key === 'Escape' && G && G.mode && !G.busy){ G.mode = null; G.reachCells = []; refresh(); } });
 });

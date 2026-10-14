@@ -175,12 +175,12 @@ function autoRoster(fkey){
 }
 function validate_(fkey, roster){ const old = SETUP[0]; const tmp = SETUP[0]; SETUP[0] = {fid:fkey, roster}; try{ return validate(0); } finally { SETUP[0] = old; } }
 
-// ================= Import (export du warband builder de Trench Companion, texte ou JSON) =================
+// ================= Import (export du warband builder de Trench Companion, texte) =================
 // Format texte :  "## Nom ##", "Faction: X", "Rating: 777 Ducats | 0 Glory", puis par modèle
 //                 "Nom - 97D", "Upgrades & Choices: a, b", "Battlekit: x, y, z"
 function bestFactionFor(name, unitNames){
   const nn = normName(name || ''), cands = FACTION_ORDER.map(k => FACTIONS[k]);
-  const byName = cands.filter(f => normName(f.name) === nn || normName(f.name) === nn.replace(/^the /, ''));
+  const byName = cands.filter(f => normName(f.name) === nn || normName(f.key) === nn || normName(f.name) === nn.replace(/^the /, ''));
   const pool = byName.length ? byName : cands.filter(f => nn && normName(f.name).includes(nn));
   const score = f => unitNames.filter(u => f.units.some(d => normName(d.n) === normName(u))).length;
   return (pool.length ? pool : cands).sort((a, b) => score(b) - score(a))[0];
@@ -199,7 +199,7 @@ function matchItem(F, def, text){
   for(const k of FACTION_ORDER){ r = findInFaction(FACTIONS[k], key); if(r){ const copy = Object.assign({}, r.it, {extra:true, only:undefined, elite:false, not:undefined, lim:0}); F.arm[r.cat].push(copy); return {cat:r.cat, it:copy}; } }
   return null;
 }
-function importWarband(text, side){
+function parseWarbandImport(text, side){
   const S = SETUP[side]; text = (text || '').trim(); if(!text) return {ok:false, msg:'Texte vide.'};
   const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim());
   const factionLine = lines.find(l => /^faction\s*:/i.test(l)); const title = (lines.find(l => /^##\s*.+\s*##$/.test(l) && !/^##\s*(elites?|troops?|stash|captains?|mercenaries|infantry)/i.test(l)) || '').replace(/#/g, '').trim();
@@ -216,6 +216,18 @@ function importWarband(text, side){
   if(!blocks.length) return {ok:false, msg:'Aucun modèle reconnu (format attendu : « Nom - 97D » suivi de « Battlekit: … »).'};
   let F = bestFactionFor(factionLine ? factionLine.replace(/^faction\s*:\s*/i, '') : title, blocks.map(b => b.name));
   const roster = [], warn = [], info = [], ruleUps = new Set();
+  const variantLine=lines.find(l=>/^(?:sub[-\s]?faction|sous[-\s]?faction|variant|variante)\s*:/i.test(l));
+  if(variantLine){
+    const name=variantLine.replace(/^[^:]+:\s*/,''),key=normName(name),parent=F.parent || F.key;
+    const family=FACTION_ORDER.map(k=>FACTIONS[k]).filter(f=>f.key===parent || f.parent===parent);
+    const exact=family.filter(f=>normName(f.key)===key || normName(f.name)===key);
+    const matches=exact.length?exact:family.filter(f=>key && normName(f.name).includes(key));
+    if(!key || ['none','aucune','base','bande de base'].includes(key)){F=FACTIONS[parent];}
+    else if(matches.length===1){F=matches[0];info.push(`Sous-faction détectée : ${F.name}`);}
+    else warn.push(`Sous-faction « ${name} » ${matches.length?'ambiguë':'non reconnue'} : vérifiez la variante sélectionnée.`);
+  }
+  const declaredFaction=factionLine && factionLine.replace(/^faction\s*:\s*/i,'').trim();
+  if(declaredFaction && !FACTION_ORDER.some(k=>{const n=normName(FACTIONS[k].name),d=normName(declaredFaction);return n===d || normName(FACTIONS[k].key)===d || n===d.replace(/^the /,'') || n.includes(d);}))warn.push(`Faction « ${declaredFaction} » non reconnue : faction déduite des modèles (${F.name}).`);
   { // l'export peut ne citer que la faction mère : choisir la variante qui reconnaît le plus d'améliorations
     const ups = blocks.flatMap(b => b.ups.map(normName)), fam = FACTION_ORDER.map(k => FACTIONS[k]).filter(f => f === F || f.key.startsWith(F.key + '_fv_'));
     const sc = f => ups.filter(u => (f.goetic || []).some(p => normName(p.n) === u) || f.units.some(d => (d.up || []).some(x => normName(x.n) === u)) || (f.rules || []).some(r => normName(r).startsWith(u))).length;
@@ -235,18 +247,33 @@ function importWarband(text, side){
       const mi = matchItem(F, def, k);
       if(!mi){ warn.push(`${def.n} : « ${k} » introuvable`); return; }
       const {cat, it} = mi;
-      if(cat === 'ranged'){ if(!fx.ranged && !e.ranged) e.ranged = it.id; else if(!fx.ranged && !e.ranged2 && oneHandRanged(e.ranged) && oneHandRanged(it.id)) e.ranged2 = it.id; }
-      else if(cat === 'melee'){ if(!fx.melee){ if(!e.melee1) e.melee1 = it.id; else if(!e.melee2) e.melee2 = it.id; } }
-      else if(cat === 'gren'){ if(!fx.gren) e.gren = it.id; }
-      else if(cat === 'armour'){ if(!fx.armour) e.armour = it.id; }
-      else if(cat === 'shield'){ e.shield = it.id; }
+      if(def.lock.includes(cat==='melee'?'melee':cat) && !fixedNames.includes(kn)){warn.push(`${def.n} : ${k} non appliqué (équipement verrouillé).`);return;}
+      if(it.extra)info.push(`${def.n} : ${k} repris d’une autre armurerie`);
+      if(cat === 'ranged'){ if(!fx.ranged && !e.ranged) e.ranged = it.id; else if(!fx.ranged && !e.ranged2 && oneHandRanged(e.ranged) && oneHandRanged(it.id)) e.ranged2 = it.id; else warn.push(`${def.n} : ${k} non appliqué (emplacements de tir occupés ou incompatibles).`); }
+      else if(cat === 'melee'){ if(!fx.melee && !e.melee1) e.melee1=it.id; else if(!e.melee2) e.melee2=it.id; else if(/^Desecrated Saint/.test(def.n) && !e.melee3) e.melee3=it.id; else warn.push(`${def.n} : ${k} non appliqué (emplacements de mêlée occupés ou incompatibles).`); }
+      else if(cat === 'gren'){ if(!fx.gren && !e.gren)e.gren=it.id;else warn.push(`${def.n} : ${k} non appliqué (grenade déjà équipée).`); }
+      else if(cat === 'armour'){ if(!fx.armour && !e.armour)e.armour=it.id;else warn.push(`${def.n} : ${k} non appliqué (armure déjà équipée).`); }
+      else if(cat === 'shield'){ if(!e.shield)e.shield=it.id;else warn.push(`${def.n} : ${k} non appliqué (bouclier déjà équipé).`); }
       else if(cat === 'equip'){ if(!(fx.equip || []).includes(it.id) && !e.eq.includes(it.id)) e.eq.push(it.id); }
     });
     roster.push(e);
   }
-  if(!roster.length) return {ok:false, msg:'Aucun modèle de la faction « ' + F.name + ' » reconnu. ' + warn.slice(0, 3).join(' · ')};
+  if(!roster.length) return {ok:false, msg:'Aucun modèle de la faction « ' + F.name + ' » reconnu. ' + warn.join(' · ')};
   S.fid = F.key; S.roster = roster; S.budget = Math.max(BUDGET, rating ? +rating[1] : BUDGET);
   S.budget = Math.max(S.budget, validate(side).total);
-  const v = validate(side);
-  return {ok:true, msg:`${roster.length} modèles importés pour « ${F.name} » (${v.total}/${S.budget} ducats).` + (roster.some(e => unitDef(F.key, e.t).merc) ? ` ${roster.filter(e => unitDef(F.key, e.t).merc).length} mercenaire(s) importé(s) (coût en gloire).` : '') + (ruleUps.size ? ` Améliorations de règle de faction non appliquées : ${[...ruleUps].join(', ')}.` : '') + (info.length ? ' ' + info.join(' · ') + '.' : '') + ([...warn, ...v.errs].length ? ' À vérifier : ' + [...warn, ...v.errs].slice(0, 4).join(' · ') : '')};
+  const v = validate(side), warnings=[...new Set([...warn,...[...ruleUps].map(u=>`Amélioration non appliquée : ${u}`)])];
+  return {ok:true,title,warnings,errors:v.errs, msg:`${roster.length} modèles importés pour « ${F.name} » (${v.total}/${S.budget} ducats).` + (roster.some(e => unitDef(F.key, e.t).merc) ? ` ${roster.filter(e => unitDef(F.key, e.t).merc).length} mercenaire(s) importé(s) (coût en gloire).` : '') + (ruleUps.size ? ` Améliorations de règle de faction non appliquées : ${[...ruleUps].join(', ')}.` : '') + (info.length ? ' ' + info.join(' · ') + '.' : '') + ([...warn, ...v.errs].length ? ' À vérifier : ' + [...warn, ...v.errs].join(' · ') : '')};
+}
+
+// Un échec d'import ne doit pas remplacer la bande déjà chargée.
+function importWarband(text,side){
+  const previous=JSON.parse(JSON.stringify(SETUP[side]));
+  try{
+    const result=parseWarbandImport(text,side);
+    if(!result.ok){SETUP[side]=previous;return result;}
+    SETUP[side].rosterSource='import';SETUP[side].favoriteId=null;
+    SETUP[side].importWarnings=result.warnings || [];
+    SETUP[side].pickMessage=result.msg;SETUP[side].pickMessageError=false;
+    return result;
+  }catch(error){SETUP[side]=previous;return {ok:false,msg:'Import impossible : '+(error.message || String(error))};}
 }

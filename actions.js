@@ -85,7 +85,7 @@ async function doCharge(u, t){
   const total = fixed12 ? 12 : Math.min(12, unitMove(u) + bonus);
   log(`${ulabel(u)} charge ${ulabel(t)} : ${unitMove(u)}'' + bonus ${nt} = <b>${total}''</b>`);
   fx(u.x, u.y - 1.5, `Charge ${total}''`, '#ffd');
-  const R = reachOf(u, 99, 'charge', t);
+  let R = reachOf(u, 99, 'charge', t),chargeTargets=[t];
   let best = -1, bd = Infinity;
   for(let k = 0; k < GN*GN; k++){
     if(!(R.dist[k] < bd)) continue; if(R.blockedCell(k) && k !== R.s) continue;
@@ -93,6 +93,18 @@ async function doCharge(u, t){
     if(e > 1.0 || e < 0.02) continue;
     if(friends(u).some(f => Math.hypot(cx-f.x, cy-f.y) < u.r+f.r-0.05)) continue;
     best = k; bd = R.dist[k];
+  }
+  // Chercher un point d'arrivée légal au contact de deux cibles visibles.
+  let multiDistance=Infinity;
+  for(const other of foes(u).filter(e=>e!==t && edge(e,t)<=2+2*u.r && edge(u,e)<=12 && hasLOS(u,e) && !isHidden(e))){
+    const reach=reachOf(u,total,'charge',new Set([t,other]));
+    for(let k=0;k<GN*GN;k++){
+      if(reach.dist[k]>total || reach.dist[k]>=multiDistance || reach.blockedCell(k))continue;
+      const [x,y]=cellXY(k),ghost={x,y,r:u.r};
+      if([t,other].some(e=>edge(ghost,e)>1 || edge(ghost,e)<.02))continue;
+      if(friends(u).some(f=>Math.hypot(x-f.x,y-f.y)<u.r+f.r-.05))continue;
+      best=k;multiDistance=reach.dist[k];R=reach;bd=multiDistance;chargeTargets=[t,other];
+    }
   }
   u.used.move = true; u.charged = true; u.fort = false;
   if(best < 0){ log('<small>Aucun chemin de charge.</small>'); return false; }
@@ -104,7 +116,8 @@ async function doCharge(u, t){
     log(`<b class="fail">Charge ratée</b> : ${bd.toFixed(1)}'' nécessaires.`);
   }
   await execMove(u, path);
-  if(ok) log(`<b class="success">Charge réussie</b>`);
+  ok=ok && !u.dead && !u.down && chargeTargets.every(e=>!e.dead && edge(u,e)<=1.000001);
+  if(ok){log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);}
   return ok;
 }
 async function doShoot(u, wid, t){
@@ -218,7 +231,7 @@ async function runActivation(u){
   const set = [u];
   if(u.ft){ const p = alive(u.side).find(f => f !== u && f.ft === u.ft && !f.acted); if(p) set.push(p); }
   if(typeof pilFollowers === 'function') await pilFollowers(u, set);
-  G.act = {unit:u, set, done:false, hits:{}, resolve:null, cancelled:false};
+  G.act = {unit:u, set, beganDown:new Set(set.filter(x=>x.down).map(x=>x.id)), done:false, hits:{}, resolve:null, cancelled:false};
   G.hist = G.hist || []; G.hist.unshift({turn:G.turn, side:u.side, uid:u.id, name:u.name, notes:[]}); if(G.hist.length > 40) G.hist.pop();
   set.forEach(x => { x.snap = {down:x.down, blood:x.blood, inf:x.inf || 0}; x.used = {}; x.charged = false; x.fought = false; x.aim = 0; x.shotNonAssault = false; x.hevShot = false; x.standing = false;
     if(x.regen && x.blood){ const rg = Math.min(x.blood, x.regen); x.blood -= rg; log(`${ulabel(x)} régénère ${rg} marqueur(s) de sang.`); if(typeof pilRegen === 'function') pilRegen(x, rg); }
@@ -329,7 +342,15 @@ async function playGame(){
 
 // ================= DÉPLOIEMENT =================
 const zoneOf = s => { const z = G.zones[s]; return z === 'l' ? {x0:0, x1:6, y0:0, y1:BH} : z === 'r' ? {x0:BW-6, x1:BW, y0:0, y1:BH} : z === 'b' ? {x0:0, x1:BW, y0:BH-6, y1:BH} : {x0:0, x1:BW, y0:0, y1:6}; };
+function deploymentTerrainClear(u,x,y){
+  const pieces=[...(G.terrainPieces || []),...G.terrain.filter(t=>t.pieceId===undefined)];
+  return pieces.every(t=>{
+    if(t.k==='crater' || t.kind==='difficult' && t.variant==='crater')return Math.hypot(x-t.x-t.w/2,y-t.y-t.h/2)>=Math.min(t.w,t.h)/2+u.r+.05;
+    return rectDist(x,y,t)>=u.r+.05;
+  });
+}
 function validPlace(u, x, y){
+  if(!deploymentTerrainClear(u,x,y))return false;
   if(G.reinforce) return validReinf(u, x, y);
   if(x < u.r || x > BW-u.r || y < u.r || y > BH-u.r) return false;
   if(getStatic(u.r).blocked[cellIdx(x, y)]) return false;
@@ -372,7 +393,8 @@ function deployClick(x, y){
   if(G.markerPlace){ supplyClick(x, y); return; }
   const D = G.deploy; if(!D || !D.queue.length) return;
   const u = D.queue[0];
-  if(!validPlace(u, x, y)){ G.hint = "Position invalide (zone de déploiement, terrain, ou règle d'Infiltrateur : hors vue, à plus de 8 pouces des ennemis et, pour l'attaquant, à 12 pouces max de sa zone)"; refresh(); return; }
+  if(G.reinforce) x=sideEdgeX(u.side,u.r);
+  if(!validPlace(u, x, y)){ G.hint = "Position invalide (le socle doit rester hors des décors et dans sa zone de déploiement ; règle d'Infiltrateur : hors vue, à plus de 8 pouces des ennemis et, pour l'attaquant, à 12 pouces max de sa zone)"; refresh(); return; }
   if(G.reinforce){ x = sideEdgeX(u.side, u.r); u.reserve = false; }
   u.x = x; u.y = y; u.placed = true; D.queue.shift(); refresh(); D.done();
 }

@@ -88,6 +88,7 @@ function supplyLimits(){
 }
 const sideEdgeX = (s, r) => G.zones[s] === 'l' ? r + 0.3 : BW - r - 0.3;   // contre le bord (marge d'une case de la grille)
 function validReinf(u, x, y){
+  if(!deploymentTerrainClear(u,x,y))return false;
   if(x < u.r || x > BW - u.r || y < u.r || y > BH - u.r) return false;
   if(getStatic(u.r).blocked[cellIdx(x, y)]) return false;
   if(G.units.some(o => o !== u && o.placed && !o.reserve && !o.dead && Math.hypot(x - o.x, y - o.y) < u.r + o.r + 0.1)) return false;

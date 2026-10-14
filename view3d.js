@@ -46,6 +46,10 @@ function bind3d(){
   const ndc = e => { const r = el.getBoundingClientRect(); return {x:((e.clientX - r.left)/r.width)*2 - 1, y:-((e.clientY - r.top)/r.height)*2 + 1}; };
   const pick = e => {
     const p = ndc(e); R3.ray.setFromCamera(p, R3.camera);
+    if(G && G.phase==='terrain' && !G.terrainPlacement && !G.terrainMoving && R3.world){
+      const hit=R3.ray.intersectObjects(R3.world.children.filter(o=>o.userData.terrainPieceId!==undefined),false)[0];
+      if(hit){const piece=G.terrainPieces[hit.object.userData.terrainPieceId];if(piece)return {x:piece.x+piece.w/2,y:piece.y+piece.h/2};}
+    }
     const hit = R3.ray.intersectObjects(R3.proxies, false)[0];
     if(hit && hit.object.userData.at) return {x:hit.object.userData.at.x, y:hit.object.userData.at.y};
     const pt = new THREE.Vector3(); if(!R3.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) return null;
@@ -76,50 +80,276 @@ function bind3d(){
 
 // ---------- Monde ----------
 const mat3 = (c, r = 0.9) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:0.05});
+// Maçonnerie réservée aux ruines ; le tapis conserve son propre matériau.
+let ruinMaterials3 = null;
+function ruinWallMaterials3(){
+  if(ruinMaterials3) return ruinMaterials3;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), random = mulberry(3917), R = (a, b) => a+random()*(b-a);
+  g.fillStyle = '#4f4b43'; g.fillRect(0, 0, 256, 256);
+  for(let row = 0; row < 8; row++) for(let col = -1; col < 4; col++){
+    const x = col*64+(row%2)*32, y = row*32, tone = R(145, 195)|0;
+    g.fillStyle = `rgb(${tone},${tone-5},${tone-16})`; g.fillRect(x+2, y+2, 60, 28);
+    g.strokeStyle = 'rgba(240,228,200,.35)'; g.lineWidth = 1; g.strokeRect(x+3, y+3, 58, 26);
+    for(let i = 0; i < 25; i++){
+      g.fillStyle = random()<.5 ? 'rgba(35,30,25,.22)' : 'rgba(240,230,210,.18)';
+      g.fillRect(x+R(3, 59), y+R(3, 27), R(1, 4), R(1, 3));
+    }
+    if(random()<.45){
+      g.strokeStyle = 'rgba(35,30,25,.65)'; g.beginPath(); g.moveTo(x+R(15, 40), y+2);
+      g.lineTo(x+30, y+12); g.lineTo(x+23, y+20); g.lineTo(x+29, y+29); g.stroke();
+    }
+  }
+  // Salissures, traces de suie et coulures sur l'ensemble de la tuile.
+  for(let i = 0; i < 35; i++){
+    const x = R(0, 256), y = R(0, 256), grad = g.createLinearGradient(0, y, 0, y+45);
+    grad.addColorStop(0, 'rgba(25,22,18,.25)'); grad.addColorStop(1, 'rgba(25,22,18,0)');
+    g.fillStyle = grad; g.fillRect(x, y, R(3, 14), 45);
+  }
+  const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
+  const bump = new THREE.CanvasTexture(c); bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+  ruinMaterials3 = [0xb5afa1, 0x9f9b8e, 0xc0b6a3].map(color => new THREE.MeshStandardMaterial({
+    color, map, bumpMap:bump, bumpScale:.025, roughness:1, metalness:0
+  }));
+  return ruinMaterials3;
+}
+let cornerMaterials3 = null;
+function ruinCornerMaterials3(){
+  if(cornerMaterials3) return cornerMaterials3;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), random = mulberry(6371);
+  g.drawImage(ruinWallMaterials3()[0].map.image, 0, 0);
+  // Enduit arraché, impacts et fissures ramifiées propres aux angles effondrés.
+  for(let i = 0; i < 22; i++){
+    const x = random()*256, y = random()*256;
+    g.fillStyle = i%2 ? 'rgba(190,176,144,.45)' : 'rgba(34,29,24,.3)';
+    g.beginPath(); g.moveTo(x, y);
+    for(let j = 0; j < 7; j++){ const a = j/7*Math.PI*2, r = 5+random()*16; g.lineTo(x+Math.cos(a)*r, y+Math.sin(a)*r); }
+    g.closePath(); g.fill();
+  }
+  for(let i = 0; i < 12; i++){
+    const x = random()*256, y = random()*210;
+    g.strokeStyle = '#393128'; g.lineWidth = 1+random(); g.beginPath();
+    g.moveTo(x, y); g.lineTo(x+8, y+16); g.lineTo(x+3, y+29); g.lineTo(x+12, y+45);
+    g.moveTo(x+8, y+16); g.lineTo(x+21, y+22); g.stroke();
+  }
+  const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
+  const bump = new THREE.CanvasTexture(c); bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+  return cornerMaterials3 = [0xaaa08b, 0x958b79, 0xb5aa92].map(color => new THREE.MeshStandardMaterial({
+    color, map, bumpMap:bump, bumpScale:.045, roughness:1, metalness:0
+  }));
+}
+let rubbleMaterials3 = null;
+function difficultTerrainMaterials3(){
+  if(rubbleMaterials3) return rubbleMaterials3;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), random = mulberry(9271);
+  g.fillStyle = '#aaa18e'; g.fillRect(0,0,128,128);
+  for(let i = 0; i < 4500; i++){
+    const tone = 60+(random()*130|0);
+    g.fillStyle = `rgba(${tone},${tone-5},${tone-12},.4)`;
+    g.fillRect(random()*128,random()*128,1+random()*3,1+random()*3);
+  }
+  for(let i = 0; i < 35; i++){
+    const x = random()*128, y = random()*128;
+    g.strokeStyle = 'rgba(40,33,25,.4)'; g.lineWidth = .7; g.beginPath();g.moveTo(x,y);g.lineTo(x+8,y+4);g.lineTo(x+12,y+14);g.stroke();
+  }
+  const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding; map.anisotropy = 4;
+  const bump = new THREE.CanvasTexture(c);
+  return rubbleMaterials3 = [0xa7987f,0x807663,0xb5a38a,0x79614b].map(color => new THREE.MeshStandardMaterial({color,map,bumpMap:bump,bumpScale:.025,roughness:1,metalness:0}));
+}
+let sandbagMaterials3 = null;
+function linearTerrainMaterials3(){
+  if(sandbagMaterials3) return sandbagMaterials3;
+  const c = document.createElement('canvas'); c.width=c.height=128;
+  const g=c.getContext('2d'), random=mulberry(7193);
+  g.fillStyle='#b9ab88';g.fillRect(0,0,128,128);
+  for(let i=0;i<128;i+=3){
+    g.fillStyle='rgba(45,35,20,.2)';g.fillRect(i,0,1,128);
+    g.fillStyle='rgba(245,230,190,.3)';g.fillRect(0,i,128,1);
+  }
+  for(let i=0;i<900;i++){
+    g.fillStyle=random()<.5?'rgba(45,32,17,.2)':'rgba(240,225,182,.2)';
+    g.fillRect(random()*128,random()*128,1+random()*3,1+random()*3);
+  }
+  g.strokeStyle='#655438';g.lineWidth=2;g.setLineDash([3,3]);g.strokeRect(7,7,114,114);
+  const map=new THREE.CanvasTexture(c);map.encoding=THREE.sRGBEncoding;map.anisotropy=4;
+  const bump=new THREE.CanvasTexture(c);
+  return sandbagMaterials3=[0xb6a077,0xa9956e,0xc0ad85].map(color=>new THREE.MeshStandardMaterial({color,map,bumpMap:bump,bumpScale:.015,roughness:1,metalness:0}));
+}
+function roundedTerrainBox3(w,h,d,r){
+  const geo=new THREE.BoxGeometry(w,h,d,4,2,4), p=geo.getAttribute('position');
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const cx=Math.max(-w/2+r,Math.min(w/2-r,x)),cy=Math.max(-h/2+r,Math.min(h/2-r,y)),cz=Math.max(-d/2+r,Math.min(d/2-r,z));
+    const len=Math.hypot(x-cx,y-cy,z-cz)||1;
+    p.setXYZ(i,cx+(x-cx)/len*r,cy+(y-cy)/len*r,cz+(z-cz)/len*r);
+  }
+  geo.computeVertexNormals();return geo;
+}
 function build3dWorld(){
-  if(R3.world){ R3.scene.remove(R3.world); R3.world.traverse(o => { if(o.geometry) o.geometry.dispose(); }); }
+  // L'édition reconstruit le monde : libérer les anciens matériaux et marqueurs,
+  // en conservant les textures partagées des décors.
+  const shared=new Set([...(ruinMaterials3 || []),...(cornerMaterials3 || []),...(rubbleMaterials3 || []),...(sandbagMaterials3 || [])]);
+  const keptTextures=new Set([...shared].flatMap(m=>[m.map,m.bumpMap]).filter(Boolean)),disposed=new Set();
+  const dispose=o=>{
+    R3.scene.remove(o);
+    o.traverse(node=>{
+      if(node.geometry && !disposed.has(node.geometry)){disposed.add(node.geometry);node.geometry.dispose();}
+      for(const material of (Array.isArray(node.material)?node.material:[node.material])){
+        if(!material || shared.has(material) || disposed.has(material))continue;
+        disposed.add(material);
+        for(const texture of [material.map,material.bumpMap])if(texture && !keptTextures.has(texture) && !disposed.has(texture)){disposed.add(texture);texture.dispose();}
+        material.dispose();
+      }
+    });
+  };
+  if(R3.world)dispose(R3.world);
+  for(const prop of [...R3.cacheMeshes,...R3.objMeshes])dispose(prop.g);
   if(!G.layer || G.layer.w !== cv.width || G.layer.src !== G.terrain){ G.layer = buildTerrainLayer(); G.layer.src = G.terrain; }
   const w = new THREE.Group(); R3.world = w; R3.worldKey = G.terrain; R3.cacheMeshes = []; R3.objMeshes = [];
   // sol
   const gc = document.createElement('canvas'); gc.width = G.layer.c.width; gc.height = G.layer.c.height; const gg = gc.getContext('2d'); gg.fillStyle = '#4a4436'; gg.fillRect(0, 0, gc.width, gc.height); gg.drawImage(G.layer.c, 0, 0);
   const gt = new THREE.CanvasTexture(gc); gt.encoding = THREE.sRGBEncoding; gt.anisotropy = 8;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH).rotateX(-Math.PI/2), new THREE.MeshLambertMaterial({map:gt}));
+  const groundBump=new THREE.CanvasTexture(battlefieldMat(cv.width,cv.height).relief);groundBump.anisotropy=8;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH).rotateX(-Math.PI/2), new THREE.MeshStandardMaterial({map:gt,bumpMap:groundBump,bumpScale:.055,roughness:.88,metalness:0}));
   ground.position.set(BW/2, 0, BH/2); ground.receiveShadow = true; w.add(ground);
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI/2), mat3(0x1d1a14, 1)); outer.position.set(BW/2, -0.05, BH/2); outer.receiveShadow = true; w.add(outer);
   const rim = new THREE.Mesh(new THREE.BoxGeometry(BW + 1, 0.5, BH + 1), mat3(0x2a251c)); rim.position.set(BW/2, -0.27, BH/2); w.add(rim);
   let seed = 11; G.terrain.forEach(t => { seed = (seed*31 + Math.round(t.x*10) + Math.round(t.y*17)) | 0; }); const rnd = mulberry(seed), R = (a, b) => a + rnd()*(b - a);
   const add = (geo, m, x, y, z, cast = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; w.add(o); return o; };
-  const wallMats = [mat3(0x8d8a7f), mat3(0x7c796e), mat3(0x9a968a)];
+  const wallMats = ruinWallMaterials3();
   for(const t of G.terrain){
+    const firstTerrainMesh=w.children.length;
     const horiz = t.w >= t.h;
     if(t.k === 'wall'){
+      const piece = G.terrainPieces && G.terrainPieces[t.pieceId], isCorner = piece && piece.kind === 'corner';
       const len = horiz ? t.w : t.h, n = Math.max(1, Math.round(len/1.15)), seg = len/n;
+      const other = isCorner && G.terrain.find(o => o !== t && o.pieceId === t.pieceId && o.k === 'wall');
+      const junction = other && (horiz ? other.x+other.w/2-t.x : other.y+other.h/2-t.y);
+      const profile = c => Math.max(.3, .42+1.8*Math.pow(Math.max(0, 1-Math.abs(c-junction)/len), .8)+.1*Math.sin(c*14)-.08*Math.abs(Math.sin(c*23)));
+      const materials = isCorner ? ruinCornerMaterials3() : wallMats;
       for(let i = 0; i < n; i++){
-        const hgt = rnd() < 0.18 ? R(0.5, 0.9) : R(1.3, 2.0), c = (i + .5)*seg;
-        const geo = horiz ? new THREE.BoxGeometry(seg*0.98, hgt, t.h) : new THREE.BoxGeometry(t.w, hgt, seg*0.98);
-        add(geo, wallMats[(rnd()*3) | 0], horiz ? t.x + c : t.x + t.w/2, hgt/2, horiz ? t.y + t.h/2 : t.y + c);
-        if(rnd() < 0.5){ const s = R(0.2, 0.4); add(new THREE.BoxGeometry(s, s*0.7, s), mat3(0x6b685e), (horiz ? t.x + c : t.x + t.w/2) + R(-0.4, 0.4), hgt + s*0.3, (horiz ? t.y + t.h/2 : t.y + c) + R(-0.4, 0.4)); }
+        const sampledHeight = rnd() < 0.18 ? R(0.5, 0.9) : R(1.3, 2.0), c = (i + .5)*seg;
+        const hgt = isCorner ? profile(c) : sampledHeight;
+        const geo = horiz ? new THREE.BoxGeometry(seg*0.98, hgt, t.h, isCorner ? 6 : 1, 1, 1) : new THREE.BoxGeometry(t.w, hgt, seg*0.98, 1, 1, isCorner ? 6 : 1);
+        const position = geo.getAttribute('position'), normal = geo.getAttribute('normal'), uv = geo.getAttribute('uv');
+        // Ébréchures dans le sommet, sans élargir l'emprise des murs.
+        for(let v = 0; v < position.count; v++){
+          const x = position.getX(v), y = position.getY(v), z = position.getZ(v);
+          if(y > 0 && isCorner) position.setY(v, profile(c+(horiz ? x : z))-hgt/2);
+          else if(y > 0) position.setY(v, y - .08*(1+Math.sin((x>0 ? 1 : 3)+(z>0 ? 2 : 5)+i*2.7)));
+          // Échelle constante des pierres sur les faces longues, courtes et supérieures.
+          const side = Math.abs(normal.getX(v))>.5;
+          uv.setXY(v, (side ? z : x)/2, Math.abs(normal.getY(v))>.5 ? z/2 : (position.getY(v)+hgt/2)/2);
+        }
+        position.needsUpdate = true; uv.needsUpdate = true; geo.computeVertexNormals();
+        add(geo, materials[(rnd()*3) | 0], horiz ? t.x + c : t.x + t.w/2, hgt/2, horiz ? t.y + t.h/2 : t.y + c);
+        if(rnd() < 0.5){ const s = R(0.2, 0.4); add(new THREE.BoxGeometry(s, s*0.7, s), mat3(0x6b685e), (horiz ? t.x + c : t.x + t.w/2) + R(-0.4, 0.4), hgt - .16 + s*0.3, (horiz ? t.y + t.h/2 : t.y + c) + R(-0.4, 0.4)); }
       }
     } else if(t.k === 'rubble'){
-      const n = Math.round(t.w*t.h*1.1);
-      for(let i = 0; i < n; i++){ const s = R(0.18, 0.5), g = new THREE.DodecahedronGeometry(s, 0); const m = add(g, mat3([0x7a6e5c, 0x6b6050, 0x8a7d68][(rnd()*3) | 0], 1), t.x + R(0.2, t.w - 0.2), s*0.5, t.y + R(0.2, t.h - 0.2)); m.rotation.set(R(0, 3), R(0, 3), R(0, 3)); m.scale.y = 0.6; }
+      const rubbleMats = difficultTerrainMaterials3(), n = Math.round(t.w*t.h*2.4);
+      for(let i = 0; i < n; i++){ const s = R(0.12, 0.34), g = new THREE.DodecahedronGeometry(s, 0); const m = add(g, rubbleMats[(rnd()*3) | 0], t.x + R(0.2, t.w - 0.2), s*0.5, t.y + R(0.2, t.h - 0.2)); m.rotation.set(R(0, 3), R(0, 3), R(0, 3)); m.scale.y = 0.6; }
       for(let i = 0; i < 3; i++){ const m = add(new THREE.BoxGeometry(R(0.8, 1.6), 0.08, 0.18), mat3(0x6e5636), t.x + R(0.5, t.w - 0.5), R(0.15, 0.4), t.y + R(0.5, t.h - 0.5)); m.rotation.set(R(-0.2, 0.2), R(0, 3), R(-0.2, 0.2)); }
+      { // Fragments de briques et poutres dans toutes les zones de décombres.
+        const debris = mulberry(Math.round(t.x*887+t.y*163)), D = (a, b) => a+debris()*(b-a);
+        for(let i = 0; i < 10; i++){
+          const brick = add(new THREE.BoxGeometry(.32, .15, .22), (G.terrainPieces && G.terrainPieces[t.pieceId] && G.terrainPieces[t.pieceId].kind === 'corner' ? ruinCornerMaterials3() : rubbleMats)[i%3], t.x+D(.25, t.w-.25), D(.08, .2), t.y+D(.25, t.h-.25));
+          brick.rotation.set(D(-.3, .3), D(0, Math.PI), D(-.3, .3));
+        }
+      }
     } else if(t.k === 'low'){
-      const len = horiz ? t.w : t.h, n = Math.max(1, Math.round(len/0.9)), seg = len/n;
+      const len = horiz ? t.w : t.h, n = Math.max(1, Math.round(len/0.9)), seg = len/n, masonry=t.style==='wall';
+      const materials=masonry ? wallMats : linearTerrainMaterials3();
       for(let row = 0; row < 2; row++) for(let i = 0; i < n; i++){
-        const c = (i + .5)*seg + (row ? seg*0.25 : 0); if(c > len) continue;
-        const geo = new THREE.BoxGeometry(horiz ? seg*0.92 : Math.max(t.w, 0.6)*(row ? 0.8 : 1), 0.3, horiz ? Math.max(t.h, 0.6)*(row ? 0.8 : 1) : seg*0.92);
-        const m = add(geo, mat3([0xa38c5f, 0x9a8456, 0xb09868][(rnd()*3) | 0], 1), horiz ? t.x + c : t.x + t.w/2, 0.15 + row*0.28, horiz ? t.y + t.h/2 : t.y + c); m.scale.set(1, 1, 1);
+        const c = Math.min(len-seg*.5,(i + .5)*seg + (row ? seg*.15 : 0));
+        const geo = roundedTerrainBox3(horiz ? seg*.94 : Math.max(t.w,.6)*(row ? .85 : 1), .3, horiz ? Math.max(t.h,.6)*(row ? .85 : 1) : seg*.94, masonry ? .025 : .12);
+        const m = add(geo, materials[(rnd()*3)|0], horiz ? t.x + c : t.x + t.w/2, 0.15 + row*0.28, horiz ? t.y + t.h/2 : t.y + c); m.scale.set(1, 1, 1);
       }
     } else if(t.k === 'wire'){
-      const len = horiz ? t.w : t.h, posts = Math.max(2, Math.round(len/2.5) + 1);
-      for(let i = 0; i < posts; i++){ const c = i/(posts - 1)*len; add(new THREE.CylinderGeometry(0.06, 0.07, 1.0, 6), mat3(0x3b2c1c), horiz ? t.x + c : t.x + t.w/2, 0.5, horiz ? t.y + t.h/2 : t.y + c); }
-      for(const hh of [0.3, 0.55, 0.8]){ const pts = []; for(let i = 0; i <= len*3; i++){ const c = i/3, z = (i % 2 ? 0.3 : -0.3); pts.push(horiz ? new THREE.Vector3(t.x + c, hh, t.y + t.h/2 + z) : new THREE.Vector3(t.x + t.w/2 + z, hh, t.y + c)); } w.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color:0xb8b2a8}))); }
+      const len = horiz ? t.w : t.h, width = horiz ? t.h : t.w, posts = Math.max(2, Math.round(len/1.7)+1);
+      const rust = new THREE.MeshStandardMaterial({color:0x736052,roughness:.85,metalness:.45});
+      const steel = new THREE.LineBasicMaterial({color:0xb5ac97});
+      const point = (along, height, across) => new THREE.Vector3(horiz ? t.x+along : t.x+t.w/2+across, height, horiz ? t.y+t.h/2+across : t.y+along);
+      for(let i=0;i<posts;i++){
+        const c=.12+i/(posts-1)*(len-.24), p=point(c,.52,0);
+        const post=add(new THREE.BoxGeometry(.07,1.04,.07),mat3(0x594737,1),p.x,p.y,p.z);
+        post.rotation.z=.08*Math.sin(i*3.1);
+        add(new THREE.BoxGeometry(horiz ? .06 : Math.min(width*.7,.8),.06,horiz ? Math.min(width*.7,.8) : .06),rust,p.x,.78,p.z);
+      }
+      const barbs=[];
+      for(const offset of [-.16,.16]){
+        const pts=[], steps=Math.ceil(len*45), radius=Math.min(.36,width*.27);
+        for(let i=0;i<=steps;i++){
+          const c=.1+i/steps*(len-.2), angle=c*Math.PI*2/.48;
+          const p=point(c,.48+Math.sin(angle)*radius,offset+Math.cos(angle)*radius);pts.push(p);
+          if(i%7===0){
+            for(const sign of [-1,1])barbs.push(p.x-.065,p.y-.07,p.z+sign*.045,p.x+.065,p.y+.07,p.z-sign*.045);
+          }
+        }
+        const geo=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),steps,.016,5,false);
+        const wire=new THREE.Mesh(geo,rust);wire.castShadow=true;wire.receiveShadow=true;w.add(wire);
+      }
+      const barbGeo=new THREE.BufferGeometry();barbGeo.setAttribute('position',new THREE.Float32BufferAttribute(barbs,3));
+      w.add(new THREE.LineSegments(barbGeo,steel));
+      for(const height of [.3,.78])w.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([point(.1,height,0),point(len-.1,height,0)]),steel));
     } else if(t.k === 'crater'){
-      const m = new THREE.Mesh(new THREE.TorusGeometry(Math.min(t.w, t.h)/2, 0.16, 6, 28).rotateX(Math.PI/2), mat3(0x5a4d3a, 1)); m.position.set(t.x + t.w/2, 0.1, t.y + t.h/2); m.scale.z = t.h/t.w; m.castShadow = true; w.add(m);
+      // Bourrelet de terre irrégulier : le centre reste ouvert sur le fond peint.
+      const segments = 64, radii = [.5, .65, .79, .88, 1], heights = [.015, .12, .3, .18, .015];
+      const positions = [], colors = [], uvs = [], indices = [];
+      const cr = mulberry(Math.round(t.x*173 + t.y*977 + t.w*619 + t.h*317));
+      for(let ring = 0; ring < radii.length; ring++) for(let i = 0; i <= segments; i++){
+        const j = i%segments, a = j/segments*Math.PI*2;
+        const edge = .93 + .035*Math.sin(j*1.7) + .025*Math.cos(j*2.3), r = radii[ring]*edge;
+        const x = t.x+t.w/2+Math.cos(a)*Math.min(t.w,t.h)/2*r, z = t.y+t.h/2+Math.sin(a)*Math.min(t.w,t.h)/2*r;
+        const h = heights[ring]*(1 + .2*Math.sin(j*2.1) + .12*Math.cos(j*.9));
+        positions.push(x, h, z); uvs.push(x/BW, 1-z/BH);
+        const tone = .8+cr()*.2; colors.push(tone, tone, tone);
+        if(ring && i){ const k = ring*(segments+1)+i; indices.push(k, k-1, k-segments-2, k, k-segments-2, k-segments-1); }
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices); geo.computeVertexNormals();
+      const material = new THREE.MeshStandardMaterial({map:gt, vertexColors:true, roughness:1, metalness:0});
+      const crater = new THREE.Mesh(geo, material); crater.castShadow = true; crater.receiveShadow = true; w.add(crater);
+    } else if(t.k === 'landmark'){
+      const firstMesh=w.children.length, cx=t.x+t.w/2, cz=t.y+t.h/2, style=t.style || 'statue';
+      const stone=difficultTerrainMaterials3()[2], dark=mat3(0x302a22), bronze=mat3(0x746b4b,.8);
+      add(roundedTerrainBox3(t.w,.22,t.h,.04),wallMats[1],cx,.11,cz);
+      add(roundedTerrainBox3(t.w*.8,.2,t.h*.8,.03),wallMats[0],cx,.31,cz);
+      if(style==='altar'){
+        for(const dx of [-.38,.38]) add(new THREE.BoxGeometry(.2,.55,.65),stone,cx+dx,.66,cz);
+        add(roundedTerrainBox3(t.w*.9,.18,t.h*.7,.03),stone,cx,.99,cz);
+        for(const dx of [-.4,.4]){
+          add(new THREE.CylinderGeometry(.055,.055,.2,8),mat3(0xc2b389),cx+dx,1.18,cz);
+          add(new THREE.SphereGeometry(.035,6,4),mat3(0xd79d4c),cx+dx,1.3,cz);
+        }
+      } else if(style==='shrine'){
+        add(new THREE.BoxGeometry(t.w*.72,1.15,.22),wallMats[1],cx,.97,cz-.28);
+        for(const dx of [-.45,.45])add(new THREE.BoxGeometry(.18,1.15,.65),stone,cx+dx,.97,cz);
+        add(new THREE.BoxGeometry(.65,.9,.04),dark,cx,.95,cz-.15);
+        add(new THREE.BoxGeometry(.1,.6,.12),bronze,cx,1,cz-.08);
+        add(new THREE.BoxGeometry(.4,.1,.12),bronze,cx,1.12,cz-.08);
+        const roof=add(new THREE.ConeGeometry(.78,.48,4),stone,cx,1.78,cz);roof.rotation.y=Math.PI/4;
+      } else {
+        add(new THREE.BoxGeometry(.65,.45,.65),wallMats[0],cx,.62,cz);
+        add(new THREE.CylinderGeometry(.18,.35,.85,7),stone,cx,1.26,cz);
+        add(new THREE.SphereGeometry(.19,8,6),stone,cx,1.85,cz);
+        const arms=add(new THREE.BoxGeometry(.85,.18,.22),stone,cx,1.52,cz);arms.rotation.z=-.1;
+        add(new THREE.BoxGeometry(.06,1.3,.06),bronze,cx+.48,1.12,cz);
+      }
+      const angle=(t.turn || 0)*Math.PI/2;
+      for(const mesh of w.children.slice(firstMesh)){
+        const dx=mesh.position.x-cx,dz=mesh.position.z-cz;
+        mesh.position.x=cx+dx*Math.cos(angle)+dz*Math.sin(angle);
+        mesh.position.z=cz-dx*Math.sin(angle)+dz*Math.cos(angle);mesh.rotation.y+=angle;
+      }
     } else if(t.k === 'trench'){
       add(new THREE.BoxGeometry(t.w, 0.25, 0.3), mat3(0x4a3d2a), t.x + t.w/2, 0.12, t.y); add(new THREE.BoxGeometry(t.w, 0.25, 0.3), mat3(0x4a3d2a), t.x + t.w/2, 0.12, t.y + t.h);
     }
+    for(const mesh of w.children.slice(firstTerrainMesh))mesh.userData.terrainPieceId=t.pieceId;
   }
   // décors
   for(const d of (G.layer.items || [])){
@@ -289,18 +519,33 @@ function loadModel3d(name, spec){
 
 // ---------- Figurines ----------
 function figH(u){ return Math.max(1.5, u.r*4.1); }
+// Dessus partagé : même terre que le tapis, à l’échelle d’un petit socle.
+let modelBaseTopMaterial3;
+function modelBaseMaterials3(col){
+  if(!modelBaseTopMaterial3){
+    const mat=battlefieldMat(cv.width,cv.height), c=document.createElement('canvas'), b=document.createElement('canvas');
+    c.width=c.height=b.width=b.height=128;
+    const patch=90,x=Math.min(240,Math.max(0,mat.width-patch)),y=Math.min(340,Math.max(0,mat.height-patch));
+    c.getContext('2d').drawImage(mat,x,y,patch,patch,0,0,128,128);
+    b.getContext('2d').drawImage(mat.relief,x,y,patch,patch,0,0,128,128);
+    const map=new THREE.CanvasTexture(c),bump=new THREE.CanvasTexture(b);map.encoding=THREE.sRGBEncoding;map.anisotropy=bump.anisotropy=8;
+    modelBaseTopMaterial3=new THREE.MeshStandardMaterial({map,bumpMap:bump,bumpScale:.025,roughness:.9,metalness:0});
+  }
+  const edge=new THREE.MeshStandardMaterial({color:col,roughness:.65});
+  return [edge,modelBaseTopMaterial3,edge];
+}
 function makeFigure(u){
   const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
   const r = u.r; let H = figH(u); const col = new THREE.Color(OWNER_COL[u.side]);
   const mk = modelKey(u), mdl = mk ? loadModel3d(mk.key, mk.spec) : null;
   if(mdl){
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(r*1.12, r*1.18, 0.14, 28), new THREE.MeshStandardMaterial({color:col.clone().multiplyScalar(0.55), roughness:0.6})); base.position.y = 0.07; base.castShadow = true; g.add(base);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(r*1.12, r*1.18, 0.14, 28), modelBaseMaterials3(col)); base.position.y = 0.07; base.castShadow = true; g.add(base);
     const fig = mdl.group.clone(true); fig.position.y = 0.14; inner.add(fig); H = mdl.height + 0.14;
     const proxy = new THREE.Mesh(new THREE.CylinderGeometry(r*1.3, r*1.3, H*1.05, 10), new THREE.MeshBasicMaterial({visible:false})); proxy.position.y = H*0.52; proxy.userData.at = {x:u.x, y:u.y}; g.add(proxy);
     g.userData = {inner, proxy, H, r, model:true}; return g;
   }
   const dark = col.clone().multiplyScalar(0.55), mid = col.clone().multiplyScalar(0.8);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(r*1.12, r*1.18, 0.14, 28), new THREE.MeshStandardMaterial({color:dark, roughness:0.6})); base.position.y = 0.07; g.add(base);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(r*1.12, r*1.18, 0.14, 28), modelBaseMaterials3(col)); base.position.y = 0.07; g.add(base);
   const body = new THREE.Mesh(new THREE.CylinderGeometry(r*(0.38 + (u.strong ? 0.1 : 0)), r*(0.62 + (u.strong ? 0.15 : 0)), H*0.5, 14), new THREE.MeshStandardMaterial({color:mid, roughness:0.7})); body.position.y = 0.14 + H*0.25; inner.add(body);
   const sh = new THREE.Mesh(new THREE.BoxGeometry(r*(1.45 + (u.strong ? 0.35 : 0)), r*0.3, r*0.55), new THREE.MeshStandardMaterial({color:col.clone().multiplyScalar(0.7), roughness:0.7})); sh.position.y = 0.14 + H*0.46; inner.add(sh);
   const head = new THREE.Mesh(new THREE.SphereGeometry(r*0.36, 14, 10), new THREE.MeshStandardMaterial({color:0xd7b99a, roughness:0.8})); head.position.y = 0.14 + H*0.5 + r*0.32; inner.add(head);
@@ -341,7 +586,8 @@ function render3d(){
     seen.add(u.id); g.visible = true;
     const lift = (u.fly && !g.userData.model) ? 1.2 : 0; g.position.set(u.x, lift, u.y);
     let tgt = null, bd = Infinity; for(const e of alive(1 - u.side)){ const d = Math.hypot(e.x - u.x, e.y - u.y); if(d < bd){ bd = d; tgt = e; } }
-    if(tgt) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(tgt.x - u.x, tgt.y - u.y), 0.2);
+    if(Number.isFinite(u.facing)) g.rotation.y=u.facing;
+    else if(tgt) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(tgt.x - u.x, tgt.y - u.y), 0.2);
     const inner = g.userData.inner; inner.rotation.z += ((u.down ? 1.45 : 0) - inner.rotation.z)*0.25; inner.position.y += ((u.down ? u.r*0.55 : 0) - inner.position.y)*0.25;
     g.userData.proxy.userData.at = {x:u.x, y:u.y}; R3.proxies.push(g.userData.proxy);
   }

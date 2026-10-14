@@ -41,6 +41,8 @@ function segRect(ax, ay, bx, by, t, inf = 0){
 function rectsOverlap(a, b, m = 0){ return a.x < b.x+b.w+m && a.x+a.w+m > b.x && a.y < b.y+b.h+m && a.y+a.h+m > b.y; }
 
 const LAYOUTS = {
+  decimated:{name:'Ruines dévastées',txt:'Au moins 6 bâtiments en ruine et 2 pièces de chacun des autres types : angles en ruine, terrains difficiles, terrains dangereux et monuments. Ruines placées en premier, à 3–9″ d’une ruine déjà posée ; autres décors espacés de 3″.'},
+  claimrandom:{name:'No Man’s Land aléatoire', txt:'16 pièces placées en priorité entre les zones de déploiement, plus 2 à 3 petits décors dans chaque zone : ruines, terrains difficiles et dangereux, murets et monuments. Espacement minimum de 3″. Barbelés parallèles aux zones de déploiement.', claimOnly:true},
   claimmap:{name:'Carte du scénario (fidèle à l\'illustration)', ruins:0, low:0, wire:0, crater:0, txt:'Reproduit la carte du compendium : maisons en ruine, cimetière, lignes de sacs de sable.', claimOnly:true},
   nml:{name:'No Man\'s Land (mixte)', ruins:4, low:7, wire:3, crater:4, txt:'Ruines, murets, barbelés et cratères répartis au hasard.'},
   ruins:{name:'Ruines urbaines', ruins:8, low:5, wire:1, crater:2, txt:'Beaucoup de ruines : lignes de vue courtes, combats rapprochés.'},
@@ -50,10 +52,11 @@ const LAYOUTS = {
 const tr = r => Object.assign({}, r, {x:r.y, y:r.x, w:r.h, h:r.w});   // transposition (zones de déploiement gauche/droite)
 function genTerrain(pre = [], layout = 'nml', transpose = false){
   const L = LAYOUTS[layout] || LAYOUTS.nml;
-  const T = pre.map(r => transpose ? tr(r) : r); const free = (r, m = 1.5) => r.y > 7 && r.y+r.h < BH-7 && r.x > 1 && r.x+r.w < BW-1 && !T.some(o => rectsOverlap(o, r, m));
-  const tryAdd = (mk, tries = 40) => { for(let i = 0; i < tries; i++){ const parts = mk(); if(parts.every(p => free(p, 0.2)) && !parts.some((p, i) => parts.some((q, j) => i !== j && false))){ T.push(...parts); return true; } } return false; };
+  let nextPieceId = pre.length;
+  const T = pre.map((r,i) => ({...(transpose ? tr(r) : r),pieceId:i})); const free = (r, m = 1.5) => r.y > 7 && r.y+r.h < BH-7 && r.x > 1 && r.x+r.w < BW-1 && !T.some(o => rectsOverlap(o, r, m));
+  const tryAdd = (mk, tries = 40) => { for(let i = 0; i < tries; i++){ const parts = mk(); if(parts.every(p => free(p, 0.2)) && !parts.some((p, i) => parts.some((q, j) => i !== j && false))){ T.push(...parts.map(p=>({...p,pieceId:nextPieceId})));nextPieceId++; return true; } } return false; };
   // ruines en L
-  for(let i = 0; i < L.ruins; i++) tryAdd(() => {
+  for(let i = 0; i < Math.round(L.ruins*1.25); i++) tryAdd(() => {
     const x = rnd(3, 28), y = rnd(9, 24), w = rnd(4, 6), h = rnd(4, 6), fx = Math.random() < .5 ? 1 : 0, fy = Math.random() < .5 ? 1 : 0;
     const hx = fx ? x : x, hy = fy ? y : y+h-0.5, vx = fx ? x : x+w-0.5;
     return [
@@ -63,13 +66,13 @@ function genTerrain(pre = [], layout = 'nml', transpose = false){
     ];
   });
   // murets / sacs de sable : couvert, franchissables
-  for(let i = 0; i < L.low; i++) tryAdd(() => { const horiz = Math.random() < .5, l = rnd(3, 5);
+  for(let i = 0; i < Math.round(L.low*1.25); i++) tryAdd(() => { const horiz = Math.random() < .5, l = rnd(3, 5);
     return [{k:'low', x:rnd(2, 31), y:rnd(8, 27), w:horiz ? l : 0.7, h:horiz ? 0.7 : l, cover:true}]; });
   // barbelés : terrain dangereux
-  for(let i = 0; i < L.wire; i++) tryAdd(() => { const horiz = Math.random() < .5;
+  for(let i = 0; i < Math.round(L.wire*1.25); i++) tryAdd(() => { const horiz = true;
     return [{k:'wire', x:rnd(2, 28), y:rnd(9, 26), w:horiz ? 6 : 1.6, h:horiz ? 1.6 : 6, danger:true}]; });
   // cratères : terrain difficile + couvert
-  for(let i = 0; i < L.crater; i++) tryAdd(() => [{k:'crater', x:rnd(2, 31), y:rnd(8, 26), w:3, h:3, diff:true, cover:true}]);
+  for(let i = 0; i < Math.round(L.crater*1.25); i++) tryAdd(() => {const size=[2,3,5][Math.floor(Math.random()*3)];return [{k:'crater',x:rnd(2,31),y:rnd(8,26),w:size,h:size,diff:true,cover:true}];});
   return transpose ? T.map(tr) : T;
 }
 
@@ -125,7 +128,7 @@ function reachOf(u, budget, mode, target){
       const d = Math.hypot(cx-e.x, cy-e.y) - u.r - e.r;
       if(d < 0.02){ b = true; break; }
       if(mode === 'move' && d <= 1.0){ b = true; break; }
-      if(mode === 'charge' && e !== target && d <= 1.0){ b = true; break; }
+      if(mode === 'charge' && !(target instanceof Set ? target.has(e) : e === target) && d <= 1.0){ b = true; break; }
     }
     state[k] = b ? 2 : 1; return b;
   };
@@ -236,80 +239,87 @@ async function giveBlood(src, t, n = 1){
   if(typeof courtBloodIntercept === 'function' && src) n = await courtBloodIntercept(src, t, n);
   if(typeof pilBlood === 'function') n = await pilBlood(src, t, n);
   if(G.infPlace){ const b = t.inf || 0; t.inf = Math.min(6, b + n); const pl = t.inf - b; if(pl > 0) fx(t.x, t.y, '+🦠', '#9c4'); return pl; }
-  const b = t.blood; t.blood = Math.min(6, t.blood + n); const placed = t.blood - b; if(placed > 0) fx(t.x, t.y, '+🩸', '#e55'); return placed;
+  const b = t.blood; t.blood = Math.min(6, t.blood + n); const placed = t.blood - b; if(placed > 0) fx(t.x, t.y, '+🩸', '#e55');
+  if(placed>0 && typeof claimOnBlood==='function')claimOnBlood(src,t,b,t.blood);
+  return placed;
 }
 // ================= BLESSURES =================
 function injuryTable(t){ return t <= 1 ? 'none' : t <= 6 ? 'minor' : t <= 8 ? 'down' : 'ooa'; }
 async function injuryRoll(att, t, w, o = {}){
-  let injD = (w.injD || 0), notes = [];
-  if(o.crit){ const a = w.kw.includes('critical') ? 2 : 1; injD += a; notes.push(`critique +${a}`); }
-  if(o.melee && t.down){ injD += 1; notes.push('cible à terre +1'); }
-  if(o.extraInj){ injD += o.extraInj; }
-  if(w.injD) notes.push(`arme ${w.injD > 0 ? '+' : ''}${w.injD}`);
-  if(t.abil.has('levitate') && w.kw.includes('gas')){ injD -= 1; notes.push('Abiotic Life -1'); }
-  if(typeof hasP === 'function'){
-    if(hasP(t, 'Lesser Mark of Cain')){ injD -= 1; notes.push('Mark of Cain -1'); }
-    if(o.melee && hasP(att, 'Infernal Challenge') && t.kw.has('tough')){ injD += 1; notes.push('Infernal Challenge +1'); }
-  }
-  // armure
-  let am = 0;
-  const ignore = w.kw.includes('ignoreArmour') || (w.kw.includes('despatch') && t.down);
-  if(!ignore){ am = Math.max(-3, armTotal(t)); if(w.kw.includes('armourPiercing')) am = Math.min(0, am+1); }
-  let injM = (w.injM || 0) + am;
-  if(w.ambush && !t.acted){ injM += 2; notes.push('Ambush +2'); }
-  if(typeof courtPreInjury === 'function') injM += await courtPreInjury(t);
-  if(typeof pilInjD === 'function') injD += pilInjD(att, t, w, o, notes);
-  if(typeof exInjD === 'function') injD += exInjD(att, t, w, o, notes);
-  // sang dépensé par l'attaquant
-  let bloodbath = false, spent = 0;
-  const bbCost = o.bbCost || (t.down ? 3 : 6);
-  if(bTot(t) > 0){
-    if(isAI(att.side)){
-      if(bTot(t) >= bbCost) bloodbath = true; else spent = Math.min(bTot(t), bTot(t) >= 2 ? 3 : 0);
-      if(bloodbath) spent = bbCost;
-    } else {
-      const btn = spendButtons(Math.min(bTot(t), 6)).slice(0, Math.min(bTot(t), 6)+1);
-      if(bTot(t) >= bbCost) btn.push({label:`Bloodbath (-${bbCost} sang, 3D6)`, value:-1});
-      const n = await ask(`Blessure sur ${t.name}`, btn, `Dépenser des marqueurs de sang de la cible : +1 dé de blessure chacun. Blessure ${w.n}, modif. ${injM}.`);
-      if(n === -1){ bloodbath = true; spent = bbCost; } else spent = n;
+  const game=G, previousAttack=game.attackContext;
+  if(['r','g','m'].includes(w.t) || o.attack)game.attackContext={attacker:att};
+  try {
+    let injD = (w.injD || 0), notes = [];
+    if(o.crit){ const a = w.kw.includes('critical') ? 2 : 1; injD += a; notes.push(`critique +${a}`); }
+    if(o.melee && t.down){ injD += 1; notes.push('cible à terre +1'); }
+    if(o.extraInj){ injD += o.extraInj; }
+    if(w.injD) notes.push(`arme ${w.injD > 0 ? '+' : ''}${w.injD}`);
+    if(typeof hasAb === 'function' && hasAb(t, 'Undead Fortitude') && !w.kw.includes('fire')){ injD -= 1; notes.push('Undead Fortitude -1'); }
+    if(t.abil.has('levitate') && w.kw.includes('gas')){ injD -= 1; notes.push('Abiotic Life -1'); }
+    if(typeof hasP === 'function'){
+      if(hasP(t, 'Lesser Mark of Cain')){ injD -= 1; notes.push('Mark of Cain -1'); }
+      if(o.melee && hasP(att, 'Infernal Challenge') && t.kw.has('tough')){ injD += 1; notes.push('Infernal Challenge +1'); }
     }
-    bPay(t, spent); if(spent && !bloodbath) { injD += spent; notes.push(`sang +${spent}`); }
-  }
-  if(t.bless > 0 && !bloodbath){
-    let n = 0;
-    if(isAI(t.side)) n = Math.min(t.bless, 2);
-    else n = await ask(`Protéger ${t.name} ?`, spendButtons(Math.min(t.bless, 3)), `Chaque bénédiction dépensée donne -1 dé de blessure.`);
-    if(n){ t.bless -= n; injD -= n; notes.push(`bénédiction -${n}`); }
-  }
-  let r;
-  if(bloodbath){ const dice = [d6(), d6(), d6()]; r = {dice, kept:dice, total:dice[0]+dice[1]+dice[2]}; notes.push('BLOODBATH 3D6'); }
-  else if(w.torture){ const cnt = 1 + Math.abs(injD), dice = Array.from({length:cnt}, d6), sd = [...dice].sort((a, b) => a - b), kp = injD >= 0 ? sd.slice(-1) : sd.slice(0, 1); r = {dice, kept:kp, total:kp[0]}; notes.push('1D6 (Torture Instrument)'); }
-  else r = roll2(injD, w.kw.includes('deadly'));
-  const total = r.total + (bloodbath ? 0 : injM);
-  let out = injuryTable(total);
-  const _raw = out;
-  if(typeof courtPostInjury === 'function') out = await courtPostInjury(t, out);
-  if(typeof pilPostInjury === 'function') out = await pilPostInjury(t, out);
-  if(typeof exPostInjury === 'function') out = exPostInjury(t, out);
-  showDice(`Blessure sur ${t.name} [${modStr(injD)} ${injM >= 0 ? '+' : ''}${injM}]`, r, {none:'Sans effet', minor:'Touche légère', down:'À TERRE', ooa:'HORS DE COMBAT'}[out], out);
-  log(`↳ Blessure ${ulabel(t)} : ${diceHTML(r)} ${bloodbath ? '' : (injM ? (injM > 0 ? '+' : '')+injM : '')} = <b>${total}</b> → <b class="${out}">${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}</b>${notes.length ? ' <small>('+notes.join(', ')+')</small>' : ''}`);
-  { const lab = {none:['Sans effet', '#bbb'], minor:['Touche légère', '#ffd24a'], down:['À TERRE', '#ff9a3c'], ooa:['HORS DE COMBAT', '#ff4a4a']}[out]; fx(t.x, t.y - t.r - 1.1, `${total} · ${lab[0]}`, lab[1], {dy:-1.3, spd:0.006}); }
-  const b0 = bTot(t);
-  G.infPlace = !!(w.kw.includes('infection') || (o.melee && att.infMelee));
-  try { await applyInjury(t, out, att); } finally { G.infPlace = false; }
-  let placed = Math.max(0, bTot(t) - b0);
-  if(w.torture && placed > 0 && !t.dead){ placed += await giveBlood(att, t, placed); }
-  if(t.dead && att.side !== t.side){ noteKill(att, t, w, o); if(typeof courtOnKill === 'function') courtOnKill(att, t); }
-  if(typeof pilAfterInjury === 'function') await pilAfterInjury(att, t, placed, out, w, o);
-  if(typeof exAfterInjury === 'function') await exAfterInjury(att, t, placed, out, w, o);
-  if(typeof courtAfterBlood === 'function') await courtAfterBlood(att, t, placed, out, w, o);
-  // Feu / Gaz / Éclats : +1 marqueur de sang même sans effet
-  if(!t.dead){
-    for(const k of ['fire','gas','shrapnel']){
-      if(w.kw.includes(k) && !t.neg.has(k)){ await giveBlood(att, t, 1); log(`<small>${k === 'fire' ? 'Feu' : k === 'gas' ? 'Gaz' : 'Éclats'} : +1 marqueur de sang sur ${t.name}</small>`); break; }
+    // armure
+    let am = 0;
+    const ignore = w.kw.includes('ignoreArmour') || (w.kw.includes('despatch') && t.down);
+    if(!ignore){ am = Math.max(-3, armTotal(t)); if(w.kw.includes('armourPiercing')) am = Math.min(0, am+1); }
+    let injM = (w.injM || 0) + am;
+    if(w.ambush && !t.acted){ injM += 2; notes.push('Ambush +2'); }
+    if(typeof courtPreInjury === 'function') injM += await courtPreInjury(t);
+    if(typeof pilInjD === 'function') injD += pilInjD(att, t, w, o, notes);
+    if(typeof exInjD === 'function') injD += exInjD(att, t, w, o, notes);
+    // sang dépensé par l'attaquant
+    let bloodbath = false, spent = 0;
+    const bbCost = o.bbCost || (t.down ? 3 : 6);
+    if(bTot(t) > 0){
+      if(isAI(att.side)){
+        if(bTot(t) >= bbCost) bloodbath = true; else spent = Math.min(bTot(t), bTot(t) >= 2 ? 3 : 0);
+        if(bloodbath) spent = bbCost;
+      } else {
+        const btn = spendButtons(Math.min(bTot(t), 6)).slice(0, Math.min(bTot(t), 6)+1);
+        if(bTot(t) >= bbCost) btn.push({label:`Bloodbath (-${bbCost} sang, 3D6)`, value:-1});
+        const n = await ask(`Blessure sur ${t.name}`, btn, `Dépenser des marqueurs de sang de la cible : +1 dé de blessure chacun. Blessure ${w.n}, modif. ${injM}.`);
+        if(n === -1){ bloodbath = true; spent = bbCost; } else spent = n;
+      }
+      bPay(t, spent); if(spent && !bloodbath) { injD += spent; notes.push(`sang +${spent}`); }
     }
-  }
-  return out;
+    if(t.bless > 0 && !bloodbath){
+      let n = 0;
+      if(isAI(t.side)) n = Math.min(t.bless, 2);
+      else n = await ask(`Protéger ${t.name} ?`, spendButtons(Math.min(t.bless, 3)), `Chaque bénédiction dépensée donne -1 dé de blessure.`);
+      if(n){ t.bless -= n; injD -= n; notes.push(`bénédiction -${n}`); }
+    }
+    let r;
+    if(bloodbath){ const dice = [d6(), d6(), d6()]; r = {dice, kept:dice, total:dice[0]+dice[1]+dice[2]}; notes.push('BLOODBATH 3D6'); }
+    else if(w.torture){ const cnt = 1 + Math.abs(injD), dice = Array.from({length:cnt}, d6), sd = [...dice].sort((a, b) => a - b), kp = injD >= 0 ? sd.slice(-1) : sd.slice(0, 1); r = {dice, kept:kp, total:kp[0]}; notes.push('1D6 (Torture Instrument)'); }
+    else r = roll2(injD, w.kw.includes('deadly'));
+    const total = r.total + (bloodbath ? 0 : injM);
+    let out = injuryTable(total);
+    const _raw = out;
+    if(typeof courtPostInjury === 'function') out = await courtPostInjury(t, out);
+    if(typeof pilPostInjury === 'function') out = await pilPostInjury(t, out);
+    if(typeof exPostInjury === 'function') out = exPostInjury(t, out);
+    showDice(`Blessure sur ${t.name} [${modStr(injD)} ${injM >= 0 ? '+' : ''}${injM}]`, r, {none:'Sans effet', minor:'Touche légère', down:'À TERRE', ooa:'HORS DE COMBAT'}[out], out);
+    log(`↳ Blessure ${ulabel(t)} : ${diceHTML(r)} ${bloodbath ? '' : (injM ? (injM > 0 ? '+' : '')+injM : '')} = <b>${total}</b> → <b class="${out}">${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}</b>${notes.length ? ' <small>('+notes.join(', ')+')</small>' : ''}`);
+    { const lab = {none:['Sans effet', '#bbb'], minor:['Touche légère', '#ffd24a'], down:['À TERRE', '#ff9a3c'], ooa:['HORS DE COMBAT', '#ff4a4a']}[out]; fx(t.x, t.y - t.r - 1.1, `${total} · ${lab[0]}`, lab[1], {dy:-1.3, spd:0.006}); }
+    const b0 = bTot(t), wasDead=t.dead;
+    G.infPlace = !!(w.kw.includes('infection') || (o.melee && att.infMelee));
+    try { await applyInjury(t, out, att); } finally { G.infPlace = false; }
+    let placed = Math.max(0, bTot(t) - b0);
+    if(w.torture && placed > 0 && !t.dead){ placed += await giveBlood(att, t, placed); }
+    if(!wasDead && t.dead && att.side !== t.side){ noteKill(att, t, w, o); if(typeof courtOnKill === 'function') courtOnKill(att, t); }
+    if(typeof pilAfterInjury === 'function') await pilAfterInjury(att, t, placed, out, w, o);
+    if(typeof exAfterInjury === 'function') await exAfterInjury(att, t, placed, out, w, o);
+    if(typeof courtAfterBlood === 'function') await courtAfterBlood(att, t, placed, out, w, o);
+    // Feu / Gaz / Éclats : +1 marqueur de sang même sans effet
+    if(!t.dead){
+      for(const k of ['fire','gas','shrapnel']){
+        if(w.kw.includes(k) && !t.neg.has(k)){ await giveBlood(att, t, 1); log(`<small>${k === 'fire' ? 'Feu' : k === 'gas' ? 'Gaz' : 'Éclats'} : +1 marqueur de sang sur ${t.name}</small>`); break; }
+      }
+    }
+    return out;
+  } finally {game.attackContext=previousAttack;}
 }
 async function applyInjury(t, out, att){
   if(out === 'minor'){ await giveBlood(att, t, 1); }
@@ -403,49 +413,51 @@ function attackPreview(att, tgt, wid, o = {}){
 }
 // Résout une attaque complète. opts: melee, offhand, tgt. Retourne 'miss'|'hit'
 async function resolveAttack(att, tgt, wid, o = {}){
-  const melee = !!o.melee; let w = WEAPONS[wid];
-  if(att.sac && !melee && att.sac.k === 'wrath' && !w.blast && !w.kw.includes('flamethrower')) w = Object.assign({}, w, {blast:2, kw:[...w.kw, 'shrapnel']});
-  const prof = attackProfile(att, tgt, wid, o), mod = prof.mod, notes = prof.notes;
-  let res;
-  if(!melee){ G.shots.push({ax:att.x, ay:att.y, bx:tgt.x, by:tgt.y, t:0}); await sleep(G.fast ? 0 : 350); }
-  else { slashFx(att, tgt); await sleep(G.fast ? 0 : 300); }
-  const verb = melee ? 'attaque' : (w.t === 'g' ? 'lance' : 'tire sur');
-  log(`${ulabel(att)} ${verb} ${ulabel(tgt)} — ${w.n} <small>(${notes.join(', ')})</small>`);
-  if(w.kw.includes('flamethrower')){ res = 'success'; log('<small>Lance-flammes : touche automatiquement.</small>'); }
-  else res = await successRoll(att, {mod, risky:w.kw.includes('risky'), attack:true, label:`Attaque (${w.n})`, noBlood:att.abil.has('absFaith') && !melee, noEnd:!(G.act && G.act.set.includes(att))});
-  const target = {x:tgt.x, y:tgt.y};
-  if(res === 'fail'){
-    if(w.blast && w.kw.includes('scatter')){
-      const dist = Math.max(1, 7 - (G.lastRoll || 4)); const a = Math.random()*Math.PI*2;
-      target.x = clamp(tgt.x + Math.cos(a)*dist, 0, BW); target.y = clamp(tgt.y + Math.sin(a)*dist, 0, BH);
-      log(`<small>Dispersion de ${dist}'' !</small>`); G.blastFx = {x:target.x, y:target.y, r:w.blast, t:0};
-    } else { fx(tgt.x, tgt.y, 'Raté', '#aaa'); return 'miss'; }
-  }
-  const crit = res === 'crit';
-  let victims = [tgt];
-  if(w.blast){
-    G.blastFx = {x:target.x, y:target.y, r:w.blast, t:0};
-    const ghost = {x:target.x, y:target.y, r:0};
-    const inBlast = alive().filter(u => u !== att && Math.hypot(u.x-target.x, u.y-target.y) - u.r <= w.blast && (u === tgt || hasLOS(ghost, u)));
-    const enemiesHit = inBlast.filter(u => u.side !== att.side);
-    const friendsHit = inBlast.filter(u => u.side === att.side && enemiesHit.some(e => edge(e, u) <= 1));
-    victims = [...new Set([tgt, ...enemiesHit, ...friendsHit])];
-  }
-  const bm = (typeof courtPreAttack === 'function') ? await courtPreAttack(att) : 0;
-  for(const v of victims){
-    if(v.dead) continue;
-    if(w.chain){   // Tormentor Chain : pas de blessure, 2 marqueurs de sang puis la cible est tirée de 12'' vers l'attaquant
-      await giveBlood(att, v, 2); const ang = Math.atan2(att.y - v.y, att.x - v.x), st0 = getStatic(v.r);
-      for(let s2 = 0.25; s2 <= 12; s2 += 0.25){ const nx = v.x + Math.cos(ang)*0.25, ny = v.y + Math.sin(ang)*0.25; if(Math.hypot(nx - att.x, ny - att.y) < att.r + v.r + 0.05 || st0.blocked[cellIdx(nx, ny)] || alive().some(o => o !== v && o !== att && Math.hypot(nx - o.x, ny - o.y) < v.r + o.r)) break; v.x = nx; v.y = ny; }
-      log(`${ulabel(v)} est tiré par la chaîne vers ${ulabel(att)}.`); continue;
+  const game=G, previousAttack=game.attackContext;game.attackContext={attacker:att};
+  try {
+    const melee = !!o.melee; let w = WEAPONS[wid];
+    if(att.sac && !melee && att.sac.k === 'wrath' && !w.blast && !w.kw.includes('flamethrower')) w = Object.assign({}, w, {blast:2, kw:[...w.kw, 'shrapnel']});
+    const prof = attackProfile(att, tgt, wid, o), mod = prof.mod, notes = prof.notes;
+    let res;
+    if(!melee){ G.shots.push({ax:att.x, ay:att.y, bx:tgt.x, by:tgt.y, t:0}); await sleep(G.fast ? 0 : 350); }
+    else { slashFx(att, tgt); await sleep(G.fast ? 0 : 300); }
+    const verb = melee ? 'attaque' : (w.t === 'g' ? 'lance' : 'tire sur');
+    log(`${ulabel(att)} ${verb} ${ulabel(tgt)} — ${w.n} <small>(${notes.join(', ')})</small>`);
+    if(w.kw.includes('flamethrower')){ res = 'success'; log('<small>Lance-flammes : touche automatiquement.</small>'); }
+    else res = await successRoll(att, {mod, risky:w.kw.includes('risky'), attack:true, label:`Attaque (${w.n})`, noBlood:att.abil.has('absFaith') && !melee, noEnd:!(G.act && G.act.set.includes(att))});
+    const target = {x:tgt.x, y:tgt.y};
+    if(res === 'fail'){
+      if(w.blast && w.kw.includes('scatter')){
+        const dist = Math.max(1, 7 - (G.lastRoll || 4)); const a = Math.random()*Math.PI*2;
+        target.x = clamp(tgt.x + Math.cos(a)*dist, 0, BW); target.y = clamp(tgt.y + Math.sin(a)*dist, 0, BH);
+        log(`<small>Dispersion de ${dist}'' !</small>`); G.blastFx = {x:target.x, y:target.y, r:w.blast, t:0};
+      } else { fx(tgt.x, tgt.y, 'Raté', '#aaa'); return 'miss'; }
     }
-    const long = !melee && edge(att, tgt) > w.range/2 && !w.kw.includes('ignoreLong');
-    const vv = (!w.blast && att.side !== v.side && typeof pilRedirect === 'function') ? await pilRedirect(att, v, w) : v;
-    const out = await injuryRoll(att, vv, w, {crit:crit && v === tgt, melee, long, extraInj:(att.sac && !melee && att.sac.k === 'word' ? 1 : 0) + bm, bbCost:fireteamBB(att, v)});
-    if(att.ft && out !== undefined) G.act && (G.act.hits[v.id] = att.id);
-    if(w.kw.includes('consumable')) { }
-  }
-  return 'hit';
+    const crit = res === 'crit';
+    let victims = [tgt];
+    if(w.blast){
+      G.blastFx = {x:target.x, y:target.y, r:w.blast, t:0};
+      const ghost = {x:target.x, y:target.y, r:0};
+      const inBlast = alive().filter(u => u !== att && Math.hypot(u.x-target.x, u.y-target.y) - u.r <= w.blast && (u === tgt || hasLOS(ghost, u)));
+      const enemiesHit = inBlast.filter(u => u.side !== att.side);
+      const friendsHit = inBlast.filter(u => u.side === att.side && enemiesHit.some(e => edge(e, u) <= 1));
+      victims = [...new Set([tgt, ...enemiesHit, ...friendsHit])];
+    }
+    const bm = (typeof courtPreAttack === 'function') ? await courtPreAttack(att) : 0;
+    for(const v of victims){
+      if(v.dead) continue;
+      if(w.chain){   // Tormentor Chain : pas de blessure, 2 marqueurs de sang puis la cible est tirée de 12'' vers l'attaquant
+        await giveBlood(att, v, 2); const ang = Math.atan2(att.y - v.y, att.x - v.x), st0 = getStatic(v.r);
+        for(let s2 = 0.25; s2 <= 12; s2 += 0.25){ const nx = v.x + Math.cos(ang)*0.25, ny = v.y + Math.sin(ang)*0.25; if(Math.hypot(nx - att.x, ny - att.y) < att.r + v.r + 0.05 || st0.blocked[cellIdx(nx, ny)] || alive().some(o => o !== v && o !== att && Math.hypot(nx - o.x, ny - o.y) < v.r + o.r)) break; v.x = nx; v.y = ny; }
+        log(`${ulabel(v)} est tiré par la chaîne vers ${ulabel(att)}.`); continue;
+      }
+      const vv = (!w.blast && att.side !== v.side && typeof pilRedirect === 'function') ? await pilRedirect(att, v, w) : v;
+      const out = await injuryRoll(att, vv, w, {crit:crit && v === tgt, melee, long:!prof.auto && prof.notes.some(n=>n.startsWith('longue portée ')), cover:!prof.auto && prof.notes.some(n=>n.startsWith('couvert ')), extraInj:(att.sac && !melee && att.sac.k === 'word' ? 1 : 0) + bm, bbCost:fireteamBB(att, v)});
+      if(att.ft && out !== undefined) G.act && (G.act.hits[v.id] = att.id);
+      if(w.kw.includes('consumable')) { }
+    }
+    return 'hit';
+  } finally {game.attackContext=previousAttack;}
 }
 // Concentrated Attack : touche d'un coéquipier déjà blessé par le partenaire → Bloodbath à 3 marqueurs
 function fireteamBB(att, tgt){

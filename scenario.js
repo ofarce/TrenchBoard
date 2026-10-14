@@ -3,10 +3,10 @@
 // Durée 4-5 tours, points de victoire de fin de tour (tranchées) + Glorious Deeds.
 const SCN = {name:'Trench Warfare', trenchMin:6};
 
-const SCN_CFG = {id:'claim', layout:'claimmap', att:'auto', half:false, zone:'rand'};
+const SCN_CFG = {id:'claim', layout:'claimrandom', att:'auto', half:false, zone:'rand'};
 const SCENARIOS_ALL = {
   supply:{name:'Supply Raid', turns:'4 tours', txt:'Scénario du compendium : 6 caisses de ravitaillement à détruire (attaquant) ou protéger (défenseur). Déploiement limité à 6 modèles (6+D3 pour l\'attaquant), le reste arrive en renforts à chaque tour. Fin de partie : attaquant 1 VP par caisse détruite, défenseur 2 VP par caisse intacte, 1 VP par ennemi hors de combat. Glorious Deeds : non gérées pour l\'instant.'},
-  claim:{name:"Claim No Man's Land", turns:'4 tours', txt:'Scénario du compendium : 5 objectifs (ruines) sur un terrain de 36"×36", zones de déploiement de 6" sur les côtés gauche et droit. 2 VP par objectif contrôlé à chaque fin de tour. Infiltrateurs interdits. Victoire immédiate si l\'adversaire n\'a plus de modèles ou fuit. Glorious Deeds : non gérées pour l\'instant.'},
+  claim:{name:"Claim No Man's Land", turns:'4 tours', txt:'Scénario du compendium : 5 objectifs (ruines) sur un terrain de 36"×36", zones de déploiement de 6" sur les côtés gauche et droit. 2 VP par objectif contrôlé à chaque fin de tour. Infiltrateurs interdits. Victoire immédiate si l\'adversaire n\'a plus de modèles ou fuit. Hauts Faits : +1 VP dès leur accomplissement.'},
   trench:{name:'Trench Warfare', turns:'4-5 tours', txt:'Scénario officiel du compendium. Trois tranchées de 8"+ devant le défenseur ; l\'attaquant (bande la plus nombreuse) doit les prendre. Points de victoire à chaque fin de tour (tranchées) + Glorious Deeds ; infiltrateurs autorisés. Fin aléatoire après le tour 4.'},
   skirmish:{name:'Escarmouche libre', turns:'6 tours', txt:'Sans objectif : victoire immédiate si la bande adverse est anéantie ou s\'enfuit, sinon la bande qui a mis hors de combat le plus de ducats ennemis gagne au bout de 6 tours.'},
 };
@@ -53,6 +53,189 @@ function claimMap(){
   const deco = [{k:'tree', x:10.1, y:6.9}, {k:'tree', x:14.2, y:6.2}, {k:'tree', x:11.2, y:10.6}, {k:'tree', x:8.2, y:26.4}, {k:'tree', x:17.6, y:25}, {k:'cross', x:16.5, y:17.2}, {k:'cross', x:17.7, y:16.5}, {k:'cross', x:19.9, y:17.4}, {k:'cross', x:18.9, y:19.5}, {k:'cross', x:17, y:19}, {k:'cross', x:29, y:19.5}, {k:'cross', x:28.6, y:27}, {k:'barrel', x:22.5, y:20.5}, {k:'debris', x:14, y:13.5}, {k:'debris', x:20, y:12}];
   return {objs, T, deco};
 }
+// Chaque bâtiment (murs + décombres) constitue une seule pièce de terrain.
+// La distance est mesurée entre les emprises complètes des pièces.
+function claimRandomMap(){
+  const objs = claimObjectives(), gap = (a, b) => Math.hypot(
+    Math.max(0, a.x-b.x-b.w, b.x-a.x-a.w),
+    Math.max(0, a.y-b.y-b.h, b.y-a.y-a.h));
+  const kinds = ['difficult', 'dangerous', 'linear', 'landmark'];
+  let pieces, best = [], bestScore = -Infinity;
+  // Recommencer le placement plutôt que réduire les distances pour faire rentrer une pièce.
+  for(let attempt = 0; attempt < 30; attempt++){
+    const ruins = ['building', 'building', 'building', 'corner', 'corner'];
+    for(let i = ruins.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [ruins[i], ruins[j]] = [ruins[j], ruins[i]]; }
+    pieces = objs.map((o, i) => {
+      const w = rnd(3.5, 5), h = rnd(3.5, 5);
+      return {x:o.x + rnd(0, o.w-w), y:o.y + rnd(0, o.h-h), w, h, kind:ruins[i]};
+    });
+    const pending = kinds.flatMap(kind => [kind, kind]);
+    // 13 × 1,25, arrondi à 16 pièces au total.
+    for(let i=0;i<3;i++) pending.push(kinds[Math.floor(Math.random()*kinds.length)]);
+    for(let i = pending.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [pending[i], pending[j]] = [pending[j], pending[i]]; }
+    for(const kind of pending){
+      const variant = kind === 'difficult' ? (Math.random() < .5 ? 'rubble' : 'crater') : kind === 'landmark' ? ['statue','shrine','altar'][Math.floor(Math.random()*3)] : kind === 'linear' ? (Math.random()<.5 ? 'sandbags' : 'wall') : null;
+      for(let tries = 0; tries < 600; tries++){
+        let w = kind === 'landmark' ? 1.5 : rnd(2.5, 4), h = kind === 'linear' ? .7 : kind === 'landmark' ? 1.5 : rnd(2, 3);
+        if(variant === 'crater') w = h = [2,3,5][Math.floor(Math.random()*3)];
+        else if(Math.random() < .5) [w, h] = [h, w];
+        // Zones de déploiement gauche/droite : barbelés dans le sens vertical.
+        if(kind === 'dangerous'){ w = 1.6; h = rnd(4, 6); }
+        // Chercher d'abord dans les 24 pouces entre les zones de déploiement.
+        const x = tries<450 ? rnd(6.3, BW-6-w-.3) : rnd(.3, BW-w-.3), y = rnd(.3, BH-h-.3);
+        const p = {kind, variant, x, y, w, h, turn:Math.floor(Math.random()*4)};
+        if(pieces.every(q => gap(p, q) >= 3)){ pieces.push(p); break; }
+      }
+    }
+    const central = pieces.filter(p=>p.x>=6 && p.x+p.w<=BW-6).length;
+    const score = pieces.length*1000+central;
+    if(score>bestScore){best=pieces;bestScore=score;}
+    if(pieces.length === objs.length + pending.length && central===pieces.length) break;
+  }
+  pieces = best;
+  return {objs, T:pieces.flatMap((p, i) => terrainPieceParts(p, i)), deco:[], pieces};
+}
+const terrainGap = (a,b) => Math.hypot(Math.max(0,a.x-b.x-b.w,b.x-a.x-a.w),Math.max(0,a.y-b.y-b.h,b.y-a.y-a.h));
+const isTerrainRuin = p => p.kind==='building' || p.kind==='corner';
+const DECIMATED_KINDS = ['building','corner','difficult','dangerous','landmark'];
+function deploymentTerrainSites(zone){
+  const vertical=zone.x1-zone.x0<zone.y1-zone.y0;
+  return [1/6,1/2,5/6].map(f=>({
+    x:vertical?(zone.x0===0?.3:BW-2.3):zone.x0+(zone.x1-zone.x0)*f-1,
+    y:vertical?zone.y0+(zone.y1-zone.y0)*f-1:(zone.y0===0?.3:BH-2.3),w:2,h:2
+  }));
+}
+function decimatedRuinsMap(objs=[], vertical=true){
+  let best=[],bestScore=-Infinity;
+  const reserved=[{x0:0,x1:6,y0:0,y1:BH},{x0:BW-6,x1:BW,y0:0,y1:BH}].flatMap(deploymentTerrainSites);
+  // Les minima demandent 14 pièces ; +25 % donne une cible de 18.
+  for(let attempt=0;attempt<60;attempt++){
+    const pieces=objs.map(o=>{
+      const w=rnd(4.2,4.8),h=rnd(4.2,4.8);
+      return {kind:'building',x:o.x+rnd(0,o.w-w),y:o.y+rnd(0,o.h-h),w,h,turn:Math.floor(Math.random()*4)};
+    });
+    const order=[...Array(Math.max(0,6-pieces.length)).fill('building'),'corner','corner','difficult','difficult','dangerous','dangerous','landmark','landmark'];
+    for(let i=0;i<4;i++)order.push(['difficult','dangerous','landmark'][Math.floor(Math.random()*3)]);
+    for(const kind of order){
+      const variant=kind==='difficult'?(Math.random()<.5?'rubble':'crater'):kind==='landmark'?['statue','shrine','altar'][Math.floor(Math.random()*3)]:null;
+      for(let tries=0;tries<800;tries++){
+        let w=isTerrainRuin({kind})?rnd(3.3,4.5):kind==='landmark'?1.5:kind==='dangerous'?1.6:rnd(2,3),h=w;
+        if(kind==='dangerous')h=rnd(4,6);
+        else if(variant==='crater')w=h=[2,3,5][Math.floor(Math.random()*3)];
+        else if(isTerrainRuin({kind}))h=rnd(3.3,4.5);
+        const p={kind,variant,w,h,x:tries<600?rnd(6.3,BW-6-w-.3):rnd(.3,BW-w-.3),y:rnd(.3,BH-h-.3),turn:Math.floor(Math.random()*4)};
+        if(pieces.some(q=>terrainGap(p,q)<3) || reserved.some(q=>terrainGap(p,q)<3))continue;
+        if(isTerrainRuin(p) && pieces.some(isTerrainRuin) && !pieces.some(q=>isTerrainRuin(q)&&terrainGap(p,q)<=9))continue;
+        pieces.push(p);break;
+      }
+
+    }
+    const counts=Object.fromEntries(DECIMATED_KINDS.map(kind=>[kind,pieces.filter(p=>p.kind===kind).length]));
+    if(counts.building<6 || counts.corner<2 || counts.difficult<2 || counts.dangerous<2 || counts.landmark<2)continue;
+    const score=pieces.length*1000+pieces.filter(p=>p.x>=6&&p.x+p.w<=BW-6).length;
+    if(score>bestScore){best=pieces;bestScore=score;}
+    if(pieces.length===18 && pieces.every(p=>p.x>=6&&p.x+p.w<=BW-6))break;
+  }
+  // Repli déterministe : huit ruines reliées, puis six pièces espacées.
+  if(!best.length){
+    const sites=[[6.3,1],[13.6,1],[20.9,1],[6.3,8.3],[13.6,8.3],[20.9,8.3],[6.3,15.6],[13.6,15.6]];
+    best=sites.map(([x,y],i)=>({kind:i<6?'building':'corner',x,y,w:4,h:4,turn:i%4}));
+    for(const [i,kind] of ['difficult','difficult','dangerous','dangerous','landmark','landmark'].entries())best.push({kind,variant:kind==='difficult'?'rubble':kind==='landmark'?'statue':null,x:6.3+(i%3)*7.3,y:24+Math.floor(i/3)*7,w:kind==='dangerous'?1.6:2,h:kind==='dangerous'?4:2,turn:0});
+  }
+  const pieces=vertical?best:best.map(p=>({...p,x:p.y,y:p.x,w:p.h,h:p.w}));
+  return {objs,pieces,T:pieces.flatMap((p,i)=>terrainPieceParts(p,i)),deco:[]};
+}
+function decimatedRuinsConnected(pieces){
+  const ruins=pieces.filter(isTerrainRuin);if(!ruins.length)return true;
+  const reached=new Set([ruins[0]]),pending=[ruins[0]];
+  while(pending.length){const p=pending.pop();for(const q of ruins)if(!reached.has(q)&&terrainGap(p,q)<=9){reached.add(q);pending.push(q);}}
+  return reached.size===ruins.length;
+}
+function decimatedTerrainError(pieces,checkMinimum=false){
+  if(pieces.some(p=>!DECIMATED_KINDS.includes(p.kind)))return 'Ruines dévastées : seuls les ruines, terrains difficiles ou dangereux et monuments sont autorisés.';
+  if(!decimatedRuinsConnected(pieces))return 'Chaque ruine doit rester à 9″ maximum d’une autre ruine, sans isoler le groupe.';
+  if(checkMinimum){
+    const counts=Object.fromEntries(DECIMATED_KINDS.map(kind=>[kind,pieces.filter(p=>p.kind===kind).reduce((n,p)=>n+(Math.max(p.w,p.h)>8?2:1),0)]));
+    if(counts.building<6 || counts.corner<2 || counts.difficult<2 || counts.dangerous<2 || counts.landmark<2)return 'Ruines dévastées : conservez au moins 6 bâtiments et 2 angles, terrains difficiles, terrains dangereux et monuments (les pièces de plus de 8″ comptent double).';
+  }
+  return '';
+}
+// Petits couverts supplémentaires, entièrement dans chaque zone de déploiement.
+function deploymentTerrainPieces(existing, zones, allowLinear=true){
+  const pieces=existing.slice();
+  for(const zone of zones){
+    const target=Math.random()<.5?2:3, vertical=zone.x1-zone.x0<zone.y1-zone.y0;
+    for(let count=0;count<target;count++){
+      for(let tries=0;tries<800;tries++){
+        const type=allowLinear?Math.floor(Math.random()*4):1+Math.floor(Math.random()*3);
+        const p=type===0?{kind:'linear',variant:Math.random()<.5?'wall':'sandbags',w:2,h:.7}:type===1?{kind:'difficult',variant:'rubble',w:1.5,h:1.5}:type===2?{kind:'difficult',variant:'crater',w:2,h:2}:{kind:'landmark',variant:['statue','shrine','altar'][Math.floor(Math.random()*3)],w:1.5,h:1.5};
+        if(p.kind==='linear' && vertical)[p.w,p.h]=[p.h,p.w];
+        // Préférer le bord extérieur pour garder du recul avec les décors centraux.
+        p.x=rnd(zone.x0+.3,zone.x1-p.w-.3);p.y=rnd(zone.y0+.3,zone.y1-p.h-.3);
+        if(tries<600){
+          if(vertical)p.x=zone.x0===0?rnd(.3,1.3):rnd(BW-p.w-1.3,BW-p.w-.3);
+          else p.y=zone.y0===0?rnd(.3,1.3):rnd(BH-p.h-1.3,BH-p.h-.3);
+        }
+        if(tries===0){const site=deploymentTerrainSites(zone)[count];p.x=site.x+(site.w-p.w)/2;p.y=site.y+(site.h-p.h)/2;}
+        p.turn=Math.floor(Math.random()*4);p.deploymentDecor=true;
+        const gap=q=>Math.hypot(Math.max(0,p.x-q.x-q.w,q.x-p.x-p.w),Math.max(0,p.y-q.y-q.h,q.y-p.y-p.h));
+        if(pieces.every(q=>gap(q)>=3)){pieces.push(p);break;}
+      }
+    }
+  }
+  return pieces;
+}
+function terrainPieceParts(p, pieceId){
+  const T = [], {x, y, w, h, kind} = p;
+  const add = (k, r, flags) => T.push({k, ...r, ...flags, pieceId, style:p.variant, turn:p.turn || 0});
+  if(kind === 'building' || kind === 'corner'){
+    const turn = p.turn === undefined ? Math.floor(Math.random()*4) : p.turn;
+    const flipX = turn === 1 || turn === 2, flipY = turn >= 2;
+    add('wall', {x, y:flipY ? y : y+h-.5, w, h:.5}, {block:true, cover:true});
+    add('wall', {x:flipX ? x : x+w-.5, y, w:.5, h}, {block:true, cover:true});
+    if(kind === 'building') add('wall', {x:flipX ? x+w-.5 : x, y:y+h*.3, w:.5, h:h*.4}, {block:true, cover:true});
+    add('rubble', {x:x+.6, y:y+.6, w:w-1.2, h:h-1.2}, {diff:true, cover:true});
+  } else {
+    const k = {difficult:p.variant, dangerous:'wire', linear:'low', landmark:'landmark'}[kind];
+    add(k, {x, y, w, h}, {cover:kind !== 'dangerous', diff:kind === 'difficult', danger:kind === 'dangerous', block:kind === 'landmark'});
+  }
+  return T;
+}
+const TERRAIN_PALETTE = {
+  building:{name:'Bâtiment en ruine',kind:'building',w:5,h:5},
+  corner:{name:'Angle en ruine',kind:'corner',w:4,h:4},
+  rubble:{name:'Décombres',kind:'difficult',variant:'rubble',w:3,h:3},
+  craterSmall:{name:'Cratère — petit (2″)',kind:'difficult',variant:'crater',w:2,h:2},
+  crater:{name:'Cratère — moyen (3″)',kind:'difficult',variant:'crater',w:3,h:3},
+  craterLarge:{name:'Cratère — gros (5″)',kind:'difficult',variant:'crater',w:5,h:5},
+  wire:{name:'Barbelés',kind:'dangerous',w:1.6,h:5},
+  sandbags:{name:'Sacs de sable',kind:'linear',variant:'sandbags',w:4,h:.7},
+  wall:{name:'Muret de pierre',kind:'linear',variant:'wall',w:4,h:.7},
+  statue:{name:'Monument : statue',kind:'landmark',variant:'statue',w:1.5,h:1.5},
+  shrine:{name:'Monument : sanctuaire',kind:'landmark',variant:'shrine',w:1.5,h:1.5},
+  altar:{name:'Monument : autel',kind:'landmark',variant:'altar',w:1.5,h:1.5}
+};
+function terrainPlacementPiece(x, y){
+  const choice = G.terrainPlacement, preset = choice && TERRAIN_PALETTE[choice.key];
+  if(!preset) return null;
+  let {w,h} = preset;
+  const sideZones = ['l','r'].includes(G.zones[G.defender]);
+  if(preset.kind === 'dangerous'){ if(!sideZones) [w,h]=[h,w]; }
+  else if(choice.turn%2) [w,h]=[h,w];
+  return {...preset, x:x-w/2, y:y-h/2, w,h, turn:choice.turn};
+}
+function terrainPlacementError(p, ignoreId = null){
+  if(!p) return 'Choisissez un élément.';
+  if(p.x<0 || p.y<0 || p.x+p.w>BW || p.y+p.h>BH) return 'L’élément doit rester entièrement sur le plateau.';
+  const existing = [...(G.terrainPieces || []).filter((q,i)=>i!==ignoreId), ...G.terrain.filter(t => t.pieceId === undefined)];
+  if(G.scn.layout==='decimated'){const error=decimatedTerrainError([...existing,p]);if(error)return error;}
+  if(G.ignoreTerrainSpacing){
+    if(existing.some(q=>rectsOverlap(p,q)))return 'Les décors ne doivent pas se chevaucher.';
+    return '';
+  }
+  if(existing.some(q => Math.hypot(Math.max(0,p.x-q.x-q.w,q.x-p.x-p.w),Math.max(0,p.y-q.y-q.h,q.y-p.y-p.h))<3)) return 'Gardez au moins 3″ entre les éléments.';
+  return '';
+}
 function claimControl(o){   // modèles sur la ruine, sinon sur / à 1" de la ruine
   const on = s => alive(s).filter(u => inRect(u.x, u.y, o)).length, near = s => alive(s).filter(u => inRect(u.x, u.y, {x:o.x - 1 - u.r, y:o.y - 1 - u.r, w:o.w + 2 + 2*u.r, h:o.h + 2 + 2*u.r})).length;
   const a = on(0), b = on(1);
@@ -66,11 +249,52 @@ function scenarioTrenches(defSide, zones){
 const trenchSections = () => G.terrain.filter(t => t.sec);
 const inTrench = u => trenchSections().some(t => inRect(u.x, u.y, t));
 
+const CLAIM_DEEDS = {
+  sniper:{name:'Sniper',description:'Mettre hors de combat un ennemi Élite avec une attaque à distance soumise aux modificateurs de longue portée et de couvert.'},
+  lord:{name:'Lord of War',description:'Un même modèle met deux ennemis différents hors de combat avec des attaques de mêlée pendant un même tour.'},
+  cast:{name:'Cast Them Down',description:'Un modèle ami provoque la chute d’un ennemi d’une hauteur d’au moins 3″.',manual:true},
+  blood:{name:'Bloodletting',description:'Une attaque amie place le sixième marqueur de sang sur un ennemi.'},
+  hold:{name:'Hold Your Ground',description:'Être la première bande de la partie à réussir un test de moral.',exclusive:true},
+  bravery:{name:'Suicidal Bravery',description:'Un modèle réussit à charger deux ennemis avec le même mouvement de charge.'},
+  resist:{name:'Resist and Bite',description:'Un modèle qui a commencé son activation à terre met un ennemi hors de combat durant cette activation.'}
+};
+const claimDeedKey=(key,side)=>`claim:${side}:${key}`;
+function claimDeedCompleted(key,side){return !!(G.deeds && G.deeds[claimDeedKey(key,side)]);}
+function completeClaimDeed(key,side){
+  const deed=CLAIM_DEEDS[key];
+  if(!G || G.scn.id!=='claim' || G.phase!=='play' || !deed || ![0,1].includes(side))return false;
+  G.deeds=G.deeds || {};
+  if(claimDeedCompleted(key,side) || deed.exclusive && G.deeds['claim:holdWinner']!==undefined)return false;
+  G.deeds[claimDeedKey(key,side)]={turn:G.turn};
+  if(deed.exclusive)G.deeds['claim:holdWinner']=side;
+  G.vp[side]++;
+  log(`<b class="crit">★ Haut Fait — ${deed.name}</b> : ${SETUP[side].name} +1 VP. <small>${deed.description}</small>`);
+  if(typeof queueDeedBanner==='function')queueDeedBanner(deed,side);
+  refresh();return true;
+}
+function claimOnBlood(src,target,before,after){
+  if(src && target.side!==src.side && !target.dead && before<6 && after===6 && G.attackContext && G.attackContext.attacker===src)completeClaimDeed('blood',src.side);
+}
+function claimOnCharge(u,targets){
+  if(!u.dead && !u.down && new Set(targets.filter(t=>!t.dead && t.side!==u.side && edge(u,t)<=1.000001).map(t=>t.id)).size>=2)completeClaimDeed('bravery',u.side);
+}
 function award(key, side, text){
+  if(G.scn.id==='claim'){return completeClaimDeed(key,side);}
   if(G.scn.id !== 'trench' || G.deeds[key]) return; G.deeds[key] = {side, text}; G.vp[side] += 1;
   log(`<b class="crit">★ Glorious Deed — ${text}</b> : +1 VP pour ${SETUP[side].name}`); fx(BW/2, BH/2, '★ ' + text, '#ffe14a');
 }
 function noteKill(att, t, w, o){
+  if(G.scn.id==='claim'){
+    if(G.phase!=='play' || att.side===t.side)return;
+    if(!o.melee && ['r','g'].includes(w.t) && t.kw.has('elite') && o.long && o.cover)completeClaimDeed('sniper',att.side);
+    if(o.melee){
+      G.claimMeleeKills=G.claimMeleeKills || {};
+      const key=`${G.turn}:${att.id}`,kills=G.claimMeleeKills[key] || (G.claimMeleeKills[key]=new Set());
+      kills.add(t.id);if(kills.size>=2)completeClaimDeed('lord',att.side);
+    }
+    if(G.act && G.act.set.includes(att) && G.act.beganDown && G.act.beganDown.has(att.id))completeClaimDeed('resist',att.side);
+    return;
+  }
   if(!o.melee && o.long) award('good', att.side, 'Good Hunting');
   if(o.melee && att.charged && inTrench(t)) award('trench', att.side, 'Into the Trenches');
   if(att.retreatedFrom && att.retreatedFrom.includes(t.id)) award('head', att.side, 'Headshot');
