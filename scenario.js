@@ -66,7 +66,7 @@ function claimRandomMap(){
     const ruins = ['building', 'building', 'building', 'corner', 'corner'];
     for(let i = ruins.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [ruins[i], ruins[j]] = [ruins[j], ruins[i]]; }
     pieces = objs.map((o, i) => {
-      const w = rnd(3.5, 5), h = rnd(3.5, 5);
+      const w = rnd(ruins[i]==='building'?3.1:3.5, 5), h = rnd(ruins[i]==='building'?3.1:3.5, 5);
       return {x:o.x + rnd(0, o.w-w), y:o.y + rnd(0, o.h-h), w, h, kind:ruins[i]};
     });
     const pending = kinds.flatMap(kind => [kind, kind]);
@@ -111,7 +111,7 @@ function decimatedRuinsMap(objs=[], vertical=true){
   // Les minima demandent 14 pièces ; +25 % donne une cible de 18.
   for(let attempt=0;attempt<60;attempt++){
     const pieces=objs.map(o=>{
-      const w=rnd(4.2,4.8),h=rnd(4.2,4.8);
+      const w=rnd(3.2,5),h=rnd(3.2,5);
       return {kind:'building',x:o.x+rnd(0,o.w-w),y:o.y+rnd(0,o.h-h),w,h,turn:Math.floor(Math.random()*4)};
     });
     const order=[...Array(Math.max(0,6-pieces.length)).fill('building'),'corner','corner','difficult','difficult','dangerous','dangerous','landmark','landmark'];
@@ -119,10 +119,10 @@ function decimatedRuinsMap(objs=[], vertical=true){
     for(const kind of order){
       const variant=kind==='difficult'?(Math.random()<.5?'rubble':'crater'):kind==='landmark'?['statue','shrine','altar'][Math.floor(Math.random()*3)]:null;
       for(let tries=0;tries<800;tries++){
-        let w=isTerrainRuin({kind})?rnd(3.3,4.5):kind==='landmark'?1.5:kind==='dangerous'?1.6:rnd(2,3),h=w;
+        let w=isTerrainRuin({kind})?rnd(kind==='building'?3.1:3.3,kind==='building'?5.3:4.5):kind==='landmark'?1.5:kind==='dangerous'?1.6:rnd(2,3),h=w;
         if(kind==='dangerous')h=rnd(4,6);
         else if(variant==='crater')w=h=[2,3,5][Math.floor(Math.random()*3)];
-        else if(isTerrainRuin({kind}))h=rnd(3.3,4.5);
+        else if(isTerrainRuin({kind}))h=rnd(kind==='building'?3.1:3.3,kind==='building'?5.3:4.5);
         const p={kind,variant,w,h,x:tries<600?rnd(6.3,BW-6-w-.3):rnd(.3,BW-w-.3),y:rnd(.3,BH-h-.3),turn:Math.floor(Math.random()*4)};
         if(pieces.some(q=>terrainGap(p,q)<3) || reserved.some(q=>terrainGap(p,q)<3))continue;
         if(isTerrainRuin(p) && pieces.some(isTerrainRuin) && !pieces.some(q=>isTerrainRuin(q)&&terrainGap(p,q)<=9))continue;
@@ -190,6 +190,7 @@ function terrainPieceParts(p, pieceId){
   const add = (k, r, flags) => T.push({k, ...r, ...flags, pieceId, style:p.variant, turn:p.turn || 0});
   if(kind === 'building' || kind === 'corner'){
     const turn = p.turn === undefined ? Math.floor(Math.random()*4) : p.turn;
+    p.turn=turn;
     const flipX = turn === 1 || turn === 2, flipY = turn >= 2;
     add('wall', {x, y:flipY ? y : y+h-.5, w, h:.5}, {block:true, cover:true});
     add('wall', {x:flipX ? x : x+w-.5, y, w:.5, h}, {block:true, cover:true});

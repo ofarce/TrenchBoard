@@ -189,6 +189,157 @@ function roundedTerrainBox3(w,h,d,r){
   }
   geo.computeVertexNormals();return geo;
 }
+// Habillage purement visuel : aucun ajout à G.terrain, aux obstacles ou aux proxies de clic.
+function addBattlefieldDetails3(world){
+  const group=new THREE.Group();group.name='battlefield-details';group.userData.cosmetic=true;
+  const random=mulberry(81347),R=(a,b)=>a+random()*(b-a);
+  const texture=(kind)=>{
+    const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+    g.fillStyle={wood:'#66513a',bark:'#51483a',leaf:'#535339',paper:'#b8ac85'}[kind];g.fillRect(0,0,128,128);
+    for(let i=0;i<1100;i++){
+      g.fillStyle=i%2?'rgba(222,203,152,.16)':'rgba(20,17,12,.23)';
+      g.fillRect(R(0,128),R(0,128),kind==='wood'||kind==='bark'?R(.5,2):R(1,4),kind==='wood'||kind==='bark'?R(5,30):R(1,4));
+    }
+    if(kind==='wood'){
+      g.strokeStyle='#30291e';g.lineWidth=2;for(let x=0;x<=128;x+=25){g.beginPath();g.moveTo(x,0);g.lineTo(x,128);g.stroke();}
+      g.fillStyle='#96805a';g.fillRect(0,8,128,10);g.fillRect(0,110,128,10);
+      for(const x of [8,119])for(const y of [13,115]){g.fillStyle='#2c2922';g.fillRect(x,y,3,3);}
+    }
+    if(kind==='paper'){
+      g.strokeStyle='#645538';g.lineWidth=3;g.strokeRect(8,8,112,112);
+      g.fillStyle='#773e30';g.beginPath();g.arc(64,43,20,0,7);g.fill();g.fillStyle='#c7b890';g.fillRect(60,27,8,32);g.fillRect(50,37,28,7);
+      g.fillStyle='#484031';for(let y=77;y<111;y+=7)g.fillRect(23,y,82-(y%3)*9,2);
+      for(let i=0;i<18;i++){g.fillStyle='rgba(49,37,23,.18)';g.fillRect(R(0,128),R(0,128),R(3,15),R(1,5));}
+    }
+    const map=new THREE.CanvasTexture(c);map.encoding=THREE.sRGBEncoding;map.anisotropy=8;
+    return new THREE.MeshStandardMaterial({map,bumpMap:map,bumpScale:kind==='paper'?.003:.022,roughness:1,metalness:0,side:kind==='paper'?THREE.DoubleSide:THREE.FrontSide});
+  };
+  const wood=texture('wood'),bark=texture('bark'),leaf=texture('leaf'),paper=texture('paper');
+  // Les pierres réutilisent les matériaux minéraux granuleux des gravats.
+  const stones=difficultTerrainMaterials3();
+  const add=(geometry,material,x,y,z)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;group.add(m);return m;};
+  const occupied=[];
+  const free=(x,z,r)=>x>r&&z>r&&x<BW-r&&z<BH-r &&
+    !G.terrain.some(t=>x+r>t.x-.2&&x-r<t.x+t.w+.2&&z+r>t.y-.2&&z-r<t.y+t.h+.2) &&
+    !(G.objectives||[]).some(o=>x+r>o.x-.3&&x-r<o.x+o.w+.3&&z+r>o.y-.3&&z-r<o.y+o.h+.3) &&
+    !(G.caches||[]).some(c=>Math.hypot(x-c.x,z-c.y)<r+c.r+.5) &&
+    !occupied.some(o=>Math.hypot(x-o.x,z-o.z)<r+o.r+.3);
+  for(let i=0;i<160;i++){
+    const kind=i<110?'stone':i<157?'bush':'tree',r=kind==='tree'?.4:kind==='bush'?.25:.14;
+    let x=R(.5,BW-.5),z=R(.5,BH-.5);
+    if(kind==='tree')for(let attempt=0;attempt<80&&!free(x,z,r);attempt++){x=R(.5,BW-.5);z=R(.5,BH-.5);}
+    if(!free(x,z,r))continue;occupied.push({x,z,r});
+    if(kind==='stone'){
+      const size=R(.055,.15),m=add(new THREE.DodecahedronGeometry(size,0),stones[i%stones.length],x,size*.45,z);m.scale.set(R(.9,1.5),R(.45,.8),R(.8,1.3));m.rotation.y=R(0,6.28);
+    }else if(kind==='bush'){
+      for(let j=0;j<4;j++){
+        const m=add(new THREE.IcosahedronGeometry(R(.09,.16),1),leaf,x+R(-.12,.12),R(.08,.17),z+R(-.12,.12));m.scale.y=R(.6,1);m.rotation.set(R(0,3),R(0,3),R(0,3));
+        add(new THREE.CylinderGeometry(.008,.014,.23,5),bark,x+R(-.08,.08),.115,z+R(-.08,.08));
+      }
+    }else{
+      const height=R(1.4,2.1),trunk=add(new THREE.CylinderGeometry(.035,.10,height,7),bark,x,height/2,z);trunk.rotation.z=R(-.08,.08);
+      for(let j=0;j<5;j++){
+        const a=R(0,6.28),start=new THREE.Vector3(x,height*(.4+j*.09),z),end=start.clone().add(new THREE.Vector3(Math.cos(a)*R(.2,.38),R(.2,.5),Math.sin(a)*R(.2,.38)));
+        const branch=add(new THREE.CylinderGeometry(.008,.032,start.distanceTo(end),5),bark,...start.clone().add(end).multiplyScalar(.5).toArray());branch.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),end.sub(start).normalize());
+      }
+    }
+  }
+  // Affiches sur une face réellement existante ; petites caisses au pied de cette face.
+  for(const t of G.terrain.filter(t=>t.k==='wall')){
+    const horizontal=t.w>=t.h;
+    const candidates=world.children.filter(m=>m.isMesh&&m.userData.terrainPieceId===t.pieceId&&m.position.x>=t.x&&m.position.x<=t.x+t.w&&m.position.z>=t.y&&m.position.z<=t.y+t.h&&m.geometry.type==='BoxGeometry'&&m.geometry.parameters.height>.6);
+    if(!candidates.length)continue;
+    const wall=candidates[Math.floor(candidates.length/2)],height=wall.geometry.parameters.height;
+    const x=wall.position.x,z=wall.position.z;
+    const poster=add(new THREE.PlaneGeometry(.34,Math.min(.48,height*.5),3,3),paper,horizontal?x:t.x+t.w+.012,Math.min(.75,height*.52),horizontal?t.y+t.h+.012:z);
+    if(!horizontal)poster.rotation.y=Math.PI/2;
+    poster.castShadow=false;
+    const pos=poster.geometry.attributes.position;for(let i=0;i<pos.count;i++)pos.setZ(i,.004*Math.sin(i*3.7));pos.needsUpdate=true;poster.geometry.computeVertexNormals();
+    const crate=add(new THREE.BoxGeometry(.36,.3,.32),wood,horizontal?x+.38:t.x+t.w+.185,.15,horizontal?t.y+t.h+.165:z+.38);crate.rotation.y=horizontal?0:Math.PI/2;
+  }
+  world.add(group);return group;
+}
+// Rez-de-chaussée occultant continu ; ouvertures dans les étages au-dessus des figurines standard.
+function ruinedBuildingWall3(t,piece,add){
+  const horizontal=t.w>=t.h,len=horizontal?t.w:t.h,depth=horizontal?t.h:t.w;
+  const random=mulberry(Math.round(piece.w*197+piece.h*977+piece.x*113+piece.y*313)),R=(a,b)=>a+random()*(b-a);
+  const storeys=1+Math.floor(random()*3),baseHeight=2.85,top=baseHeight+.55+(storeys-1)*1.7;
+  const materials=ruinWallMaterials3(),stone=materials[1],dark=materials[0].clone();dark.color.multiplyScalar(.48);
+  const put=(along,y,width,height,thickness=depth,across=0,material=stone,tag='ruin-wall')=>{
+    const geometry=new THREE.BoxGeometry(horizontal?width:thickness,height,horizontal?thickness:width,2,1,2);
+    const uv=geometry.attributes.uv,pos=geometry.attributes.position,norm=geometry.attributes.normal;
+    for(let i=0;i<pos.count;i++){
+      if(tag==='ruin-wall' && y-height/2>=baseHeight-.01 && pos.getY(i)>0){
+        // Cassures cohérentes sur les sommets, sans réduire le soubassement occultant.
+        const a=horizontal?pos.getX(i):pos.getZ(i);
+        pos.setY(i,pos.getY(i)-Math.min(height*.42,.07+.13*Math.abs(Math.sin(a*19+along*13+y*7))));
+      }
+      uv.setXY(i,(Math.abs(norm.getX(i))>.5?pos.getZ(i):pos.getX(i))/2,Math.abs(norm.getY(i))>.5?pos.getZ(i)/2:(pos.getY(i)+y)/2);
+    }
+    geometry.computeVertexNormals();
+    const mesh=add(geometry,material,horizontal?t.x+along:t.x+t.w/2+across,y,horizontal?t.y+t.h/2+across:t.y+along);mesh.name=tag;return mesh;
+  };
+  const n=Math.max(2,Math.floor(len/1.2)),seg=len/n;
+  for(let i=0;i<n;i++){
+    const c=(i+.5)*seg,height=top-R(0,.25);
+    // Minimum 2,85 pouces de mur plein, y compris sous les fenêtres.
+    put(c,baseHeight/2,seg,baseHeight,depth,0,materials[i%3]);
+    if(storeys===1){
+      const cap=put(c,(baseHeight+height)/2,seg,height-baseHeight);const positions=cap.geometry.attributes.position;
+      for(let j=0;j<positions.count;j++)if(positions.getY(j)>0)positions.setY(j,positions.getY(j)-R(.02,.25));cap.geometry.computeVertexNormals();
+    }else for(let floor=0;floor<storeys-1;floor++){
+      const sill=baseHeight+floor*1.7,opening=.95,band=.28;
+      put(c,sill+band/2,seg,band);
+      put(c-seg*.4,sill+band+opening/2,seg*.2,opening);
+      put(c+seg*.4,sill+band+opening/2,seg*.2,opening);
+      const lintelY=sill+band+opening+.13;
+      // Quelques linteaux absents : fenêtres éventrées jusqu’au sommet.
+      if(floor<storeys-2 || i%3!==1)put(c,lintelY,seg,.26);
+      put(c,sill+.24,seg*.77,.10,depth+.12,0,materials[2],'broken-window-sill');
+      for(const side of [-1,1]){
+        const frame=put(c+side*seg*.31,sill+.73,.045,.68,.045,depth/2+.025,dark,'broken-window-frame');
+        if(i%2)frame.rotation[horizontal?'z':'x']=side*.09;
+      }
+      // Tessons opaques et irréguliers, limités aux coins de l’ouverture.
+      const shape=new THREE.Shape();shape.moveTo(0,0);shape.lineTo(seg*.15,0);shape.lineTo(seg*.04,.22);shape.closePath();
+      const glass=add(new THREE.ShapeGeometry(shape),dark,horizontal?t.x+c-seg*.27:t.x+t.w+.01,sill+.31,horizontal?t.y+t.h+.01:t.y+c-seg*.27);glass.name='broken-window-shard';if(!horizontal)glass.rotation.y=Math.PI/2;
+    }
+  }
+  // Encadrement fracassé d’une ancienne porte condamnée par les décombres.
+  if(len>2.8){
+    const c=len*.5,face=depth/2+.055;
+    put(c,1.05,.82,2.1,.045,face,dark,'ruined-door-recess');
+    put(c-.5,1.16,.16,2.32,.18,face,materials[2],'ruined-door-frame');
+    put(c+.5,.9,.16,1.8,.18,face,materials[2],'ruined-door-frame');
+    const lintel=put(c-.22,2.34,.62,.20,.2,face,materials[2],'ruined-door-lintel');lintel.rotation[horizontal?'z':'x']=.13;
+    for(let i=0;i<5;i++){
+      const brick=put(c+R(-.4,.4),R(.1,.45),R(.15,.3),R(.15,.3),.25,face+.04,materials[i%3],'door-rubble');brick.rotation.set(R(-.4,.4),R(-.4,.4),R(-.4,.4));
+    }
+  }
+  return storeys;
+}
+function ruinedBuildingFloors3(piece,add){
+  const random=mulberry(Math.round(piece.w*197+piece.h*977+piece.x*113+piece.y*313));
+  const storeys=1+Math.floor(random()*3);if(storeys===1)return;
+  const material=ruinWallMaterials3()[1],flipX=piece.turn===1||piece.turn===2,flipY=(piece.turn||0)>=2;
+  const x=flipX?piece.x+.55:piece.x+piece.w-.55,z=flipY?piece.y+.55:piece.y+piece.h-.55,dx=flipX?1:-1,dz=flipY?1:-1;
+  for(let floor=0;floor<storeys-1;floor++){
+    const y=2.83+floor*1.7,w=Math.min(piece.w-.9,2.1+random()*.6),h=Math.min(piece.h-.9,1.6+random()*.6);
+    const shape=new THREE.Shape();shape.moveTo(0,0);shape.lineTo(w,0);shape.lineTo(w*.9,h*.3);shape.lineTo(w*.55,h*.32);shape.lineTo(w*.6,h*.65);shape.lineTo(w*.18,h);shape.lineTo(0,h*.9);shape.closePath();
+    const geometry=new THREE.ExtrudeGeometry(shape,{depth:.13,bevelEnabled:false});
+    // Les fragments restent à l’intérieur de l’emprise du bâtiment.
+    const pos=geometry.attributes.position,uv=geometry.attributes.uv;
+    for(let i=0;i<pos.count;i++){const a=pos.getX(i),b=pos.getY(i),c=pos.getZ(i);pos.setXYZ(i,x+dx*a,y+c,z+dz*b);uv.setXY(i,a/2,b/2);}geometry.computeVertexNormals();
+    const slab=add(geometry,material,0,0,0);slab.name='collapsed-upper-floor';
+    // Balcon intérieur brisé, dalle ébréchée et balustrade interrompue.
+    const bx=x+dx*Math.min(w*.7,1.45),bz=z+dz*Math.min(h*.6,1.05);
+    const balcony=add(roundedTerrainBox3(.85,.12,.5,.03),material,bx,y+.1,bz);balcony.name='ruined-balcony';
+    for(let i=0;i<3;i++){
+      const post=add(new THREE.BoxGeometry(.065,.38-i*.07,.065),material,bx-.3+i*.26,y+.3,bz+dz*.22);post.rotation.z=i===2?.23:0;post.name='broken-balustrade';
+    }
+    const rail=add(new THREE.BoxGeometry(.48,.065,.065),material,bx-.08,y+.49,bz+dz*.22);rail.rotation.z=.12;
+  }
+}
 function build3dWorld(){
   // L'édition reconstruit le monde : libérer les anciens matériaux et marqueurs,
   // en conservant les textures partagées des décors.
@@ -226,6 +377,7 @@ function build3dWorld(){
     const horiz = t.w >= t.h;
     if(t.k === 'wall'){
       const piece = G.terrainPieces && G.terrainPieces[t.pieceId], isCorner = piece && piece.kind === 'corner';
+      if(piece && piece.kind==='building'){ruinedBuildingWall3(t,piece,add);}else{
       const len = horiz ? t.w : t.h, n = Math.max(1, Math.round(len/1.15)), seg = len/n;
       const other = isCorner && G.terrain.find(o => o !== t && o.pieceId === t.pieceId && o.k === 'wall');
       const junction = other && (horiz ? other.x+other.w/2-t.x : other.y+other.h/2-t.y);
@@ -248,6 +400,7 @@ function build3dWorld(){
         position.needsUpdate = true; uv.needsUpdate = true; geo.computeVertexNormals();
         add(geo, materials[(rnd()*3) | 0], horiz ? t.x + c : t.x + t.w/2, hgt/2, horiz ? t.y + t.h/2 : t.y + c);
         if(rnd() < 0.5){ const s = R(0.2, 0.4); add(new THREE.BoxGeometry(s, s*0.7, s), mat3(0x6b685e), (horiz ? t.x + c : t.x + t.w/2) + R(-0.4, 0.4), hgt - .16 + s*0.3, (horiz ? t.y + t.h/2 : t.y + c) + R(-0.4, 0.4)); }
+      }
       }
     } else if(t.k === 'rubble'){
       const rubbleMats = difficultTerrainMaterials3(), n = Math.round(t.w*t.h*2.4);
@@ -351,6 +504,11 @@ function build3dWorld(){
     }
     for(const mesh of w.children.slice(firstTerrainMesh))mesh.userData.terrainPieceId=t.pieceId;
   }
+  for(const piece of (G.terrainPieces||[])){
+    if(!piece || piece.kind!=='building')continue;
+    const start=w.children.length;ruinedBuildingFloors3(piece,add);
+    const id=G.terrainPieces.indexOf(piece);for(const mesh of w.children.slice(start))mesh.userData.terrainPieceId=id;
+  }
   // décors
   for(const d of (G.layer.items || [])){
     if(d.k === 'cross'){ const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), mat3(0x8b6b3d))); const a = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.12), mat3(0x8b6b3d)); a.position.y = 0.25; g.add(a); g.position.set(d.x, 0.5, d.y); g.rotation.set(R(-0.15, 0.15), R(0, 3), R(-0.2, 0.2)); g.traverse(o => { o.castShadow = true; }); w.add(g); }
@@ -358,6 +516,7 @@ function build3dWorld(){
     else if(d.k === 'barrel'){ add(new THREE.CylinderGeometry(0.4, 0.4, 0.85, 12), mat3(0x6b4a2b), d.x, 0.43, d.y); }
     else { for(let i = 0; i < 4; i++){ const m = add(new THREE.BoxGeometry(R(0.3, 0.8), 0.06, 0.12), mat3(i % 2 ? 0x6e5636 : 0x7b7a72), d.x + R(-0.5, 0.5), 0.05, d.y + R(-0.4, 0.4)); m.rotation.y = R(0, 3); } }
   }
+  addBattlefieldDetails3(w);
   R3.scene.add(w);
 }
 function sync3dProps(){
