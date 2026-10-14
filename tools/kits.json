@@ -1,0 +1,39 @@
+[
+ {"out":"mhi_mg","dir":"TCDM2006 Heavy Mechanised Infantry (MG)","rot":"x","body":"TCDM2006 Heavy Mechanised Infantry (MG)_body.stl","parts":[
+   {"f":"TCDM2006 Heavy Mechanised Infantry (MG)_head.stl","role":"headZ","dz":0},
+   {"f":"TCDM2006 Heavy Mechanised Infantry (MG)_engine.stl","role":"dz","dz":22},
+   {"f":"TCDM2006 Heavy Mechanised Infantry (MG)_hmg arm.stl","role":"dz","dz":28},
+   {"f":"TCDM2006 Heavy Mechanised Infantry (MG)_hmg.stl","role":"dz","dz":26}]},
+ {"out":"mhi_polearm","dir":"TCDM2007 Heavy Mechanised Infantry (polearm)","rot":"x","body":"TCDM2007 Heavy Mechanised Infantry (polearm)_body.stl","parts":[
+   {"f":"TCDM2007 Heavy Mechanised Infantry (polearm)_head.stl","role":"headZ","dz":0},
+   {"f":"TCDM2007 Heavy Mechanised Infantry (polearm)_engine.stl","role":"dz","dz":22},
+   {"f":"TCDM2007 Heavy Mechanised Infantry (polearm)_halberd arm L.stl","role":"dz","dz":28},
+   {"f":"TCDM2007 Heavy Mechanised Infantry (polearm)_halberd arm R.stl","role":"dz","dz":28},
+   {"f":"TCDM2007 Heavy Mechanised Infantry (polearm)_halberd.stl","role":"dz","dz":0}]},
+ {"out":"mhi_hammer","dir":"TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)","rot":"x","body":"TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_body.stl","parts":[
+   {"f":"TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_head.stl","role":"headZ","dz":0},
+   {"f":"TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_engine.stl","role":"dz","dz":22},
+   {"f":"TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_hammer arm.stl","role":"dz","dz":28},
+   {"f":"TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_hammer.stl","role":"dz","dz":0},
+   {"f":"TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_shield.stl","role":"dz","dz":6}]},
+ {"out":"shock_1","dir":"TCDM2009 Shocktroopers","rot":"x","body":"TCDM2009 Shocktroopers_body 1.stl","parts":[
+   {"f":"TCDM2009 Shocktroopers_head 1.stl","role":"off","dx":500,"dy":500,"dz":22},
+   {"f":"TCDM2009 Shocktroopers_smg.stl","role":"dz","dz":14}]},
+ {"out":"shock_2","dir":"TCDM2009 Shocktroopers","rot":"x","body":"TCDM2009 Shocktroopers_body 2.stl","parts":[
+   {"f":"TCDM2009 Shocktroopers_head 2.stl","role":"headZ","dz":0},
+   {"f":"TCDM2009 Shocktroopers_BAR.stl","role":"dz","dz":12}]},
+ {"out":"shock_3","dir":"TCDM2009 Shocktroopers","rot":"x","body":"TCDM2009 Shocktroopers_body 3.stl","parts":[
+   {"f":"TCDM2009 Shocktroopers_head 3.stl","role":"headZ","dz":0},
+   {"f":"TCDM2009 Shocktroopers_greatsword.stl","role":"dz","dz":0}]},
+ {"out":"shock_4","dir":"TCDM2009 Shocktroopers","rot":"x","body":"TCDM2009 Shocktroopers_body 4.stl","parts":[
+   {"f":"TCDM2009 Shocktroopers_head 4.stl","role":"headZ","dz":0},
+   {"f":"TCDM2009 Shocktroopers_shouldered smg.stl","role":"dz","dz":14}]},
+ {"out":"engineer","dir":"TCDM2005 Combat Engineer","rot":"none","body":"TCDM2005 Combat Engineer (Satchel charge, SMG)_body.stl","parts":[
+   {"f":"TCDM2005 Combat Engineer (Satchel charge, SMG)_Head.stl","role":"headY"},
+   {"f":"TCDM2005 Combat Engineer (Satchel charge, SMG)_Left Arm.stl","role":"off","dy":14},
+   {"f":"TCDM2005 Combat Engineer (Satchel charge, SMG)_Right Arm.stl","role":"off","dy":14}]},
+ {"out":"yeoman2_1","dir":"TCDM2008 Yeomen","rot":"none","body":"TCDM2008 Yeomen_Body 1.stl","parts":[{"f":"TCDM2008 Yeomen_01_Head_Sallet.stl","role":"headY"}]},
+ {"out":"yeoman2_2","dir":"TCDM2008 Yeomen","rot":"none","body":"TCDM2008 Yeomen_Body 2.stl","parts":[{"f":"TCDM2008 Yeomen_02_Head_Sallet.stl","role":"headY"},{"f":"TCDM2008 Yeomen_Shield_01.stl","role":"off","dx":-4,"dy":6,"dz":8}]},
+ {"out":"yeoman2_3","dir":"TCDM2008 Yeomen","rot":"none","body":"TCDM2008 Yeomen_Body 3.stl","parts":[{"f":"TCDM2008 Yeomen_03_Head_Brodie+Mask.stl","role":"headY"}]},
+ {"out":"yeoman2_4","dir":"TCDM2008 Yeomen","rot":"none","body":"TCDM2008 Yeomen_Body 4.stl","parts":[{"f":"TCDM2008 Yeomen_04_Head_Beret.stl","role":"headY"}]}
+]

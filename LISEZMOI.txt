@@ -1,0 +1,10 @@
+Trench Crusade - vue 3D jouable
+
+Lancer : double-cliquer sur index.html (Chrome, Edge ou Firefox recents). Aucun serveur ni installation requis.
+
+- Les portraits des pions et le logo viennent du site Trench Companion : il faut une connexion internet pour les voir
+  (le jeu fonctionne sans, avec des initiales a la place).
+- Three.js est embarque (dossier libs/). Les modeles 3D sont embarques dans models3d/ (charges a la demande).
+- Vue 3D / 2D : bouton en haut a droite. En 3D : clic gauche + glisser = tourner, clic droit + glisser = deplacer, molette = zoom, double-clic = recentrer.
+- Les favoris (rosters) sont enregistres dans le navigateur de l'ordinateur utilise.
+- Regenerer les donnees de factions : node build.js (necessite Node.js ; dossier scrape/). Outils de conversion STL->GLB : dossier tools/.

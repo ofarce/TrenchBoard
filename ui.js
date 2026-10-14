@@ -1,0 +1,566 @@
+'use strict';
+// ===== Interface : composition, rendu, entrées =====
+let cv, ctx;
+
+// ---------- Composition des bandes ----------
+function renderBuilder(){
+  const keep = {top:window.scrollY};
+  $('#builder').innerHTML = [0, 1].map(sideHTML).join('');
+  const bad = [0, 1].some(s => validate(s).errs.length);
+  $('#startBtn').disabled = bad;
+  $('#startBtn').title = bad ? 'Corrigez les erreurs de composition' : '';
+  window.scrollTo(0, keep.top);
+}
+// ---------- Rosters favoris (localStorage) ----------
+const FAV_KEY = 'tc_favs';
+const favLoad = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch(e){ return []; } };
+const favSave = l => { try { localStorage.setItem(FAV_KEY, JSON.stringify(l)); } catch(e){} };
+const favOpts = () => { const l = favLoad(); return `<option value="">— choisir un roster favori${l.length ? '' : ' (aucun)'} —</option>` + l.map(f => `<option value="${f.id}">★ ${f.name.replace(/</g, '&lt;')} — ${FACTIONS[f.fid] ? FACTIONS[f.fid].name : f.fid}</option>`).join(''); };
+function favAdd(s){
+  const S = SETUP[s]; if(!S.roster.length){ alert('Roster vide.'); return; }
+  const name = prompt('Nom du favori :', FACTIONS[S.fid].name + ' — ' + validate(s).total + ' d.'); if(!name) return;
+  const l = favLoad(), ex = l.find(f => f.name === name), item = {id:ex ? ex.id : 'f' + Date.now(), name, fid:S.fid, budget:S.budget || BUDGET, roster:JSON.parse(JSON.stringify(S.roster))};
+  favSave(ex ? l.map(f => f === ex ? item : f) : [...l, item]);
+}
+function favApply(s, id){ const f = favLoad().find(x => x.id === id); if(!f || !FACTIONS[f.fid]) return false; const S = SETUP[s]; S.fid = f.fid; S.roster = JSON.parse(JSON.stringify(f.roster)); S.budget = f.budget; return true; }
+function favDel(id){ favSave(favLoad().filter(f => f.id !== id)); }
+function opt(v, label, cur){ return `<option value="${v}" ${v === cur ? 'selected' : ''}>${label}</option>`; }
+function sideHTML(s){
+  const S = SETUP[s], F = FACTIONS[S.fid], v = validate(s);
+  const rows = S.roster.map((e, i) => rowHTML(s, i, e)).join('');
+  const bySec = {}; buildable(S.fid).forEach(d => (bySec[d.sec] = bySec[d.sec] || []).push(d));
+  return `<div class="side" style="border-color:${OWNER_COL[s]}">
+    <h2 style="color:${OWNER_COL[s]}">${S.name}</h2>
+    <div class="line">
+      <b class="fname">${F.name}</b> <small style="color:var(--mut)">${F.parent ? '(' + FACTIONS[F.parent].name + ')' : ''}</small>
+      <label><input type="checkbox" data-s="${s}" data-f="ai" ${S.ai ? 'checked' : ''}> IA</label>
+      <label class="ck">Budget <input type="number" data-s="${s}" data-f="budget" value="${S.budget || BUDGET}" step="50" min="100" style="width:70px"></label>
+      <button data-act="preset" data-s="${s}">Composition type</button>
+      <button data-act="clear" data-s="${s}">Vider</button>
+      <button data-act="fav" data-s="${s}" title="Enregistre ce roster dans vos favoris">★ Mettre en favori</button>
+      <select data-s="${s}" data-f="favload">${favOpts()}</select>
+    </div>
+    <details class="imp"><summary>Importer une bande (export du constructeur Trench Companion)</summary>
+      <textarea id="imp${s}" rows="5" placeholder="Collez ici l'export du warband builder (texte ou JSON)…"></textarea>
+      <button data-act="import" data-s="${s}">Importer</button> <span class="impmsg" id="impmsg${s}"></span></details>
+    <details class="frules"><summary>Règles de faction (${F.rules.length})</summary><ul>${F.rules.map(r => `<li>${r}</li>`).join('')}</ul></details>
+    <div class="total ${v.errs.length ? 'bad' : ''}">${v.total} / ${S.budget || BUDGET} ducats${v.glory ? ' · ' + v.glory + ' G (mercenaires)' : ''} — ${S.roster.length} modèles</div>
+    <div class="adds">${Object.keys(bySec).map(sec => bySec[sec].map(d => `<button data-act="add" data-s="${s}" data-t="${d.id}" title="${(d.txt || '').replace(/"/g, '&quot;')}">+ ${d.n} (${d.cost}${d.est ? '*' : ''})</button>`).join('')).join('')}</div>
+    <div class="adds merc">${mercsOf(S.fid).map(d => `<button data-act="add" data-s="${s}" data-t="${d.id.replace(/"/g, '&quot;')}" title="${(d.txt || '').replace(/"/g, '&quot;')}">+ Mercenaire : ${d.n} (${d.glory} G)</button>`).join('')}</div>
+    <div class="rows">${rows}</div>
+    ${v.errs.length ? `<ul class="errs">${[...new Set(v.errs)].map(e => `<li>${e}</li>`).join('')}</ul>` : ''}
+  </div>`;
+}
+function rowHTML(s, i, e){
+  const S = SETUP[s], fkey = S.fid, F = FACTIONS[fkey], def = unitDef(fkey, e.t);
+  if(!def) return '';
+  const f = def.fixed || {}, lock = def.lock || [], A = F.arm;
+  const sel = (cat, cur, field, none, locked) => {
+    const o = [opt('', none, cur || '')], seen = new Set();
+    (A[cat] || []).forEach(it => { if(seen.has(it.id)) return; seen.add(it.id); if(!itemAllowed(it, def, cat)) return;
+      const w = (WEAPONS[it.id] || ARMOURS[it.id] || SHIELDS[it.id] || {n:it.n}); o.push(opt(it.id, `${it.n} (${it.c}${it.glory ? ' G' : ''}${it.est ? "*" : ""}${it.lim ? ', max ' + it.lim : ''})`, cur || '')); });
+    return `<select data-s="${s}" data-i="${i}" data-f="${field}" ${locked ? 'disabled' : ''}>${o.join('')}</select>`;
+  };
+  const eqSel = (() => { const o = [`<option value="">+ équipement…</option>`]; const seen = new Set(); (A.equip || []).forEach(it => { if(seen.has(it.id) || e.eq.includes(it.id) || (f.equip || []).includes(it.id) || !itemAllowed(it, def, 'equip')) return; seen.add(it.id); o.push(`<option value="${it.id}">${it.n} (${it.c}${it.glory ? ' G' : ''})</option>`); });
+    return `<select data-s="${s}" data-i="${i}" data-f="eqadd" ${lock.includes('equip') ? 'disabled' : ''}>${o.join('')}</select>`; })();
+  const eqName = id => ((A.equip || []).find(x => x.id === id) || {n:id}).n;
+  const chips = [...(f.equip || []).map(id => `<span class="chip fx">${eqName(id)}</span>`), ...e.eq.map(id => `<span class="chip">${eqName(id)} <button class="x" data-act="eqdel" data-s="${s}" data-i="${i}" data-id="${id}">✕</button></span>`)].join('');
+  const mkUp = u => {
+    if(/legionnaire/i.test(u.n)) return `<select data-s="${s}" data-i="${i}" data-f="leg">${opt('', 'Trooper', e.leg)}${opt('r', `${u.n} +1D Tir (+${u.c})`, e.leg)}${opt('m', `${u.n} +1D Mêlée (+${u.c})`, e.leg)}</select>`;
+    return `<label class="ck" title="${u.text.replace(/"/g, '&quot;')}"><input type="checkbox" data-s="${s}" data-i="${i}" data-f="up" data-n="${u.n.replace(/"/g, '&quot;')}" ${e.ups.includes(u.n) ? 'checked' : ''}> ${u.n} (+${u.c})</label>`;
+  };
+  const ups = def.up.filter(u => !u.rule).map(mkUp).join(' ') + (def.up.some(u => u.rule) ? `<details class="ruleups"><summary>Règles de faction (${def.up.filter(u => u.rule).length})</summary>${def.up.filter(u => u.rule).map(mkUp).join(' ')}</details>` : '');
+  const ft = hasRule(fkey, /fireteam/i) ? `<select data-s="${s}" data-i="${i}" data-f="ft">${opt('', 'Sans Fireteam', e.ft)}${opt('A', 'Fireteam A', e.ft)}${opt('B', 'Fireteam B', e.ft)}</select>` : '';
+  const meleeLocked = lock.includes('melee');
+  return `<div class="row">
+    <div class="rn">${def.img ? `<img class="timg" src="${IMG_BASE}${def.img}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}<b>${def.n}</b> <span class="c">${def.merc ? def.glory + ' G' : entryCost(fkey, e) + ' d.'}</span> <button class="x" data-act="del" data-s="${s}" data-i="${i}">✕</button></div>
+    <div class="rs">
+      ${sel('ranged', f.ranged || e.ranged, 'ranged', '— sans arme à distance —', !!f.ranged || lock.includes('ranged'))}
+      ${(!f.ranged && !lock.includes('ranged') && oneHandRanged(e.ranged)) ? ranged2Sel(s, i, e, def, A) : ''}
+      ${sel('melee', f.melee || e.melee1, 'melee1', f.melee0 ? '(Pelle)' : '— mains nues —', !!f.melee || meleeLocked)}
+      ${!f.melee && !meleeLocked ? sel('melee', e.melee2, 'melee2', '— 2e arme de mêlée —', false) : ''}
+      ${!f.melee && !meleeLocked && /^Desecrated Saint/.test(def.n) ? sel('melee', e.melee3, 'melee3', '— 3e arme de mêlée —', false) : ''}
+      ${sel('armour', f.armour ? '' : e.armour, 'armour', f.armour ? `(intégrée : ${(ARMOURS[f.armour] || {n:f.armour}).n})` : '— sans armure —', !!f.armour || lock.includes('armour'))}
+      ${sel('shield', e.shield === 'none' ? '' : e.shield, 'shield', '— sans bouclier —', lock.includes('shield'))}
+      ${sel('gren', f.gren || e.gren, 'gren', '— sans grenade —', !!f.gren || lock.includes('gren'))}
+      ${eqSel} ${ups} ${ft}
+    </div>${gpHTML(s, i, e, def, fkey)}${chips ? `<div class="chips">${chips}</div>` : ''}</div>`;
+}
+function ranged2Sel(s, i, e, def, A){
+  const o = [opt('', '— 2e arme à distance (1 main) —', e.ranged2 || '')], seen = new Set();
+  (A.ranged || []).forEach(it => { if(seen.has(it.id) || !oneHandRanged(it.id) || !itemAllowed(it, def, 'ranged')) return; seen.add(it.id); o.push(opt(it.id, `${it.n} (${it.c}${it.glory ? ' G' : ''}${it.lim ? ', max ' + it.lim : ''})`, e.ranged2 || '')); });
+  return `<select data-s="${s}" data-i="${i}" data-f="ranged2">${o.join('')}</select>`;
+}
+function gpHTML(s, i, e, def, fkey){
+  const list = goeticFor(fkey, def), extra = (e.eq || []).some(id => /koraktor/.test(id)) ? 1 : 0, max = (def.gmax || 0) + extra; if(!max && !list.length) return '';
+  const all = extra ? (FACTIONS[fkey].goetic || []) : list; const seen = new Set();
+  return `<div class="gp"><b>Pouvoirs goétiques (${(e.gp || []).length}/${max})</b> ${all.filter(p => !seen.has(p.n) && seen.add(p.n)).map(p => `<label title="${p.text.replace(/"/g, '&quot;')}"><input type="checkbox" data-s="${s}" data-i="${i}" data-f="gp" data-n="${p.n.replace(/"/g, '&quot;')}" ${(e.gp || []).includes(p.n) ? 'checked' : ''}> ${p.n}${p.spell ? ' ✦' + p.spell : ''} (+${p.c}${p.lim ? ', max ' + p.lim : ''})</label>`).join('')}</div>`;
+}
+function builderEvents(){
+  const b = $('#builder');
+  b.addEventListener('click', ev => {
+    const t = ev.target.closest('button'); if(!t || !t.dataset.act) return; const s = +t.dataset.s, S = SETUP[s];
+    if(t.dataset.act === 'add') S.roster.push(newEntry(t.dataset.t));
+    if(t.dataset.act === 'del') S.roster.splice(+t.dataset.i, 1);
+    if(t.dataset.act === 'eqdel'){ const e = S.roster[+t.dataset.i]; e.eq = e.eq.filter(x => x !== t.dataset.id); }
+    if(t.dataset.act === 'preset') S.roster = presetRoster(S.fid);
+    if(t.dataset.act === 'clear') S.roster = [];
+    if(t.dataset.act === 'fav'){ favAdd(s); renderBuilder(); return; }
+    if(t.dataset.act === 'import'){ const r = importWarband($('#imp' + s).value, s); renderBuilder(); const m = $('#impmsg' + s); m.textContent = r.msg; m.className = 'impmsg ' + (r.ok ? 'okm' : 'bad'); return; }
+    renderBuilder();
+  });
+  b.addEventListener('change', ev => {
+    const t = ev.target; const f = t.dataset.f; if(!f) return; const s = +t.dataset.s, S = SETUP[s];
+    if(f === 'ai') S.ai = t.checked;
+    else if(f === 'favload'){ if(t.value) favApply(s, t.value); }
+    else if(f === 'budget') S.budget = Math.max(100, +t.value || BUDGET);
+    else {
+      const e = S.roster[+t.dataset.i];
+      if(f === 'gp'){ const n = t.dataset.n.replace(/&quot;/g, '"'); e.gp = (e.gp || []).filter(x => x !== n); if(t.checked) e.gp.push(n); }
+      else if(f === 'up'){ const n = t.dataset.n.replace(/&quot;/g, '"'); e.ups = e.ups.filter(x => x !== n); if(t.checked) e.ups.push(n); }
+      else if(f === 'eqadd'){ if(t.value) e.eq.push(t.value); }
+      else if(f === 'leg'){ e.leg = t.value; }
+      else { e[f] = t.value; if(f === 'ranged' && !oneHandRanged(t.value)) e.ranged2 = ''; }
+    }
+    renderBuilder();
+  });
+}
+
+// ---------- Écran 1 : choix des factions (joueur à gauche, adversaire à droite) ----------
+function factionGroups(){
+  const groups = FACTION_ORDER.filter(k => !FACTIONS[k].parent);
+  return groups.sort((a, b) => FACTIONS[a].name.localeCompare(FACTIONS[b].name));
+}
+// Factions vérifiées et déboguées (✅) ; les autres sont en cours (🚧)
+const VERIFIED = new Set(['fc_newantioch_fv_papalstatesinterventionforce', 'fc_hereticlegion_fv_knightsofavarice', 'fc_cf_processionofthesacredaffliction', 'fc_courtofthesevenheadedserpent_fv_fleshdivanoflust']);
+const fmark = k => VERIFIED.has(k) ? '✅ ' : '🚧 ';
+const subsOf = g => FACTION_ORDER.filter(k => FACTIONS[k].parent === g);
+function renderPick(){
+  const col = s => {
+    const S = SETUP[s], F = FACTIONS[S.fid], g = F.parent || F.key, subs = subsOf(g);
+    const gOpts = factionGroups().map(k => `<option value="${k}" ${k === g ? 'selected' : ''}>${fmark(k)}${FACTIONS[k].name}</option>`).join('');
+    const sOpts = `<option value="${g}" ${S.fid === g ? 'selected' : ''}>${FACTIONS[g].name} (bande de base)</option>`.replace('>' + FACTIONS[g].name, '>' + fmark(g) + FACTIONS[g].name) + subs.map(k => `<option value="${k}" ${S.fid === k ? 'selected' : ''}>${fmark(k)}${FACTIONS[k].name}</option>`).join('');
+    const units = F.units.filter(u => !u.merc).map(u => `<div class="pu">${u.img ? `<img src="${IMG_BASE}${u.img}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<div style="width:64px;height:64px"></div>'}<br>${u.n}<br>${u.cost}${u.est ? '*' : ''} d.</div>`).join('');
+    return `<div class="pcol" style="border-color:${OWNER_COL[s]}">
+      <h3 style="color:${OWNER_COL[s]}">${s === 0 ? 'Vous' : 'Adversaire'}</h3>
+      ${s === 1 ? `<label class="ck"><input type="checkbox" data-ps="1" data-pf="ai" ${S.ai ? 'checked' : ''}> Contrôlé par l'IA (décocher : second joueur humain)</label>` : '<label class="ck"><input type="checkbox" data-ps="0" data-pf="ai" ' + (S.ai ? 'checked' : '') + '> Contrôlé par l\'IA</label>'}
+      <div class="plab">★ Rosters favoris</div><select data-ps="${s}" data-pf="fav">${favOpts()}</select> <button data-pdel="${s}" title="Supprimer le favori sélectionné">🗑</button>
+      <div class="plab">Faction <small style="color:var(--mut)">(✅ vérifiée et déboguée · 🚧 en cours)</small></div><select data-ps="${s}" data-pf="group">${gOpts}</select>
+      <div class="plab">Sous-faction / variante</div><select data-ps="${s}" data-pf="sub">${sOpts}</select>
+      <div class="plab">Règles de la bande (${F.rules.length})</div><ul class="prules">${F.rules.map(r => `<li>${r}</li>`).join('')}</ul>
+      <div class="plab">Modèles (coût en ducats)</div><div class="punits">${units}</div>
+    </div>`;
+  };
+  $('#pickgrid').innerHTML = col(0) + col(1);
+}
+function pickEvents(){
+  $('#pickgrid').addEventListener('click', ev => { const b = ev.target.closest('button[data-pdel]'); if(!b) return; const sel = $('#pickgrid').querySelector(`select[data-ps="${b.dataset.pdel}"][data-pf="fav"]`); if(sel && sel.value && confirm('Supprimer ce favori ?')){ favDel(sel.value); renderPick(); } });
+  $('#pickgrid').addEventListener('change', ev => {
+    const t = ev.target, s = +t.dataset.ps, f = t.dataset.pf; if(f === undefined) return;
+    if(f === 'fav'){ if(t.value && favApply(s, t.value)){ renderPick(); const sel = $('#pickgrid').querySelector(`select[data-ps="${s}"][data-pf="fav"]`); if(sel) sel.value = t.value; } return; }
+    if(f === 'group') SETUP[s].fid = t.value; else if(f === 'sub') SETUP[s].fid = t.value; else if(f === 'ai') SETUP[s].ai = t.checked;
+    SETUP[s].roster = []; renderPick();
+  });
+}
+function pickContinue(){
+  [0, 1].forEach(s => { if(!SETUP[s].roster.length) SETUP[s].roster = presetRoster(SETUP[s].fid); SETUP[s].name = (s === 0 ? 'Joueur 1' : 'Joueur 2') + (SETUP[s].ai ? ' (IA)' : ''); });
+  $('#pick').classList.add('hidden'); $('#setup').classList.remove('hidden'); renderBuilder(); window.scrollTo(0, 0);
+}
+function backToPick(){ $('#setup').classList.add('hidden'); $('#pick').classList.remove('hidden'); renderPick(); }
+
+// ---------- Lancement ----------
+function newGame(roles){
+  for(const k in staticCache) delete staticCache[k];
+  G = {units:[], terrain:[], turn:0, players:[{shaken:false, since:0}, {shaken:false, since:0}], fx:[], act:null, mode:null, reach:null, reachCells:[], hover:null,
+       fast:$('#fast').checked, phase:'deploy', cur:null, busy:false, forced:null, init:0, hint:''};
+  G.attacker = roles.attacker; G.defender = roles.defender;
+  G.scn = {id:SCN_CFG.id, layout:SCN_CFG.layout};
+  const claim = SCN_CFG.id === 'claim', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';
+  const dz = SCN_CFG.zone === 'top' ? A : SCN_CFG.zone === 'bottom' ? B : (Math.random() < .5 ? A : B); G.zones = {[G.defender]:dz, [G.attacker]:dz === A ? B : A};
+  G.vp = [0, 0]; G.deeds = {}; G.maxTurns = G.scn.id === 'trench' ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;
+  G.deco = []; G.layer = null;
+  if(claim && SCN_CFG.layout === 'claimmap'){ const m = claimMap(); G.objectives = m.objs; G.terrain = m.T; G.deco = m.deco; }
+  else if(SCN_CFG.id === 'supply'){ G.objectives = []; G.terrain = genTerrain([], SCN_CFG.layout === 'claimmap' ? 'nml' : SCN_CFG.layout, true); }
+  else if(claim){ G.objectives = claimObjectives(); G.terrain = genTerrain(claimTerrain(G.objectives), SCN_CFG.layout, true); }
+  else { G.objectives = []; G.terrain = genTerrain(G.scn.id === 'trench' ? scenarioTrenches(G.defender, G.zones) : [], SCN_CFG.layout === 'claimmap' ? 'nml' : SCN_CFG.layout); }
+  let id = 0;
+  [0, 1].forEach(s => {
+    const S = SETUP[s]; const tot = {}, seen = {}; S.roster.forEach(e => tot[e.t] = (tot[e.t]||0) + 1);
+    S.roster.forEach(e => { seen[e.t] = (seen[e.t]||0) + 1; const u = makeUnit(s, e, id++, tot[e.t] > 1 ? seen[e.t] : 1); if(claim) u.kw.delete('infiltrator'); G.units.push(u); });
+  });
+}
+async function startGame(){
+  const roles = pickRoles();
+  newGame(roles);
+  $('#scn').classList.add('hidden'); $('#game').classList.remove('hidden');
+  $('#log').innerHTML = ''; log('<b>La guerre commence.</b> Scénario : ' + SCENARIOS[G.scn.id].name + ' — ' + (LAYOUTS[G.scn.layout] || LAYOUTS.nml).name + '. Déployez vos bandes.');
+  refresh(); await playGame();
+}
+
+// ---------- Écran 3 : scénario et disposition du terrain ----------
+function toScenario(){ $('#setup').classList.add('hidden'); $('#scn').classList.remove('hidden'); renderScenario(); window.scrollTo(0, 0); }
+function backToRosters(){ $('#scn').classList.add('hidden'); $('#setup').classList.remove('hidden'); }
+function renderScenario(){
+  const c = SCN_CFG, trench = c.id === 'trench', roles = pickRoles_preview();
+  const sc = SCN_LIST.map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
+  const lay = Object.keys(LAYOUTS).filter(k => !LAYOUTS[k].claimOnly || c.id === 'claim').map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
+  const dc = validate(roles.defender).total, half = BUDGET / 2, over = trench && c.half && dc > half;
+  $('#scnbody').innerHTML = `<div class="scol"><h3>Scénario</h3>${sc}</div>
+    <div class="scol"><h3>Disposition du terrain</h3>${lay}</div>
+    <div class="scol"><h3>Options</h3>
+      <div class="plab">Bandes</div><div class="sumline" style="color:${OWNER_COL[0]}">${SETUP[0].name} — ${FACTIONS[SETUP[0].fid].name} (${validate(0).total} d., ${SETUP[0].roster.length} modèles)</div><div class="sumline" style="color:${OWNER_COL[1]}">${SETUP[1].name} — ${FACTIONS[SETUP[1].fid].name} (${validate(1).total} d., ${SETUP[1].roster.length} modèles)</div>
+      ${trench ? `<div class="plab">Attaquant</div><select id="oatt"><option value="auto" ${c.att === 'auto' ? 'selected' : ''}>Automatique (bande la plus nombreuse)</option><option value="0" ${c.att === '0' ? 'selected' : ''}>${SETUP[0].name}</option><option value="1" ${c.att === '1' ? 'selected' : ''}>${SETUP[1].name}</option></select>
+      <label class="ck"><input type="checkbox" id="ohalf" ${c.half ? 'checked' : ''}> Appliquer la règle « le défenseur divise son budget par deux » (${half} d.)</label>
+      <div class="${over ? 'bad' : 'okm'}" style="font-size:12px">Défenseur actuel : ${SETUP[roles.defender].name} — ${dc} d. ${c.half ? (over ? '→ trop cher pour la règle' : '→ conforme') : '(règle non appliquée)'}</div>` : ''}
+      <div class="plab">${c.id === 'claim' || c.id === 'supply' ? 'Zone de déploiement de ' + SETUP[roles.defender].name + (c.id === 'supply' ? ' (défenseur)' : '') : 'Zone du défenseur / premier joueur'}</div><select id="ozone"><option value="rand" ${c.zone === 'rand' ? 'selected' : ''}>Aléatoire</option><option value="top" ${c.zone === 'top' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À gauche' : 'En haut'}</option><option value="bottom" ${c.zone === 'bottom' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À droite' : 'En bas'}</option></select>
+      ${c.id === 'supply' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : autorisés · L\'attaquant (bande la plus nombreuse) déploie en premier ; le défenseur place la 1re caisse.</div>' : ''}
+      ${c.id === 'claim' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : interdits (déploiement normal) · Le plus gros effectif déploie en premier.</div>' : ''}
+    </div>`;
+  $('#scnStart').disabled = over;
+  $('#scnStart').title = over ? 'Décochez la règle ou réduisez la bande du défenseur' : '';
+}
+function pickRoles_preview(){ const a = SETUP[0].roster.length, b = SETUP[1].roster.length; let att = SCN_CFG.att === '0' ? 0 : SCN_CFG.att === '1' ? 1 : (a >= b ? 0 : 1); return {attacker:att, defender:1 - att}; }
+function scenarioEvents(){
+  $('#scnbody').addEventListener('change', e => {
+    const t = e.target;
+    if(t.name === 'scn'){ SCN_CFG.id = t.value; SCN_CFG.layout = t.value === 'claim' ? 'claimmap' : (SCN_CFG.layout === 'claimmap' ? 'nml' : SCN_CFG.layout); } else if(t.name === 'lay') SCN_CFG.layout = t.value; else if(t.id === 'oatt') SCN_CFG.att = t.value; else if(t.id === 'ohalf') SCN_CFG.half = t.checked; else if(t.id === 'ozone') SCN_CFG.zone = t.value;
+    renderScenario();
+  });
+}
+
+// ---------- Cartes d'unité ----------
+function unitCard(u){
+  const wl = ids => ids.map(id => WEAPONS[id].n + (WEAPONS[id].range ? ` ${WEAPONS[id].range}''` : '')).join(', ') || '—';
+  const kws = [...u.kw].filter(k => !['antioch','heretic'].includes(k)).map(k => ({elite:'Élite', leader:'Chef', tough:'Résistant', strong:'Fort', fear:'Peur', negateFear:'Anti-peur', infiltrator:'Infiltrateur', fireteam:'Fireteam', artificial:'Artificiel'}[k] || k));
+  return `<div class="card" style="border-color:${OWNER_COL[u.side]}">
+    ${u.def.img ? `<img class="cimg" src="${IMG_BASE}${u.def.img}" alt="">` : ''}<div class="ch"><b style="color:${OWNER_COL[u.side]}">${u.name}</b> <small>${u.cost} d.</small></div>
+    <div class="stats">Mvt ${unitMove(u)}'' · Tir ${modStr(u.rD)} · Mêlée ${modStr(u.mD)} · Armure ${armTotal(u)}</div>
+    <div class="mk">${u.down ? '<span class="tag dn">À TERRE</span>' : ''}${u.blood ? `<span class="tag bl">🩸 ${u.blood}</span>` : ''}${u.bless ? `<span class="tag bs">✨ ${u.bless}</span>` : ''}${u.inf ? `<span class="tag" style="background:#4a6b1f">🦠 ${u.inf}</span>` : ''}${u.sin ? `<span class="tag" style="background:#4a2a7a">☠ Péché ${u.sin}</span>` : ''}${u.fort ? '<span class="tag">Retranché</span>' : ''}${u.hidden ? '<span class="tag">Caché</span>' : ''}${u.sac ? '<span class="tag">Sacrement : ' + ({guided:'+1D tir', wrath:'Blast 2 + Éclats', word:'+1 dé blessure'}[u.sac.k]) + '</span>' : ''}${u.aim ? `<span class="tag">Visée +${u.aim}D</span>` : ''}</div>
+    <div class="sm">${u.powers && u.powers.size ? '<b>Pouvoirs goétiques</b> : ' + [...u.powers].map(p => `<span title="${(typeof powerText === 'function' ? powerText(p) : '').replace(/"/g, '&quot;')}">${displayPower(p)}</span>`).join(', ') + '<br>' : ''}${u.items && u.items.some(i => EQ_INFO[i]) ? '<b>Objets</b> : ' + u.items.filter(i => EQ_INFO[i]).map(i => `<span title="${(EQ_INFO[i].abs.map(a => a.n + ' : ' + a.desc).join(' — ') || EQ_INFO[i].desc).replace(/"/g, '&quot;')}">${i}</span>`).join(', ') + '<br>' : ''}Distance : ${wl(u.ranged)} | Grenades : ${wl(u.gren)}<br>Mêlée : ${wl(u.melee)}<br>${kws.join(', ')}${u.def.txt ? '<br><i>' + u.def.txt + '</i>' : ''}</div></div>`;
+}
+
+// ---------- Panneau ----------
+function refresh(){
+  if(!G) return;
+  if(G.scn && G.scn.id === 'supply' && G.phase !== 'deploy') G.vp = supplyVP();
+  const st = $('#status');
+  const ps = [0, 1].map(s => `<span style="color:${OWNER_COL[s]}">${SETUP[s].name}</span> : ${alive(s).length}/${G.units.filter(u => u.side === s).length} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`).join(' &nbsp;|&nbsp; ');
+  st.innerHTML = `<b>${G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`}`;
+  $('#panel').innerHTML = panelHTML();
+  renderHist();
+}
+function renderHist(){
+  const el = $('#hist'); if(!el || !G.hist) return;
+  el.innerHTML = G.hist.slice(0, 14).map(h => `<div class="hrow" data-uid="${h.uid}"><span class="ht">T${h.turn}</span> <b style="color:${OWNER_COL[h.side]}">${h.name}</b> <small>${h.notes.length ? h.notes.join(' · ') : (G.act && G.hist[0] === h ? 'en cours…' : 'sans action')}</small></div>`).join('');
+}
+function panelHTML(){
+  if(G.phase === 'deploy' && G.deploy){
+    const u = G.deploy.queue[0];
+    return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau. ${u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement (6\'\').'}</p>` : ''}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
+  }
+  if(G.waitSelect) return `<div class="hint">${G.hint}</div><small>Activations alternées. ${ready(G.waitSelect.side).length} modèle(s) restant(s).</small>`;
+  if(!G.act) return G.phase === 'play' ? `<div class="hint">Tour de l'adversaire…</div>` : '';
+  const u = G.cur; if(!u) return '';
+  if(isAI(u.side)) return `<div class="hint">L'IA active ${u.name}…</div>${unitCard(u)}`;
+  const m = G.mode, eng = touching(u), btn = (cls, label, js, dis, tip) => `<button class="${cls}" ${dis ? 'disabled' : ''} onclick="${js}" title="${tip || ''}">${label}</button>`;
+  let b = '';
+  b += btn(m && m.type === 'move' ? 'on' : '', 'Déplacer', "UI.mode('move')", u.used.move || eng.length || u.hevShot, eng.length ? 'Au contact : Retraite ou Combat' : '');
+  b += btn(m && m.type === 'dashmove' ? 'on' : '', 'Dash', 'UI.dash()', u.used.dash || u.hevShot, 'Jet risqué puis déplacement supplémentaire');
+  b += btn(m && m.type === 'charge' ? 'on' : '', 'Charger', "UI.mode('charge')", !canCharge(u) || !foes(u).some(t => edge(u, t) <= 12 && hasLOS(u, t) && !isHidden(t)));
+  b += btn(m && m.type === 'retreat' ? 'on' : '', 'Retraite', "UI.mode('retreat')", !eng.length || u.used.move || !canRetreat(u), 'Les ennemis au contact vous frappent avant que vous bougiez');
+  b += btn(m && m.type === 'fight' ? 'on' : '', 'Combattre', "UI.mode('fight')", (!eng.length && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)) || u.used.fight || u.shotNonAssault || u.noAtk);
+  b += btn(G.losUnit === u ? 'on' : '', 'Ligne de vue', 'toggleLOS(G.cur);refresh()', false, 'Affiche la ligne de vue du modèle (touche L sur un pion)');
+  b += '<hr>';
+  allWeapons(u).forEach(wid => { const w = WEAPONS[wid], why = rangedState(u, wid);
+    b += btn(m && m.type === 'shoot' && m.wid === wid ? 'on' : '', `${w.t === 'g' ? 'Lancer' : 'Tirer'} : ${w.n} (${w.range}'')`, `UI.shoot('${wid}')`, !!why, why); });
+  const sp = specialsFor(u);
+  if(sp.length) b += '<hr>' + sp.map(x => `<button class="${(m && m.type === x.key ? 'on ' : '') + (x.coded ? '' : 'man')}" ${x.used ? 'disabled' : ''} onclick="UI.special('${x.key.replace(/'/g, "\\'")}')" onmouseover="UI.tip('${x.key.replace(/'/g, "\\'")}')" onmouseout="updateHover()">${x.n}${x.coded ? '' : ' ✎'}</button>`).join('');
+  b += `<hr>${btn('end', 'Terminer l\'activation', 'UI.end()', false)}${canCancel() ? btn('', 'Annuler la sélection', 'cancelActivation()', false, 'Disponible tant que le modèle n\'a rien fait (ou cliquez de nouveau sur le pion)') : ''}`;
+  const set = G.act.set.length > 1 ? `<div class="hint">Fireteam : cliquez sur l'un des deux modèles pour changer de sélection.</div>` : '';
+  return `${set}${unitCard(u)}<div class="hint">${modeHint()}</div><div class="actions">${b}</div>`;
+}
+function modeHint(){
+  const m = G.mode; if(!m) return 'Choisissez une action.';
+  return {move:'Cliquez sur une case verte pour vous déplacer.', dashmove:'Dash réussi : cliquez sur une case verte.', retreat:'Cliquez sur une case verte (à plus de 1\'\' des ennemis).',
+    sacrament:'Cliquez sur l\'allié à 1\'\' qui reçoit le sacrement.', spell:'Cliquez sur la cible du sort.', gaze:'Cliquez sur l\'ennemi visé (24\'\', en vue).', vengeful:'Cliquez sur l\'ennemi visé (18\'\', en vue).', portal:'Cliquez sur l\'emplacement de redéploiement (6\'\' max).', charge:'Cliquez sur l\'ennemi à charger (portée 12\'\').', shoot:(m.targets && !m.targets.length) ? 'Aucune cible en vue dans la portée de cette arme (' + WEAPONS[m.wid].range + "''). Rapprochez-vous ou choisissez une autre arme." : 'Cliquez sur la cible (portée et ligne de vue requises).', fight:'Cliquez sur l\'ennemi au contact.',
+    god:'Cliquez sur un allié à 6\'\' (ou le modèle lui-même).', treat:'Cliquez sur un allié à 1\'\' (ou le modèle lui-même).', puppet1:'Cliquez sur le modèle à manipuler (12\'\', en vue).',
+    puppet2:'Cliquez pour indiquer la direction du déplacement (D6\'\').', holdFire:'Cliquez sur l\'ennemi qui devra être activé ensuite.', pick:m.hint || '', cmdmove:m.hint || ''}[m.type] || '';
+}
+
+// ---------- Actions humaines ----------
+function setReach(u, type){
+  const mv = unitMove(u), mode = type === 'retreat' ? 'retreat' : 'move';
+  G.reach = reachOf(u, mv, mode); G.reachCells = [];
+  for(let k = 0; k < GN*GN; k++) if(k !== G.reach.s && cellOK(u, G.reach, k, mv, mode)) G.reachCells.push(k);
+}
+const UI = {
+  mode(type){
+    if(G.busy || !G.act) return; const u = G.cur; G.reachCells = []; G.mode = {type};
+    if(type === 'move' || type === 'retreat') setReach(u, type);
+    if(type === 'charge') G.mode.targets = foes(u).filter(t => edge(u, t) <= 12 && hasLOS(u, t) && !isHidden(t));
+    if(type === 'fight'){ G.mode.targets = touching(u); if(G.mode.targets.length === 1 && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)){ this.run(async () => { await doFight(u, G.mode.targets[0]); G.mode = null; }); return; } }
+    refresh();
+  },
+  shoot(wid){ if(G.busy) return; const u = G.cur; G.reachCells = []; G.mode = {type:'shoot', wid, targets:validShootTargets(u, wid)}; if(!G.mode.targets.length) log('<small>Aucune cible en vue et à portée.</small>'); refresh(); },
+  async dash(){ if(G.busy) return; const u = G.cur; await this.run(async () => { if(await doDashRoll(u)){ G.mode = {type:'dashmove'}; setReach(u, 'move'); } }); },
+  async special(key){
+    if(G.busy) return; const u = G.cur; G.reachCells = [];
+    await this.run(async () => {
+      if(key.startsWith('cast:')) return castSpell(u, key.slice(5));
+      if(key === 'gaze'){ u.used.gaze = true; G.mode = {type:'gaze', targets:foes(u).filter(t => edge(u, t) <= 24 && hasLOS(u, t) && !isHidden(t))}; return; }
+      if(key === 'vengeful'){ u.used.vengeful = true; G.mode = {type:'vengeful', targets:foes(u).filter(t => edge(u, t) <= 18 && hasLOS(u, t) && !isHidden(t))}; return; }
+      if(key === 'portal'){ if(await specialRoll(u, key, 1)) G.mode = {type:'portal', targets:[]}; return; }
+      if(key.startsWith('man:')) return runManual(u, key);
+      if(key.startsWith('pl:')) return pilRun(u, key);
+      if(key.startsWith('ex:')) return exRun(u, key);
+      if(key === 'aim' || key === 'fortify' || key === 'hide') return runSpecial(u, key);
+      if(key === 'sacrament'){ const c = await ask('Ammunition Sacrament', [{label:'Guided Path (+1D tir)', value:'guided'}, {label:'His Wrath (Blast 2\'\' + Éclats)', value:'wrath'}, {label:'His Word (+1 dé de blessure)', value:'word'}], 'Choisissez le sacrement, puis l\'allié bénéficiaire.'); if(await specialRoll(u, key)) G.mode = {type:'sacrament', sac:c, targets:friends(u).filter(f => edge(u, f) <= 1 && hasLOS(u, f))}; return; }
+      if(key === 'holdFire'){ G.mode = {type:'holdFire', targets:foes(u).filter(t => !t.acted && hasLOS(u, t))}; u.used.holdFire = true; return; }
+      if(key === 'godWith'){ if(await specialRoll(u, key)) G.mode = {type:'god', targets:[u, ...friends(u).filter(f => edge(u, f) <= 6)]}; return; }
+      if(key === 'treat'){ if(await specialRoll(u, key, u.abil.has('treat') ? 2 : 0)) G.mode = {type:'treat', targets:[u, ...friends(u).filter(f => edge(u, f) <= 1)]}; return; }
+      if(key === 'puppet'){ if(await specialRoll(u, key)) G.mode = {type:'puppet1', targets:alive().filter(t => t !== u && edge(u, t) <= 12 && hasLOS(u, t))}; return; }
+    });
+  },
+  end(){ if(G.busy) return; endAct(); },
+  tip(key){ const x = specialsFor(G.cur).find(y => y.key === key); if(x) $('#hover').innerHTML = `<div class="pv"><b>${x.n}</b><div>${x.tip}</div></div>`; G._hh = null; },
+  async run(fn){ G.busy = true; try{ await fn(); } finally { G.busy = false; if(G.act && !G.act.done) refresh(); else refresh(); } },
+};
+function unitAt(x, y, side){
+  let best = null, bd = Infinity;
+  for(const u of alive()){ if(side !== undefined && u.side !== side) continue; const d = Math.hypot(x-u.x, y-u.y); if(d <= u.r+0.35 && d < bd){ best = u; bd = d; } }
+  return best;
+}
+function toggleLOS(u){ G.losUnit = G.losUnit === u ? null : u; }
+async function boardClick(x, y){
+  if(!G || G.busy) return;
+  const hit = unitAt(x, y);
+  if(G.phase === 'deploy'){ if(hit){ toggleLOS(hit); return; } deployClick(x, y); return; }
+  if(G.waitSelect){ const u = unitAt(x, y, G.waitSelect.side); if(u && !u.acted){ const r = G.waitSelect.res; G.waitSelect = null; G.losUnit = null; r(u); } else if(hit) toggleLOS(hit); return; }
+  if(!G.act || isAI(G.act.unit.side)) return;
+  const u = G.cur, m = G.mode;
+  if(!m){ const p = unitAt(x, y); if(p && G.act.set.includes(p) && canCancel()){ cancelActivation(); return; } if(p && G.act.set.includes(p)){ G.cur = p; refresh(); } if(p) toggleLOS(p); return; }
+  const t = unitAt(x, y), ok = t && m.targets && m.targets.includes(t);
+  if(!t && (m.type === 'fight' || m.type === 'shoot') && typeof cacheAt === 'function'){ const c = cacheAt(x, y); if(c && cacheTargets(u, m.type === 'fight' ? 'melee' : 'ranged').includes(c)){ await UI.run(async () => { G.mode = null; await doCacheAttack(u, m.type === 'fight' ? u.melee[0] : (u.ranged.find(id => WEAPONS[id].kw.includes('heavy') && id === m.wid) || m.wid), c, m.type === 'fight'); }); return; } }
+  await UI.run(async () => {
+    switch(m.type){
+      case 'move': case 'retreat': case 'dashmove': {
+        const k = cellIdx(x, y); if(await doMoveTo(u, k, G.reach, m.type === 'dashmove' ? 'dash' : m.type)){ G.mode = null; G.reachCells = []; }
+        break; }
+      case 'charge': if(ok){ G.mode = null; await doCharge(u, t); } break;
+      case 'shoot': if(ok){ G.mode = null; await doShoot(u, m.wid, t); } break;
+      case 'fight': if(ok){ G.mode = null; await doFight(u, t); } break;
+      case 'spell': if(ok){ G.mode = null; await CAST[m.key].run(u, m.c, t); } break;
+      case 'gaze': if(ok){ G.mode = null; await doGaze(u, t); } break;
+      case 'vengeful': if(ok){ G.mode = null; await doVengeful(u, t); } break;
+      case 'portal': G.mode = null; await doPortal(u, x, y); break;
+      case 'sacrament': if(ok){ G.mode = null; await applySacrament(u, t, m.sac); } break;
+      case 'god': if(ok){ G.mode = null; await applyGod(u, t); } break;
+      case 'treat': if(ok){ G.mode = null; await applyTreat(u, t); } break;
+      case 'pick': if(ok){ G.mode = null; await m.cb(t); } break;
+      case 'cmdmove': { const k = cellIdx(x, y); if(await doMoveTo(m.unit, k, G.reach, 'move')){ G.mode = null; G.reachCells = []; m.done(); } break; }
+      case 'holdFire': if(ok){ G.mode = null; G.forced = t; log(`${ulabel(u)} : Hold Your Fire ! ${ulabel(t)} devra être activé.`); endAct(); } break;
+      case 'puppet1': if(ok) G.mode = {type:'puppet2', t}; break;
+      case 'puppet2': G.mode = null; await applyPuppet(u, m.t, x, y); break;
+    }
+  });
+}
+
+// ---------- Rendu ----------
+function frame(){ requestAnimationFrame(frame); if(G){ draw(); if(typeof render3d === 'function') render3d(); } }
+const px = v => v*SC;
+// Polygone de ligne de vue : lancer de rayons contre les murs
+function losPolygon(u){
+  const walls = G.terrain.filter(t => t.block), pts = [];
+  for(let a = 0; a < 720; a++){
+    const ang = a/720*Math.PI*2, dx = Math.cos(ang), dy = Math.sin(ang); let best = 70;
+    for(const w of walls){
+      let t0 = 0, t1 = 1e9, ok = true;
+      for(const [o, d, lo, hi] of [[u.x, dx, w.x, w.x+w.w], [u.y, dy, w.y, w.y+w.h]]){
+        if(Math.abs(d) < 1e-9){ if(o < lo || o > hi){ ok = false; break; } }
+        else { let a1 = (lo-o)/d, a2 = (hi-o)/d; if(a1 > a2) [a1, a2] = [a2, a1]; t0 = Math.max(t0, a1); t1 = Math.min(t1, a2); if(t0 > t1){ ok = false; break; } }
+      }
+      if(ok && t0 > 0 && t0 < best) best = t0;
+    }
+    pts.push([u.x + dx*best, u.y + dy*best]);
+  }
+  return pts;
+}
+const imgCache = {};
+const IMG_BASE = 'https://synod.trench-companion.com/wp-content/uploads/';
+function tokenImg(u){
+  const p = u.def.img; if(!p) return null; const url = IMG_BASE + p;
+  let e = imgCache[url]; if(!e){ e = imgCache[url] = {img:new Image(), ok:false, bad:false}; e.img.onload = () => e.ok = true; e.img.onerror = () => e.bad = true; e.img.src = url; }
+  return e.ok ? e.img : null;
+}
+function draw(){
+  const V3 = typeof VIEW3D !== 'undefined' && VIEW3D && !!R3;   // en 3D, ce canvas ne sert que de surcouche transparente posée sur le sol
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  if(!V3){ ctx.fillStyle = '#39342a'; ctx.fillRect(0, 0, cv.width, cv.height); }
+  ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
+  if(!V3) for(let i = 0; i <= BW; i += 6){ ctx.beginPath(); ctx.moveTo(px(i), 0); ctx.lineTo(px(i), cv.height); ctx.moveTo(0, px(i)); ctx.lineTo(cv.width, px(i)); ctx.stroke(); }
+  if(G.phase === 'deploy'){ [0, 1].forEach(s => { const z = zoneOf(s); ctx.fillStyle = OWNER_COL[s] + '22'; ctx.fillRect(px(z.x0), px(z.y0), px(z.x1 - z.x0), px(z.y1 - z.y0)); }); }
+  (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
+    if(G.cur && G.mode && (G.mode.type === 'fight' || G.mode.type === 'shoot') && cacheTargets(G.cur, G.mode.type === 'fight' ? 'melee' : 'ranged').includes(c)){ ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(c.x), px(c.y), s + 6, 0, 7); ctx.stroke(); } });
+  (G.objectives || []).forEach(o => { const c = claimControl(o), col = c < 0 ? '#e8d27a' : OWNER_COL[c]; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col + '22'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.fillRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.strokeRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.setLineDash([]); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px(o.cx - 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx + 0.6), px(o.cy + 0.6)); ctx.moveTo(px(o.cx + 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx - 0.6), px(o.cy + 0.6)); ctx.stroke(); ctx.restore(); });
+  if(!V3) drawTerrain();
+  if(G.reachCells.length){ ctx.fillStyle = G.mode && G.mode.type === 'retreat' ? 'rgba(240,180,60,.28)' : 'rgba(90,220,130,.28)'; G.reachCells.forEach(k => { const [cx, cy] = cellXY(k); ctx.fillRect(px(cx-CS/2), px(cy-CS/2), px(CS), px(CS)); }); }
+  const cu = G.cur, m = G.mode;
+  if(m && cu && !isAI(cu.side)){
+    if(m.type === 'shoot'){ ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([6, 6]); const w = WEAPONS[m.wid]; ctx.beginPath(); ctx.arc(px(cu.x), px(cu.y), px(w.range), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(px(cu.x), px(cu.y), px(w.range/2), 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    if(m.type === 'charge'){ ctx.strokeStyle = 'rgba(255,200,100,.35)'; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(px(cu.x), px(cu.y), px(12+cu.r), 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    (m.targets || []).forEach(t => { ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(t.x), px(t.y), px(t.r+0.35), 0, 7); ctx.stroke(); });
+    if(G.hover && m.targets && m.type === 'shoot'){
+      const t = unitAt(G.hover.x, G.hover.y); if(t && m.targets.includes(t)){ ctx.strokeStyle = '#ff8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px(cu.x), px(cu.y)); ctx.lineTo(px(t.x), px(t.y)); ctx.stroke(); }
+    }
+  }
+  // lien Fireteam
+  alive().forEach(u => { if(u.ft){ const p = alive(u.side).find(f => f.ft === u.ft && f.id > u.id); if(p){ ctx.strokeStyle = OWNER_COL[u.side] + '88'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(px(u.x), px(u.y)); ctx.lineTo(px(p.x), px(p.y)); ctx.stroke(); ctx.setLineDash([]); } } });
+  G.units.filter(u => u.dead && u.placed).forEach(u => { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(px(u.x), px(u.y), px(u.r*0.8), 0, 7); ctx.fill(); ctx.fillStyle = '#999'; ctx.font = `${px(0.9)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('✝', px(u.x), px(u.y)+px(0.3)); });
+  if(G.losUnit && !G.losUnit.dead){
+    const L = G.losUnit, poly = losPolygon(L);
+    ctx.beginPath(); poly.forEach((p, i) => i ? ctx.lineTo(px(p[0]), px(p[1])) : ctx.moveTo(px(p[0]), px(p[1]))); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,160,.13)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,160,.5)'; ctx.lineWidth = 1; ctx.stroke();
+    alive().forEach(o => { if(o === L) return; const v = hasLOS(L, o); ctx.strokeStyle = v ? '#7dff9b' : '#777'; ctx.lineWidth = v ? 2.5 : 1; ctx.setLineDash(v ? [] : [3, 3]); ctx.beginPath(); ctx.arc(px(o.x), px(o.y), px(o.r*1.2)+4, 0, 7); ctx.stroke(); ctx.setLineDash([]); });
+  }
+  if(!V3) alive().filter(u => u.placed).forEach(drawUnit);
+  G.shots = G.shots.filter(s => (s.t += 0.02) < 1.5);
+  G.shots.forEach(s => { const a = Math.max(0, 1 - s.t/1.5); ctx.strokeStyle = `rgba(255,40,30,${a})`; ctx.lineWidth = 3; ctx.shadowColor = '#f00'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.moveTo(px(s.ax), px(s.ay)); ctx.lineTo(px(s.bx), px(s.by)); ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.fillStyle = `rgba(255,80,60,${a})`; ctx.beginPath(); ctx.arc(px(s.bx), px(s.by), 6, 0, 7); ctx.fill(); });
+  if(G.deploy && G.deploy.queue.length && G.hover){ const u = G.deploy.queue[0]; const ok = validPlace(u, G.hover.x, G.hover.y);
+    ctx.globalAlpha = .6; ctx.fillStyle = ok ? OWNER_COL[u.side] : '#f33'; ctx.beginPath(); ctx.arc(px(G.hover.x), px(G.hover.y), px(u.r), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  if(G.blastFx){ const b = G.blastFx; b.t += 0.03; if(b.t > 1) G.blastFx = null; else { ctx.fillStyle = `rgba(255,140,40,${0.5*(1-b.t)})`; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r), 0, 7); ctx.fill(); } }
+  G.slashes = (G.slashes || []).filter(s => (s.t += 0.035) < 1);
+  G.slashes.forEach(s => { const k = s.t, R = s.r + 0.9; ctx.save(); ctx.translate(px(s.x), px(s.y)); ctx.rotate(s.ang + Math.PI/2); ctx.lineCap = 'round'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 8;
+    [[-0.45, 0], [0, 0.12], [0.45, 0.24]].forEach(([ox, dl]) => { const p = Math.min(1, Math.max(0, (k - dl)/0.5)); if(p <= 0) return; const a = (1 - k) ; ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 3.2*(1 - k*0.5); ctx.beginPath(); ctx.moveTo(px(ox*R - R*0.9), px(-R*0.9 + 0.0)); ctx.lineTo(px(ox*R - R*0.9 + 1.8*R*p), px(-R*0.9 + 1.8*R*p)); ctx.stroke(); }); ctx.restore(); });
+  G.fx = G.fx.filter(f => (f.t += (f.spd || 0.012)) < 1);
+  G.fx.forEach(f => { if(V3) return; ctx.globalAlpha = Math.min(1, 2*(1 - f.t)); ctx.fillStyle = f.col; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText(f.text, px(f.x), px(f.y - 1 - f.t*2 + (f.dy || 0))); ctx.fillText(f.text, px(f.x), px(f.y - 1 - f.t*2 + (f.dy || 0))); ctx.globalAlpha = 1; });
+}
+// ---------- Rendu détaillé du terrain (couche statique mise en cache) ----------
+function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function buildTerrainLayer(){
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d');
+  let seed = 7; G.terrain.forEach(t => { seed = (seed * 31 + Math.round(t.x * 10) + Math.round(t.y * 17)) | 0; }); const rnd = mulberry(seed), R = (a, b) => a + rnd() * (b - a);
+  const W = cv.width, H = cv.height;
+  // --- sol : taches de boue / herbe rase, cailloux, touffes, ornières
+  for(let i = 0; i < 220; i++){ const dark = rnd() < .55; g.fillStyle = dark ? `rgba(20,14,8,${R(.05, .14)})` : `rgba(120,110,70,${R(.03, .09)})`; g.beginPath(); g.ellipse(R(0, W), R(0, H), R(10, 46), R(6, 28), R(0, 3), 0, 7); g.fill(); }
+  for(let i = 0; i < 620; i++){ const x = R(0, W), y = R(0, H); if(rnd() < .5){ g.fillStyle = `rgba(150,140,110,${R(.15, .4)})`; g.fillRect(x, y, R(1, 3.2), R(1, 2.4)); } else { g.strokeStyle = `rgba(95,105,55,${R(.25, .5)})`; g.lineWidth = 1; g.beginPath(); for(let k = -1; k <= 1; k++){ g.moveTo(x + k*2, y); g.lineTo(x + k*3, y - R(3, 7)); } g.stroke(); } }
+  for(let i = 0; i < 9; i++){ const x = R(0, W), y = R(0, H); g.strokeStyle = 'rgba(15,10,5,.16)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 40, y + R(-10, 10), x + 80, y + R(-14, 14), x + R(100, 170), y + R(-20, 20)); g.stroke(); }
+  const shadow = (x, y, w, h) => { g.fillStyle = 'rgba(0,0,0,.33)'; g.fillRect(x + 3, y + 4, w, h); };
+  for(const t of G.terrain){
+    const x = px(t.x), y = px(t.y), w = px(t.w), h = px(t.h), horiz = w >= h;
+    if(t.k === 'wall'){
+      shadow(x, y, w, h);
+      const gr = g.createLinearGradient(x, y, horiz ? x : x + w, horiz ? y + h : y); gr.addColorStop(0, '#8c8a80'); gr.addColorStop(1, '#6a685f'); g.fillStyle = gr; g.fillRect(x, y, w, h);
+      g.strokeStyle = 'rgba(30,28,24,.55)'; g.lineWidth = 1;
+      if(horiz){ const bh = h/2; g.beginPath(); g.moveTo(x, y + bh); g.lineTo(x + w, y + bh); for(let i = 0, bx = x; bx < x + w; bx += R(9, 14), i++){ g.moveTo(bx, i % 2 ? y : y + bh); g.lineTo(bx, i % 2 ? y + bh : y + h); } g.stroke(); }
+      else { const bw = w/2; g.beginPath(); g.moveTo(x + bw, y); g.lineTo(x + bw, y + h); for(let i = 0, by = y; by < y + h; by += R(9, 14), i++){ g.moveTo(i % 2 ? x : x + bw, by); g.lineTo(i % 2 ? x + bw : x + w, by); } g.stroke(); }
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x, y, w, 1.5);
+      for(let i = 0; i < Math.max(w, h)/22; i++){ g.fillStyle = 'rgba(30,26,20,.8)'; g.fillRect(horiz ? x + R(0, w) : x + R(-1, w - 2), horiz ? y + R(-1, h - 2) : y + R(0, h), R(2, 4.5), R(2, 4.5)); }
+      g.strokeStyle = '#2a2925'; g.lineWidth = 1.6; g.strokeRect(x, y, w, h);
+    } else if(t.k === 'rubble'){
+      g.fillStyle = '#5b5143'; g.fillRect(x, y, w, h);
+      for(let i = 0; i < 18; i++){ g.fillStyle = `rgba(${R(30, 60)|0},${R(25, 45)|0},${R(15, 30)|0},.35)`; g.beginPath(); g.ellipse(x + R(0, w), y + R(0, h), R(6, 16), R(4, 11), R(0, 3), 0, 7); g.fill(); }
+      for(let i = 0; i < w*h/110; i++){ const sx = x + R(0, w - 4), sy = y + R(0, h - 4), s = R(2.5, 7), tone = R(95, 150) | 0; g.fillStyle = `rgb(${tone},${tone - 12 | 0},${tone - 30 | 0})`; g.beginPath(); g.moveTo(sx, sy + s*.4); g.lineTo(sx + s*.5, sy); g.lineTo(sx + s, sy + s*.35); g.lineTo(sx + s*.8, sy + s*.9); g.lineTo(sx + s*.2, sy + s); g.closePath(); g.fill(); g.strokeStyle = 'rgba(20,15,10,.5)'; g.lineWidth = .7; g.stroke(); }
+      for(let i = 0; i < 4; i++){ g.save(); g.translate(x + R(4, w - 4), y + R(4, h - 4)); g.rotate(R(0, 3.14)); g.fillStyle = '#6e5636'; g.fillRect(-R(6, 12), -1.5, R(12, 24), 3); g.strokeStyle = '#2d2113'; g.lineWidth = .8; g.strokeRect(-6, -1.5, 12, 3); g.restore(); }
+      g.strokeStyle = 'rgba(25,20,14,.6)'; g.lineWidth = 1.5; g.strokeRect(x, y, w, h);
+    } else if(t.k === 'low'){
+      shadow(x, y, w, h);
+      const bw = 11, bh = 7, rows = Math.max(1, Math.round((horiz ? h : w) / bh)); g.fillStyle = '#7e6b46'; g.fillRect(x, y, w, h);
+      if(horiz){ for(let r = 0; r < rows; r++) for(let bx = x + (r % 2 ? -bw/2 : 0); bx < x + w; bx += bw){ g.fillStyle = `rgb(${R(150, 175)|0},${R(130, 150)|0},${R(88, 108)|0})`; g.beginPath(); g.roundRect ? g.roundRect(Math.max(x, bx) + .5, y + r*bh + .5, Math.min(bw, x + w - bx) - 1, bh - 1, 3) : g.rect(bx, y + r*bh, bw - 1, bh - 1); g.fill(); g.strokeStyle = '#4b3f28'; g.lineWidth = .8; g.stroke(); } }
+      else { for(let r = 0; r < rows; r++) for(let by = y + (r % 2 ? -bw/2 : 0); by < y + h; by += bw){ g.fillStyle = `rgb(${R(150, 175)|0},${R(130, 150)|0},${R(88, 108)|0})`; g.beginPath(); g.roundRect ? g.roundRect(x + r*bh + .5, Math.max(y, by) + .5, bh - 1, Math.min(bw, y + h - by) - 1, 3) : g.rect(x + r*bh, by, bh - 1, bw - 1); g.fill(); g.strokeStyle = '#4b3f28'; g.lineWidth = .8; g.stroke(); } }
+    } else if(t.k === 'wire'){
+      g.fillStyle = 'rgba(120,40,30,.18)'; g.fillRect(x, y, w, h); g.strokeStyle = '#b8b2a8'; g.lineWidth = 1.1;
+      for(let l = 0; l < 3; l++){ g.beginPath(); const off = (l + .5) * (horiz ? h : w) / 3; if(horiz){ for(let i = 0; i <= w; i += 7){ g.lineTo(x + i, y + off + (i/7 % 2 ? -4 : 4)); } } else { for(let i = 0; i <= h; i += 7){ g.lineTo(x + off + (i/7 % 2 ? -4 : 4), y + i); } } g.stroke(); }
+      g.strokeStyle = '#8c3a2c'; g.lineWidth = 1; for(let i = 0; i < Math.max(w, h); i += 9){ const bx = horiz ? x + i : x + w/2 + R(-6, 6), by = horiz ? y + h/2 + R(-6, 6) : y + i; g.beginPath(); g.moveTo(bx - 2, by - 2); g.lineTo(bx + 2, by + 2); g.moveTo(bx + 2, by - 2); g.lineTo(bx - 2, by + 2); g.stroke(); }
+      for(let i = 0; i <= Math.max(w, h); i += 28){ const bx = horiz ? x + i : x + w/2, by = horiz ? y + h/2 : y + i; g.fillStyle = '#3b2c1c'; g.beginPath(); g.arc(bx, by, 3.2, 0, 7); g.fill(); g.strokeStyle = '#150f08'; g.lineWidth = 1; g.stroke(); }
+    } else if(t.k === 'crater'){
+      const cx = x + w/2, cy = y + h/2, rx = w/2, ry = h/2;
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(cx + 3, cy + 3, rx, ry, 0, 0, 7); g.fill();
+      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, Math.max(rx, ry)); gr.addColorStop(0, '#15120d'); gr.addColorStop(.7, '#2b261e'); gr.addColorStop(1, '#4a4132'); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill();
+      g.strokeStyle = '#6b5d46'; g.lineWidth = 3; g.beginPath(); for(let a = 0; a <= 6.4; a += .25){ const k = 1 + R(-.05, .06); g[a ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k); } g.stroke();
+      for(let i = 0; i < 12; i++){ const a = R(0, 6.28), d = R(1.02, 1.25); g.fillStyle = `rgba(110,98,76,${R(.5, .9)})`; g.fillRect(cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d, R(2, 4), R(2, 3.5)); }
+    } else if(t.k === 'trench'){
+      g.fillStyle = '#211c15'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(95,72,40,.8)'; g.lineWidth = 1; for(let i = 0; i < w; i += 7){ g.beginPath(); g.moveTo(x + i, y + 2); g.lineTo(x + i, y + h - 2); g.stroke(); }
+      g.strokeStyle = '#5a4c36'; g.lineWidth = 3; g.strokeRect(x, y, w, h);
+    }
+  }
+  // --- décors (sans effet de jeu) : croix, arbres morts, tonneaux, débris
+  const items = (G.deco || []).slice();
+  for(let i = 0, tries = 0; i < 16 && tries < 200; tries++){ const d = {k:['cross', 'cross', 'tree', 'barrel', 'debris', 'debris'][(rnd() * 6) | 0], x:R(1, BW - 1), y:R(1, BH - 1)}; if(G.terrain.some(t => d.x > t.x - 1 && d.x < t.x + t.w + 1 && d.y > t.y - 1 && d.y < t.y + t.h + 1) || (G.objectives || []).some(o => d.x > o.x - 1 && d.x < o.x + o.w + 1 && d.y > o.y - 1 && d.y < o.y + o.h + 1)) continue; items.push(d); i++; }
+  for(const d of items){
+    const x = px(d.x), y = px(d.y);
+    if(d.k === 'cross'){ g.fillStyle = 'rgba(60,45,25,.55)'; g.beginPath(); g.ellipse(x, y + 6, 7, 3.5, 0, 0, 7); g.fill(); g.save(); g.translate(x, y); g.rotate(R(-.35, .35)); g.fillStyle = '#8b6b3d'; g.fillRect(-1.7, -10, 3.4, 16); g.fillRect(-6, -6, 12, 3); g.strokeStyle = '#2d2010'; g.lineWidth = .8; g.strokeRect(-1.7, -10, 3.4, 16); g.strokeRect(-6, -6, 12, 3); g.restore(); }
+    else if(d.k === 'tree'){ g.strokeStyle = '#2a2018'; g.lineCap = 'round'; const br = (bx, by, a, len, wd, dep) => { const ex = bx + Math.cos(a) * len, ey = by + Math.sin(a) * len; g.lineWidth = wd; g.beginPath(); g.moveTo(bx, by); g.lineTo(ex, ey); g.stroke(); if(dep > 0){ br(ex, ey, a - R(.3, .7), len * .68, wd * .65, dep - 1); br(ex, ey, a + R(.3, .7), len * .68, wd * .65, dep - 1); } }; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x, y, 14, 9, 0, 0, 7); g.fill(); for(let k = 0; k < 4; k++) br(x, y, R(0, 6.28), 11, 3, 2); g.lineCap = 'butt'; }
+    else if(d.k === 'barrel'){ g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + 2, y + 3, 8, 6, 0, 0, 7); g.fill(); g.fillStyle = '#6b4a2b'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.strokeStyle = '#2a1b0e'; g.lineWidth = 1.2; g.stroke(); g.beginPath(); g.arc(x, y, 4.2, 0, 7); g.stroke(); g.fillStyle = '#3a3a3a'; g.beginPath(); g.arc(x, y, 1.4, 0, 7); g.fill(); }
+    else { for(let k = 0; k < 6; k++){ g.save(); g.translate(x + R(-9, 9), y + R(-6, 6)); g.rotate(R(0, 3.14)); g.fillStyle = k % 2 ? '#6e5636' : '#7b7a72'; g.fillRect(-R(2, 6), -1.2, R(5, 11), 2.4); g.restore(); } }
+  }
+  return {c, w:cv.width, h:cv.height, items};
+}
+function drawTerrain(){
+  if(!G.layer || G.layer.w !== cv.width || G.layer.src !== G.terrain){ G.layer = buildTerrainLayer(); G.layer.src = G.terrain; }
+  ctx.drawImage(G.layer.c, 0, 0);
+}
+function drawUnit(u){
+  const x = px(u.x), y = px(u.y), r = px(u.r);
+  ctx.save(); ctx.globalAlpha = u.acted && G.phase === 'play' ? 0.8 : 1;
+  if(u.down){ ctx.translate(x, y); ctx.rotate(0.6); ctx.scale(1.35, 0.8); ctx.translate(-x, -y); }
+  const vr = r*1.25, img = tokenImg(u);
+  ctx.fillStyle = OWNER_COL[u.side] + 'cc'; ctx.beginPath(); ctx.arc(x, y, vr, 0, 7); ctx.fill();
+  if(img){ ctx.save(); ctx.beginPath(); ctx.arc(x, y, vr-1.5, 0, 7); ctx.clip(); const s0 = Math.min(img.width, img.height); ctx.drawImage(img, (img.width-s0)/2, (img.height-s0)*0.25, s0, s0, x-vr, y-vr, vr*2, vr*2); ctx.restore(); }
+  ctx.beginPath(); ctx.arc(x, y, vr, 0, 7);
+  ctx.lineWidth = u.kw.has('leader') ? 3 : u.kw.has('elite') ? 2.5 : 1.5; ctx.strokeStyle = u.kw.has('leader') ? '#fff' : u.kw.has('elite') ? '#fff7c0' : '#111'; ctx.stroke();
+  ctx.restore();
+  if(G.phase === 'play'){ ctx.strokeStyle = u.acted ? '#ff9f1a' : '#4cd964'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, vr + 3.5, 0, 7); ctx.stroke(); }
+  if(G.hl === u.id){ const k = 0.5 + 0.5*Math.sin(Date.now()/160); ctx.strokeStyle = `rgba(255,235,80,${0.55 + 0.45*k})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, vr + 9 + k*3, 0, 7); ctx.stroke(); }
+  if(!img){ ctx.fillStyle = '#111'; ctx.font = `bold ${Math.max(10, r*0.95)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(u.def.n.split(' ').map(w => w[0]).join('').slice(0, 2), x, y); }
+  if(G.cur === u && G.act){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r+4, 0, 7); ctx.stroke(); }
+  if(G.act && G.act.set.includes(u) && G.cur !== u){ ctx.strokeStyle = '#fffa'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, r+4, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  for(let i = 0; i < u.blood; i++){ ctx.fillStyle = '#e03030'; ctx.beginPath(); ctx.arc(x - r + i*9, y + vr + 8, 4.6, 0, 7); ctx.fill(); ctx.strokeStyle = '#300'; ctx.lineWidth = 1; ctx.stroke(); }
+  for(let i = 0; i < (u.inf || 0); i++){ ctx.fillStyle = '#8fc43a'; ctx.beginPath(); ctx.arc(x - r + i*9, y + vr + 33, 4.6, 0, 7); ctx.fill(); ctx.strokeStyle = '#243a08'; ctx.lineWidth = 1; ctx.stroke(); }
+  for(let i = 0; i < (u.sin || 0); i++){ ctx.fillStyle = '#8a3df0'; ctx.beginPath(); ctx.moveTo(x - r + i*9, y + vr + 13); ctx.lineTo(x - r + i*9 + 4.6, y + vr + 19); ctx.lineTo(x - r + i*9, y + vr + 25); ctx.lineTo(x - r + i*9 - 4.6, y + vr + 19); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#d9c0ff'; ctx.lineWidth = 1; ctx.stroke(); }
+  for(let i = 0; i < u.bless; i++){ ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.arc(x - r + i*9, y - vr - 8, 4.6, 0, 7); ctx.fill(); ctx.strokeStyle = '#630'; ctx.lineWidth = 1; ctx.stroke(); }
+  if(u.fort){ ctx.strokeStyle = '#9cf'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r+2, 0, 7); ctx.stroke(); }
+  if(G.shownRange === u){ }
+}
+function evtPos(e){ const r = cv.getBoundingClientRect(); return {x:(e.clientX - r.left)/r.width*BW, y:(e.clientY - r.top)/r.height*BH}; }
+
+function updateHover(){
+  const u = unitAt(G.hover.x, G.hover.y), m = G.mode, cu = G.cur;
+  let h = '';
+  if(u && m && cu && G.act && !isAI(cu.side) && m.targets && m.targets.includes(u)){
+    if(m.type === 'shoot') h = attackPreview(cu, u, m.wid, {});
+    else if(m.type === 'fight') h = attackPreview(cu, u, cu.melee[0], {melee:true}) + (cu.melee[1] ? '<small>2e arme : -1D (main faible)</small>' : '');
+    else if(m.type === 'charge') h = `<div class="pv">Charge sur <b>${u.name}</b> : distance ${edge(cu, u).toFixed(1)}'' (portée 12'').</div>`;
+  }
+  if(u) h += unitCard(u);
+  if(h !== G._hh){ $('#hover').innerHTML = h; G._hh = h; }
+}
+function showHelp(){
+  $('#modal').classList.remove('hidden');
+  $('#modal').innerHTML = `<div class="box wide"><h3>Règles implémentées</h3><div class="helptxt">
+  <b>Tour</b> : Initiative (la bande la moins nombreuse, sinon D6) → activations alternées (une par modèle) → Moral.<br>
+  <b>Jet de réussite</b> : 2D6, +/- dés (on garde les 2 meilleurs, ou les 2 pires si dés négatifs). 2-6 échec, 7-11 réussite, 12 critique (+1 dé de blessure). Un jet <i>risqué</i> raté termine l'activation.<br>
+  <b>Actions</b> (une fois chacune) : Déplacer / Charger (D6 + Mvt, 12\'\' max, cible visible) / Retraite (les ennemis au contact frappent d'abord) ; Dash (jet risqué, déplacement en plus) ; Tirer ; Combattre ; actions spéciales du modèle. Les chemins contournent murs et modèles ; un terrain difficile coûte double ; on ne s'approche pas à 1\'\' d'un ennemi sans Charge.<br>
+  <b>Tir</b> : LdV, portée, longue portée (&gt; moitié) -1D, couvert -1D, tir dans une mêlée (D6 : 1-3 = allié visé), Automatic X, Blast/Scatter, Lance-flammes auto, Assault, Heavy, Reload, Risky, Critical, Ignore Armour, Armour Piercing, Feu/Gaz/Éclats (+1 sang).<br>
+  <b>Mêlée</b> : 1\'\', 2e arme -1D, Cleave, Peur -1D, Parade (Block), couvert, cible à terre +1 dé de blessure.<br>
+  <b>Blessure</b> : 2D6 + dés de blessure + modificateur d'armure (plafonné à -3) : ≤1 rien, 2-6 touche légère (+1 sang), 7-8 À terre, 9+ Hors de combat. Sang adverse dépensable (+1 dé de blessure, -1D au jet du porteur), bénédictions, Bloodbath (6 sang, 3 si à terre, 3D6), Tough, À terre (se relève à l'activation suivante, mvt/2).<br>
+  <b>Moral</b> : si la moitié (arrondie au-dessus) de la bande est à terre/HdC → jet (+1D si Chef debout). Échec = Ébranlée (tous les jets risqués) ; échec au test suivant = fuite et défaite.<br>
+  <b>Terrain</b> : ruines (murs infranchissables, bloquent la vue), décombres/cratères (difficiles, couvert), murets (couvert), barbelés (dangereux : jet risqué), tranchée (couvert).<br>
+  <b>Factions</b> : Heretic Naval Raiders (Infiltrateurs, Fast as Lightning, Puppet Master, Unholy Hymns, Stealth…) et New Antioch (Fireteams + Concentrated Attack, Aim, God is With Us!, Hold Your Fire!, Treat, Fortify, Shock Charge…).<hr>
+  <b>Court of the Seven-Headed Serpent</b> : marqueurs de Péché (☠ violets), Mortal Suffering / règles de chaque Péché, pouvoirs goétiques achetables dans la composition, sorts payés en marqueurs de sang (modèles non Démoniaques) ou de Péché (fenêtre de paiement), actions Goetic Gaze / Portal / Vengeful Scripture, sorts de réaction (Blood Magic, Serpent Moon, Oracle Beast Cloak, Shadow Walker, Too Proud to Fall, Black Heart). Les sorts et capacités non automatisés sont payés puis affichés en texte (✎).<hr>
+  <b>Procession of the Sacred Affliction / Trench Pilgrims</b> : Punishing Millstones (+1 dé de blessure en mêlée sur cible à terre), Wrath of God (jamais de sang), Memento Mori, Loudspeakers, Laying On Hands / Gift of the Sacrament, Day of His Wrath, Enforced Orthodoxy, Whip of God (bouton « fouetter un allié » → dés de moral), Pilgrim Bodyguard (le Communicant à 1'' peut encaisser), Martyrdom Device (action « Trigger »), Sacrificial Lamb, Martyrdom Pills, Blessed Icon (talisman), Broken on the Wheel (choix avant le déploiement), Favour of the Lord, Guidance, Sacred Code, Knightly Code, mercenaires (Observer, Witchburner, Monk…).<hr>
+  <b>Simplifications</b> : pas de hauteurs/escalade/chutes ; terrain dangereux = jet risqué à l'entrée ; victoire à 6 tours aux points (valeur en ducats des ennemis hors de combat) ou fuite ; scénario unique. Mercenaires, campagnes et variantes de factions non incluses. Les coûts suivis d'une * (Raiders) sont estimés : la page du site ne s'affichait pas.
+  </div><div class="btns"><button onclick="$('#modal').classList.add('hidden')">Fermer</button></div></div>`;
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  cv = $('#cv'); ctx = cv.getContext('2d'); cv.width = BW*SC; cv.height = BH*SC;
+  builderEvents(); pickEvents(); scenarioEvents(); renderPick(); frame();
+  cv.addEventListener('click', e => { const p = evtPos(e); boardClick(p.x, p.y); });
+  cv.addEventListener('contextmenu', e => { e.preventDefault(); if(G && G.act && !G.busy && G.mode){ G.mode = null; G.reachCells = []; refresh(); } });
+  cv.addEventListener('mousemove', e => { if(!G) return; G.hover = evtPos(e); updateHover(); });
+  $('#hist').addEventListener('mouseover', e => { const r = e.target.closest('.hrow'); G && (G.hl = r ? +r.dataset.uid : null); });
+  $('#hist').addEventListener('mouseleave', () => { if(G) G.hl = null; });
+  $('#fast').addEventListener('change', () => { if(G) G.fast = $('#fast').checked; });
+  window.addEventListener('keydown', e => { if((e.key === 'l' || e.key === 'L') && G && G.hover){ const u = unitAt(G.hover.x, G.hover.y); if(u) toggleLOS(u); } if(e.key === 'Escape' && G && G.mode && !G.busy){ G.mode = null; G.reachCells = []; refresh(); } });
+});

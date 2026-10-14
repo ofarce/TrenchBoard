@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trench Crusade — vue de dessus</title>
+<style>
+:root{--bg:#16140f;--pn:#221f18;--bd:#4a4333;--tx:#e8e1cf;--mut:#a89f87;--gold:#d9b44a;--cy:#3fb4c8;--red:#e05545;--grn:#6ccf86}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,Segoe UI,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:10px 18px;background:#0e0c08;border-bottom:1px solid var(--bd)}
+header h1{margin:0;font-size:18px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+header .sp{flex:1}
+button{background:#3a3425;color:var(--tx);border:1px solid var(--bd);padding:6px 10px;border-radius:4px;cursor:pointer;font:inherit}
+button:hover:not(:disabled){background:#51482f}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.on{background:#6b5a22;border-color:var(--gold)}
+button.end{background:#5a2a24}
+select{background:#2b271d;color:var(--tx);border:1px solid var(--bd);border-radius:4px;padding:4px;font:inherit;max-width:100%}
+.hidden{display:none!important}
+#setup{padding:16px 18px;max-width:1500px;margin:auto}
+#builder{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:1000px){#builder{grid-template-columns:1fr}}
+.side{background:var(--pn);border:2px solid;border-radius:8px;padding:12px}
+.side h2{margin:0 0 8px}
+.line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.frules{margin:8px 0;padding-left:18px;color:var(--mut);font-size:12px}
+.total{font-weight:700;margin:6px 0}.total.bad{color:var(--red)}
+.adds{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}.adds button{font-size:12px;padding:3px 6px}
+.row{border-top:1px solid var(--bd);padding:6px 0}
+.rn{display:flex;justify-content:space-between;align-items:center}
+.rn .c{color:var(--gold)}
+.rn .x{padding:0 6px}
+.rs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+.rs select{font-size:12px;width:170px}
+.ck{font-size:12px;color:var(--mut)}
+.imp textarea{width:100%;background:#1b1812;color:var(--tx);border:1px solid var(--bd);border-radius:4px;font:12px monospace}.imp summary,.frules summary{cursor:pointer;color:var(--mut);font-size:12px;margin:4px 0}.impmsg{font-size:12px}.okm{color:var(--grn)}.bad{color:var(--red)}.timg{width:28px;height:28px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:6px;border:1px solid var(--bd)}.chips{margin-top:3px}.chip{display:inline-block;background:#3a3425;border-radius:10px;padding:0 8px;margin-right:4px;font-size:12px}.chip.fx{background:#2a2f25}.chip .x{padding:0 3px;border:0;background:none}.ptitle{color:var(--gold);margin:0 0 12px}#pick{padding:16px 18px;max-width:1500px;margin:auto}#pickgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:1000px){#pickgrid{grid-template-columns:1fr}}.pcol{background:var(--pn);border:2px solid;border-radius:8px;padding:14px}.pcol h3{margin:0 0 8px}.pcol select{width:100%;margin:4px 0;padding:8px;font-size:15px}.pcol .plab{color:var(--mut);font-size:12px;margin-top:8px}.punits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pu{width:78px;text-align:center;font-size:11px;color:var(--mut)}.pu img{width:64px;height:64px;object-fit:cover;border-radius:50%;border:2px solid var(--bd)}.prules{font-size:12px;color:var(--mut);max-height:190px;overflow:auto;padding-left:18px}#scn{padding:16px 18px;max-width:1500px;margin:auto}#scnbody{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}@media(max-width:1100px){#scnbody{grid-template-columns:1fr}}.scol{background:var(--pn);border:1px solid var(--bd);border-radius:8px;padding:12px}.scol h3{margin:0 0 8px;color:var(--gold)}.opt{display:block;border:1px solid var(--bd);border-radius:6px;padding:8px;margin-bottom:6px;cursor:pointer}.opt.sel{border-color:var(--gold);background:#2b2616}.sumline{font-size:13px;margin:2px 0}#scn select{width:100%;margin:4px 0;padding:6px}.adds.merc button{border-style:dashed}.ruleups{display:inline-block;font-size:12px;color:var(--mut)}.ruleups summary{cursor:pointer}#histbox h4{margin:0 0 4px;color:var(--gold);font-size:13px}#hist{max-height:150px;overflow:auto;font-size:12px}.hrow{padding:2px 4px;border-bottom:1px dotted #333;cursor:default}.hrow:hover{background:#3a3425}.ht{color:var(--mut)}button.man{border-style:dashed}#banner{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:20;text-align:center;pointer-events:none;background:rgba(10,8,4,.82);border:2px solid var(--gold);border-radius:12px;padding:22px 46px;animation:bfade 2.8s ease-out forwards}#banner h1{margin:0 0 8px;font-size:44px;letter-spacing:.12em;color:var(--gold)}#banner div{font-size:22px;margin:3px 0}@keyframes bfade{0%{opacity:0;transform:translate(-50%,-50%) scale(.9)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}65%{opacity:1}100%{opacity:0}}.alloc{max-height:46vh;overflow:auto}.arow{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px dotted #333}.arow button{padding:1px 9px}.gp{display:block;font-size:12px;color:var(--mut)}.gp label{display:inline-block;margin-right:8px}.errs{color:var(--red);font-size:12px;padding-left:18px}
+.startbar{margin:16px 0;display:flex;gap:16px;align-items:center}
+.startbar button{padding:10px 24px;font-size:16px;background:#6b5a22}
+#game{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px;padding:10px 14px;align-items:start}
+@media(max-width:1100px){#game{grid-template-columns:1fr}}
+#boardwrap{background:#000;border:2px solid var(--bd);border-radius:6px;overflow:hidden;display:flex;justify-content:center}
+#cv{display:block;width:min(100%,calc(100vh - 80px));height:auto;cursor:crosshair}
+#boardwrap{position:relative}
+#cv3{display:none;width:min(100%,calc(100vh - 80px));aspect-ratio:1/1;cursor:crosshair}
+#badges{position:absolute;left:0;top:0;pointer-events:none;overflow:hidden;display:none}
+.b3{position:absolute;left:0;top:0;border-radius:50%;border:3px solid #4cd964;background:#222;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.b3 img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 20%}
+.b3 .ini{position:relative}
+.b3 .chips{position:absolute;left:50%;top:100%;transform:translateX(-50%);display:flex;gap:2px;white-space:nowrap;margin-top:2px}
+.b3 .cb{font-style:normal;background:#000b;color:#fff;font-size:10px;font-weight:600;padding:0 3px;border-radius:6px;line-height:14px}
+.fx3{position:absolute;left:0;top:0;font:bold 15px sans-serif;text-shadow:-1px -1px 2px #000,1px -1px 2px #000,-1px 1px 2px #000,1px 1px 2px #000;white-space:nowrap;pointer-events:none}
+aside{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 70px);overflow:auto}
+aside>div{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padding:8px}
+#log{height:240px;overflow:auto;font-size:12.5px}
+#log div{padding:2px 0;border-bottom:1px dotted #333}
+#log h3{margin:4px 0;color:var(--gold)}
+#log hr{border:0;border-top:1px solid var(--gold);margin:4px 0}
+.hint{color:var(--gold);margin-bottom:6px}
+.actions{display:flex;flex-wrap:wrap;gap:4px}.actions hr{width:100%;border:0;border-top:1px solid var(--bd);margin:2px 0}
+.card{border-left:4px solid;padding:4px 8px;background:#1b1812;margin-bottom:6px}
+.ch{display:flex;justify-content:space-between}.stats{color:var(--tx)}.sm{color:var(--mut);font-size:12px}.cimg{float:right;width:64px;height:64px;object-fit:cover;border-radius:6px;margin-left:6px;border:1px solid var(--bd)}.pv{background:#2a1c1a;border:1px solid #7a2a24;border-radius:4px;padding:4px 8px;margin-bottom:6px;font-size:12.5px}.pv ul{margin:2px 0;padding-left:16px}.dice-final{color:var(--gold)}.vp{font-size:16px}
+.tag{background:#3a3425;border-radius:3px;padding:0 5px;margin-right:4px;font-size:12px}.tag.dn{background:#7a4a1a}.tag.bl{background:#6a2020}.tag.bs{background:#6a5a18}
+.die{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border:1px solid #666;border-radius:4px;margin-right:3px;background:#2a2620;color:#777;font-weight:700}
+.die.k{background:#eee;color:#111;border-color:#fff}
+#dice{min-height:64px}.dl{color:var(--mut);font-size:12px}
+.success{color:var(--grn)}.crit{color:#ffe14a}.fail,.ooa{color:var(--red)}.down{color:#f5a040}.minor{color:#e8c46a}.none{color:var(--mut)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:10}
+.box{background:var(--pn);border:2px solid var(--gold);border-radius:8px;padding:18px;max-width:520px}
+.box.wide{max-width:820px;max-height:85vh;overflow:auto}
+.box h3{margin-top:0;color:var(--gold)}.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.btns button{padding:8px 14px}
+.helptxt{font-size:13px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>Trench Crusade — vue de dessus</h1>
+  <span style="color:var(--mut)">Règles de base · toutes les bandes et sous-factions</span>
+  <span class="sp"></span>
+  <button id="view3d" onclick="setView(!VIEW3D)" title="Bascule entre la vue 3D et la vue de dessus. En 3D : clic gauche + glisser = tourner, clic droit + glisser = déplacer, molette = zoom, double-clic = recentrer">Vue 2D</button>
+  <label><input type="checkbox" id="fast"> IA rapide</label>
+  <button onclick="showHelp()">Règles / simplifications</button>
+</header>
+
+<section id="pick">
+  <h2 class="ptitle">1. Choisissez les factions</h2>
+  <div id="pickgrid"></div>
+  <div class="startbar"><button id="pickBtn" onclick="pickContinue()">Continuer : composition des bandes →</button></div>
+</section>
+
+<section id="setup" class="hidden">
+  <p><button onclick="backToPick()">← Changer de faction</button></p>
+  <p style="color:var(--mut)">Composez les deux bandes (budget modifiable, 700 ducats par défaut) ou importez-les depuis le warband builder de Trench Companion, puis lancez la partie.<b>*</b> sont estimés (page du site en erreur).</p>
+  <div id="builder"></div>
+  <div class="startbar"><button id="startBtn" onclick="toScenario()">Valider les rosters → choix du scénario</button></div>
+</section>
+
+<section id="game" class="hidden">
+  <div id="boardwrap"><canvas id="cv"></canvas></div>
+  <aside>
+    <div id="status"></div>
+    <div id="panel"></div>
+    <div id="dice"></div>
+    <div id="hover"></div>
+    <div id="histbox"><h4>Dernières activations <small>(survolez une ligne pour repérer le pion)</small></h4><div id="hist"></div></div>
+    <div id="log"></div>
+  </aside>
+</section>
+
+<section id="scn" class="hidden">
+  <p><button onclick="backToRosters()">← Retour aux rosters</button></p>
+  <h2 class="ptitle">3. Scénario et disposition</h2>
+  <div id="scnbody"></div>
+  <div class="startbar"><button id="scnStart" onclick="startGame()">Lancer la partie</button><span style="color:var(--mut)">Plateau 36'' × 36''</span></div>
+</section>
+
+<div id="banner" class="hidden"></div>
+<div id="modal" class="hidden"></div>
+<script src="libs/three.min.js"></script>
+<script src="libs/GLTFLoader.js"></script>
+<script src="data.js"></script>
+<script src="weapons2.js"></script>
+<script src="factions.js"></script>
+<script src="compendium.js"></script>
+<script src="roster.js"></script>
+<script src="engine.js"></script>
+<script src="scenario.js"></script>
+<script src="actions.js"></script>
+<script src="court.js"></script>
+<script src="pilgrims.js"></script>
+<script src="extras.js"></script>
+<script src="supply.js"></script>
+<script src="ui.js"></script>
+<script src="view3d.js"></script>
+</body>
+</html>

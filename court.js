@@ -1,0 +1,299 @@
+'use strict';
+// ===== Court of the Seven-Headed Serpent : Marqueurs de Péché, pouvoirs et sorts goétiques, règles de bande =====
+// Texte des règles : compendium Trench Companion (Goetic Powers, Sin Markers, règles de chaque Péché).
+const COURT_RX = /courtofthesevenheadedserpent/;
+const isCourt = side => COURT_RX.test(SETUP[side].fid);
+const courtVar = side => { const m = /_fv_(.*)$/.exec(SETUP[side].fid); return m ? m[1] : 'base'; };
+const pn = s => normName(s).replace(/\bblessings\b/, 'blessing').replace(/^the /, '').replace(/ sort$/, '');
+const hasP = (u, n) => !!(u.powers && u.powers.has(pn(n)));
+const isDemonic = u => u.kw.has('demonic');
+const isBG = u => u.kw.has('blackGrail');
+
+// Pouvoirs supplémentaires de la bande (listes d'élite du Court)
+const COURT_EXTRA = [
+  {n:'Raining Blood', c:10, lim:3, apply:['*ELITE*'], spell:'1-3', cast:true, kind:'a', text:'GOETIC (1-3) : Cast Spell. Cible autant d\'ennemis à 18\'\' (sans LdV) que de marqueurs de Péché payés ; place 1 marqueur de sang sur chacun.'},
+  {n:'Infernal Challenge', c:10, lim:0, apply:['Hell Knight'], spell:'', cast:false, kind:'t', text:'+1 dé de blessure aux attaques de mêlée contre une cible ayant le mot-clé TOUGH.'},
+];
+(function(){
+  for(const k of FACTION_ORDER){
+    if(!COURT_RX.test(k)) continue; const F = FACTIONS[k]; F.goetic = F.goetic || [];
+    F.goetic.forEach(p => { if(p.cast && p.n === 'Greedy Hearts') p.n = 'Greedy Hearts (sort)'; });
+    COURT_EXTRA.forEach(p => { if(!F.goetic.some(q => q.n === p.n)) F.goetic.push(Object.assign({}, p)); });
+    F.units.forEach(u => { if(u.n === 'Wretched') { u.max = 99; u.maxByDemonic = true; } });
+  }
+})();
+const goeticFor = (fkey, def) => (FACTIONS[fkey].goetic || []).filter(p => p.apply.some(a => a === '*ELITE*' ? def.kw.includes('elite') : normName(def.n).startsWith(normName(a)) || normName(a).startsWith(normName(def.n))));
+// Coût d'un sort : '1-3' -> [1,2,3] ; '2/4/6' -> [2,4,6] ; '2' -> [2]
+function spellCosts(text){
+  const m = /GOETIC \(([^)]*)\)/i.exec(text || ''); if(!m) return null; const s = m[1];
+  if(/\//.test(s)) return s.split('/').map(Number); const r = /(\d+)\s*-\s*(\d+)/.exec(s); if(r) return Array.from({length:+r[2] - +r[1] + 1}, (_, i) => +r[1] + i); return [num(s) || 1];
+}
+function powerText(name){
+  for(const k in ABILITY_FULL) if(pn(k) === pn(name)) return ABILITY_FULL[k];
+  for(const k of FACTION_ORDER){ const p = (FACTIONS[k].goetic || []).find(q => pn(q.n) === pn(name)); if(p) return p.text; }
+  return '';
+}
+
+// ================= Marqueurs de Péché =================
+function gainSin(u, n = 1, why = ''){
+  if(!n || u.dead) return; const b = u.sin || 0; u.sin = Math.min(6, b + n);
+  if(u.sin > b){ fx(u.x, u.y, `+${u.sin - b} Péché`, '#c9a0ff'); log(`<small>☠ ${u.name} gagne ${u.sin - b} marqueur(s) de Péché${why ? ' — ' + why : ''}.</small>`); }
+}
+const weregild = () => G.turn <= 1 ? 100 : G.turn === 2 ? 80 : G.turn === 3 ? 60 : 40;
+// Remplace des marqueurs de sang par des marqueurs de Péché (Mortal Suffering, Avaritian Audit) ou retire du Péché (Perversion of God's Laws)
+async function courtBloodIntercept(src, t, n){
+  let kept = n;
+  // Perversion of God's Laws : l'adversaire peut retirer 1 Péché à un modèle démoniaque au lieu de placer du sang
+  if(isCourt(t.side) && isDemonic(t) && (t.sin || 0) > 0 && src && src.side !== t.side){
+    const max = Math.min(kept, t.sin); let x = 0;
+    if(isAI(src.side)) x = max; else x = await ask('Perversion of God\'s Laws', spendButtons(max), `${t.name} porte ${t.sin} marqueur(s) de Péché : vous pouvez en retirer à la place de placer du sang (${kept} marqueur(s) de sang prévus).`);
+    if(x){ t.sin -= x; kept -= x; log(`<small>${t.name} perd ${x} marqueur(s) de Péché au lieu de sang.</small>`); }
+  }
+  // Mortal Suffering : un modèle démoniaque qui placerait du sang sur un ennemi peut mettre du Péché sur lui-même
+  if(src && src.side !== t.side && isCourt(src.side) && isDemonic(src) && kept > 0){
+    const v = courtVar(src.side); let ok = v === 'base';
+    if(v === 'goldenseatofgreed') ok = (t.cost || 0) >= weregild();            // Avaritian Audit
+    if(ok && (src.sin || 0) < 6){
+      const max = Math.min(kept, 6 - (src.sin || 0)); let x = 0;
+      if(isAI(src.side)) x = max; else x = await ask(v === 'base' ? 'Mortal Suffering' : 'Avaritian Audit', spendButtons(max), `${src.name} peut placer du Péché sur lui-même à la place de sang sur ${t.name} (${kept} marqueur(s)).`);
+      if(x){ gainSin(src, x, v === 'base' ? 'Mortal Suffering' : 'Avaritian Audit'); kept -= x; }
+    }
+  }
+  return kept;
+}
+
+// ================= Réserve et paiement des sorts =================
+// Les sorts se paient en marqueurs de sang retirés à des modèles non Démoniaques / non Black Grail (amis ou ennemis, n'importe où),
+// ou en marqueurs de Péché des modèles amis.
+function goeticPool(caster){
+  const pool = [], lust = isCourt(caster.side) && courtVar(caster.side) === 'fleshdivanoflust';
+  alive().forEach(u => {
+    if(u.blood > 0 && !isDemonic(u) && !isBG(u)) pool.push({u, kind:'sang', n:u.blood});
+    if((u.sin || 0) > 0 && u.side === caster.side && (isDemonic(u) || lust)) pool.push({u, kind:'péché', n:u.sin});
+  });
+  return pool;
+}
+const poolTotal = caster => goeticPool(caster).reduce((s, e) => s + e.n, 0);
+function autoAllocate(caster, cost){
+  const pool = goeticPool(caster); const rank = e => e.kind === 'péché' && e.u.side === caster.side ? 0 : e.kind === 'sang' && e.u.side === caster.side ? 1 : 2;
+  pool.sort((a, b) => rank(a) - rank(b) || b.n - a.n); const take = []; let left = cost;
+  for(const e of pool){ if(left <= 0) break; const k = Math.min(left, e.n); take.push({u:e.u, kind:e.kind, n:k}); left -= k; }
+  return left > 0 ? null : take;
+}
+function allocationModal(caster, cost, title){
+  return new Promise(res => {
+    const pool = goeticPool(caster), take = pool.map(() => 0); const m = $('#modal'); m.classList.remove('hidden');
+    const draw = () => {
+      const sum = take.reduce((a, b) => a + b, 0);
+      m.innerHTML = `<div class="box wide"><h3>${title} — payer ${cost} marqueur(s)</h3><p>Retirez des marqueurs de sang (modèles non Démoniaques, amis ou ennemis) ou de Péché (modèles amis). <b>${sum} / ${cost}</b></p>
+        <div class="alloc">${pool.map((e, i) => `<div class="arow"><span style="color:${OWNER_COL[e.u.side]}">${e.u.name}</span> <small>${e.kind === 'sang' ? '🩸 sang' : '☠ péché'} (${e.n})</small><span><button data-i="${i}" data-d="-1">−</button> <b>${take[i]}</b> <button data-i="${i}" data-d="1">+</button></span></div>`).join('')}</div>
+        <div class="btns"><button id="aAuto">Auto</button><button id="aOk" ${sum === cost ? '' : 'disabled'}>Payer</button><button id="aNo">Annuler</button></div></div>`;
+      m.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i, d = +b.dataset.d; take[i] = clamp(take[i] + d, 0, pool[i].n); if(take.reduce((a, c) => a + c, 0) > cost) take[i] -= 1; draw(); });
+      $('#aAuto').onclick = () => { const a = autoAllocate(caster, cost) || []; take.fill(0); a.forEach(x => { const i = pool.findIndex(e => e.u === x.u && e.kind === x.kind); if(i >= 0) take[i] = x.n; }); draw(); };
+      $('#aOk').onclick = () => { m.classList.add('hidden'); res(pool.map((e, i) => ({u:e.u, kind:e.kind, n:take[i]})).filter(x => x.n > 0)); };
+      $('#aNo').onclick = () => { m.classList.add('hidden'); res(null); };
+    };
+    draw();
+  });
+}
+// Paie un sort : retourne {cost, sin, blood} ou null
+async function payGoetic(caster, name, costs, text){
+  const total = poolTotal(caster); const ok = costs.filter(c => c <= total); if(!ok.length){ log(`<small>${caster.name} : pas assez de marqueurs pour lancer ${name}.</small>`); return null; }
+  let cost = ok[0];
+  if(ok.length > 1){
+    if(isAI(caster.side)) cost = ok.length > 2 ? ok[1] : ok[0];
+    else cost = await ask(name, ok.map(c => ({label:`Payer ${c}`, value:c})), (text || '').slice(0, 220));
+  }
+  let take;
+  if(isAI(caster.side)) take = autoAllocate(caster, cost); else take = await allocationModal(caster, cost, name);
+  if(!take) return null;
+  let sin = 0, blood = 0;
+  take.forEach(x => { if(x.kind === 'sang'){ x.u.blood -= x.n; blood += x.n; } else { x.u.sin -= x.n; sin += x.n; } });
+  log(`✦ ${ulabel(caster)} lance <b>${name}</b> (coût ${cost} : ${blood} sang, ${sin} Péché) — ${take.map(x => `${x.u.name} −${x.n}`).join(', ')}`);
+  fx(caster.x, caster.y - 1, '✦ ' + name, '#c9a0ff');
+  return {cost, sin, blood};
+}
+async function offerSpell(u, name, why){
+  // Sorts de réaction : proposés au joueur (ou lancés automatiquement par l'IA s'ils sont abordables)
+  if(!hasP(u, name)) return null; const costs = spellCosts(powerText(name)) || [1];
+  if(poolTotal(u) < costs[0]) return null;
+  if(!isAI(u.side)){ const c = await ask(`${name} ?`, [{label:`Lancer ${name}`, value:1}, {label:'Non', value:0}], `${u.name} : ${why}<br><small>${powerText(name).slice(0, 260)}</small>`); if(!c) return null; }
+  return payGoetic(u, name, costs, powerText(name));
+}
+
+// ================= Hooks de jeu =================
+// Avant une attaque : Blood Magic (+1 dé de blessure à toutes les blessures de l'attaque)
+async function courtPreAttack(att){ if(hasP(att, 'Blood Magic')){ const r = await offerSpell(att, 'Blood Magic', '+1 dé de blessure à toutes les blessures de cette attaque.'); if(r) return 1; } return 0; }
+// Avant une blessure sur t : Blessing of the Serpent Moon (-1 modificateur par 2 marqueurs payés)
+async function courtPreInjury(t){
+  if(hasP(t, 'Blessing of the Serpent Moon')){ const costs = spellCosts(powerText('Blessings of the Serpent Moon')) || [2, 4, 6];
+    if(poolTotal(t) >= costs[0]){ let go = true; if(!isAI(t.side)) go = !!await ask('Blessing of the Serpent Moon ?', [{label:'Lancer', value:1}, {label:'Non', value:0}], `${t.name} : -1 au modificateur de blessure par 2 marqueurs payés (2/4/6).`);
+      if(go){ const r = await payGoetic(t, 'Blessing of the Serpent Moon', costs, ''); if(r) return -Math.floor(r.cost/2); } } }
+  return 0;
+}
+// Après le jet de blessure : Oracle Beast Cloak (résultat → Sans effet, une fois par tour)
+async function courtPostInjury(t, out){
+  if(out !== 'none' && hasP(t, 'Oracle Beast Cloak') && t.oracleTurn !== G.turn && !t.items.includes('Bestial Skin Cloak')){
+    const r = await offerSpell(t, 'Oracle Beast Cloak', 'le résultat de la blessure devient Sans effet (une fois par tour).'); if(r){ t.oracleTurn = G.turn; return 'none'; } }
+  return out;
+}
+// Quand t est mis À terre : Too Proud to Fall
+async function courtOnDown(t){
+  if(hasP(t, 'Too Proud to Fall')){ const r = await offerSpell(t, 'Too Proud to Fall', 'le modèle ignore le résultat « À terre ».'); if(r) return true; } return false;
+}
+// Avant un jet de réussite : Black Heart (+1D), Taedium Operandi (jet risqué + 2 Péché)
+async function courtPreRoll(u, o){
+  const out = {mod:0, risky:false, notes:[]};
+  if(hasP(u, 'Black Heart') && poolTotal(u) >= 1 && !(o && o.noSpell)){
+    let go = isAI(u.side) ? (o && o.attack) : false;
+    if(!isAI(u.side)) go = !!await ask('Black Heart ?', [{label:'Lancer (1)', value:1}, {label:'Non', value:0}], `${u.name} : +1D à ce jet (${(o && o.label) || 'jet'}).`);
+    if(go){ const r = await payGoetic(u, 'Black Heart', [1], ''); if(r){ out.mod += 1; out.notes.push('Black Heart +1D'); } }
+  }
+  if(isCourt(u.side) && courtVar(u.side) === 'silkbedofsloth' && isDemonic(u) && !(G.act && G.act.taedium) && (u.sin || 0) <= 4 && !(o && o.noSpell)){
+    let go = false; if(isAI(u.side)) go = false; else go = !!await ask('Taedium Operandi ?', [{label:'Jet risqué + 2 Péché', value:1}, {label:'Non', value:0}], `${u.name} : transformer ce jet en jet risqué et gagner 2 marqueurs de Péché (une fois par activation).`);
+    if(go){ out.risky = true; if(G.act) G.act.taedium = true; gainSin(u, 2, 'Taedium Operandi'); out.notes.push('Taedium Operandi'); }
+  }
+  return out;
+}
+// Après blessure : effets des pouvoirs liés au sang placé et aux règles de Péché
+async function courtAfterBlood(att, t, placed, out, w, o){
+  if(placed > 0){
+    if(o.melee && hasP(t, 'Belly of the Beast')) await giveBlood(t, att, 1);
+    if(o.melee && hasP(att, 'Eater of the Flesh') && !isDemonic(t) && !isBG(t)) att.blood = Math.max(0, att.blood - placed);
+    if(hasP(t, 'Wounded Pride') && !att.kw.has('elite')) await giveBlood(t, att, placed);
+  }
+  const sv = isCourt(att.side) ? courtVar(att.side) : '';
+  if(sv === 'ironcuruleofwrath' && isDemonic(att) && w.kw.includes('fire') && att.side !== t.side) gainSin(att, 1, 'Exterminans Omnium');
+  if(sv === 'hungeringthroneofgluttony' && isDemonic(att) && o.melee && t.down && !att._omnia){ att._omnia = true; gainSin(att, 1, 'Omnia Devoranda'); }
+  if((out === 'down' || out === 'ooa') && isCourt(att.side) && isDemonic(att)){
+    if(sv === 'blackklismosofenvy' && att.side !== t.side) alive(att.side).filter(f => f !== att && isDemonic(f) && edge(f, att) <= 6).forEach(f => gainSin(f, 1, 'Potestas Negata'));
+    if(sv === 'hungeringthroneofgluttony' && out === 'down') gainSin(att, 1, 'Omnia Devoranda');
+  }
+}
+// Début d'activation : Non Pavebo, Hateful
+async function courtActivationStart(u){
+  if(!isCourt(u.side)) return;
+  const v = courtVar(u.side);
+  if(v === 'cathedraofpride' && u.kw.has('elite')){ const cover = G.terrain.some(t => t.cover && rectDist(u.x, u.y, t) <= u.r + 0.3 && (t.h >= 0.5)); if(!cover) gainSin(u, 2, 'Non Pavebo'); }
+  u.cast = {}; u._omnia = false;
+}
+// Obligation de charger (Hateful) : renvoie la cible ou null
+function hatefulTarget(u){
+  if(!u.abil.has('hateful') && !u.def.abilList.some(a => /Hateful/i.test(a[0]))) return null;
+  if(u.items.includes('Restraining Muzzle') || touching(u).length) return null;
+  const c = foes(u).filter(e => !isDemonic(e) && !isBG(e) && edge(u, e) <= 12 && hasLOS(u, e) && !isHidden(e)).sort((a, b) => edge(u, a) - edge(u, b))[0];
+  return c || null;
+}
+// Fin d'activation : Aura of Pride, Crown of Hellfire
+async function courtActivationEnd(u){
+  if(u.dead) return;
+  if(/^Desecrated Saint of Pride/.test(u.def.n)) for(const e of foes(u).filter(e => edge(u, e) <= 8)) await giveBlood(u, e, 1);
+  if(u.items.includes('Crown of Hellfire')) for(const e of foes(u).filter(e => edge(u, e) <= 1 && !e.neg.has('fire'))) await giveBlood(u, e, 1);
+}
+// Début de partie
+async function courtGameStart(){
+  for(const s of [0, 1]){
+    if(!isCourt(s)) continue; const v = courtVar(s), mine = alive(s);
+    if(v === 'hungeringthroneofgluttony'){ const top = [...mine].sort((a, b) => b.cost - a.cost)[0]; if(top) gainSin(top, 2, 'Conspicuous Consumption'); }
+    mine.filter(u => hasP(u, 'Forbidden Pleasures')).forEach(() => { const t = mine.filter(x => !isDemonic(x)).sort((a, b) => a.cost - b.cost)[0]; if(t){ t.blood = Math.min(6, t.blood + 3); log(`<small>Forbidden Pleasures : 3 marqueurs de sang sur ${t.name}.</small>`); } });
+    mine.filter(u => hasP(u, 'Greedy Hearts')).forEach(u => { const n = foes(u).filter(e => e.cost >= 150).length; if(n){ u.bless += n; log(`<small>Greedy Hearts : ${n} bénédiction(s) pour ${u.name}.</small>`); } });
+  }
+}
+const moraleSkipped = s => alive(s).some(u => hasP(u, 'Proud Defiance'));
+
+// ================= Sorts lancés par une action « Cast Spell » =================
+const CAST = {
+  'burning inferno':{target:'enemyLOS36', async run(u, c, tgt){ WEAPONS.x_burning_inferno = {n:'Burning Inferno', t:'r', range:36, blast:Math.max(1, c.cost), injD:0, kw:['scatter', 'fire', 'ignoreArmour', 'ignoreLong'], hands:0}; await resolveAttack(u, tgt, 'x_burning_inferno', {}); }},
+  'slavemaster':{target:'friendYoke', async run(u, c, tgt){ const act = await ask('Slavemaster', [{label:'Move', value:'m'}, {label:'Shoot', value:'s'}, {label:'Fight', value:'f'}, {label:'Sacrifice', value:'x'}], 'Commande donnée à ' + tgt.name);
+    if(act === 'x'){ tgt.dead = true; log(`${tgt.name} se sacrifie.`); fx(tgt.x, tgt.y, '☠', '#f44'); }
+    else if(act === 's'){ const best = bestShotFor(tgt); if(best) await doShoot(tgt, best.wid, best.t); else log('<small>Aucune cible.</small>'); }
+    else if(act === 'f'){ const e = engagedWith(tgt)[0]; if(e) await resolveAttack(tgt, e, tgt.melee[0], {melee:true}); else log('<small>Aucun ennemi au contact.</small>'); }
+    else if(act === 'm'){ const R = reachOf(tgt, tgt.move, 'move'); let bk = -1, bd = Infinity; const en = foes(tgt); for(let k = 0; k < GN*GN; k++){ if(!cellOK(tgt, R, k, tgt.move, 'move')) continue; const [cx, cy] = cellXY(k); const d = Math.min(...en.map(e => Math.hypot(cx - e.x, cy - e.y))); if(d < bd){ bd = d; bk = k; } } if(bk >= 0) await execMove(tgt, pathTo(R, bk)); } }},
+  'exquisite pain':{target:'anyLOS', async run(u, c, tgt){ tgt.blood = Math.min(6, tgt.blood + c.cost); fx(tgt.x, tgt.y, `+${c.cost}🩸`, '#e55'); log(`${tgt.name} reçoit ${c.cost} marqueur(s) de sang.`); }},
+  'what is yours is mine':{target:'anyLOS', async run(u, c, tgt){ if(tgt.blood > 0){ tgt.blood--; u.blood = Math.min(6, u.blood + 1); log(`${u.name} prend 1 marqueur de sang de ${tgt.name}.`); } else if(tgt.bless > 0){ tgt.bless--; u.bless++; log(`${u.name} prend 1 bénédiction de ${tgt.name}.`); } else log('<small>Rien à prendre.</small>'); }},
+  'dispassionate gaze':{target:'enemyLOS12', async run(u, c, tgt){ await giveBlood(u, tgt, tgt.acted ? 2 : 1); }},
+  'raining blood':{target:'none', async run(u, c){ const n = c.sin; const cand = foes(u).filter(e => edge(u, e) <= 18).sort((a, b) => b.cost - a.cost).slice(0, n); for(const e of cand) await giveBlood(u, e, 1); log(`Raining Blood : ${cand.length} ennemi(s) touché(s).`); }},
+  'coveted position':{target:'anyLOS12', async run(u, c, tgt){ const a = {x:u.x, y:u.y}; u.x = tgt.x; u.y = tgt.y; tgt.x = a.x; tgt.y = a.y; log(`${u.name} échange sa place avec ${tgt.name}.`); }},
+  'light of samael':{target:'enemyLOS24', async run(u, c, tgt){ await injuryRoll(u, tgt, {n:'Light of Samael', kw:[], injD:0}, {}); if(!tgt.dead && tgt.r <= 32/25.4/2 + 0.01){ const a = Math.atan2(tgt.y - u.y, tgt.x - u.x), d = d6(); const st = getStatic(tgt.r); for(let s = 0.25; s <= d; s += 0.25){ const nx = tgt.x + Math.cos(a)*0.25, ny = tgt.y + Math.sin(a)*0.25; if(st.blocked[cellIdx(nx, ny)] || alive().some(o => o !== tgt && Math.hypot(nx - o.x, ny - o.y) < tgt.r + o.r)) break; tgt.x = nx; tgt.y = ny; } log(`${tgt.name} est repoussé de ${d}''.`); } }},
+  'charm of acedia':{target:'none', async run(u){ u.autoSuccess = true; log(`${u.name} : le prochain jet de réussite de cette activation est automatiquement réussi.`); }},
+};
+function bestShotFor(u){ let best = null; for(const wid of u.ranged){ for(const t of validShootTargets(u, wid)){ const s = shotScore(u, wid, t); if(!best || s > best.s) best = {s, wid, t}; } } return best; }
+function castableSpells(u){
+  const out = [];
+  (u.powers ? [...u.powers] : []).forEach(key => { const c = CAST[key]; const txt = powerText(key); const costs = spellCosts(txt); if(!costs) return; const isCast = /Cast Spell ACTION/i.test(txt); if(!isCast) return; out.push({key, n:displayPower(key), costs, impl:!!c, txt}); });
+  return out;
+}
+const POWER_NAMES = {};
+function displayPower(key){ return POWER_NAMES[key] || key.replace(/\b\w/g, c => c.toUpperCase()); }
+
+// ================= Capacités liées aux modèles =================
+function wretchedOOA(t){   // Dark Blessing
+  if(t.def.n !== 'Wretched') return;
+  const c = alive(t.side).filter(f => f.kw.has('elite') && f.kw.has('heretic')).sort((a, b) => edge(t, a) - edge(t, b))[0];
+  if(c){ c.bless++; log(`<small>Dark Blessing : ${c.name} reçoit une bénédiction.</small>`); fx(c.x, c.y, '+✨', '#ffd'); }
+}
+function courtOnKill(att, t){   // Law of Hell : le Wretched qui tue un Élite est libéré
+  if(att.def.n === 'Wretched' && t.kw.has('elite')){ att.freed = true; att.dead = true; log(`<b>${att.name} gagne sa liberté (Law of Hell) et quitte la partie.</b>`); fx(att.x, att.y, 'Libre !', '#9f9'); }
+}
+// Ciblage des sorts « Cast Spell »
+function spellTargets(u, type){
+  const los = e => hasLOS(u, e) && !isHidden(e);
+  switch(type){
+    case 'enemyLOS12': return foes(u).filter(e => edge(u, e) <= 12 && los(e));
+    case 'enemyLOS24': return foes(u).filter(e => edge(u, e) <= 24 && los(e));
+    case 'enemyLOS36': return foes(u).filter(e => edge(u, e) <= 36 && los(e));
+    case 'anyLOS': return alive().filter(e => e !== u && hasLOS(u, e));
+    case 'anyLOS12': return alive().filter(e => e !== u && edge(u, e) <= 12 && hasLOS(u, e));
+    case 'friendYoke': return friends(u).filter(f => /Yoke Fiend/i.test(f.def.n) && edge(u, f) <= 18);
+    default: return [];
+  }
+}
+async function castSpell(u, key){
+  const sp = castableSpells(u).find(s => s.key === key); if(!sp) return;
+  if(u.cast && u.cast[key]){ log('<small>Ce sort a déjà été lancé pendant cette activation.</small>'); return; }
+  const impl = CAST[key];
+  const c = await payGoetic(u, sp.n, sp.costs, sp.txt); if(!c) return;
+  u.cast = u.cast || {}; u.cast[key] = true; note(u, '✦ ' + sp.n);
+  if(!impl){ log(`<small>Sort payé — appliquez l'effet décrit : ${sp.txt.slice(0, 320)}</small>`); return; }
+  if(impl.target === 'none'){ await impl.run(u, c); return; }
+  const targets = spellTargets(u, impl.target);
+  if(!targets.length){ log('<small>Aucune cible valide : le sort est perdu.</small>'); return; }
+  if(isAI(u.side)){ const enemy = targets.filter(t => t.side !== u.side); const t = (enemy.length ? enemy : targets).sort((a, b) => b.cost - a.cost)[0]; await impl.run(u, c, t); return; }
+  G.mode = {type:'spell', key, c, targets};
+}
+async function doGaze(u, t){
+  note(u, 'Goetic Gaze'); const res = await successRoll(u, {label:'Goetic Gaze', attack:true});
+  if(res !== 'fail') await giveBlood(u, t, res === 'crit' ? 2 : 1);
+}
+async function doVengeful(u, t){
+  note(u, 'Vengeful Scripture'); const near = edge(u, t) <= 9;
+  const res = await successRoll(u, {mod:near ? 2 : 1, label:'Vengeful Scripture', attack:true});
+  if(res === 'fail') return;
+  await injuryRoll(u, t, {n:'Vengeful Scripture', kw:res === 'crit' ? ['ignoreArmour'] : [], injD:res === 'crit' ? 1 : 0, injM:t.blood}, {});
+}
+async function doPortal(u, x, y){
+  const d = Math.hypot(x - u.x, y - u.y); const st = getStatic(u.r);
+  if(d > 6 || x < u.r || y < u.r || x > BW - u.r || y > BH - u.r || st.blocked[cellIdx(x, y)] || alive().some(o => o !== u && Math.hypot(x - o.x, y - o.y) < u.r + o.r)){ log('<small>Emplacement invalide : le Warlock reste en place.</small>'); return; }
+  note(u, 'Goetic Portal'); u.x = x; u.y = y; u.fort = false; fx(x, y, 'Portail', '#c9a0ff');
+}
+// IA du Court : regard, sorts offensifs, écritures vengeresses
+async function aiCourt(u){
+  if(!isCourt(u.side) && !u.def.abilList.some(a => /Vengeful Scripture|Goetic Gaze/i.test(a[0]))) return;
+  if(u.abil.has('gaze') && !u.used.gaze){ const t = foes(u).filter(e => edge(u, e) <= 24 && hasLOS(u, e) && !isHidden(e)).sort((a, b) => b.cost - a.cost)[0]; if(t){ u.used.gaze = true; await doGaze(u, t); if(G.act.done) return; } }
+  if(u.abil.has('vengeful') && !u.used.vengeful){ const t = foes(u).filter(e => edge(u, e) <= 18 && hasLOS(u, e) && !isHidden(e)).sort((a, b) => edge(u, a) - edge(u, b))[0]; if(t){ u.used.vengeful = true; await doVengeful(u, t); if(G.act.done) return; } }
+  for(const sp of castableSpells(u)){
+    if(!sp.impl || (u.cast && u.cast[sp.key]) || !['burning inferno', 'raining blood', 'dispassionate gaze', 'light of samael', 'exquisite pain'].includes(sp.key)) continue;
+    if(poolTotal(u) < sp.costs[0] || Math.random() < .35) continue;
+    await castSpell(u, sp.key); if(G.act.done || u.dead) return;
+  }
+}
+// Restrictions propres aux modèles du Court
+(function(){
+  for(const k of FACTION_ORDER){ if(!COURT_RX.test(k)) continue;
+    FACTIONS[k].units.forEach(d => {
+      if(d.n === 'Pit Locust'){ d.lock = d.lock.filter(x => x !== 'equip'); d.allowCat = {equip:new Set(['crown of hellfire'])}; }
+      if(d.n === 'Wretched') d.maxItemCost = 10;
+      if(d.n === 'Yoke Fiend') d.maxCostCat = {ranged:30};
+    });
+  }
+})();

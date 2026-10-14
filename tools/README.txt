@@ -1,0 +1,1 @@
+Outil : npm i meshoptimizer ; node tools/stl2glb.js sortie.glb [--tris 30000] [--rot x|none] a.stl|a.obj b.stl::dx,dy,dz (Z haut -> Y haut avec --rot x). Kits modulaires : node tools/assemble-kits.js tools/kits.json (chemins à adapter). Puis régénérer models3d/<clé>.js (base64 du GLB).

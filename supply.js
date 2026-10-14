@@ -1,0 +1,119 @@
+'use strict';
+// ===== Scénario Supply Raid : 6 caisses de ravitaillement, déploiement limité, renforts =====
+
+const isSupply = () => G && G.scn && G.scn.id === 'supply';
+const CACHE_R = 0.8;
+const d3 = () => 1 + Math.floor(Math.random() * 3);
+
+// ---------- Marqueurs ----------
+function validCache(x, y, side){
+  if(y < 6 || y > BH - 6 || x < 1 || x > BW - 1) return 'à plus de 6\'\' des bords haut et bas';
+  if((G.caches || []).some(c => Math.hypot(c.x - x, c.y - y) <= 6)) return 'à plus de 6\'\' des autres marqueurs';
+  if(G.terrain.some(t => t.block && rectDist(x, y, t) <= 1 + CACHE_R)) return 'à plus de 1\'\' d\'un terrain infranchissable';
+  const za = zoneOf(G.attacker), zd = zoneOf(G.defender);
+  if(rectDist(x, y, {x:za.x0, y:za.y0, w:za.x1 - za.x0, h:za.y1 - za.y0}) < 12 || inRect(x, y, {x:za.x0, y:za.y0, w:za.x1 - za.x0, h:za.y1 - za.y0})) return 'à 12\'\' au moins de la zone de l\'attaquant';
+  const inDef = inRect(x, y, {x:zd.x0, y:zd.y0, w:zd.x1 - zd.x0, h:zd.y1 - zd.y0});
+  if(inDef && (G.caches || []).some(c => inRect(c.x, c.y, {x:zd.x0, y:zd.y0, w:zd.x1 - zd.x0, h:zd.y1 - zd.y0}))) return 'un seul marqueur dans la zone du défenseur';
+  return '';
+}
+async function supplySetup(){
+  G.caches = [];
+  for(let i = 0; i < 6; i++){
+    const side = i % 2 === 0 ? G.defender : G.attacker;
+    if(isAI(side)){
+      let ok = false; for(let k = 0; k < 1500 && !ok; k++){ const x = rnd(1, BW - 1), y = rnd(6, BH - 6); if(!validCache(x, y, side)){ G.caches.push({x, y, alive:true, r:CACHE_R}); ok = true; } }
+      if(!ok) G.caches.push({x:BW/2 + (i - 3), y:BH/2, alive:true, r:CACHE_R});
+    } else {
+      G.markerPlace = {side}; G.phase = 'deploy';
+      G.hint = `${SETUP[side].name} : placez le marqueur de ravitaillement ${i + 1}/6 (${side === G.defender ? 'défenseur' : 'attaquant'})`; refresh();
+      await new Promise(res => { G.markerPlace.done = res; }); G.markerPlace = null;
+    }
+    refresh();
+  }
+  G.phase = 'deploy';
+}
+function supplyClick(x, y){
+  const mp = G.markerPlace; if(!mp) return false;
+  const why = validCache(x, y, mp.side);
+  if(why){ G.hint = 'Emplacement invalide : ' + why; refresh(); return true; }
+  G.caches.push({x, y, alive:true, r:CACHE_R}); mp.done(); return true;
+}
+
+// ---------- Attaque d'une caisse ----------
+const cacheAt = (x, y) => (G.caches || []).find(c => c.alive && Math.hypot(c.x - x, c.y - y) <= c.r + 0.35);
+function cacheTargets(u, kind){
+  if(!isSupply()) return [];
+  const cs = (G.caches || []).filter(c => c.alive);
+  if(kind === 'melee') return touching(u).length ? [] : cs.filter(c => edge(u, c) <= 1.0);
+  return cs.filter(c => u.ranged.some(id => WEAPONS[id].kw.includes('heavy') && edge(u, c) <= WEAPONS[id].range && hasLOS(u, {x:c.x, y:c.y, r:c.r})));
+}
+async function doCacheAttack(u, wid, c, melee){
+  const w = WEAPONS[wid]; note(u, 'Caisse de ravitaillement');
+  if(melee){ u.used.fight = true; u.fought = true; u.fort = false; }
+  else { u.used.shoot = true; u.hidden = false; u.hevShot = true; if(!w.kw.includes('assault')) u.shotNonAssault = true; G.shots.push({ax:u.x, ay:u.y, bx:c.x, by:c.y, t:0}); await sleep(G.fast ? 0 : 300); }
+  log(`${ulabel(u)} attaque une caisse de ravitaillement — ${w.n}`);
+  const res = await successRoll(u, {mod:(melee ? u.mD : u.rD) + (w.dice || 0), risky:w.kw.includes('risky'), attack:true, label:`Attaque (${w.n}) sur caisse`});
+  if(res !== 'fail'){ c.alive = false; c.by = u.side; log(`<b>📦 Caisse de ravitaillement détruite par ${u.name} !</b>`); fx(c.x, c.y, 'Détruite !', '#f94'); }
+  else fx(c.x, c.y, 'Raté', '#aaa');
+}
+async function aiSupply(u){
+  if(!isSupply() || u.side !== G.attacker || u.dead || u.down) return false;
+  if(touching(u).length) return false;
+  const m = cacheTargets(u, 'melee')[0];
+  if(m && !u.used.fight){ await doCacheAttack(u, u.melee[0], m, true); return true; }
+  const r = cacheTargets(u, 'ranged')[0];
+  if(r && !u.used.shoot){ const wid = u.ranged.find(id => WEAPONS[id].kw.includes('heavy') && edge(u, r) <= WEAPONS[id].range); if(wid){ await doCacheAttack(u, wid, r, false); return true; } }
+  return false;
+}
+// objectif de déplacement de l'IA : caisse restante la plus proche
+function supplyGoal(u){
+  if(!isSupply()) return null;
+  const cs = (G.caches || []).filter(c => c.alive); if(!cs.length) return null;
+  const c = cs.sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
+  return {cx:c.x, cy:c.y, x:c.x - 1.5, y:c.y - 1.5, w:3, h:3};
+}
+
+// ---------- Points de victoire ----------
+function supplyVP(){
+  const dest = (G.caches || []).filter(c => !c.alive).length, left = (G.caches || []).length - dest, A = G.attacker, D = G.defender;
+  const kills = s => G.units.filter(u => u.side === 1 - s && u.dead && !u.freed).length;
+  const vp = [0, 0]; vp[A] = dest + kills(A); vp[D] = 2 * left + kills(D); return vp;
+}
+
+// ---------- Déploiement limité et renforts ----------
+function supplyLimits(){
+  const lim = {[G.defender]:6, [G.attacker]:6 + d3()};
+  log(`<b>Supply Raid :</b> le défenseur déploie 6 modèles maximum, l'attaquant ${lim[G.attacker]} (6 + D3) ; les autres arrivent en renforts.`);
+  [0, 1].forEach(s => { G.units.filter(u => u.side === s).forEach((u, i) => { if(i >= lim[s]) u.reserve = true; }); });
+}
+const sideEdgeX = (s, r) => G.zones[s] === 'l' ? r + 0.3 : BW - r - 0.3;   // contre le bord (marge d'une case de la grille)
+function validReinf(u, x, y){
+  if(x < u.r || x > BW - u.r || y < u.r || y > BH - u.r) return false;
+  if(getStatic(u.r).blocked[cellIdx(x, y)]) return false;
+  if(G.units.some(o => o !== u && o.placed && !o.reserve && !o.dead && Math.hypot(x - o.x, y - o.y) < u.r + o.r + 0.1)) return false;
+  const left = G.zones[u.side] === 'l', touch = left ? (x - u.r <= 0.6) : (BW - x - u.r <= 0.6);
+  if(!touch) return false;
+  return !foes(u).some(e => Math.hypot(x - e.x, y - e.y) - u.r - e.r <= 8);
+}
+function autoReinforce(u){
+  for(let i = 0; i < 800; i++){ const y = rnd(u.r, BH - u.r), x = sideEdgeX(u.side, u.r); if(validReinf(u, x, y)){ u.x = x; u.y = y; u.placed = true; u.reserve = false; return true; } }
+  return false;   // pas de place : reste en réserve ce tour
+}
+async function supplyReinforce(){
+  const res = [0, 1].map(s => G.units.filter(u => u.side === s && u.reserve && !u.dead)); if(!res[0].length && !res[1].length) return;
+  let a, b; do { a = d6(); b = d6(); } while(a === b);
+  const w = a > b ? 0 : 1, k = d3();
+  log(`<b>Renforts :</b> jet d'initiative ${a} – ${b} → ${SETUP[w].name} lance le D3 = <b>${k}</b> renfort(s) par bande.`);
+  const left = [k, k]; let cur = w;
+  while((left[0] > 0 && res[0].length) || (left[1] > 0 && res[1].length)){
+    if(!(left[cur] > 0 && res[cur].length)){ cur = 1 - cur; continue; }
+    const u = res[cur].shift(); left[cur]--;
+    if(isAI(cur)){ if(!autoReinforce(u)){ log(`<small>${u.name} : aucune place pour entrer en jeu.</small>`); } else log(`${ulabel(u)} arrive en renfort.`); }
+    else {
+      G.reinforce = true; G.phase = 'deploy'; G.deploy = {side:cur, queue:[u], rest:[]}; G.hint = `Renfort — ${SETUP[cur].name} : placez ${u.name} contre le bord de votre zone, à plus de 8'' des ennemis`; refresh();
+      await new Promise(r => { G.deploy.done = r; }); G.deploy = null; G.reinforce = false; G.phase = 'play'; refresh();
+    }
+    cur = 1 - cur;
+  }
+}
+const supplyAlive = s => G.units.some(u => u.side === s && u.reserve && !u.dead);

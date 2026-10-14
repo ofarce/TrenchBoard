@@ -1,0 +1,1366 @@
+F|cult-of-the-black-grail|Cult of the Black Grail
+R|Infection MarkersSome Cult of the Black Grail Weapons have the Infection Markers Keyword. These Weapons cause Infection Markers (i
+R|MoraleFighting against the Cult of the Black Grail is a terrifying prospect. Your opponent must add -1 Dice to all Morale Checks u
+R|The Order of the FlyWhen your warband is created, you must choose whether it will be led by a Lord of Tumours or a Plague Knight.L
+AD|0
+A|Mel|Bayonet|2|0|
+A|Mel|Beelzebub's Axe|30|1|
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Plague Blade|7|3|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Blunderbuss|5|0|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Corruption Belcher|30|2|
+A|Ran|Infested Rifle|15|0|
+A|Ran|Machine Gun|50|1|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Putrid Shotgun|20|2|
+A|Ran|Shotgun|10|0|
+A|Ran|Viscera Cannon|50|2|
+A|Gre|Gas Grenades|10|0|
+A|Gre|Parasite Grenades|15|0|
+A|Arm|Reinforced Armour|40|0|
+A|Arm|Standard Armour|15|0|
+A|Shi|Black Grail Shield|20|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Combat Helmet|5|0|
+A|Equ|Compound Eyes Helmet|10|3|
+A|Equ|Field Shrine|2|0|
+A|Equ|Grail Devotee|15|2|
+A|Equ|Grail Devotee|2|2|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Troop Flag|1|1|
+A|Equ|Unholy Trinket|15|0|
+AE
+U|Captains|Lord of Tumors|130|0-1|6''/Infantry|+1D|+4D|0|50mm|Negate Gas,Fear,Strong,Negate Heavy,Tough,Leader,Elite,Black Grail|2025/05/Lord-of-Tumors.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Beelzebub's Touch::Whenever a Melee Attack made by a Lord of Tumours cause;;Crushing Blows::A Lord of Tumours can make a Crushing Blows Melee Attac|A Lord of Tumours can have any Battlekit from the Cult of the Black Grail Armoury Tables.|
+U|Captains|Plague Knight|60|0-1|6''/Infantry|0D|+2D|0|32mm|Negate Gas,Fear,Strong,Negate Heavy,Elite,Black Grail|2025/05/Plague-Knight.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless|A Plague Knight can have any Battlekit from the Cult of the Black Grail Armoury Tables. It must have a suit of Armour. N|Plague Almoner - 10If you convert an Injury Roll into a Bloodbath Roll for ;;Knight Companion of the Fly - 5Add +1 Dice to either the Ranged or the Mele;;Knight of the Rotten Cross - 5Limit: 1You can purchase 1 Ranged Weapon or 1
+U|Elite|Corpse Guard|55|0-3|6''/Infantry|0D|+1D|0|32mm|Negate Gas,Fear,Elite,Black Grail|2025/05/Corpse-Guard-3.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Parasite Host::Whenever a Melee Attack made by a Corpse Guard causes a;;Black Grail Bodyguard::If a friendly Black Grail model within 1” of a Corpse G|A Corpse Guard can have any Battlekit from the Cult of the Black Grail Armoury Tables.|
+U|Elite|Plague Knight|60|0-2|6''/Infantry|0D|+2D|0|32mm|Negate Gas,Fear,Strong,Negate Heavy,Elite,Black Grail|2025/05/Plague-Knight.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless|A Plague Knight can have any Battlekit from the Cult of the Black Grail Armoury Tables. It must have a suit of Armour. N|Plague Almoner - 10If you convert an Injury Roll into a Bloodbath Roll for ;;Knight Companion of the Fly - 5Add +1 Dice to either the Ranged or the Mele;;Knight of the Rotten Cross - 5Limit: 1You can purchase 1 Ranged Weapon or 1
+U|Infantry|Amalgam|140|0-1|6''/Infantry|0D|0D|0|60mm|Negate Gas,Fear,Strong,Negate Heavy,Tough,Black Grail|2025/05/Amalgam.jpg|Six-Armed Monstrosity::An Amalgam can take 1 Shoot Action per Activation with ;;Corpulent::Add -2 Injury Dice to Injury Rolls for any attacks that;;Trample::An Amalgam can take a Trample Action. If it does so, it;;Unstoppable::Enemy models that are mounted on a base of 32mm or less|An Amalgam has six arms, which allows it to carry a vast combination of different Ranged and Melee Weapons. It can have |
+U|Infantry|Grail Thrall|25|Unlimited|5''/Infantry|0D|-1D|0|25mm|Negate Gas,Fear,Black Grail|2025/05/Grail-Thrall-2.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Overwhelming Horde::A Grail Thrall or Fly Thrall can make a Melee Attack ev|A Thrall cannot have any Battlekit.|
+U|Infantry|Fly Thrall|25|Unlimited|6''/Flying|0D|-1D|0|25mm|Negate Gas,Fear,Flying,Black Grail|2025/05/Grail-Thrall.jpg|Overwhelming Horde::A Grail Thrall or Fly Thrall can make a Melee Attack ev|A Thrall cannot have any Battlekit.|
+U|Infantry|Herald of Beelzebub|50|0-4|10''/Flying|0D|0D|0|40mm|Negate Gas,Fear,Skirmisher,Flying,Black Grail|2025/05/Herald-of-Beelzebub.jpg|Infected Proboscis::A Herald of Beelzebub can make a Melee Attack with the ;;Maddening Buzzing::Up to 1 Herald of Beelzebub model can have the Maddenin|A Herald of Beelzebub can have any Ranged Weapon from the Cult of the Black Grail Armoury Tables. They cannot have any o|Maddening Buzz - 10Limit: 1Success Rolls taken for enemy models within 8'' 
+U|Infantry|Hounds of the Black Grail|55|0-3|8''/Infantry|0D|+1D|0|30x60mm|Negate Gas,Fear,Black Grail|2025/05/Grail-Hound.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Frightening Speed::Add +1 Dice to the Risky Success Roll for a Hound of th;;Disease Carrier::If an enemy model is Activated while it is within 1'' o;;Teeth and Claws::The model can make a Melee Attack even though it doesn’|A Hound of the Black Grail cannot have any Battlekit.|Infested Carcasses - 5Hounds of the Black Grail models adds the Infection M
+F|cult-of-the-black-grail/dirge-of-the-great-hegemon|Dirge of the Great Hegemon
+R|The LostA Dirge of the Great Hegemon Warband Warband can only include 0-2 Hounds of the Cult of the Black Grail and can only inclu
+R|The FallenA Dirge of the Great Hegemon Warband cannot include a Lord of Tumours or an Amalgam.
+R|The ExecutorA Dirge of the Great Hegemon Warband must include 1 Executor. The Executor uses the Plague Knight Warband Entry, excep
+R|The BereavedThe Grail Thralls or Fly Thralls in a Dirge of the Great Hegemon Warband are called the Bereaved. They have a Ranged C
+R|Infection MarkersSome Cult of the Black Grail Weapons have the Infection Markers Keyword. These Weapons cause Infection Markers (i
+R|Hegemon's WillUsing the remnants of the lingering power of a fallen Hegemon, a Plague Knight of the Warband can directly command a
+R|Hegemon's Last BlessingPutrid Shotguns in this Warband have a Limit of 3, and Viscera Cannon have a Limit of 3 and do not have the
+R|MoraleFighting against the Cult of the Black Grail is a terrifying prospect. Your opponent must add -1 Dice to all Morale Checks u
+R|DishonouredModels in a Dirge of the Great Hegemon Warband cannot have Beelzebub’s Axe or a Black Grail Shield.
+AD|1
+A|Mel|Bayonet|2|0|
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Plague Blade|7|3|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Blunderbuss|5|0|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Corruption Belcher|30|2|
+A|Ran|Infested Rifle|15|0|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Putrid Shotgun|20|3|
+A|Ran|Shotgun|10|0|
+A|Ran|Viscera Cannon|50|3|
+A|Gre|Gas Grenades|10|0|
+A|Gre|Parasite Grenades|15|0|
+A|Arm|Reinforced Armour|40|0|
+A|Arm|Standard Armour|15|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Broken Crown|25|1|
+A|Equ|Urn of Bitter Ashes|40|1|
+A|Equ|Combat Helmet|5|0|
+A|Equ|Compound Eyes Helmet|10|3|
+A|Equ|Field Shrine|2|0|
+A|Equ|Grail Devotee|15|2|
+A|Equ|Grail Devotee|2|2|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Troop Flag|1|1|
+A|Equ|Unholy Trinket|15|0|
+AE
+U|Captains|Executor|80|1|6''/Infantry|+1D|+2D|0|32mm|Negate Gas,Fear,Strong,Negate Heavy,Tough,Leader,Elite,Black Grail|2025/04/Plague-Knight.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Hegemon's Will::Using the remnants of the lingering power of a fallen H|A Plague Knight can have any Battlekit from the Cult of the Black Grail Armoury Tables. It must have a suit of Armour. N|Plague Almoner - 10If you convert an Injury Roll into a Bloodbath Roll for ;;Knight Companion of the Fly - 5Add +1 Dice to either the Ranged or the Mele;;Knight of the Rotten Cross - 5Limit: 1You can purchase 1 Ranged Weapon or 1
+U|Elite|Corpse Guard|55|0-3|6''/Infantry|0D|+1D|0|32mm|Negate Gas,Fear,Elite,Black Grail|2025/05/Corpse-Guard-3.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Parasite Host::Whenever a Melee Attack made by a Corpse Guard causes a;;Black Grail Bodyguard::If a friendly Black Grail model within 1” of a Corpse G|A Corpse Guard can have any Battlekit from the Cult of the Black Grail Armoury Tables.|
+U|Elite|Plague Knight|60|0-2|6''/Infantry|0D|+2D|0|32mm|Negate Gas,Fear,Strong,Negate Heavy,Elite,Black Grail|2025/05/Plague-Knight.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Hegemon's Will::Using the remnants of the lingering power of a fallen H|A Plague Knight can have any Battlekit from the Cult of the Black Grail Armoury Tables. It must have a suit of Armour. N|Plague Almoner - 10If you convert an Injury Roll into a Bloodbath Roll for ;;Knight Companion of the Fly - 5Add +1 Dice to either the Ranged or the Mele;;Knight of the Rotten Cross - 5Limit: 1You can purchase 1 Ranged Weapon or 1
+U|Infantry|Bereaved|30|Unlimited|5''/Infantry|0D|-1D|0|25mm|Negate Gas,Fear,Black Grail|2025/05/Grail-Thrall-2.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Overwhelming Horde::A Grail Thrall or Fly Thrall can make a Melee Attack ev|Thralls can be equipped with ranged weapons, troop flags, or instruments, but nothing else. They do not suffer penalties|
+U|Infantry|Fly Bereaved|30|Unlimited|6''/Flying|0D|-1D|0|25mm|Negate Gas,Fear,Black Grail|2025/05/Grail-Thrall.jpg|Overwhelming Horde::A Grail Thrall or Fly Thrall can make a Melee Attack ev|A Thrall cannot have any Battlekit.|
+U|Infantry|Herald of Beelzebub|50|0-2|10''/Flying|0D|0D|0|40mm|Negate Gas,Fear,Skirmisher,Flying,Black Grail|2025/05/Herald-of-Beelzebub.jpg|Infected Proboscis::A Herald of Beelzebub can make a Melee Attack with the ;;Maddening Buzzing::Up to 1 Herald of Beelzebub model can have the Maddenin|A Herald of Beelzebub can have any Ranged Weapon from the Cult of the Black Grail Armoury Tables. They cannot have any o|Maddening Buzz - 10Limit: 1Success Rolls taken for enemy models within 8'' 
+U|Infantry|Hounds of the Black Grail|55|0-2|8''/Infantry|0D|+1D|0|30x60mm|Negate Gas,Fear,Black Grail|2025/05/Grail-Hound.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Frightening Speed::Add +1 Dice to the Risky Success Roll for a Hound of th;;Disease Carrier::If an enemy model is Activated while it is within 1'' o;;Teeth and Claws::The model can make a Melee Attack even though it doesn’|A Hound of the Black Grail cannot have any Battlekit.|Infested Carcasses - 5Hounds of the Black Grail models adds the Infection M
+F|cult-of-the-black-grail/the-great-hunger|The Great Hunger
+R|The Great MawThe Great Hunger moves as if a force of unholy nature, and when its carnage and consumption reaches a fever pitch, it
+R|Strains of the Great HungerThough the Great Hunger is but one of Beelzebub’s many iterations of the Black Grail, the rapidly perpe
+R|Spawn of GluttonyA Great Hunger Warband must include 1 Matagot Hag. It cannot include a Lord of Tumours, Corpse Guards, Heralds of
+R|Ravenous InfectionA Plague Knight, Ravenous, or Cradle Thrall (see above) can take a Ravenous Infection Action. If they do so, tak
+R|Infection MarkersSome Cult of the Black Grail Weapons have the Infection Markers Keyword. These Weapons cause Infection Markers (i
+R|Excruciating HungerModels in a Great Hunger Warband cannot have Beelzebub’s Axe, Black Grail Shields, Bolt-Action Rifles, Blunderb
+R|MoraleFighting against the Cult of the Black Grail is a terrifying prospect. Your opponent must add -1 Dice to all Morale Checks u
+R|Eternal AppetenceThe Great Hunger is an eternally evolving agony, where those infected fluctuate between festering famine and expu
+R|Desiccated Husks A Great Hunger Warband can include 0-2 Desiccated Husks. Desiccated Husks use the Corpse Guard Warband Entry, but
+R|Cradle of FilthA Great Hunger Warband can include 0-3 Cradle Thralls. Cradle Thralls use the Ravenous Warband Entry, but do not co
+R|Butcher KnightsA Great Hunger Warband can have 0-2 Plague Knights, which must be mounted on either 32mm or 40mm bases. These Plagu
+AD|2
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Butcher Bayonet|15|2|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Pestilent Fang|15|2|
+A|Mel|Plague Blade|7|3|Elite only
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Black Spot Rifle|25|2|
+A|Ran|Putrid Shotgun|20|2|
+A|Ran|Shotgun|10|0|
+A|Gre|Parasite Grenades|15|0|
+A|Arm|Foetid Palaquin|4|1|Matagot Hag only
+A|Arm|Reinforced Armour|40|0|Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Combat Helmet|5|0|
+A|Equ|Cup of Filth|4|1|Matagot Hag only
+A|Equ|Field Shrine|2|0|
+A|Equ|Grail Devotee|15|2|Herald of Beelzebub, Elite only
+A|Equ|Grail Devotee|2|2|Herald of Beelzebub, Elite only
+A|Equ|Unholy Trinket|15|0|
+AE
+U|Captains|Matagot Hag|135|1|6''/Infantry|0D|+2D|0|60mm|Negate Gas,Fear,Tough,Leader,Elite,Black Grail|2025/09/Great-Hunger-Matagot-Hag.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Pestilent::A Matagot Hag can make a Melee Attack with the Infectio;;Frenzied Followers::Add +1 Dice to Risky Success Rolls for friendly models ;;Cadre of Flesh::If a friendly Matagot Hag within 3” of a friendly Raven;;Mother's Call::A Matagot Hag can take a Mother’s Call Action. If it do|A Matagot hag can have a Cup of Filth, Grail Devotees and/or a Foetid Palanquin. They cannot have any other Battlekit.|Rotten Cutters - 10A model with the Rotten Cutters Strain adds the Cleave 2;;Unending Starvation - 10A model with the Unending Starvation Strain adds +1;;Devouring Jaws - 2Limit: 1The model can take the Devouring Jaws Action. If ;;Grasping Maw - 15The model can take the Grasping Maw Action. If a model tak;;Lockjaw Bite - 15When an enemy model takes a Retreat Action within 1” of a 
+U|Elite|Dessicated Husk|55|0-2|6''/Infantry|0D|+1D|0|32mm|Negate Gas,Fear,Elite,Black Grail|2025/09/Great-Hunger-Corpse-Guard.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Parasite Host::Whenever a Melee Attack made by a Corpse Guard causes a;;More Worm than Man::Your opponent cannot spend a Desiccated Husk’s Infectio|A Corpse Guard can have any Battlekit from the Cult of the Black Grail Armoury Tables.|Unending Starvation - 10A model with the Unending Starvation Strain adds +1;;Devouring Jaws - 2Limit: 1The model can take the Devouring Jaws Action. If ;;Grasping Maw - 15The model can take the Grasping Maw Action. If a model tak;;Lockjaw Bite - 15When an enemy model takes a Retreat Action within 1” of a 
+U|Elite|Great Maw|130|0( 1 in a warband worth over 1000 ducats)|6''/Infantry|+1D|+4D|0|50mm|Negate Gas,Fear,Strong,Negate Heavy,Tough,Elite,Black Grail|2025/09/Great-Hunger-Lord-of-Tumors.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Crushing Blows::A Lord of Tumours can make a Crushing Blows Melee Attac;;Beelzebub's Touch::Whenever a Melee Attack made by a Lord of Tumours cause|A Lord of Tumours can have any Battlekit from the Cult of the Black Grail Armoury Tables.|Unending Starvation - 10A model with the Unending Starvation Strain adds +1;;Devouring Jaws - 2Limit: 1The model can take the Devouring Jaws Action. If ;;Grasping Maw - 15The model can take the Grasping Maw Action. If a model tak;;Lockjaw Bite - 15When an enemy model takes a Retreat Action within 1” of a 
+U|Elite|Butcher Knight|60|0-2|6''/Infantry|0D|+2D|0|32mm / 32mm / 40mm|Negate Gas,Fear,Strong,Negate Heavy,Elite,Black Grail|2025/09/Great-Hunger-Butcher.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Ravenous Infection::Some infected with The Great Hunger care only to prolif|A Plague Knight can have any Battlekit from the Cult of the Black Grail Armoury Tables. It must have a suit of Armour. N|Butcher King - 10At the end of a battle, if this Plague Knight is not Out o;;Knight of Twin Cleavers - 5This Plague Knight has the Ignore Off-hand Keywo;;Knight Companion of the Feast - 5Add +1 Dice to Risky Success Roll for a Ra;;Devouring Jaws - 2Limit: 1The model can take the Devouring Jaws Action. If ;;Grasping Maw - 15The model can take the Grasping Maw Action. If a model tak;;Lockjaw Bite - 15When an enemy model takes a Retreat Action within 1” of a 
+U|Infantry|Gregori Gula|140|0-2|9''/Flying|0D|+2D|0|60mm|Negate Gas,Fear,Infiltrator,Black Grail,Ignore Off-hand Weapon|2025/09/Great-Hunger-Gregori-Gula.jpg|Plague-Ridden Flesh::Add -2 Injury Dice to Injury Rolls for a Gregori Gula u;;Dormant Hunger::Once per Turn, when a Gregori Gula would be taken Out o;;Gnashing and Tearing::A Gregori Gula can make a Melee Attack with the +1 Inju|A Gregori Gula cannot have Battlekit.|Unholy Gut - 40A Gregori Gula can have the Vomitus Ranged Weapon. This weap;;Grasping Maw - 15The model can take the Grasping Maw Action. If a model tak;;Lockjaw Bite - 15When an enemy model takes a Retreat Action within 1” of a 
+U|Infantry|Ravenous|35|Unlimited|5''/Infantry|0D|0D|0|25mm / 32mm / 25mm|Negate Gas,Fear,Black Grail|2025/09/Great-Hunger-Thrall.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Ravenous Infection::Some infected with The Great Hunger care only to prolif;;Gluttonous Horde::A Ravenous can make a Melee Attack with the Critical Ke|A Ravenous cannot have any Battlekit, and can have up to 3 Hunger Strains.|Hellfly SpawnA model with the Hellfly Host Strain replaces their Movement C;;Papillal Hide - 5A model with the Papillal Hide Strain does not need to hav;;Rotten Cutters - 10A model with the Rotten Cutters Strain adds the Cleave 2;;Unending Starvation - 10A model with the Unending Starvation Strain adds +1;;Grasping Maw - 15The model can take the Grasping Maw Action. If a model tak;;Lockjaw Bite - 15When an enemy model takes a Retreat Action within 1” of a 
+U|Infantry|Cradle Ravenous|2|Unlimited|5''/Infantry|0D|0D|0|25mm / 32mm / 25mm|Negate Gas,Fear,Infiltrator,Black Grail|2025/09/Great-Hunger-Thrall.jpg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Ravenous Infection::Some infected with The Great Hunger care only to prolif;;Gluttonous Horde::A Ravenous can make a Melee Attack with the Critical Ke|A Ravenous cannot have any Battlekit, and can have up to 3 Hunger Strains.|Hellfly SpawnA model with the Hellfly Host Strain replaces their Movement C;;Papillal Hide - 5A model with the Papillal Hide Strain does not need to hav;;Rotten Cutters - 10A model with the Rotten Cutters Strain adds the Cleave 2;;Unending Starvation - 10A model with the Unending Starvation Strain adds +1;;Grasping Maw - 15The model can take the Grasping Maw Action. If a model tak;;Lockjaw Bite - 15When an enemy model takes a Retreat Action within 1” of a 
+U|Infantry|Hounds of the Black Grail|55|0-3|8''/Infantry|0D|+1D|0|30x60mm|Negate Gas,Fear,Black Grail|2025/09/IMG_7475-scaled.jpeg|Undead Fortitude::Add -1 Injury Dice to Injury Rolls for the model unless;;Teeth and Claws::The model can make a Melee Attack even though it doesn’;;Frightening Speed::Add +1 Dice to the Risky Success Roll for a Hound of th;;Disease Carrier::If an enemy model is Activated while it is within 1'' o|A Hound of the Black Grail cannot have any Battlekit.|Infested Carcasses - 5Hounds of the Black Grail models adds the Infection M;;Papillal Hide - 5A model with the Papillal Hide Strain does not need to hav;;Grasping Maw - 15The model can take the Grasping Maw Action. If a model tak;;Lockjaw Bite - 15When an enemy model takes a Retreat Action within 1” of a 
+F|heretic-legion/trench-ghosts|Trench Ghosts
+R|Undead HorrorModels in this Warband have the Fear, Negate Difficult Terrain, and Negate Gas Keywords.
+R|Tank PalanquinAt the cost of 60 ducats, the Heretic Priest of the warband can ride a ghostly Tank Palanquin. Tank PalanquinCategor
+R|Slow and CreepingTreat a Trench Ghost model as having a Movement Characteristic of 3”/Infantry when it takes a Dash Action. In add
+R|Semi-CorporealAdd -1 Injury Dice for Injury Rolls caused by Ranged Attacks that hit a model from a Trench Ghost Warband.
+R|Sarcophagus MineHeretic Troopers can be encased in suits of thick armour that have been filled with explosives, which can be trigg
+R|Lost SoulsA Trench Ghost Warband cannot include models with the Artificial Keyword, and models in a Trench Ghost Warband cannot ha
+R|Enemies of AllA Trench Ghost Warband cannot include Mercenaries.
+R|Barbed Wire BansheeA Trench Ghost Warband can include a Barbed Wire Banshee instead of a Chorister. The Barbed Wire Banshee has th
+AD|3
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Blasphemous Staff|2|0|Elite only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Hellblade|1|2|
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sacrificial Blade|23|2|Elite only
+A|Mel|Sword / Axe|4|0|
+A|Mel|Tartarus Claws|15|0|Death Commando only
+A|Mel|Trench Club|3|0|
+A|Ran|Anti-Materiel Rifle|3|1|
+A|Ran|Automatic Rifle|2|2|
+A|Ran|Automatic Shotgun|15|0|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|3|
+A|Ran|Grenade Launcher|30|2|
+A|Ran|Heavy Flamethrower|55|2|
+A|Ran|Machine Gun|50|1|
+A|Ran|Pistol|6|0|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Silenced Pistol|15|0|Elite only
+A|Ran|Submachine Gun|2|0|
+A|Gre|Gas Grenades|10|0|
+A|Gre|Frag Grenades|7|0|
+A|Gre|Incendiary Grenades|15|0|
+A|Arm|Reinforced Armour|40|0|Anointed Heavy Infantry, Elite only
+A|Arm|Sarcophagus Mine|30|2|Heretic Trooper only
+A|Arm|Standard Armour|15|0|
+A|Arm|Tank Palanquin|60|1|Heretic Priest only
+A|Shi|Trench Shield|10|0|
+A|Equ|Binoculars|10|0|Elite only
+A|Equ|Combat Helmet|5|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Incendiary Ammunition|15|1|
+A|Equ|Mountaineer Kit|3|2|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Shovel|5|0|
+A|Equ|Troop Flag|1|1|
+A|Equ|Unholy Relic|15|0|
+A|Equ|Unholy Trinket|15|0|
+AE
+U|Captains|Heretic Priest|80|1|6''/Infantry|+2D|+2D|0|32mm|Fear,Tough,Leader,Elite,Heretic|2025/05/Heretic-Priest.jpg|Puppet Master::A Heretic Priest can take a Puppet Master Action. If th;;Undead Horror::Models in this Warband have the Fear, Negate Difficult ;;Slow and Creeping::Treat a Trench Ghost model as having a Movement Charact;;Semi-Corporeal::Add -1 Injury Dice for Injury Rolls caused by Ranged At|A Heretic Priest can have any Battlekit from the Heretic Legions Armoury Tables.|
+U|Elite|Barbed Wire Banshee|65|0-1|6''/Infantry|-2D|+2D|0|32mm|Fear,Elite,Heretic|2025/08/Trench-Ghosts-Barbed-wire-Banshee.jpg|Death Wail::All enemy models within 8” of the Chorister suffer an a;;Undead Horror::Models in this Warband have the Fear, Negate Difficult ;;Slow and Creeping::Treat a Trench Ghost model as having a Movement Charact;;Semi-Corporeal::Add -1 Injury Dice for Injury Rolls caused by Ranged At|A Chorister can have any Battlekit from the Heretic Legions Armoury Tables.|
+U|Elite|Death Commando|90|0-1|6''/Infantry|+1D|+2D|0|32mm|Fear,Infiltrator,Elite,Heretic|2025/05/Death-Commando.jpg|Hide::A Death Commando can take a Hide Action if they are in ;;Stealth Generator::Add -1 Dice to rolls for Ranged Attacks that target a D;;Undead Horror::Models in this Warband have the Fear, Negate Difficult ;;Slow and Creeping::Treat a Trench Ghost model as having a Movement Charact;;Semi-Corporeal::Add -1 Injury Dice for Injury Rolls caused by Ranged At|A Death Commando can have Battlekit from the Heretic Legions Armoury Tables. The only Ranged Weapons they can have are S|
+U|Elite|Heretic Chorister|65|0-1|6''/Infantry|-2D|+2D|0|32mm|Fear,Elite,Heretic|2025/05/Chorister.jpg|Unholy Hymns::Add -1 Dice to Success Rolls taken for enemy models tha;;Undead Horror::Models in this Warband have the Fear, Negate Difficult ;;Slow and Creeping::Treat a Trench Ghost model as having a Movement Charact;;Semi-Corporeal::Add -1 Injury Dice for Injury Rolls caused by Ranged At|A Chorister can have any Battlekit from the Heretic Legions Armoury Tables.|
+U|Infantry|Anointed Heavy Infantry (Trench Ghost)|95|0-5|6''/Infantry|+1D|+1D|-2|32mm|Fear,Strong,Negate Heavy,Heretic,-2 Injury Modifier|2025/08/Trench-Ghosts-Anointed.jpg|Undead Horror::Models in this Warband have the Fear, Negate Difficult ;;Slow and Creeping::Treat a Trench Ghost model as having a Movement Charact;;Semi-Corporeal::Add -1 Injury Dice for Injury Rolls caused by Ranged At|Anointed are always equipped with a suit of Reinforced Armour which are included in the cost. This armour can never be r|
+U|Infantry|Heretic Trooper|30|Unlimited|6''/Infantry|0D|0D|0|25mm|Fear,Heretic|2025/05/Heretic-Trooper-Pistol.jpg|Heretic Legionnaire::You can upgrade Heretic Troopers in your Warband to Her;;Undead Horror::Models in this Warband have the Fear, Negate Difficult ;;Slow and Creeping::Treat a Trench Ghost model as having a Movement Charact;;Semi-Corporeal::Add -1 Injury Dice for Injury Rolls caused by Ranged At|A Heretic Trooper or Heretic Legionnaire can have any Battlekit from the Heretic Legions Armoury Tables.|Heretic Legionnaire - 10Limit: 1Up to half of your Troopers can pick this u
+U|Infantry|Wretched|25|Unlimited|6''/Infantry|-1D|-1D|0|25mm|Fear,Heretic|2025/05/Wretched-1.jpg|Law of Hell::If an attack made by a Wretched takes an enemy model wi;;Dark Blessing::When a Wretched is taken Out of Action, place 1 Blessin;;Chattel::In a campaign, Wretched can be sold in the Quartermaste;;Undead Horror::Models in this Warband have the Fear, Negate Difficult ;;Slow and Creeping::Treat a Trench Ghost model as having a Movement Charact;;Semi-Corporeal::Add -1 Injury Dice for Injury Rolls caused by Ranged At|Wretched can have any Battlekit from the Heretic Legions Armoury Tables that costs up to 10 . A Wretched must have at le|
+F|iron-sultanate|Iron Sultanate
+AD|4
+A|Mel|Assassin's Dagger|15|0|
+A|Mel|Bayonet|2|0|
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Halberd-Gun|20|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Titan Zulfiqar|30|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Alaybozan|9|0|
+A|Ran|Flame Cannon|60|1|
+A|Ran|Flamethrower|30|3|
+A|Ran|Jezzail|7|0|
+A|Ran|M.U.R.A.D Bombard|50|1|
+A|Ran|Machine Gun|50|1|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Siege Jezzail|30|0|
+A|Ran|Sniper Rifle|35|2|
+A|Gre|Frag Grenades|7|0|
+A|Gre|Incendiary Grenades|15|0|
+A|Arm|Alchemist Armour|50|1|
+A|Arm|Reinforced Armour|40|0|
+A|Arm|Standard Armour|15|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Alchemical Ammunition|3|0|
+A|Equ|Binoculars|10|0|
+A|Equ|Cloak of Alamut|25|1|
+A|Equ|Combat Helmet|5|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Relic|2|0|
+A|Equ|Marid Shovel|15|0|
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|2|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Shovel|5|0|
+A|Equ|Takwin Anqa Bird|2|1|
+A|Equ|Troop Flag|1|1|
+A|Equ|Wind Amulet|10|2|
+AE
+U|Captains|Yüzbaşı Captain|70|1|6''/Infantry|+2D|+2D|0|32mm|Negate Fear,Tough,Leader,Elite,Sultanate|2025/05/Yuzbasi-captain.jpg|Mubarizun::A Yüzbaşı is expected to face the mightiest of their en|A Yüzbaşı can have any Battlekit from the Iron Sultanate Armoury Tables|Janissary Veteran - 10You can make the Yüzbaşı a Janissary Veteran with the
+U|Elite|Jabirean Alchemist|55|0-1|6''/Infantry|+2D|+1D|0|32mm|Elite,Sultanate|2025/07/Alchemist.jpg|Mastery of the Elements::When this model is deployed for the first time in a gam;;Elemental Change::A Jabirean Alchemist can take an Elemental Change Actio|A Jabirean Alchemist can have any Battlekit from the Iron Sultanate Armoury Tables|
+U|Elite|Sultanate Assassin|85|0-1|6''/Infantry|+1D|+2D|0|32mm|Infiltrator,Elite,Sultanate|2025/07/Assassin-1.jpg|Time Slip::If your opponent fails their Success Roll for an attack;;Temporal Assassin::After determining the Charge Bonus for a Sultanate Assa|A Sultanate Assassin can have any Battlekit from the Iron Sultanate Armoury|
+U|Infantry|Azeb|25|Unlimited|6''/Infantry|0D|-1D|0|25mm|Sultanate|2025/07/Azeb-Jezzail.jpg||An Azeb can have any Battlekit from the Iron Sultanate Armoury Tables.|Skirmisher - 5The model is converted to a Skirmisher. If an enemy selects a
+U|Infantry|Brazen Bull|100|0-1|6''/Infantry|0D|+2D|0|60mm|Fear,Strong,Negate Heavy,Tough,Artificial,Sultanate|2025/07/Brazen-Bull-1.jpg|Artificial Life::Add -1 Injury Dice to Injury Rolls for the model.;;Trample::A Brazen Bull can take a Trample Action. If it does so,|A Brazen Bull can have Battlekit from the Iron Sultanate Armoury Tables. It may only have Weapons that have the Heavy Ke|
+U|Infantry|Janissary|55|0-6|6''/Infantry|+1D|+1D|0|32mm|Strong,Negate Heavy,Sultanate|2025/05/Janissary-Jezzail-3.jpg|Counter-Charge::If the first Action a model makes during their Activati|A Janissary can have any Battlekit from the Iron Sultanate Armoury Tables.|
+U|Infantry|Lion of Jabir|60|0-2|8''/Infantry|0D|+1D|0|50mm|Artificial,Sultanate|2025/07/Lion-of-Jabir-1.jpg|Artificial Life::Add -1 Injury Dice to Injury Rolls for the model.;;Pin::Enemy models that are Down and that are mounted on a ba;;Agile::Add +1 Dice to Risky Success Roll when a Lion of Jabir ;;Teeth and Claws::The model can make a Melee Attack even though it doesn’|A Lion of Jabir can have Armour and/or a Wind Amulet from the Iron Sultanate Armoury Tables. They cannot have Shields or|Fierce and Brave - 5The model gains the Fear keyword.
+U|Infantry|Sultanate Sapper|50|0-2|6''/Infantry|+1D|0D|0|25mm|Sultanate,Negate Mined|2025/07/Sapper.jpg|Set Mine::A Sultanate Sapper can take a Set Mine Action if they a;;Defuse Mine::When you move a Sultanate Sapper into contact with a Ma;;Forward Positions::When you deploy a Sultanate Sapper for the first time i;;Fortify::A Sultanate Sapper can take a Fortify Action. If they d;;Detonating Mines::When a model moves into contact with a Mined terrain pi;;Dug In::A model equipped with a Shovel that starts the game on |Sappers are equipped with shovels. This equipment can never be removed. They can be equipped with any weapon, armour and|
+F|iron-sultanate/fidai-of-alamut-the-cabal-of-assassins|Fidai of Alamut - The Cabal of Assassins
+R|Master AssassinA Fida’i of Alamut Warband must include 1 Master Assassin. The Master Assassin uses the Sultanate Assassin Warband 
+R|Killing SquadA Fida’i of Alamut Warband can include 1 Fireteam, consisting of any 2 models from the Warband. Both of the models in
+R|Flock of AssassinsA Fida’i of Alamut Warband can include 0-2 Sultanate Assassins and 1 Master Assassin.
+R|DervishesA Fida’i of Alamut Warband can include 0-4 Dervishes. The Dervishes use the Janissaries Warband Entry, but cannot wear Re
+R|Assassin AcolytesUp to three Azeb models in a Fida’i of Alamut Warband can be given the Infiltrator Keyword at a cost of +10 each.
+R|Art of AssassinationEach Sultanate Assassin and Master Assassin in a Fida’i of Alamut Warband can have one of the following abilit
+R|Alamut AloneA Fida’i of Alamut Warband cannot include a Yüzbaşı, a Jabirean Alchemist, any Janissaries, Lions of Jabir or Brazen B
+AD|5
+A|Mel|Assassin's Dagger|15|0|
+A|Mel|Bayonet|2|0|
+A|Mel|Golden Khanjar|20|2|
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Halberd-Gun|20|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Alaybozan|9|0|
+A|Ran|Bow of Alamut|50|1|
+A|Ran|Flamethrower|30|3|
+A|Ran|Jezzail|7|0|
+A|Ran|Machine Gun|50|1|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Siege Jezzail|30|0|
+A|Ran|Sniper Rifle|35|2|
+A|Gre|Frag Grenades|7|0|
+A|Arm|Alchemist Armour|50|1|
+A|Arm|Reinforced Armour|40|0|
+A|Arm|Standard Armour|15|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Alchemical Ammunition|3|0|
+A|Equ|Binoculars|10|0|
+A|Equ|Cloak of Alamut|25|1|
+A|Equ|Combat Helmet|5|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Hashashin Leaf|5|4|
+A|Equ|Holy Relic|2|0|
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|2|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Shovel|5|0|
+A|Equ|Takwin Anqa Bird|2|1|
+A|Equ|Troop Flag|1|1|
+A|Equ|Wind Amulet|10|2|
+AE
+U|Captains|Master Assassin|95|1|6''/Infantry|+1D|+2D|0|32mm|Tough,Infiltrator,Leader,Elite,Sultanate|2025/07/Assassin-2.jpg|Time Slip::If your opponent fails their Success Roll for an attack;;Temporal Assassin::After determining the Charge Bonus for a Sultanate Assa|A Sultanate Assassin can have any Battlekit from the Iron Sultanate Armoury|Hallucinogen Disguise - 20Limit: 1If this Assassin is deployed using the In;;Thunderbolt of Alamut - 20Limit: 1Add 2'' to this Assassin’s Movement Chara;;Mirage of Time - 15Limit: 1Add -1 Dice to the Success Roll for attacks that;;Secret Paths - 10Limit: 1At the start of the game, before deployment, you c
+U|Elite|Sultanate Assassin|85|0-2|6''/Infantry|+1D|+2D|0|32mm|Infiltrator,Elite,Sultanate|2025/07/Assassin-1.jpg|Time Slip::If your opponent fails their Success Roll for an attack;;Temporal Assassin::After determining the Charge Bonus for a Sultanate Assa|A Sultanate Assassin can have any Battlekit from the Iron Sultanate Armoury|Hallucinogen Disguise - 20Limit: 1If this Assassin is deployed using the In;;Thunderbolt of Alamut - 20Limit: 1Add 2'' to this Assassin’s Movement Chara;;Mirage of Time - 15Limit: 1Add -1 Dice to the Success Roll for attacks that;;Secret Paths - 10Limit: 1At the start of the game, before deployment, you c
+U|Infantry|Assassin Acolyte|25|Unlimited|6''/Infantry|0D|-1D|0|25mm|Sultanate|2025/07/Azeb-Flag.jpg||An Azeb can have any Battlekit from the Iron Sultanate Armoury Tables.|Infiltrator - 10Limit: 3The model is converted to an Infiltrator. The model;;Skirmisher - 5The model is converted to a Skirmisher. If an enemy selects a
+U|Infantry|Dervish|55|0-4|6''/Infantry|+1D|+1D|0|32mm|Sultanate,Ignore Off-hand Weapon|2025/07/Janissary-Pole-Arm.jpg|Whirling Dervish::The ritual dance of these Dervishes is hypnotic to witn;;Counter-Charge::If the first Action a model makes during their Activati|A Janissary can have any Battlekit from the Iron Sultanate Armoury Tables.|
+U|Infantry|Sultanate Sapper|50|0-2|6''/Infantry|+1D|0D|0|25mm|Sultanate,Negate Mined|2025/07/Sapper.jpg|Set Mine::A Sultanate Sapper can take a Set Mine Action if they a;;Defuse Mine::When you move a Sultanate Sapper into contact with a Ma;;Forward Positions::When you deploy a Sultanate Sapper for the first time i;;Fortify::A Sultanate Sapper can take a Fortify Action. If they d;;Detonating Mines::When a model moves into contact with a Mined terrain pi;;Dug In::A model equipped with a Shovel that starts the game on |Sappers are equipped with shovels. This equipment can never be removed. They can be equipped with any weapon, armour and|
+F|iron-sultanate/house-of-wisdom|House of Wisdom
+R|Weapon CollectionsWhen you create your starting Warband, you can purchase 1 piece of Battlekit from the New Antioch Armoury, and 1
+R|Takwin HomunculusA House of Wisdom Warband can include one Takwin Homunculus for each Jabirean Alchemist in the Warband. Each Takw
+R|Secrets of the House of WisdomEach Jabirean Alchemist in a House of Wisdom Warband can have one of following abilities at the cost
+R|Private VentureA House of Wisdom Warband cannot include a Yüzbaşı, Janissaries, or Sultanate Assassins.
+R|Pride of JabirA House of Wisdom Warband can include 0-3 Lions of Jabir.
+R|Noble GuardiansA House of Wisdom can include 0-2 Fāris. The Fāris use the Janissary Warband Entry, but have the Elite Keyword at n
+R|KavassKavasses are sworn guardians of the House of Wisdom. You can change the Melee Characteristic of up to 3 Azebs in a House of 
+R|AlchemistsA House of Wisdom Warband must include 1-2 Jabirean Alchemists. In addition, Alchemist Armour in a House of Wisdom Warba
+AD|6
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Halberd-Gun|20|0|Elite only
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Titan Zulfiqar|30|0|Brazen Bull only
+A|Mel|Trench Club|3|0|
+A|Ran|Alaybozan|9|0|Sultanate Sapper only
+A|Ran|Flame Cannon|60|1|Brazen Bull only
+A|Ran|Flamethrower|30|3|
+A|Ran|Jezzail|7|0|
+A|Ran|M.U.R.A.D Bombard|50|1|Brazen Bull only
+A|Ran|Machine Gun|50|1|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Siege Jezzail|30|0|
+A|Ran|Sniper Rifle|35|2|Janissary, Elite only
+A|Gre|Frag Grenades|7|0|
+A|Gre|Incendiary Grenades|15|0|Jabirean Alchemist only
+A|Arm|Alchemist Armour|50|2|Elite only
+A|Arm|Reinforced Armour|40|0|Janissary, Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Fire Shield|20|2|
+A|Shi|Trench Shield|10|0|
+A|Equ|Alchemical Ammunition|3|0|
+A|Equ|Binoculars|10|0|Elite only
+A|Equ|Cloak of Alamut|25|1|Elite only
+A|Equ|Combat Helmet|5|0|
+A|Equ|Elixer of Al-Khidr|10|1|Not Artificial only
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Relic|2|0|Elite only
+A|Equ|Marid Shovel|15|0|Brazen Bull only
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|2|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Shovel|5|0|
+A|Equ|Takwin Anqa Bird|2|1|Elite only
+A|Equ|Troop Flag|1|1|
+A|Equ|Wind Amulet|10|2|
+AE
+U|Captains|Jabirean Alchemist|55|1|6''/Infantry|+2D|+1D|0|32mm|Elite,Sultanate|2025/07/Alchemist.jpg|Mastery of the Elements::When this model is deployed for the first time in a gam;;Elemental Change::A Jabirean Alchemist can take an Elemental Change Actio;;Chosen Homunculus::Choose one Takwin Homunculus to be assoctiated with thi|A Jabirean Alchemist can have any Battlekit from the Iron Sultanate Armoury Tables|Medicine - 15Limit: 1This Alchemist is a student of Ibn Sina’s School of Me;;Cartography and Geography - 20Limit: 1The Alchemist has studied long and ha;;Secrets of Takwin - 20Limit: 1The Alchemist has bound their Takwin creature;;Chemistry and Alchemy - 25Limit: 1At the start of the first Turn of the gam;;Philosophy Poetry and Theology - 20Limit: 1The Alchemist is well-versed in 
+U|Elite|Jabirean Alchemist|55|0-1|6''/Infantry|+2D|+1D|0|32mm|Elite,Sultanate|2025/07/Alchemist.jpg|Mastery of the Elements::When this model is deployed for the first time in a gam;;Elemental Change::A Jabirean Alchemist can take an Elemental Change Actio;;Chosen Homunculus::Choose one Takwin Homunculus to be assoctiated with thi|A Jabirean Alchemist can have any Battlekit from the Iron Sultanate Armoury Tables|Medicine - 15Limit: 1This Alchemist is a student of Ibn Sina’s School of Me;;Cartography and Geography - 20Limit: 1The Alchemist has studied long and ha;;Secrets of Takwin - 20Limit: 1The Alchemist has bound their Takwin creature;;Chemistry and Alchemy - 25Limit: 1At the start of the first Turn of the gam;;Philosophy Poetry and Theology - 20Limit: 1The Alchemist is well-versed in 
+U|Elite|Fāris|55|0-2|6''/Infantry|+1D|+1D|0|32mm|Strong,Negate Heavy,Elite,Sultanate|2025/07/Janissary-Greatsword.jpg|Counter-Charge::If the first Action a model makes during their Activati|A Janissary can have any Battlekit from the Iron Sultanate Armoury Tables.|
+U|Infantry|Brazen Bull|100|0-1|6''/Infantry|0D|+2D|0|60mm|Fear,Strong,Negate Heavy,Tough,Artificial,Sultanate|2025/07/Brazen-Bull-1.jpg|Artificial Life::Add -1 Injury Dice to Injury Rolls for the model.;;Trample::A Brazen Bull can take a Trample Action. If it does so,|A Brazen Bull can have Battlekit from the Iron Sultanate Armoury Tables. It may only have Weapons that have the Heavy Ke|
+U|Infantry|Azeb|25|Unlimited|6''/Infantry|0D|-1D|0|25mm|Sultanate|2025/07/Azeb-Flamer.jpg||An Azeb can have any Battlekit from the Iron Sultanate Armoury Tables.|Kavass - 5Limit: 3The model increases their Melee characteristic by +1 Dice;;Skirmisher - 5The model is converted to a Skirmisher. If an enemy selects a
+U|Infantry|Lion of Jabir|60|0-3|8''/Infantry|0D|+1D|0|50mm|Artificial,Sultanate|2025/07/Lion-of-Jabir-1.jpg|Artificial Life::Add -1 Injury Dice to Injury Rolls for the model.;;Pin::Enemy models that are Down and that are mounted on a ba;;Agile::Add +1 Dice to Risky Success Roll when a Lion of Jabir ;;Teeth and Claws::The model can make a Melee Attack even though it doesn’|A Lion of Jabir can have Armour and/or a Wind Amulet from the Iron Sultanate Armoury Tables. They cannot have Shields or|Fierce and Brave - 5The model gains the Fear keyword.
+U|Infantry|Sultanate Sapper|50|0-2|6''/Infantry|+1D|0D|0|25mm|Sultanate,Negate Mined|2025/07/Sapper.jpg|Set Mine::A Sultanate Sapper can take a Set Mine Action if they a;;Defuse Mine::When you move a Sultanate Sapper into contact with a Ma;;Forward Positions::When you deploy a Sultanate Sapper for the first time i;;Fortify::A Sultanate Sapper can take a Fortify Action. If they d;;Detonating Mines::When a model moves into contact with a Mined terrain pi;;Dug In::A model equipped with a Shovel that starts the game on |Sappers are equipped with shovels. This equipment can never be removed. They can be equipped with any weapon, armour and|
+U|Infantry|Takwin Homunculus|40|Number of Jabirean Alchemist|6''/Infantry|0D|0D|0|25mm|Artificial,Sultanate|2025/07/Brazen-Cow.jpg|Artificial Life::Add -1 Injury Dice to Injury Rolls for the model.;;Re-creation::If a Takwin Homunculus is killed in the postbattle sequ;;Pummelling Blows::The model can make a Melee Attack even though it does n|A Takwin Homunculus cannot have any Battlekit but can have Alchemical Formulas.|Additional Arm - 15This Takwin Homunculus adds the Cleave 2 Keyword to atta;;Elemental Resistance - 40Give this Takwin Homunculus the Negate Fire and Ne;;Enslaved Mind - 10Give this Takwin Homunculus and one other model in your W;;Gargantuan Size - 20A Takwin Homunculus can only have this Alchemical Formu;;Hawk Eyes - 10The eyesight of the Homunculus is based on that of a predator;;Human Hands - 10This Takwin Homunculus can have Ranged and Melee Weapons fr;;Hypnotic Eyes - 15Add -1 Dice to Success Rolls for Melee Attacks that targe;;Inhuman Strength - 15The musculature of the Homunculus is reinforced, repla;;Massive Size - 30The Homunculus’ size is increased into vast proportions. G;;Regenerative Tissue - 25This Takwin Homunculus gains the Regenerate 1 Keywo;;Seal of Solomon - 10This Formula greatly enhances the intelligence of the H;;Startling Speed - 10Add +1 Dice to the Risky Success Roll for this Takwin H;;Terrifying Appearance - 10The formula bestows an alluring beauty or horrify;;Two Heads - 5This Takwin Homunculus can have both the Hawk Eyes and Hypnoti;;Wings - 30Change this Takwin Homunculus’s Movement Characteristic to 8''/Fl
+F|iron-sultanate/defenders-of-the-iron-wall|Defenders of the Iron Wall
+R|SipahiSipahi Automaton Cavalry often serves as infantry in the Iron Wall’s units to reinforce areas under severe pressure. A Defen
+R|SilahdarThe commanders of the Iron Wall’s units come from the personal bodyguards of the Sultan known as Silahdar. A Defenders of 
+R|Siege Jezzail TeamsThe Defenders of the Iron Wall are trained to use Siege Jezzails in pairs. Add +1 Dice to the Success Roll for 
+R|Sapper CorpsThe standard divisions assigned to the Iron Wall have doublestrength Sapper detachments. A Defenders of the Iron Wall 
+R|Marksmanship of the Iron WallAll the members of the Warband practise marksmanship from the dizzying heights of the Iron Wall again
+R|Janissary OfficersA Defenders of the Iron Wall Warband can have 0-2 Janissaries, which have the Elite Keyword at no additional cos
+R|Grand CannonsA Defenders of the Iron Wall Warband can include 0-2 Sultanate Grand Cannons at a cost of 60 each. When a Grand Canno
+R|Far from the Sublime GateA Defenders of the Iron Wall Warband cannot include any Lions of Jabir, Yüzbaşı or Assassins, and models 
+AD|7
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Halberd-Gun|20|0|Elite only
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Titan Zulfiqar|30|0|Brazen Bull only
+A|Mel|Trench Club|3|0|
+A|Ran|Alaybozan|9|0|Sultanate Sapper only
+A|Ran|Flame Cannon|60|1|Brazen Bull only
+A|Ran|Flamethrower|30|3|
+A|Ran|Jezzail|7|0|
+A|Ran|M.U.R.A.D Bombard|50|1|Brazen Bull only
+A|Ran|Machine Gun|50|1|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Siege Jezzail|30|0|
+A|Ran|Sniper Rifle|35|2|Janissary, Elite only
+A|Ran|Sultanate Grand Cannon|60|2|
+A|Gre|Frag Grenades|7|0|
+A|Gre|Incendiary Grenades|15|0|Jabirean Alchemist only
+A|Arm|Alchemist Armour|50|1|Elite only
+A|Arm|Reinforced Armour|40|0|Janissary, Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Iron Wall Kalkan|30|1|
+A|Shi|Trench Shield|10|0|
+A|Equ|Alchemical Ammunition|3|0|
+A|Equ|Anqa Guard|10|0|
+A|Equ|Banner of Desert Wind|30|1|
+A|Equ|Binoculars|10|0|Elite only
+A|Equ|Combat Helmet|5|0|
+A|Equ|Explosive Charges|35|1|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Relic|2|0|Elite only
+A|Equ|Marid Shovel|15|0|Brazen Bull only
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|2|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Shovel|5|0|
+A|Equ|Takwin Anqa Bird|2|1|Elite only
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|Silahdar|70|1|6''/Infantry|+2D|+2D|0|32mm|Negate Fear,Strong,Negate Heavy,Tough,Leader,Elite,Sultanate|2025/05/Yuzbasi-captain.jpg|Siege Jezzail Teams::The Defenders of the Iron Wall are trained to use Siege;;Marksmanship of the Iron Wall::All the members of the Warband practise marksmanship fr|A Yüzbaşı can have any Battlekit from the Iron Sultanate Armoury Tables including Battlekit available only to Sultanate |Janissary Veteran - 10You can make the Yüzbaşı a Janissary Veteran with the
+U|Elite|Jabirean Alchemist|55|0-1|6''/Infantry|+2D|+1D|0|32mm|Elite,Sultanate|2025/07/Alchemist.jpg|Mastery of the Elements::When this model is deployed for the first time in a gam;;Elemental Change::A Jabirean Alchemist can take an Elemental Change Actio;;Siege Jezzail Teams::The Defenders of the Iron Wall are trained to use Siege;;Marksmanship of the Iron Wall::All the members of the Warband practise marksmanship fr|A Jabirean Alchemist can have any Battlekit from the Iron Sultanate Armoury Tables|
+U|Elite|Janissary Officer|55|0-2|6''/Infantry|+1D|+1D|0|32mm|Strong,Negate Heavy,Elite,Sultanate|2025/07/Janissary-Siege-Jezzail.jpg|Counter-Charge::If the first Action a model makes during their Activati;;Siege Jezzail Teams::The Defenders of the Iron Wall are trained to use Siege;;Marksmanship of the Iron Wall::All the members of the Warband practise marksmanship fr|A Janissary can have any Battlekit from the Iron Sultanate Armoury Tables.|
+U|Infantry|Azeb|25|Unlimited|6''/Infantry|0D|-1D|0|25mm|Sultanate|2025/07/Azeb-Jezzail.jpg|Siege Jezzail Teams::The Defenders of the Iron Wall are trained to use Siege;;Marksmanship of the Iron Wall::All the members of the Warband practise marksmanship fr|An Azeb can have any Battlekit from the Iron Sultanate Armoury Tables.|Skirmisher - 5The model is converted to a Skirmisher. If an enemy selects a
+U|Infantry|Brazen Bull|100|0-1|6''/Infantry|0D|+2D|0|60mm|Fear,Strong,Negate Heavy,Tough,Artificial,Sultanate|2025/07/Brazen-Bull-1.jpg|Artificial Life::Add -1 Injury Dice to Injury Rolls for the model.;;Trample::A Brazen Bull can take a Trample Action. If it does so,;;Siege Jezzail Teams::The Defenders of the Iron Wall are trained to use Siege;;Marksmanship of the Iron Wall::All the members of the Warband practise marksmanship fr|A Brazen Bull can have Battlekit from the Iron Sultanate Armoury Tables. It may only have Weapons that have the Heavy Ke|
+U|Infantry|Sipahi Automaton Cavalry|110|0-1|6''/Infantry|+1D|+1D|-2|32mm|Ignore Off-hand Weapon,Ammunition +1 Dice,-2 Injury Modifier|2025/07/Mamluk-Faris.jpg|Sworn Bretheren::When you recruit a Mamluk Faris to your Warband, before;;Martial Prowess::Mamluks are disciples of furūsiyya, the knightly discip;;Automaton Destrier::If the scenario you are playing allows Infiltrators to ;;Siege Jezzail Teams::The Defenders of the Iron Wall are trained to use Siege;;Marksmanship of the Iron Wall::All the members of the Warband practise marksmanship fr;;Guiding Path::Alchemical Ammunition can only be used with an Alayboza|A Mamluk Faris always has Reinforced Armour, a Combat Helmet, and a a Jezzail with Alchemical Ammunition from the Iron S|
+U|Infantry|Sultanate Sapper|50|0-4|6''/Infantry|+1D|0D|0|25mm|Sultanate,Negate Mined|2025/07/Sapper.jpg|Set Mine::A Sultanate Sapper can take a Set Mine Action if they a;;Defuse Mine::When you move a Sultanate Sapper into contact with a Ma;;Forward Positions::When you deploy a Sultanate Sapper for the first time i;;Fortify::A Sultanate Sapper can take a Fortify Action. If they d;;Detonating Mines::When a model moves into contact with a Mined terrain pi;;Siege Jezzail Teams::The Defenders of the Iron Wall are trained to use Siege;;Marksmanship of the Iron Wall::All the members of the Warband practise marksmanship fr;;Dug In::A model equipped with a Shovel that starts the game on |Sappers are equipped with shovels. This equipment can never be removed. They can be equipped with any weapon, armour and|
+F|procession-of-the-sacred-affliction|Procession of the Sacred Affliction
+R|Punishing MillstonesAdd +1 Injury Dice for Melee Attacks made by models from a Procession of the Sacred Affliction if the target i
+R|Wrath of GodUp to 1 Castigator, or Trench Pilgrim, or Martyr Penitent can have the Wrath of God special rule at a cost of 15 . Blo
+R|Bayonet FlamethrowersFlamethrowers in a Procession of the Sacred Affliction Warband gain the Bayonet Lug Keyword.
+AD|8
+A|Mel|Anti-Tank Hammer|35|3|
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Flail / Scourge|15|3|
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Misericordia|15|1|
+A|Mel|Polearm|7|0|
+A|Mel|Flail / Scourge|5|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|2|
+A|Ran|Blunderbuss|5|0|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|2|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Punt Gun|20|1|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|2|0|
+A|Ran|Submachine Gun|2|0|
+A|Gre|Incendiary Grenades|15|0|
+A|Gre|Molotov Cocktail|5|0|
+A|Gre|War-Cross|5|0|
+A|Arm|Holy Icon Armour|30|0|
+A|Arm|Ragged Vestments|10|0|
+A|Arm|Reinforced Armour|40|0|Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Holy Icon Shield|20|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Bells of Warding|2|1|Elite only
+A|Equ|Blessed Icon|15|0|
+A|Equ|Blessed Millstone|5|2|Trench Pilgrim only
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Relic|2|0|Elite only
+A|Equ|Incendiary Ammunition|15|1|
+A|Equ|Martyrdom Device|25|4|Ecclesiastic Prisoner only
+A|Equ|Martyrdom Pills|20|3|
+A|Equ|Medi-Kit|5|0|
+A|Equ|Minenhelm|10|0|Ecclesiastic Prisoner, Martyrdom Device only
+A|Equ|Mountaineer Kit|3|1|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Penitent’s Phylactery|12|2|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|Lazarist Prophet|90|0-1|6''/Infantry|+2D|+2D|0|32mm|Leader,Elite,Pilgrim|2025/04/War-Prophet.jpg|Memento Mori::The War Prophet is touched by a higher power, and the r;;Loudspeakers::A War Prophet can take a Loudspeakers Action. If they d;;Gift of the Sacrament::When you Activate a Lazarist Prophet they can take a Gi;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A War Prophet can have any Battlekit from the Trench Pilgrims Armoury Tables.|
+U|Elite|Lazarist Castigator|50|0-1|6''/Infantry|+1D|+1D|0|32mm|Elite,Pilgrim|2026/08/castigator-scaled.jpeg|Whip of God::When a Castigator makes a Melee Attack, they can target;;Enforced Orthodoxy::A Castigator can take an Enforced Orthodoxy Action. If ;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Castigator can have any Battlekit from the Trench Pilgrims Armoury Tables.|Zealot Strength - 5Limit: 3The model may have the Keyword Strong. In additi;;Wrath of God - 15Limit: 1Blood Markers are never placed next to a model wit
+U|Elite|Lazarist Communicant|100|0-1|6''/Infantry|-3D|+2D|0|40mm|Regenerate 1,Strong,Negate Heavy,Tough,Elite,Pilgrim,Negate Shrapnel,Negate Gas,Negate Fear||Pilgrim Bodyguard::If a friendly Pilgrim model within 1'' of a Communicant;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Communicant has a Communicant Cross. The Communicant can also have any Battlekit from the Trench Pilgrims Armoury Tabl|
+U|Infantry|Anchorite Shrine|140|0-1|6''/Infantry|0D|+2D|-3|60mm|Negate Shrapnel,Fear,Strong,Negate Heavy,Tough,Pilgrim,+1 Dice,Deadly,Heavy,Risky,+1 Injury Dice,Risky|2026/09/image0-1-scaled.jpeg|Symphony of Slaughter::An Anchorite Shrine is armed with two 1-Handed Melee We;;Broken on the Wheel::At the start of each game, before deployment, you can s;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|An Anchorite Shrine has a Bonebreaker Mace and a Catherine Wheel. These Weapons are built into the Anchorite Shrine and |
+U|Infantry|Ecclesiastic Prisoner|20|Unlimited|6''/Infantry|0D|-1D|0|25mm|Pilgrim|2026/10/20260817_170918-1.png|Minenhelm Slam::An Ecclesiastic Prisoner that has a Minenhelm can make ;;Mad Dash::Add +1 Dice to the Risky Success Roll for an Ecclesiast;;Feeble Flailing::An Ecclesiastic Prisoner can make a Melee Attack even t;;Awaited::An Ecclesiastic Prisoner that is taken Out of Action wh;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|Up to 4 Ecclesiastic Prisoners can have a Martyrdom Device for 25 . Ecclesiastic Prisoners that have a Martyrdom Device |
+U|Infantry|Stigmatic Nun|60|0-4|8''/Infantry|+1D|+1D|0|25mm|Regenerate 1,Pilgrim|2026/08/nun-scaled.jpeg|Blessed Stigmata::Each time you remove a Blood Marker from a Stigmatic Nu;;Agile::Add +1 Dice to Risky Success Rolls when a Stigmatic Nun;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Stigmatic Nun can have Battlekit from the Trench Pilgrims Armoury Tables. The only Ranged Weapons they can have are Au|
+U|Infantry|Leper-Pilgrims|30|Unlimited|6''/Infantry|0D|0D|0|25mm|Pilgrim|2026/09/2026-09-14-16_16_40-Window.png|Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Trench Pilgrim can have any Battlekit from the Trench Pilgrims Armoury Tables.|Martyr Penitent Ressurection - 45If a Trench Pilgrim is killed after a game;;Zealot Strength - 5Limit: 3The model may have the Keyword Strong. In additi;;Wrath of God - 15Limit: 1Blood Markers are never placed next to a model wit
+F|procession-of-the-sacred-affliction/the-knights-of-saint-lazarus|The Knights of Saint Lazarus
+R|Wrath of GodUp to 1 Castigator, or Trench Pilgrim, or Martyr Penitent can have the Wrath of God special rule at a cost of 15 . Blo
+R|Sacred CodeA Knights of Saint Lazarus Warband must include 1-6 Stigmatic Nuns. In addition, it cannot include Lazarist Communicant
+R|Punishing MillstonesAdd +1 Injury Dice for Melee Attacks made by models from a Procession of the Sacred Affliction if the target i
+R|Knightly OrderA Knights of Saint Lazarus Warband must include 1-3 Leper-Knights. The Leper-Knights use the Lazarist Castigator War
+R|Followers of Saint Lazarus A Knights of Saint Lazarus Warband may have a Temporal Lord as their Patron in addition to the standard
+R|Blessed ArmouryAutomatic Pistols cost 15 and Great Swords cost 7 for a Knights of Saint Lazarus Warband. In addition, models in a 
+R|Bayonet FlamethrowersFlamethrowers in a Procession of the Sacred Affliction Warband gain the Bayonet Lug Keyword.
+AD|9
+A|Mel|Anti-Tank Hammer|35|3|
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Flail / Scourge|15|3|
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|7|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Misericordia|15|1|
+A|Mel|Polearm|7|0|
+A|Mel|Flail / Scourge|5|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|15|2|
+A|Ran|Blunderbuss|5|0|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|2|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Punt Gun|20|1|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Gre|Incendiary Grenades|15|0|
+A|Gre|Molotov Cocktail|5|0|
+A|Gre|War-Cross|5|0|
+A|Arm|Holy Icon Armour|30|0|
+A|Arm|Ragged Vestments|10|0|
+A|Arm|Reinforced Armour|40|0|Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Holy Icon Shield|20|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Bells of Warding|2|1|Elite only
+A|Equ|Blessed Icon|15|0|
+A|Equ|Blessed Millstone|5|2|Trench Pilgrim only
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Relic|2|0|Elite only
+A|Equ|Incendiary Ammunition|15|1|
+A|Equ|Martyrdom Device|25|4|Ecclesiastic Prisoner only
+A|Equ|Martyrdom Pills|20|3|
+A|Equ|Medi-Kit|5|0|
+A|Equ|Minenhelm|10|0|Ecclesiastic Prisoner, Martyrdom Device only
+A|Equ|Mountaineer Kit|3|1|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Penitent’s Phylactery|12|2|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|Lazarist Prophet|90|0-1|6''/Infantry|+2D|+2D|0|32mm|Leader,Elite,Pilgrim|2025/04/War-Prophet.jpg|Memento Mori::The War Prophet is touched by a higher power, and the r;;Loudspeakers::A War Prophet can take a Loudspeakers Action. If they d;;Gift of the Sacrament::When you Activate a Lazarist Prophet they can take a Gi;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A War Prophet can have any Battlekit from the Trench Pilgrims Armoury Tables.|
+U|Elite|Leper Knight|50|1-3|6''/Infantry|+1D|+2D|0|32mm|Elite,Pilgrim|2026/10/20260817_171059-1.png|Knightly Code::When a Leper-Knight makes a Melee Attack that takes an ;;Enforced Orthodoxy::A Castigator can take an Enforced Orthodoxy Action. If ;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Castigator can have any Battlekit from the Trench Pilgrims Armoury Tables.|Zealot Strength - 5Limit: 3The model may have the Keyword Strong. In additi
+U|Infantry|Anchorite Shrine|140|0-1|6''/Infantry|0D|+2D|-3|60mm|Negate Shrapnel,Fear,Strong,Negate Heavy,Tough,Pilgrim|2026/09/image0-1-scaled.jpeg|Symphony of Slaughter::An Anchorite Shrine is armed with two 1-Handed Melee We;;Broken on the Wheel::At the start of each game, before deployment, you can s;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|An Anchorite Shrine has a Bonebreaker Mace and a Catherine Wheel. These Weapons are built into the Anchorite Shrine and |
+U|Infantry|Ecclesiastic Prisoner|20|Unlimited|6''/Infantry|0D|-1D|0|25mm|Pilgrim|2026/10/20260817_170918-1.png|Minenhelm Slam::An Ecclesiastic Prisoner that has a Minenhelm can make ;;Mad Dash::Add +1 Dice to the Risky Success Roll for an Ecclesiast;;Feeble Flailing::An Ecclesiastic Prisoner can make a Melee Attack even t;;Awaited::An Ecclesiastic Prisoner that is taken Out of Action wh;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|Up to 4 Ecclesiastic Prisoners can have a Martyrdom Device for 25 . Ecclesiastic Prisoners that have a Martyrdom Device |
+U|Infantry|Stigmatic Nun|60|1-6|8''/Infantry|+1D|+1D|0|25mm|Regenerate 1,Pilgrim|2026/08/nun-scaled.jpeg|Blessed Stigmata::Each time you remove a Blood Marker from a Stigmatic Nu;;Agile::Add +1 Dice to Risky Success Rolls when a Stigmatic Nun;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Stigmatic Nun can have Battlekit from the Trench Pilgrims Armoury Tables. The only Ranged Weapons they can have are Au|
+U|Infantry|Leper-Pilgrims|30|Unlimited|6''/Infantry|0D|0D|0|25mm|Pilgrim|2026/09/2026-09-14-16_16_40-Window.png|Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Trench Pilgrim can have any Battlekit from the Trench Pilgrims Armoury Tables.|Martyr Penitent Ressurection - 45If a Trench Pilgrim is killed after a game;;Zealot Strength - 5Limit: 3The model may have the Keyword Strong. In additi;;Wrath of God - 15Limit: 1Blood Markers are never placed next to a model wit
+F|procession-of-the-sacred-affliction/procession-of-the-blessed-flock|Procession of the Blessed Flock
+R|Wrath of GodUp to 1 Castigator, or Trench Pilgrim, or Martyr Penitent can have the Wrath of God special rule at a cost of 15 . Blo
+R|Shepherds and LambsA Procession of the Blessed Flock Warband may include 1-3 Lazarist Castigators and 1-6 Lazarist Communicants. O
+R|Scavenged ArmouryA Procession of the Blessed Flock Warband cannot have Automatic Pistols, Semi-Automatic Rifles, Sniper Rifles, Su
+R|Punishing MillstonesAdd +1 Injury Dice for Melee Attacks made by models from a Procession of the Sacred Affliction if the target i
+R|GuidanceIf a friendly Lazarist Communicant Activates whilst not standing within 6” of a friendly Lazarist Castigator, all Success 
+R|Flagellant FlockEcclesiastic Prisoners in a Procession of the Blessed Flock Warband have a Ranged Characteristic of -1 Dice at no 
+R|Disheveled ProcessionA Procession of the Blessed Flock Warband can only have 0-2 Stigmatic Nuns, and cannot include Anchorite Shri
+R|Bayonet FlamethrowersFlamethrowers in a Procession of the Sacred Affliction Warband gain the Bayonet Lug Keyword.
+AD|10
+A|Mel|Anti-Tank Hammer|35|3|
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Flail / Scourge|15|3|
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Misericordia|15|1|
+A|Mel|Polearm|7|0|
+A|Mel|Flail / Scourge|5|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Blunderbuss|5|0|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|2|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Punt Gun|20|1|
+A|Ran|Shotgun|10|0|
+A|Gre|Molotov Cocktail|5|0|
+A|Gre|War-Cross|5|0|
+A|Arm|Holy Icon Armour|30|0|
+A|Arm|Ragged Vestments|10|0|
+A|Arm|Standard Armour|15|0|
+A|Shi|Holy Icon Shield|20|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Bells of Warding|2|1|Elite only
+A|Equ|Blessed Icon|15|0|
+A|Equ|Blessed Millstone|5|2|Trench Pilgrim only
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Relic|2|0|Elite only
+A|Equ|Incendiary Ammunition|15|1|
+A|Equ|Martyrdom Device|25|4|Ecclesiastic Prisoner only
+A|Equ|Martyrdom Pills|20|3|
+A|Equ|Medi-Kit|5|0|
+A|Equ|Minenhelm|10|0|Ecclesiastic Prisoner, Martyrdom Device only
+A|Equ|Mountaineer Kit|3|1|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Penitent’s Phylactery|12|2|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|Lazarist Prophet|90|0-1|6''/Infantry|+2D|+2D|0|32mm|Leader,Elite,Pilgrim|2025/04/War-Prophet.jpg|Memento Mori::The War Prophet is touched by a higher power, and the r;;Loudspeakers::A War Prophet can take a Loudspeakers Action. If they d;;Gift of the Sacrament::When you Activate a Lazarist Prophet they can take a Gi;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A War Prophet can have any Battlekit from the Trench Pilgrims Armoury Tables.|
+U|Elite|Lazarist Castigator|50|1-3|6''/Infantry|+1D|+1D|0|32mm|Elite,Pilgrim|2026/08/castigator-scaled.jpeg|Whip of God::When a Castigator makes a Melee Attack, they can target;;Enforced Orthodoxy::A Castigator can take an Enforced Orthodoxy Action. If ;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Castigator can have any Battlekit from the Trench Pilgrims Armoury Tables.|Zealot Strength - 5Limit: 3The model may have the Keyword Strong. In additi;;Wrath of God - 15Limit: 1Blood Markers are never placed next to a model wit
+U|Infantry|Lazarist Communicant of the Flock|100|1-6|6''/Infantry|-3D|+2D|0|40mm|Regenerate 1,Strong,Negate Heavy,Tough,Pilgrim,Negate Shrapnel,Negate Gas,Negate Fear||Pilgrim Bodyguard::If a friendly Pilgrim model within 1'' of a Communicant;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro;;Guidance::If a friendly Lazarist Communicant Activates whilst not|A Communicant has a Communicant Cross. The Communicant can also have any Battlekit from the Trench Pilgrims Armoury Tabl|
+U|Infantry|Ecclesiastic Prisoner|20|Unlimited|6''/Infantry|-1D|-1D|0|25mm|Pilgrim||Minenhelm Slam::An Ecclesiastic Prisoner that has a Minenhelm can make ;;Mad Dash::Add +1 Dice to the Risky Success Roll for an Ecclesiast;;Feeble Flailing::An Ecclesiastic Prisoner can make a Melee Attack even t;;Awaited::An Ecclesiastic Prisoner that is taken Out of Action wh;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|Up to 4 Ecclesiastic Prisoners can have a Martyrdom Device for 25 . Ecclesiastic Prisoners that have a Martyrdom Device |
+U|Infantry|Stigmatic Nun|60|0-2|8''/Infantry|+1D|+1D|0|25mm|Regenerate 1,Pilgrim|2026/08/nun-scaled.jpeg|Blessed Stigmata::Each time you remove a Blood Marker from a Stigmatic Nu;;Agile::Add +1 Dice to Risky Success Rolls when a Stigmatic Nun;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Stigmatic Nun can have Battlekit from the Trench Pilgrims Armoury Tables. The only Ranged Weapons they can have are Au|
+F|new-antioch|The Principality of New Antioch
+R|New Antioch FireteamsA New Antioch Warband can include up to 2 Fireteams. Each Fireteam consists of any two models from the Warban
+AD|11
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|3|Elite only
+A|Ran|Automatic Rifle|40|1|
+A|Ran|Automatic Shotgun|15|2|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|3|
+A|Ran|Grenade Launcher|30|2|
+A|Ran|Heavy Flamethrower|55|1|
+A|Ran|Heavy Shotgun|20|2|
+A|Ran|Machine Gun|50|2|
+A|Ran|Pistol|6|0|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|35|3|
+A|Ran|Submachine Gun|30|2|
+A|Gre|Frag Grenades|7|0|
+A|Gre|Incendiary Grenades|15|2|
+A|Gre|Satchel Charge|15|3|
+A|Arm|Machine Armour|50|1|Elite only
+A|Arm|Reinforced Armour|40|0|Mechanized Heavy Infantry, Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Heavy Ballistic Shield|15|0|Machine Armour only
+A|Shi|Trench Shield|10|0|
+A|Equ|Binoculars|10|0|Elite only
+A|Equ|Combat Helmet|5|0|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Martyrdom Pills|1|2|Elite only
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|4|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Shovel|5|0|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|Lieutenant|70|1|6''/Infantry|+2D|+2D|0|32mm|Tough,Leader,Elite,New Antioch|2025/05/Lieutnenant.jpg|Hold Your Fire!::The Lieutenant orders their warband to stop shooting, f|A Lieutenant can have any Battlekit from the New Antioch Armoury Tables.|
+U|Elite|Sniper Priest|50|0-2|6''/Infantry|+2D|-1D|0|25mm|Elite,New Antioch|2025/05/Sniper-Priest-1.jpg|Aim::A Sniper Priest can take an Aim Action. If they do so, ;;Absolute Faith::Sniper Priests do not use their eyesight to aim at thei|A Sniper Priest can have any Battlekit from the New Antioch Armoury Tables.|
+U|Elite|Trench Cleric|60|0-1|6''/Infantry|+1D|+1D|0|32mm|Negate Fear,Elite,New Antioch|2025/05/Trench-Cleric.jpg|Onward, Christian Soldiers!::Friendly NEW ANTIOCH models within 8'' of a Trench Cler;;God is With Us!::A Trench Cleric can take a God is With Us! Action. If t|Trench Clerics can have any Battlekit from the New Antioch Armoury Tables.|
+U|Infantry|Combat Engineer|80|0-2|6''/Infantry|0D|+1D|-2|25mm|New Antioch,Negate Mined,-2 Injury Modifier,Negate Shrapnel|2025/05/Combat-Engineer.jpg|Battlefield Demolition::You can ignore the Effect of the Heavy Keyword for 1 Sa;;Fortify::A Combat Engineer can take a Fortify Action. If they do;;Defuse Mine::When you move a Combat Engineer into contact with a Mar;;Set Mine::A Combat Engineer can take a Set Mine Action if they ar;;Ballistic Box Armour::Add -1 Injury Dice to Injury Rolls for a model that has;;Dug In::A model equipped with a Shovel that starts the game on |A Combat Engineer always has Engineer Body Armour (▶ see New Antioch Battlekit) and a Shovel. This Battlekit cannot be r|
+U|Infantry|Combat Medic|65|0-1|6''/Infantry|0D|0D|-1|25mm|Negate Fear,New Antioch,Negate Gas,-1 Injury Modifier|2025/05/Medic.jpg|Finish the Fallen::Due to their knowledge of anatomy and physiology, medic;;Expert Medic::Add +2 Dice to the Risky Success Roll when a Combat Med;;Treat::Action: A model with this Keyword can take a Treat Acti;;Despatch::This weapon has the Ignore Armour Keyword if the target|A Combat Medic always has Standard Armour, a Gas Mask, a Medi-kit, and a Misericordia (▶ see Battlekit in the Trench Cru|
+U|Infantry|Mechanized Heavy Infantry|85|0-3|6''/Infantry|+1D|0D|-2|40mm|Strong,Negate Heavy,New Antioch,-2 Injury Modifier|2025/05/HMI-3.jpg||A Mechanized Heavy Infantry model always has either Reinforced Armour at cost of 85 , or Machine Armour at a cost of 95 |Machine Armour - 10The model swaps out its Light Machine Armour for Machine
+U|Infantry|Shocktrooper|45|0-5|6''/Infantry|0D|+1D|0|25mm|New Antioch|2025/05/NA-Shocktrooper.jpg|Shock Charge::When you roll the Charge Bonus for a Shock Trooper, rol;;Assault Drill::You can ignore the Effect of the Heavy Keyword for 1 Me|A Shock Trooper can have any Battlekit from the New Antioch Armoury Tables.|
+U|Infantry|Yeoman|30|Unlimited|6''/Infantry|0D|0D|0|25mm|New Antioch,Bayonet Lug|2025/05/Yeoman-3.jpg|Trench Mole::Trench Moles are scouts who use tunnels that criss-cros|A Yeoman may be recruited with a Bolt-Action Rifle for a reduced cost of 5. The Yeoman can also have any Battlekit from |Infiltrator - 10Limit: 2The model is converted to an Infiltrator. The model
+F|new-antioch/papal-states-intervention-force|Papal States Intervention Force
+R|Swiss GuardThe Lieutenant and up to 4 models in a Papal States Intervention Force Warband can have the Negate Fear Keyword at no a
+R|Supreme BlessingWhen you recruit a Papal States Intervention Force Warband, you must give the Supreme Pontiff ’s Crucifix to one m
+R|Specialist ForceYou have 500 and 11 to recruit a Papal State Intervention Force Warband for a campaign (▶ see Starting a Warband).
+R|New Antioch FireteamsA New Antioch Warband can include up to 2 Fireteams. Each Fireteam consists of any two models from the Warban
+R|LectorA Papal States Intervention Force Warband must include 1 Trench Cleric, but does not have to include a Lieutenant. A Trench 
+R|Far from HomeA Papal States Intervention Force Warband cannot include Trench Moles.
+AD|12
+A|Mel|Bayonet|2|0|
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|3|
+A|Ran|Automatic Rifle|40|1|
+A|Ran|Automatic Shotgun|15|2|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|3|
+A|Ran|Grenade Launcher|30|2|
+A|Ran|Heavy Flamethrower|55|1|
+A|Ran|Heavy Shotgun|20|2|
+A|Ran|Machine Gun|50|2|
+A|Ran|Pistol|6|0|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|35|3|
+A|Ran|Submachine Gun|30|2|
+A|Gre|Frag Grenades|7|0|
+A|Gre|Incendiary Grenades|15|2|
+A|Gre|Satchel Charge|15|3|
+A|Arm|Machine Armour|50|1|
+A|Arm|Reinforced Armour|40|0|
+A|Arm|Standard Armour|15|0|
+A|Shi|Heavy Ballistic Shield|15|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Binoculars|10|0|
+A|Equ|Combat Helmet|5|0|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Martyrdom Pills|1|2|
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|4|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Shovel|5|0|
+A|Equ|Supreme Pontiff ’s Crucifix|3|1|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|Lector|60|1|6''/Infantry|+1D|+1D|0|32mm|Negate Fear,Leader,Elite,New Antioch|2025/07/Lector-Fighter-Image.jpg|Onward, Christian Soldiers!::Friendly NEW ANTIOCH models within 8'' of a Trench Cler;;God is With Us!::A Trench Cleric can take a God is With Us! Action. If t;;Arise and be Healed!::The Trench Cleric can take an Arise and be Healed! Acti|Trench Clerics can have any Battlekit from the New Antioch Armoury Tables.|Swiss GuardLimit: 4The model has the Negate Fear keyword.
+U|Elite|Lieutenant|70|0-1|6''/Infantry|+2D|+2D|0|32mm|Tough,Leader,Elite,New Antioch|2025/05/Lieutnenant.jpg|Hold Your Fire!::The Lieutenant orders their warband to stop shooting, f|A Lieutenant can have any Battlekit from the New Antioch Armoury Tables.|Swiss Guard (Lieutenant)The model has the Negate Fear keyword.
+U|Elite|Sniper Priest|50|0-2|6''/Infantry|+2D|-1D|0|25mm|Elite,New Antioch|2025/05/Sniper-Priest-1.jpg|Aim::A Sniper Priest can take an Aim Action. If they do so, ;;Absolute Faith::Sniper Priests do not use their eyesight to aim at thei|A Sniper Priest can have any Battlekit from the New Antioch Armoury Tables.|Swiss GuardLimit: 4The model has the Negate Fear keyword.
+U|Infantry|Combat Engineer|80|0-2|6''/Infantry|0D|+1D|-2|25mm|New Antioch,Negate Mined|2025/05/Combat-Engineer.jpg|Battlefield Demolition::You can ignore the Effect of the Heavy Keyword for 1 Sa;;Fortify::A Combat Engineer can take a Fortify Action. If they do;;Defuse Mine::When you move a Combat Engineer into contact with a Mar;;Set Mine::A Combat Engineer can take a Set Mine Action if they ar;;Ballistic Box Armour::Add -1 Injury Dice to Injury Rolls for a model that has;;Dug In::A model equipped with a Shovel that starts the game on |A Combat Engineer always has Engineer Body Armour (▶ see New Antioch Battlekit) and a Shovel. This Battlekit cannot be r|Swiss GuardLimit: 4The model has the Negate Fear keyword.
+U|Infantry|Combat Medic|65|0-1|6''/Infantry|0D|0D|-1|25mm|Negate Fear,New Antioch|2025/05/Medic.jpg|Finish the Fallen::Due to their knowledge of anatomy and physiology, medic;;Expert Medic::Add +2 Dice to the Risky Success Roll when a Combat Med;;Treat::Action: A model with this Keyword can take a Treat Acti;;Despatch::This weapon has the Ignore Armour Keyword if the target|A Combat Medic always has Standard Armour, a Gas Mask, a Medi-kit, and a Misericordia (▶ see Battlekit in the Trench Cru|Swiss GuardLimit: 4The model has the Negate Fear keyword.
+U|Infantry|Mechanized Heavy Infantry|85|0-3|6''/Infantry|+1D|0D|-2|40mm|Strong,Negate Heavy,New Antioch|2025/05/HMI-3.jpg||A Mechanized Heavy Infantry model always has either Reinforced Armour at cost of 85 , or Machine Armour at a cost of 95 |Machine Armour - 10The model swaps out its Light Machine Armour for Machine;;Swiss GuardLimit: 4The model has the Negate Fear keyword.
+U|Infantry|Shocktrooper|45|0-5|6''/Infantry|0D|+1D|0|25mm|New Antioch|2025/05/NA-Shocktrooper.jpg|Shock Charge::When you roll the Charge Bonus for a Shock Trooper, rol;;Assault Drill::You can ignore the Effect of the Heavy Keyword for 1 Me|A Shock Trooper can have any Battlekit from the New Antioch Armoury Tables.|Swiss GuardLimit: 4The model has the Negate Fear keyword.
+U|Infantry|Yeoman|30|Unlimited|6''/Infantry|0D|0D|0|25mm|New Antioch|2025/05/Yeoman-3.jpg||A Yeoman may be recruited with a Bolt-Action Rifle for a reduced cost of 5. The Yeoman can also have any Battlekit from |Infiltrator - 10Limit: 2The model is converted to an Infiltrator. The model;;Swiss GuardLimit: 4The model has the Negate Fear keyword.
+F|new-antioch/eire-rangers|Eire Rangers
+R|Strong in FaithÉire is a bastion of the Church, with many famed warrior-priests who travel to war. An Éire Rangers Warband can inc
+R|New Antioch FireteamsA New Antioch Warband can include up to 2 Fireteams. Each Fireteam consists of any two models from the Warban
+R|Loose FormationThe Lieutenant in an Éire Rangers Warband replaces their Hold Your Fire! ability with the Skirmisher Keyword at no 
+R|Light InfantryThe following restrictions apply to an Éire Rangers Warband:It can only include 1 Mechanized Heavy Infantry model bu
+R|Hit-and-Run TacticsAdd -1 Dice to the roll for a Melee Attack that targets a model from an Éire Rangers Warband that is making a R
+R|Followers of Saint PatrickThe Patron of an Éire Rangers Warband is always a Learned Saint.
+R|FiannaThe Fianna are famed warrior-hunters. Shock Troopers in an Éire Rangers Warband can have the Infiltrator and Skirmisher Keyw
+R|CarnyxOne Musical Instrument in an Éire Rangers Warband can be a Carnyx, and have the Fear Keyword at no additional cost in
+R|BerserkerThe Lieutenant or one of the Fianna in an Éire Rangers Warband can be upgraded to a Berserker for +15 . A Berserker canno
+R|Anointed AmmunitionModels in an Eire Ranger Warband can have Armour-Piercing Bullets at a cost of 5 each. The Armour-Piercing Bull
+AD|13
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|Mechanized Heavy Infantry only
+A|Mel|Greatsword / Axe|12|3|Not Mechanized Heavy Infantry only
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|3|Elite only
+A|Ran|Automatic Rifle|40|1|
+A|Ran|Automatic Shotgun|15|2|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|3|
+A|Ran|Grenade Launcher|30|2|Mechanized Heavy Infantry only
+A|Ran|Heavy Flamethrower|55|1|Mechanized Heavy Infantry only
+A|Ran|Heavy Shotgun|20|2|Mechanized Heavy Infantry only
+A|Ran|Machine Gun|50|2|Mechanized Heavy Infantry only
+A|Ran|Pistol|6|0|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|35|3|
+A|Ran|Submachine Gun|30|2|
+A|Gre|Frag Grenades|7|0|
+A|Gre|Incendiary Grenades|15|2|
+A|Gre|Satchel Charge|15|4|Mechanized Heavy Infantry, Combat Engineer only
+A|Arm|Standard Armour|15|0|
+A|Shi|Heavy Ballistic Shield|15|0|Machine Armour only
+A|Shi|Trench Shield|10|0|
+A|Equ|Armour-Piercing Bullets|5|2|
+A|Equ|Binoculars|10|0|Elite only
+A|Equ|Carnyx|15|1|
+A|Equ|Combat Helmet|5|0|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Martyrdom Pills|1|2|Elite only
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|4|
+A|Equ|Shovel|5|0|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|Eire Lieutenant|70|0-1|6''/Infantry|+2D|+2D|0|32mm|Tough,Skirmisher,Leader,Elite,New Antioch|2025/07/Eire-Lieutenant.jpg|Hit-and-Run Tactics::Add -1 Dice to the roll for a Melee Attack that targets|A Lieutenant can have any Battlekit from the New Antioch Armoury Tables.|Berserker - 15Limit: 1A Berserker cannot have Armour (they can have Shields
+U|Elite|Sniper Priest|50|0-2|6''/Infantry|+2D|-1D|0|25mm|Elite,New Antioch|2025/05/Sniper-Priest-1.jpg|Aim::A Sniper Priest can take an Aim Action. If they do so, ;;Absolute Faith::Sniper Priests do not use their eyesight to aim at thei;;Hit-and-Run Tactics::Add -1 Dice to the roll for a Melee Attack that targets|A Sniper Priest can have any Battlekit from the New Antioch Armoury Tables.|
+U|Elite|Eire Warrior Priest|60|0-2|6''/Infantry|+1D|+1D|0|32mm|Negate Fear,Elite,New Antioch|2025/08/Trench-Cleric-Abyssinia-Ethiopia.jpg|God is With Us!::A Trench Cleric can take a God is With Us! Action. If t;;Away Serpents!::An Éire Rangers Trench Cleric can take an Away Serpents;;Arise and be Healed!::The Trench Cleric can take an Arise and be Healed! Acti;;Hit-and-Run Tactics::Add -1 Dice to the roll for a Melee Attack that targets|Trench Clerics can have any Battlekit from the New Antioch Armoury Tables.|
+U|Infantry|Combat Engineer|80|0-4|6''/Infantry|0D|+1D|-2|25mm|New Antioch,Negate Mined,-2 Injury Modifier,Negate Shrapnel|2025/05/Combat-Engineer.jpg|Battlefield Demolition::You can ignore the Effect of the Heavy Keyword for 1 Sa;;Fortify::A Combat Engineer can take a Fortify Action. If they do;;Defuse Mine::When you move a Combat Engineer into contact with a Mar;;Set Mine::A Combat Engineer can take a Set Mine Action if they ar;;Hit-and-Run Tactics::Add -1 Dice to the roll for a Melee Attack that targets;;Ballistic Box Armour::Add -1 Injury Dice to Injury Rolls for a model that has;;Dug In::A model equipped with a Shovel that starts the game on |A Combat Engineer always has Engineer Body Armour (▶ see New Antioch Battlekit) and a Shovel. This Battlekit cannot be r|
+U|Infantry|Combat Medic|65|0-1|6''/Infantry|0D|0D|-1|25mm|Negate Fear,New Antioch,Negate Gas,-1 Injury Modifier|2025/05/Medic.jpg|Finish the Fallen::Due to their knowledge of anatomy and physiology, medic;;Expert Medic::Add +2 Dice to the Risky Success Roll when a Combat Med;;Hit-and-Run Tactics::Add -1 Dice to the roll for a Melee Attack that targets;;Treat::Action: A model with this Keyword can take a Treat Acti;;Despatch::This weapon has the Ignore Armour Keyword if the target|A Combat Medic always has Standard Armour, a Gas Mask, a Medi-kit, and a Misericordia (▶ see Battlekit in the Trench Cru|
+U|Infantry|Mechanized Heavy Infantry|85|0-1|6''/Infantry|+1D|0D|-2|40mm|Strong,Negate Heavy,New Antioch,-2 Injury Modifier|2025/05/HMI-3.jpg|Hit-and-Run Tactics::Add -1 Dice to the roll for a Melee Attack that targets|A Mechanized Heavy Infantry model always has either Reinforced Armour at cost of 85 , or Machine Armour at a cost of 95 |Machine Armour - 10The model swaps out its Light Machine Armour for Machine
+U|Infantry|Shocktrooper|45|0-5|6''/Infantry|0D|+1D|0|25mm|New Antioch|2025/05/NA-Shocktrooper.jpg|Shock Charge::When you roll the Charge Bonus for a Shock Trooper, rol;;Assault Drill::You can ignore the Effect of the Heavy Keyword for 1 Me;;Hit-and-Run Tactics::Add -1 Dice to the roll for a Melee Attack that targets|A Shock Trooper can have any Battlekit from the New Antioch Armoury Tables.|Fianna - 10The model gains the keywords Infiltrator and Skirmisher;;Berserker - 15Limit: 1A Berserker cannot have Armour (they can have Shields
+U|Infantry|Yeoman|30|Unlimited|6''/Infantry|0D|0D|0|25mm|New Antioch,Bayonet Lug|2025/05/Yeoman-3.jpg|Trench Mole::Trench Moles are scouts who use tunnels that criss-cros;;Hit-and-Run Tactics::Add -1 Dice to the roll for a Melee Attack that targets|A Yeoman may be recruited with a Bolt-Action Rifle for a reduced cost of 5. The Yeoman can also have any Battlekit from |Infiltrator - 10Limit: 2The model is converted to an Infiltrator. The model
+F|new-antioch/stosstruppen-of-the-free-state-of-prussia|Stoßtruppen of the Free State of Prussia
+R|Troop SelectionA Stosstruppen of the Free State of Prussia Warband must include 2-8 Shock Troopers and cannot include Trench Moles
+R|Specialised EquipmentSubmachine Guns in a Stosstruppen of the Free State of Prussia Warband have a Limit of 4, and Automatic Shotg
+R|AthleticismThe Lieutenant and Shock Troopers in a Stosstruppen of the Free State of Prussia Warband can have the Rapid Assault abi
+R|Masters of the GrenadeAdd 4'' to the Range of all Grenades used by models from a Stosstruppen of the Free State of Prussia Warband
+R|Light MeleeShock Troopers in a Stosstruppen of the Free State of Prussia Warband do not have the Assault Drill ability. They still
+R|Lightly ArmouredOnly the Lieutenant and Mechanized Heavy Infantry models in a this Warband can have Reinforced Armour or Machine A
+R|Forward PositionsUp to 2 Shock Troopers in a Stosstruppen of the Free State of Prussia Warband can have the Infiltrator Keyword at
+R|FeldkaplaneTrench Clerics in a Stosstruppen of the Free State of Prussia Warband can have 1 dose of Holy Smoke.
+R|Expert FireteamsA Stosstruppen of the Free State of Prussia Warband can include up to 3 Fireteams instead of only 2.FIRETEAM: This
+AD|14
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Tank-Splitter Sword|15|2|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|3|
+A|Ran|Automatic Rifle|40|1|
+A|Ran|Automatic Shotgun|15|2|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|3|
+A|Ran|Heavy Flamethrower|55|1|
+A|Ran|Heavy Shotgun|20|2|
+A|Ran|Machine Gun|50|1|
+A|Ran|Pistol|6|0|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|35|3|
+A|Ran|Submachine Gun|30|4|
+A|Gre|Frag Grenades|7|0|
+A|Gre|Incendiary Grenades|15|2|
+A|Gre|Satchel Charge|15|3|
+A|Arm|Machine Armour|50|1|Lieutenant only
+A|Arm|Reinforced Armour|40|0|Mechanized Heavy Infantry, Lieutenant only
+A|Arm|Standard Armour|15|0|
+A|Shi|Heavy Ballistic Shield|15|0|Machine Armour only
+A|Shi|Trench Shield|10|0|
+A|Equ|Binoculars|10|0|Elite only
+A|Equ|Combat Helmet|5|0|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Smoke|15|1|Trench Cleric only
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|4|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Shovel|5|0|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|Lieutenant|70|1|6''/Infantry|+2D|+2D|0|32mm|Tough,Leader,Elite,New Antioch|2025/05/Lieutnenant.jpg|Hold Your Fire!::The Lieutenant orders their warband to stop shooting, f;;Masters of the Grenade::Add 4'' to the Range of all Grenades used by models fro|A Lieutenant can have any Battlekit from the New Antioch Armoury Tables.|Rapid Assault - 5Add +1 Dice to the Success Roll when a model with the Rapi
+U|Elite|Sniper Priest|50|0-1|6''/Infantry|+2D|-1D|0|25mm|Elite,New Antioch|2025/05/Sniper-Priest-1.jpg|Aim::A Sniper Priest can take an Aim Action. If they do so, ;;Absolute Faith::Sniper Priests do not use their eyesight to aim at thei;;Masters of the Grenade::Add 4'' to the Range of all Grenades used by models fro|A Sniper Priest can have any Battlekit from the New Antioch Armoury Tables.|
+U|Elite|Trench Cleric|60|0-1|6''/Infantry|+1D|+1D|0|32mm|Negate Fear,Elite,New Antioch|2025/05/Trench-Cleric.jpg|Onward, Christian Soldiers!::Friendly NEW ANTIOCH models within 8'' of a Trench Cler;;God is With Us!::A Trench Cleric can take a God is With Us! Action. If t;;Masters of the Grenade::Add 4'' to the Range of all Grenades used by models fro|Trench Clerics can have any Battlekit from the New Antioch Armoury Tables.|
+U|Infantry|Combat Engineer|80|0-2|6''/Infantry|0D|+1D|-2|25mm|New Antioch,Negate Mined|2025/05/Combat-Engineer.jpg|Battlefield Demolition::You can ignore the Effect of the Heavy Keyword for 1 Sa;;Fortify::A Combat Engineer can take a Fortify Action. If they do;;Defuse Mine::When you move a Combat Engineer into contact with a Mar;;Set Mine::A Combat Engineer can take a Set Mine Action if they ar;;Masters of the Grenade::Add 4'' to the Range of all Grenades used by models fro;;Ballistic Box Armour::Add -1 Injury Dice to Injury Rolls for a model that has;;Dug In::A model equipped with a Shovel that starts the game on |A Combat Engineer always has Engineer Body Armour (▶ see New Antioch Battlekit) and a Shovel. This Battlekit cannot be r|
+U|Infantry|Combat Medic|65|0-1|6''/Infantry|0D|0D|-1|25mm|Negate Fear,New Antioch|2025/05/Medic.jpg|Finish the Fallen::Due to their knowledge of anatomy and physiology, medic;;Expert Medic::Add +2 Dice to the Risky Success Roll when a Combat Med;;Masters of the Grenade::Add 4'' to the Range of all Grenades used by models fro;;Treat::Action: A model with this Keyword can take a Treat Acti;;Despatch::This weapon has the Ignore Armour Keyword if the target|A Combat Medic always has Standard Armour, a Gas Mask, a Medi-kit, and a Misericordia (▶ see Battlekit in the Trench Cru|
+U|Infantry|Mechanized Heavy Infantry|85|0-1|6''/Infantry|+1D|0D|-2|40mm|Strong,Negate Heavy,New Antioch|2025/05/HMI-3.jpg|Masters of the Grenade::Add 4'' to the Range of all Grenades used by models fro|A Mechanized Heavy Infantry model always has either Reinforced Armour at cost of 85 , or Machine Armour at a cost of 95 |Machine Armour - 10The model swaps out its Light Machine Armour for Machine
+U|Infantry|Shocktrooper|45|2-8|6''/Infantry|0D|+1D|0|25mm|New Antioch|2025/05/NA-Shocktrooper.jpg|Shock Charge::When you roll the Charge Bonus for a Shock Trooper, rol;;Masters of the Grenade::Add 4'' to the Range of all Grenades used by models fro|A Shock Trooper can have any Battlekit from the New Antioch Armoury Tables.|Rapid Assault - 5Add +1 Dice to the Success Roll when a model with the Rapi;;Infiltrator - 10Limit: 2The model is converted to an Infiltrator. The model
+U|Infantry|Yeoman|30|Unlimited|6''/Infantry|0D|0D|0|25mm|New Antioch|2025/05/Yeoman-3.jpg|Masters of the Grenade::Add 4'' to the Range of all Grenades used by models fro|A Yeoman may be recruited with a Bolt-Action Rifle for a reduced cost of 5. The Yeoman can also have any Battlekit from |Infiltrator - 10Limit: 2The model is converted to an Infiltrator. The model
+F|new-antioch/kingdom-of-alba-assault-detatchment|Kingdom of Alba Assault Detatchment
+R|Strained SupplyAutomatic Shotguns, Grenade Launchers, Machine Guns, Sniper Rifles, and Submachine Guns in a Kingdom of Alba Detatc
+R|Rampant ChargeModels in a Kingdom of Alba Assault Detachment Warband have the IGNORE DEFENDED OBSTACLE Keyword.
+R|New Antioch FireteamsA New Antioch Warband can include up to 2 Fireteams. Each Fireteam consists of any two models from the Warban
+R|Melee FocusedMechanized Heavy Infantry in a Kingdom of Alba Assault Detachment Warband have a Melee Characteristic of +1 Dice and 
+R|Lightly ArmouredOnly the Lieutenant and Mechanized Heavy Infantry models in a this Warband can have Reinforced Armour or Machine A
+R|Highland StrengthThe Lieutenant and any Shock Troopers in a Kingdom of Alba Assault Detachment Warband have the Strong Keyword at 
+R|Dum-Dum AmmunitionModels in a Kingdom of Alba Assault Detachment Warband can have Dum-Dum Bullets at a cost of 5 each. The Dum-Dum
+R|Cold SteelHalve the cost of a Melee Weapon the first time that is purchased for a Kingdom of Alba Assault Detachment Warband. For 
+R|Claymore SmithsGreat Swords/Axes cost 7 instead of 12 for models from a Kingdom of Alba Assault Detachment Warband.
+R|Celtic Machine ArmourModels in a Kingdom of Alba Assault Detachment Warband with Machine Armour have a Charge Bonus of D6'' (it is
+R|BraveAdd +1 Dice to the Success Rolls for a Morale Check for a Kingdom of Alba Assault Detachment Warband.
+R|BagpipesOne Musical Instrument in a Kingdom of Alba Assault Detachment Warband can be a set of Bagpipes at no additional cost in .
+AD|15
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|7|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Lochaber Axe|20|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|3|Elite only
+A|Ran|Automatic Rifle|40|1|
+A|Ran|Automatic Shotgun|15|1|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|3|
+A|Ran|Grenade Launcher|30|1|
+A|Ran|Heavy Flamethrower|55|1|
+A|Ran|Heavy Shotgun|20|2|
+A|Ran|Machine Gun|50|1|
+A|Ran|Pistol|6|0|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|35|1|
+A|Ran|Submachine Gun|30|1|
+A|Gre|Frag Grenades|7|0|
+A|Gre|Incendiary Grenades|15|2|
+A|Gre|Satchel Charge|15|3|
+A|Arm|Celtic Machine Armour|50|1|Lieutenant only
+A|Arm|Reinforced Armour|40|0|Mechanized Heavy Infantry, Lieutenant only
+A|Arm|Standard Armour|15|0|
+A|Shi|Heavy Ballistic Shield|15|0|Machine Armour only
+A|Shi|Trench Shield|10|0|
+A|Equ|Binoculars|10|0|Elite only
+A|Equ|Combat Helmet|5|0|
+A|Equ|Dum-Dum Bullets|5|3|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Martyrdom Pills|1|2|Elite only
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|4|
+A|Equ|Bagpipes|15|1|
+A|Equ|Shovel|5|0|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|Highland Lieutenant|70|1|6''/Infantry|+2D|+2D|0|32mm|Strong,Negate Heavy,Tough,Leader,Elite,New Antioch|2025/12/New-Antioch-Alba-Lieutenant.jpg|Hold Your Fire!::The Lieutenant orders their warband to stop shooting, f;;Rampant Charge::Models in a Kingdom of Alba Assault Detachment Warband |A Lieutenant can have any Battlekit from the New Antioch Armoury Tables.|
+U|Elite|Sniper Priest|50|0-2|6''/Infantry|+2D|-1D|0|25mm|Elite,New Antioch|2025/05/Sniper-Priest-1.jpg|Aim::A Sniper Priest can take an Aim Action. If they do so, ;;Absolute Faith::Sniper Priests do not use their eyesight to aim at thei;;Rampant Charge::Models in a Kingdom of Alba Assault Detachment Warband |A Sniper Priest can have any Battlekit from the New Antioch Armoury Tables.|
+U|Elite|Trench Cleric|60|0-1|6''/Infantry|+1D|+1D|0|32mm|Negate Fear,Elite,New Antioch|2025/05/Trench-Cleric.jpg|Onward, Christian Soldiers!::Friendly NEW ANTIOCH models within 8'' of a Trench Cler;;God is With Us!::A Trench Cleric can take a God is With Us! Action. If t;;Rampant Charge::Models in a Kingdom of Alba Assault Detachment Warband |Trench Clerics can have any Battlekit from the New Antioch Armoury Tables.|
+U|Infantry|Combat Engineer|80|0-2|6''/Infantry|0D|+1D|-2|25mm|New Antioch,Negate Mined,-2 Injury Modifier,Negate Shrapnel|2025/05/Combat-Engineer.jpg|Battlefield Demolition::You can ignore the Effect of the Heavy Keyword for 1 Sa;;Fortify::A Combat Engineer can take a Fortify Action. If they do;;Defuse Mine::When you move a Combat Engineer into contact with a Mar;;Set Mine::A Combat Engineer can take a Set Mine Action if they ar;;Rampant Charge::Models in a Kingdom of Alba Assault Detachment Warband ;;Ballistic Box Armour::Add -1 Injury Dice to Injury Rolls for a model that has;;Dug In::A model equipped with a Shovel that starts the game on |A Combat Engineer always has Engineer Body Armour (▶ see New Antioch Battlekit) and a Shovel. This Battlekit cannot be r|
+U|Infantry|Combat Medic|65|0-1|6''/Infantry|0D|0D|-1|25mm|Negate Fear,New Antioch,Negate Gas,-1 Injury Modifier|2025/05/Medic.jpg|Finish the Fallen::Due to their knowledge of anatomy and physiology, medic;;Expert Medic::Add +2 Dice to the Risky Success Roll when a Combat Med;;Rampant Charge::Models in a Kingdom of Alba Assault Detachment Warband ;;Treat::Action: A model with this Keyword can take a Treat Acti;;Despatch::This weapon has the Ignore Armour Keyword if the target|A Combat Medic always has Standard Armour, a Gas Mask, a Medi-kit, and a Misericordia (▶ see Battlekit in the Trench Cru|
+U|Infantry|Highland Mechanized Infantry|85|0-3|6''/Infantry|0D|+1D|-2|40mm|Strong,Negate Heavy,New Antioch,-2 Injury Modifier|2025/12/Alba-Highland-Mechanised-heavy-Infantry.jpg|Rampant Charge::Models in a Kingdom of Alba Assault Detachment Warband ;;Celtic Machine Armour::Models in a Kingdom of Alba Assault Detachment Warband |A Mechanized Heavy Infantry model always has either Reinforced Armour at cost of 85 , or Machine Armour at a cost of 95 |Celtic Machine Armour - 10The model swaps out its Light Machine Armour for 
+U|Infantry|Highland Shocktrooper|45|0-5|6''/Infantry|0D|+1D|0|25mm|Strong,Negate Heavy,New Antioch|2025/12/Highland-Shocktrooper.jpg|Shock Charge::When you roll the Charge Bonus for a Shock Trooper, rol;;Assault Drill::You can ignore the Effect of the Heavy Keyword for 1 Me;;Rampant Charge::Models in a Kingdom of Alba Assault Detachment Warband |A Shock Trooper can have any Battlekit from the New Antioch Armoury Tables.|
+U|Infantry|Yeoman|30|Unlimited|6''/Infantry|0D|0D|0|25mm|New Antioch,Bayonet Lug|2025/05/Yeoman-3.jpg|Trench Mole::Trench Moles are scouts who use tunnels that criss-cros;;Rampant Charge::Models in a Kingdom of Alba Assault Detachment Warband |A Yeoman may be recruited with a Bolt-Action Rifle for a reduced cost of 5. The Yeoman can also have any Battlekit from |Infiltrator - 10Limit: 2The model is converted to an Infiltrator. The model
+F|new-antioch/expeditionary-forces-of-abyssinia|Expeditionary Forces of Abyssinia
+R|Weapons of Mobile WarfareAn Expeditionary Forces of Abyssinia Warband can have a maximum of 3 Ranged Weapons with the Heavy Keywor
+R|Vanguard ForcesAn Expeditionary Forces of Abyssinia Warband cannot include Trench Moles. Instead, up to 4 Yeomen in an Expeditiona
+R|Short-Range MarksmanshipAdd +1 Dice to the Success Rolls for Ranged Attacks made at Short Range by the Lieutenant and any Yeomen i
+R|New Antioch FireteamsA New Antioch Warband can include up to 2 Fireteams. Each Fireteam consists of any two models from the Warban
+R|Holy WarriorsAn Expeditionary Forces of Abyssinia Warband can include 0-1 Trench Cleric and 0-2 Holy Warriors. Use the Trench Cler
+R|Faith of EthiopiaThe sect of the Sniper Priests does not operate in the Solomonic Dynasty. An Expeditionary Forces of Abyssinia Wa
+R|Chieftan PanoplyMechanized Heavy Infantry in an Expeditionary Forces of Abyssinia Warband cannot have Machine Armour.
+R|Warrior NoblesThe Chewa are a traditional warrior-elite. Shock Troopers and models with the ELITE Keyword in an Expeditionary Forc
+R|Abyssian HealersAn Expeditionary Forces of Abyssinia Warband can include 0-2 Combat Medics and Misericordia have the Limit: 2 stip
+AD|16
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Shotel|5|0|Chewa, Elite only
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|3|Elite only
+A|Ran|Automatic Rifle|40|1|
+A|Ran|Automatic Shotgun|15|2|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|3|
+A|Ran|Grenade Launcher|30|2|
+A|Ran|Heavy Flamethrower|55|1|
+A|Ran|Heavy Shotgun|20|2|
+A|Ran|Machine Gun|50|2|
+A|Ran|Pistol|6|0|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|35|3|
+A|Ran|Submachine Gun|30|2|
+A|Gre|Frag Grenades|7|0|
+A|Gre|Incendiary Grenades|15|2|
+A|Gre|Satchel Charge|15|3|
+A|Arm|Machine Armour|50|1|Elite only
+A|Arm|Reinforced Armour|40|0|Mechanized Heavy Infantry, Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Heavy Ballistic Shield|15|0|Machine Armour only
+A|Shi|Trench Shield|10|0|
+A|Equ|Anfarro (Warrior's Crown)|10|6|Chewa, Elite only
+A|Equ|Binoculars|10|0|Elite only
+A|Equ|Combat Helmet|5|0|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Water of Lalibela|3|5|
+A|Equ|Martyrdom Pills|1|2|Elite only
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|4|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Shovel|5|0|
+A|Equ|Tabot|4|1|Holy Warrior only
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|Lieutenant|70|1|6''/Infantry|+2D|+2D|0|32mm|Tough,Leader,Elite,New Antioch|2025/05/Lieutnenant.jpg|Hold Your Fire!::The Lieutenant orders their warband to stop shooting, f;;Short-Range Marksmanship::Add +1 Dice to the Success Rolls for Ranged Attacks mad|A Lieutenant can have any Battlekit from the New Antioch Armoury Tables.|Chewa - 5Add +1 Dice to the Success Roll for a Melee Attack made by a model
+U|Elite|Trench Cleric|60|0-1|6''/Infantry|+1D|+1D|0|32mm|Negate Fear,Elite,New Antioch|2025/05/Trench-Cleric.jpg|Onward, Christian Soldiers!::Friendly NEW ANTIOCH models within 8'' of a Trench Cler;;God is With Us!::A Trench Cleric can take a God is With Us! Action. If t|Trench Clerics can have any Battlekit from the New Antioch Armoury Tables.|Chewa - 5Add +1 Dice to the Success Roll for a Melee Attack made by a model
+U|Elite|Holy Warrior|60|0-2|6''/Infantry|+1D|+1D|0|32mm|Negate Fear,Elite,New Antioch|2025/08/Trench-Cleric-Abyssinia-Ethiopia.jpg|Onward, Christian Soldiers!::Friendly NEW ANTIOCH models within 8'' of a Trench Cler;;God is With Us!::A Trench Cleric can take a God is With Us! Action. If t;;Blessed Psalm::A Holy Warrior can take a Blessed Psalm Action. If they;;Arise and be Healed!::The Trench Cleric can take an Arise and be Healed! Acti|Trench Clerics can have any Battlekit from the New Antioch Armoury Tables.|Chewa - 5Add +1 Dice to the Success Roll for a Melee Attack made by a model
+U|Infantry|Combat Engineer|80|0-2|6''/Infantry|0D|+1D|-2|25mm|New Antioch,Negate Mined,-2 Injury Modifier,Negate Shrapnel|2025/05/Combat-Engineer.jpg|Battlefield Demolition::You can ignore the Effect of the Heavy Keyword for 1 Sa;;Fortify::A Combat Engineer can take a Fortify Action. If they do;;Defuse Mine::When you move a Combat Engineer into contact with a Mar;;Set Mine::A Combat Engineer can take a Set Mine Action if they ar;;Ballistic Box Armour::Add -1 Injury Dice to Injury Rolls for a model that has;;Dug In::A model equipped with a Shovel that starts the game on |A Combat Engineer always has Engineer Body Armour (▶ see New Antioch Battlekit) and a Shovel. This Battlekit cannot be r|
+U|Infantry|Combat Medic|65|0-2|6''/Infantry|0D|0D|-1|25mm|Negate Fear,New Antioch,Negate Gas,-1 Injury Modifier|2025/05/Medic.jpg|Finish the Fallen::Due to their knowledge of anatomy and physiology, medic;;Expert Medic::Add +2 Dice to the Risky Success Roll when a Combat Med;;Treat::Action: A model with this Keyword can take a Treat Acti;;Despatch::This weapon has the Ignore Armour Keyword if the target|A Combat Medic always has Standard Armour, a Gas Mask, a Medi-kit, and a Misericordia (▶ see Battlekit in the Trench Cru|
+U|Infantry|Abyssinian Mechanized Infantry|85|0-3|6''/Infantry|+1D|0D|-2|40mm|Strong,Negate Heavy,New Antioch,-2 Injury Modifier|2025/08/Abyssinia.jpg||Abyssinian Heavy Infantry always wear Light Machine Armour which counts as Reinforced Armour (32mm Base). This is reflec|
+U|Infantry|Shocktrooper|45|0-5|6''/Infantry|0D|+1D|0|25mm|New Antioch|2025/05/NA-Shocktrooper.jpg|Shock Charge::When you roll the Charge Bonus for a Shock Trooper, rol;;Assault Drill::You can ignore the Effect of the Heavy Keyword for 1 Me|A Shock Trooper can have any Battlekit from the New Antioch Armoury Tables.|Chewa - 5Add +1 Dice to the Success Roll for a Melee Attack made by a model
+U|Infantry|Yeoman|30|Unlimited|6''/Infantry|0D|0D|0|25mm|New Antioch,Bayonet Lug|2025/05/Yeoman-3.jpg|Short-Range Marksmanship::Add +1 Dice to the Success Rolls for Ranged Attacks mad|A Yeoman may be recruited with a Bolt-Action Rifle for a reduced cost of 5. The Yeoman can also have any Battlekit from |Infiltrator - 10Limit: 2The model is converted to an Infiltrator. The model;;Flanking - 5Limit: 4Unless the scenario prohibits use of the special deploy
+F|new-antioch/the-red-brigade|The Red Brigade
+R|Wear and TearA Red Brigade Warband starts each game with 1 Blood Marker for each 200 ducats of the total Cost of the Warband (incl
+R|Remember the FallenA Red Brigade Warband can skip both the Reinforcement and Exploration Steps in the Campaign Phase in order to r
+R|No RetreatA model in a Red Brigade Warband cannot take a Retreat Action unless a special rule forces them to do so.
+R|New Antioch FireteamsA New Antioch Warband can include up to 2 Fireteams. Each Fireteam consists of any two models from the Warban
+R|Glory HoundsSoldiers of New Antioch love heroic stories and improbable tall tales. A Red Brigade Warband can include Trench Dogs o
+R|Fury of Saint ErnestIt is the tradition of Brigade officers to practice the two-pistol fighting style of Saint Earnest. The Lieute
+R|Displeasure of the Church Only few members of the clergy are willing to serve in the Red Brigade. A Red Brigade Warband can includ
+AD|17
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Polearm|7|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|3|Elite only
+A|Ran|Automatic Rifle|40|1|
+A|Ran|Automatic Shotgun|15|2|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|3|
+A|Ran|Grenade Launcher|30|2|
+A|Ran|Heavy Flamethrower|55|1|
+A|Ran|Heavy Shotgun|20|2|
+A|Ran|Machine Gun|50|2|
+A|Ran|Pistol|6|0|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|35|3|
+A|Ran|Submachine Gun|30|2|
+A|Gre|Frag Grenades|7|0|
+A|Gre|Frag Grenades|5|0|Trench Dog, Guard Dog, Mercy Dog, Attack Dog only
+A|Gre|Incendiary Grenades|15|2|
+A|Gre|Molotov Cocktail|5|0|
+A|Gre|Satchel Charge|15|3|
+A|Arm|Machine Armour|50|1|Elite only
+A|Arm|Reinforced Armour|40|0|Mechanized Heavy Infantry, Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Heavy Ballistic Shield|15|0|Machine Armour only
+A|Shi|Trench Shield|10|0|
+A|Equ|Binoculars|10|0|Elite only
+A|Equ|Blood Cloak|5|4|
+A|Equ|Combat Helmet|5|0|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Martyrdom Pills|1|2|Elite only
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|4|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Red Banner|2|1|
+A|Equ|Shovel|5|0|
+AE
+U|Captains|Lieutenant|70|1|6''/Infantry|+2D|+2D|0|32mm|Tough,Leader,Elite,New Antioch|2025/05/Lieutnenant.jpg|Hold Your Fire!::The Lieutenant orders their warband to stop shooting, f;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat |A Lieutenant can have any Battlekit from the New Antioch Armoury Tables.|Gunslinger - 5If armed with two “pistols”, this model can make Ranged Attac
+U|Elite|Crimson Communicant|75|0-1|6''/Infantry|-1D|+1D|0|40mm|Strong,Negate Heavy,Tough,Elite,New Antioch|2025/07/Communicant-Red-Brigade.jpg|Strength Through Pain::Add +1 Dice to the Crimson Communicant’s Melee characte;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat ;;Channelled Sorrow::An Atonement Bell can only be used to make an off-hand |A Crimson Communicant can have any Battlekit from the New Antioch Armoury Tables. In addition, they always carry an Aton|
+U|Elite|Sniper Priest|50|0-2|6''/Infantry|+2D|-1D|0|25mm|Elite,New Antioch|2025/05/Sniper-Priest-1.jpg|Aim::A Sniper Priest can take an Aim Action. If they do so, ;;Absolute Faith::Sniper Priests do not use their eyesight to aim at thei;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat |A Sniper Priest can have any Battlekit from the New Antioch Armoury Tables.|
+U|Elite|Trench Cleric|60|0-1|6''/Infantry|+1D|+1D|0|32mm|Negate Fear,Elite,New Antioch|2025/05/Trench-Cleric.jpg|Onward, Christian Soldiers!::Friendly NEW ANTIOCH models within 8'' of a Trench Cler;;God is With Us!::A Trench Cleric can take a God is With Us! Action. If t;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat |Trench Clerics can have any Battlekit from the New Antioch Armoury Tables.|
+U|Infantry|Combat Engineer|80|0-2|6''/Infantry|0D|+1D|-2|25mm|New Antioch,Negate Mined|2025/05/Combat-Engineer.jpg|Battlefield Demolition::You can ignore the Effect of the Heavy Keyword for 1 Sa;;Fortify::A Combat Engineer can take a Fortify Action. If they do;;Defuse Mine::When you move a Combat Engineer into contact with a Mar;;Set Mine::A Combat Engineer can take a Set Mine Action if they ar;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat ;;Ballistic Box Armour::Add -1 Injury Dice to Injury Rolls for a model that has;;Dug In::A model equipped with a Shovel that starts the game on |A Combat Engineer always has Engineer Body Armour (▶ see New Antioch Battlekit) and a Shovel. This Battlekit cannot be r|
+U|Infantry|Combat Medic|65|0-1|6''/Infantry|0D|0D|-1|25mm|Negate Fear,New Antioch|2025/05/Medic.jpg|Finish the Fallen::Due to their knowledge of anatomy and physiology, medic;;Expert Medic::Add +2 Dice to the Risky Success Roll when a Combat Med;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat ;;Treat::Action: A model with this Keyword can take a Treat Acti;;Despatch::This weapon has the Ignore Armour Keyword if the target|A Combat Medic always has Standard Armour, a Gas Mask, a Medi-kit, and a Misericordia (▶ see Battlekit in the Trench Cru|
+U|Infantry|Mechanized Heavy Infantry|85|0-3|6''/Infantry|+1D|0D|-2|40mm|Strong,Negate Heavy,New Antioch|2025/05/HMI-3.jpg|No Retreat::A model in a Red Brigade Warband cannot take a Retreat |A Mechanized Heavy Infantry model always has either Reinforced Armour at cost of 85 , or Machine Armour at a cost of 95 |Machine Armour - 10The model swaps out its Light Machine Armour for Machine
+U|Infantry|Shocktrooper|45|0-5|6''/Infantry|0D|+1D|0|25mm|New Antioch|2025/05/NA-Shocktrooper.jpg|Shock Charge::When you roll the Charge Bonus for a Shock Trooper, rol;;Assault Drill::You can ignore the Effect of the Heavy Keyword for 1 Me;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat |A Shock Trooper can have any Battlekit from the New Antioch Armoury Tables.|
+U|Infantry|Attack Dog|40|Unlimited|8''/Infantry|0D|+1D|0|25mm|New Antioch|2025/05/Classified.jpg|Teeth and Claws::The model can make a Melee Attack even though it doesn’;;Pack Loyalty::A Trench Dog has the same Faction Keyword as the model ;;Four Paws::Add +1 Dice to Risky Success rolls for a Trench Dog whe;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat ;;Grenade Harness::Trench Dogs of the Red Brigade that are equipped with e;;Glory Hounds::Soldiers of New Antioch love heroic stories and improba|A Trench Dog cannot have any Battlekit. At an additional cost the dog gains an ability to form a Fireteam with any 1 mod|Loyal Hound - 1The dog gains an ability to form a Fireteam with any 1 model;;Loyal Hound - 5Limit: 2The dog gains an ability to form a Fireteam with any
+U|Infantry|Guard Dog|40|0-1|8''/Infantry|0D|0D|0|25mm|New Antioch|2025/05/Classified.jpg|Teeth and Claws::The model can make a Melee Attack even though it doesn’;;Pack Loyalty::A Trench Dog has the same Faction Keyword as the model ;;Guard Dog::These dogs warn their masters of impending danger and f;;Four Paws::Add +1 Dice to Risky Success rolls for a Trench Dog whe;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat ;;Grenade Harness::Trench Dogs of the Red Brigade that are equipped with e;;Glory Hounds::Soldiers of New Antioch love heroic stories and improba|A Trench Dog cannot have any Battlekit. At an additional cost the dog gains an ability to form a Fireteam with any 1 mod|Loyal Hound - 1The dog gains an ability to form a Fireteam with any 1 model;;Loyal Hound - 5Limit: 2The dog gains an ability to form a Fireteam with any
+U|Infantry|Mercy Dog|40|0-2|8''/Infantry|0D|0D|0|25mm|New Antioch|2025/05/Classified.jpg|Teeth and Claws::The model can make a Melee Attack even though it doesn’;;Pack Loyalty::A Trench Dog has the same Faction Keyword as the model ;;Four Paws::Add +1 Dice to Risky Success rolls for a Trench Dog whe;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat ;;Grenade Harness::Trench Dogs of the Red Brigade that are equipped with e;;Mercy Dog::Mercy Dogs have and can use a Medi-kit ( see the Standa;;Glory Hounds::Soldiers of New Antioch love heroic stories and improba;;Treat::Action: A model with this Keyword can take a Treat Acti|A Trench Dog cannot have any Battlekit. At an additional cost the dog gains an ability to form a Fireteam with any 1 mod|Loyal Hound - 1The dog gains an ability to form a Fireteam with any 1 model;;Loyal Hound - 5Limit: 2The dog gains an ability to form a Fireteam with any
+U|Infantry|Trench Dog|35|Unlimited|8''/Infantry|0D|0D|0|25mm|New Antioch|2025/05/Classified.jpg|Four Paws::Add +1 Dice to Risky Success rolls for a Trench Dog whe;;Pack Loyalty::A Trench Dog has the same Faction Keyword as the model ;;Teeth and Claws::The model can make a Melee Attack even though it doesn’;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat ;;Grenade Harness::Trench Dogs of the Red Brigade that are equipped with e;;Glory Hounds::Soldiers of New Antioch love heroic stories and improba|A Trench Dog cannot have any Battlekit. At an additional cost the dog gains an ability to form a Fireteam with any 1 mod|Loyal Hound - 1The dog gains an ability to form a Fireteam with any 1 model;;Loyal Hound - 5Limit: 2The dog gains an ability to form a Fireteam with any
+U|Infantry|Yeoman|30|Unlimited|6''/Infantry|0D|0D|0|25mm|New Antioch|2025/05/Yeoman-3.jpg|Trench Mole::Trench Moles are scouts who use tunnels that criss-cros;;No Retreat::A model in a Red Brigade Warband cannot take a Retreat |A Yeoman may be recruited with a Bolt-Action Rifle for a reduced cost of 5. The Yeoman can also have any Battlekit from |Infiltrator - 10Limit: 2The model is converted to an Infiltrator. The model
+F|trench-pilgrims|Trench Pilgrims
+AD|18
+A|Mel|Anti-Tank Hammer|35|3|Elite only
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Misericordia|15|1|
+A|Mel|Polearm|7|0|
+A|Mel|Flail / Scourge|5|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|2|
+A|Ran|Blunderbuss|5|0|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|2|
+A|Ran|Machine Gun|2|0|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Punt Gun|20|2|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|2|0|
+A|Ran|Submachine Gun|2|0|
+A|Gre|Incendiary Grenades|15|0|
+A|Gre|Molotov Cocktail|5|0|
+A|Gre|War-Cross|5|0|
+A|Arm|Reinforced Armour|40|0|Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Holy Icon Shield|2|0|Elite only
+A|Shi|Trench Shield|10|0|
+A|Equ|Blessed Icon|15|0|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Relic|2|0|Elite only
+A|Equ|Incendiary Ammunition|15|1|
+A|Equ|Iron Capirote|7|0|
+A|Equ|Martyrdom Device|35|4|Ecclesiastic Prisoner only
+A|Equ|Martyrdom Pills|20|3|
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|1|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|War Prophet|80|1|6''/Infantry|+2D|+2D|0|32mm|Leader,Elite,Pilgrim|2025/05/War-Prophet.jpg|Loudspeakers::A War Prophet can take a Loudspeakers Action. If they d;;Laying On Hands::War Prophet can take a Laying on of Hands Action. If th;;Memento Mori::The War Prophet is touched by a higher power, and the r|A War Prophet can have any Battlekit from the Trench Pilgrims Armoury Tables.|
+U|Elite|Castigator|50|0-1|6''/Infantry|+1D|+1D|0|32mm|Elite,Pilgrim|2025/05/Castigator.jpg|Enforced Orthodoxy::A Castigator can take an Enforced Orthodoxy Action. If ;;Whip of God::When a Castigator makes a Melee Attack, they can target|A Castigator can have any Battlekit from the Trench Pilgrims Armoury Tables.|Zealot Strength - 5The model may have the Keyword Strong. In addition, chan
+U|Elite|Communicant|100|0-1|6''/Infantry|-3D|+2D|0|40mm|Regenerate 1,Strong,Negate Heavy,Tough,Elite,Pilgrim,Negate Shrapnel,Negate Gas,Negate Fear|2025/05/Communicant.jpg|Pilgrim Bodyguard::If a friendly Pilgrim model within 1'' of a Communicant|A Communicant has a Communicant Cross. The Communicant can also have any Battlekit from the Trench Pilgrims Armoury Tabl|
+U|Infantry|Anchorite Shrine|140|0-1|6''/Infantry|0D|+2D|-3|60mm|Negate Shrapnel,Fear,Strong,Negate Heavy,Tough,Pilgrim,+1 Dice,Deadly,Heavy,Risky,+1 Injury Dice,Risky|2025/05/Anchorite-Shrine.jpg|Broken on the Wheel::At the start of each game, before deployment, you can s;;Symphony of Slaughter::An Anchorite Shrine is armed with two 1-Handed Melee We|An Anchorite Shrine has a Bonebreaker Mace and a Catherine Wheel. These Weapons are built into the Anchorite Shrine and |
+U|Infantry|Ecclesiastic Prisoner|20|Unlimited|6''/Infantry|0D|-1D|0|25mm|Pilgrim,Negate Shrapnel,Negate Fear|2025/04/Ecclesiastic-prisoner.jpg|Awaited::An Ecclesiastic Prisoner that is taken Out of Action wh;;Mad Dash::Add +1 Dice to the Risky Success Roll for an Ecclesiast;;Feeble Flailing::An Ecclesiastic Prisoner can make a Melee Attack even t|An Ecclesiastic Prisoner always has an Iron Capirote. Up to 4 Ecclesiastic Prisoners can have a Martyrdom Device for 35 |
+U|Infantry|Stigmatic Nun|50|0-4|8''/Infantry|+1D|+1D|0|25mm|Regenerate 1,Pilgrim|2025/05/Stigmatic-Nun.jpg|Agile::Add +1 Dice to Risky Success Rolls when a Stigmatic Nun;;Blessed Stigmata::Each time you remove a Blood Marker from a Stigmatic Nu|A Stigmatic Nun can have Battlekit from the Trench Pilgrims Armoury Tables. The only Ranged Weapons they can have are Au|
+U|Infantry|Trench Pilgrim|30|Unlimited|6''/Infantry|0D|0D|0|25mm|Pilgrim|2025/04/Trench-Pilgrim.jpg||A Trench Pilgrim can have any Battlekit from the Trench Pilgrims Armoury Tables.|Martyr Penitent Ressurection - 45If a Trench Pilgrim is killed after a game;;Zealot Strength - 5Limit: 1The model may have the Keyword Strong. In additi
+F|trench-pilgrims/procession-of-the-sacred-affliction|Procession of the Sacred Affliction
+R|Zealot StrengthUp to three Trench Pilgrims and/or Martyr-Penitents in a Procession of the Sacred Affliction Warband, can have Zeal
+R|Wrath of GodUp to 1 Castigator, or Trench Pilgrim, or Martyr Penitent can have the Wrath of God special rule at a cost of 15 . Blo
+R|Reliquary ArmouryHoly Icon Shields cost 20 for a Procession of the Sacred Affliction Warband and do not have the Elite only stipul
+R|Punishing MillstonesAdd +1 Injury Dice for Melee Attacks made by models from a Procession of the Sacred Affliction if the target i
+R|Melee-FocusedModels in a Procession of the Sacred Affliction Warband cannot have any Machine Guns, and Punt Guns have the Limit: 1
+R|Hammer and AnvilAnti-Tank Hammers taken for a Procession of the Sacred Affliction Warband do not have the Elite only stipulation.
+R|Face Thy FearsModels in a Procession of the Sacred Affliction Warband cannot have Iron Capirotes. Ecclesiastic Prisoners in a Proc
+AD|19
+A|Mel|Anti-Tank Hammer|35|3|
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Misericordia|15|1|
+A|Mel|Polearm|7|0|
+A|Mel|Flail / Scourge|5|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|2|
+A|Ran|Blunderbuss|5|0|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|2|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Punt Gun|20|1|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|2|0|
+A|Ran|Submachine Gun|2|0|
+A|Gre|Incendiary Grenades|15|0|
+A|Gre|Molotov Cocktail|5|0|
+A|Gre|War-Cross|5|0|
+A|Arm|Holy Icon Armour|30|0|
+A|Arm|Reinforced Armour|40|0|Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Holy Icon Shield|20|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Blessed Icon|15|0|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Relic|2|0|Elite only
+A|Equ|Incendiary Ammunition|15|1|
+A|Equ|Martyrdom Device|35|4|Ecclesiastic Prisoner only
+A|Equ|Martyrdom Pills|20|3|
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|1|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|War Prophet|80|1|6''/Infantry|+2D|+2D|0|32mm|Leader,Elite,Pilgrim|2025/05/War-Prophet.jpg|Loudspeakers::A War Prophet can take a Loudspeakers Action. If they d;;Laying On Hands::War Prophet can take a Laying on of Hands Action. If th;;Memento Mori::The War Prophet is touched by a higher power, and the r;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A War Prophet can have any Battlekit from the Trench Pilgrims Armoury Tables.|
+U|Elite|Castigator|50|0-1|6''/Infantry|+1D|+1D|0|32mm|Elite,Pilgrim|2025/05/Castigator.jpg|Enforced Orthodoxy::A Castigator can take an Enforced Orthodoxy Action. If ;;Whip of God::When a Castigator makes a Melee Attack, they can target;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Castigator can have any Battlekit from the Trench Pilgrims Armoury Tables.|Zealot Strength - 5The model may have the Keyword Strong. In addition, chan;;Wrath of God - 15Limit: 1Blood Markers are never placed next to a model wit
+U|Elite|Communicant|100|0-1|6''/Infantry|-3D|+2D|0|40mm|Regenerate 1,Strong,Negate Heavy,Tough,Elite,Pilgrim|2025/05/Communicant.jpg|Pilgrim Bodyguard::If a friendly Pilgrim model within 1'' of a Communicant;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Communicant has a Communicant Cross. The Communicant can also have any Battlekit from the Trench Pilgrims Armoury Tabl|
+U|Infantry|Anchorite Shrine|140|0-1|6''/Infantry|0D|+2D|-3|60mm|Negate Shrapnel,Fear,Strong,Negate Heavy,Tough,Pilgrim|2025/05/Anchorite-Shrine.jpg|Broken on the Wheel::At the start of each game, before deployment, you can s;;Symphony of Slaughter::An Anchorite Shrine is armed with two 1-Handed Melee We;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|An Anchorite Shrine has a Bonebreaker Mace and a Catherine Wheel. These Weapons are built into the Anchorite Shrine and |
+U|Infantry|Ecclesiastic Prisoner (Sacred Affliction)|20|Unlimited|6''/Infantry|0D|-1D|0|25mm|Pilgrim|2025/12/Trench-Pilgrims-Ecclesiastic-Prisonier.jpg|Mad Dash::Add +1 Dice to the Risky Success Roll for an Ecclesiast;;Feeble Flailing::An Ecclesiastic Prisoner can make a Melee Attack even t;;Awaited::An Ecclesiastic Prisoner that is taken Out of Action wh|An Ecclesiastic Prisoner always has an Iron Capirote. Up to 4 Ecclesiastic Prisoners can have a Martyrdom Device for 35 |
+U|Infantry|Stigmatic Nun|50|0-4|8''/Infantry|+1D|+1D|0|25mm|Regenerate 1,Pilgrim|2025/05/Stigmatic-Nun.jpg|Agile::Add +1 Dice to Risky Success Rolls when a Stigmatic Nun;;Blessed Stigmata::Each time you remove a Blood Marker from a Stigmatic Nu;;Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Stigmatic Nun can have Battlekit from the Trench Pilgrims Armoury Tables. The only Ranged Weapons they can have are Au|
+U|Infantry|Trench Pilgrim|30|Unlimited|6''/Infantry|0D|0D|0|25mm|Pilgrim|2025/04/Trench-Pilgrim.jpg|Punishing Millstones::Add +1 Injury Dice for Melee Attacks made by models fro|A Trench Pilgrim can have any Battlekit from the Trench Pilgrims Armoury Tables.|Martyr Penitent Ressurection - 45If a Trench Pilgrim is killed after a game;;Zealot Strength - 5Limit: 3The model may have the Keyword Strong. In additi;;Wrath of God - 15Limit: 1Blood Markers are never placed next to a model wit
+F|trench-pilgrims/cavalcade-of-the-tenth-plague|Cavalcade of the Tenth Plague
+R|The UncleanThe Cavalcade detests using the unclean Ecclesiastic Prisoners. A Cavalcade of the Tenth Plague Warband can only have 0
+R|Stolen CommunicantsCommunicants cost 3 to recruit for a Cavalcade of the Tenth Plague Warband (they do not cost any ).
+R|Heaven AwaitsThe Cavalcade rejects the doctrine of the Meta-Christ. Trench Pilgrims in a Cavalcade of the Tenth Plague Warband can
+R|Favour of the LordAt the start of each Turn, you can place 1 Blessing Marker next to a model from this Warband.
+R|Day of His WrathThe War Prophet of this Warband replaces their Laying on Hands Action with the Day of his Wrath Action.
+R|Blood of the LambCastigators in a Cavalcade of the Tenth Plague Warband have the Tough Keyword at no additional cost in , and any 
+AD|20
+A|Mel|Anti-Tank Hammer|35|3|Elite only
+A|Mel|Bayonet|2|0|BAYONET LUG only
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Misericordia|15|1|
+A|Mel|Polearm|7|0|
+A|Mel|Flail / Scourge|5|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Automatic Pistol|20|2|
+A|Ran|Blunderbuss|5|0|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|2|
+A|Ran|Machine Gun|2|0|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Punt Gun|20|2|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|2|0|
+A|Ran|Submachine Gun|2|0|
+A|Gre|Incendiary Grenades|15|0|
+A|Gre|Molotov Cocktail|5|0|
+A|Gre|War-Cross|5|0|
+A|Arm|Reinforced Armour|40|0|Elite only
+A|Arm|Standard Armour|15|0|
+A|Shi|Holy Icon Shield|2|0|Elite only
+A|Shi|Trench Shield|10|0|
+A|Equ|Blessed Icon|15|0|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Relic|2|0|Elite only
+A|Equ|Incendiary Ammunition|15|1|
+A|Equ|Iron Capirote|7|0|
+A|Equ|Martyrdom Device|35|4|Ecclesiastic Prisoner only
+A|Equ|Martyrdom Pills|20|3|
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|1|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Sacrificial Lamb|5|0|
+A|Equ|Troop Flag|1|1|
+AE
+U|Captains|War Prophet (Cavalcade of the Tenth Plague)|80|1|6''/Infantry|+2D|+2D|0|32mm|Leader,Elite,Pilgrim|2025/04/War-Prophet.jpg|Memento Mori::The War Prophet is touched by a higher power, and the r;;Loudspeakers::A War Prophet can take a Loudspeakers Action. If they d;;Day of His Wrath::A Cavalcade of the Tenth Plague War Prophet can take a |A War Prophet can have any Battlekit from the Trench Pilgrims Armoury Tables.|
+U|Elite|Castigator|50|0-1|6''/Infantry|+1D|+1D|0|32mm|Tough,Elite,Pilgrim|2025/05/Castigator.jpg|Enforced Orthodoxy::A Castigator can take an Enforced Orthodoxy Action. If ;;Whip of God::When a Castigator makes a Melee Attack, they can target;;Blood of The Lamb::Castigators in a Cavalcade of the Tenth Plague Warband |A Castigator can have any Battlekit from the Trench Pilgrims Armoury Tables.|Zealot Strength - 5The model may have the Keyword Strong. In addition, chan
+U|Elite|Communicant|3|0-1|6''/Infantry|-3D|+2D|0|40mm|Regenerate 1,Strong,Negate Heavy,Tough,Elite,Pilgrim,Negate Shrapnel,Negate Gas,Negate Fear|2025/05/Communicant.jpg|Pilgrim Bodyguard::If a friendly Pilgrim model within 1'' of a Communicant|A Communicant has a Communicant Cross. The Communicant can also have any Battlekit from the Trench Pilgrims Armoury Tabl|
+U|Infantry|Anchorite Shrine|140|0-1|6''/Infantry|0D|+2D|-3|60mm|Negate Shrapnel,Fear,Strong,Negate Heavy,Tough,Pilgrim,+1 Dice,Deadly,Heavy,Risky,+1 Injury Dice,Risky|2025/05/Anchorite-Shrine.jpg|Broken on the Wheel::At the start of each game, before deployment, you can s;;Symphony of Slaughter::An Anchorite Shrine is armed with two 1-Handed Melee We|An Anchorite Shrine has a Bonebreaker Mace and a Catherine Wheel. These Weapons are built into the Anchorite Shrine and |
+U|Infantry|Ecclesiastic Prisoner|20|0-2|6''/Infantry|0D|-1D|0|25mm|Pilgrim,Negate Shrapnel,Negate Fear|2025/04/Ecclesiastic-prisoner.jpg|Awaited::An Ecclesiastic Prisoner that is taken Out of Action wh;;Mad Dash::Add +1 Dice to the Risky Success Roll for an Ecclesiast;;Feeble Flailing::An Ecclesiastic Prisoner can make a Melee Attack even t|An Ecclesiastic Prisoner always has an Iron Capirote. Up to 4 Ecclesiastic Prisoners can have a Martyrdom Device for 35 |
+U|Infantry|Stigmatic Nun|50|0-4|8''/Infantry|+1D|+1D|0|25mm|Regenerate 1,Pilgrim|2025/05/Stigmatic-Nun.jpg|Agile::Add +1 Dice to Risky Success Rolls when a Stigmatic Nun;;Blessed Stigmata::Each time you remove a Blood Marker from a Stigmatic Nu|A Stigmatic Nun can have Battlekit from the Trench Pilgrims Armoury Tables. The only Ranged Weapons they can have are Au|
+U|Infantry|Trench Pilgrim|30|Unlimited|6''/Infantry|0D|0D|0|25mm|Pilgrim|2025/04/Trench-Pilgrim.jpg||A Trench Pilgrim can have any Battlekit from the Trench Pilgrims Armoury Tables.|Zealot Strength - 5Limit: 1The model may have the Keyword Strong. In additi
+F|trench-pilgrims/war-pilgrimage-of-saint-methodius|War Pilgrimage of Saint Methodius
+R|Treasure in HeavenTrench Pilgrims in a War Pilgrimage of Saint Methodius Warband cannot be resurrected as Martyr Penitents.
+R|Mortal SinEcclesiastic Prisoners in a War Pilgrimage of Saint Methodius Warband cannot have a Martyrdom Device, and models in a Wa
+R|Gunsmith MonksThe warband can buy Machine Guns (Limit: 2) at a cost of 50 ducats each, an Automatic Rifle (Limit: 1) for 40 ducats
+R|Followers of St.MethodiusThe Patron of a War Pilgrimage of Saint Methodius Warband is always a Learned Saint.
+R|Communicant HeresyThe Pilgrims of Saint Methodius oppose the creation of Communicants. Ammo Monks, Communicants and Communicant An
+R|Chaste OrderWhile they revere the holy stigmata of the Nuns of the order, the fathers of the monastery shun the ecstatic revelry o
+R|Anchorite CloisterA War Pilgrimage of Saint Methodius Warband may include up to two Anchorite Shrines.
+R|Anchorite ArmouryAnchorite Shrines in a War Pilgrimage of Saint Methodius Warband have a Ranged Characteristic of +0 Dice instead 
+AD|21
+A|Mel|Anti-Tank Hammer|35|3|
+A|Mel|Bayonet|2|0|
+A|Mel|Catherine Wheel|0|0|
+A|Mel|Great Hammer/Maul|10|0|
+A|Mel|Greatsword / Axe|12|0|
+A|Mel|Trench Knife|1|0|
+A|Mel|Misericordia|15|1|
+A|Mel|Polearm|7|0|
+A|Mel|Flail / Scourge|5|0|
+A|Mel|Sword / Axe|4|0|
+A|Mel|Trench Club|3|0|
+A|Ran|Anti-Materiel Rifle|40|0|
+A|Ran|Auto Cannon|55|0|
+A|Ran|Automatic Pistol|20|2|
+A|Ran|Automatic Rifle|40|1|
+A|Ran|Blunderbuss|5|0|
+A|Ran|Bolt-Action Rifle|10|0|
+A|Ran|Flamethrower|30|2|
+A|Ran|Gas Censer|50|0|
+A|Ran|Heavy Flamethrower|45|0|
+A|Ran|Machine Gun|50|2|
+A|Ran|Musket|5|0|
+A|Ran|Pistol|6|0|
+A|Ran|Punt Gun|20|2|
+A|Ran|Punt Gun|10|0|
+A|Ran|Semi-Automatic Rifle|15|0|
+A|Ran|Shotgun|10|0|
+A|Ran|Sniper Rifle|2|0|
+A|Ran|Submachine Gun|30|1|
+A|Ran|Trench Mortar|40|0|
+A|Gre|Incendiary Grenades|15|0|
+A|Gre|Molotov Cocktail|5|0|
+A|Gre|War-Cross|5|0|
+A|Arm|Reinforced Armour|40|0|
+A|Arm|Standard Armour|15|0|
+A|Shi|Holy Icon Shield|2|0|
+A|Shi|Trench Shield|10|0|
+A|Equ|Blessed Icon|15|0|
+A|Equ|Field Shrine|2|0|
+A|Equ|Gas Mask|5|0|
+A|Equ|Holy Relic|2|0|
+A|Equ|Incendiary Ammunition|15|1|
+A|Equ|Iron Capirote|7|0|
+A|Equ|Martyrdom Pills|20|3|
+A|Equ|Medi-Kit|5|0|
+A|Equ|Mountaineer Kit|3|1|
+A|Equ|Musical Instrument|15|1|
+A|Equ|Troop Flag|1|1|Special Battlekit
+A|Equ|Gas Filter|5|0|
+A|Equ|Grand Anchorite|15|1|
+A|Equ|Hallowed Anchorite|10|1|
+A|Equ|Holy Diesel Engine|10|0|
+A|Equ|Piston Legs|10|0|
+A|Equ|Sacred Geometry|10|1|
+A|Equ|Wrathful Cherub Face|20|0|
+AE
+U|Captains|War Prophet|80|1|6''/Infantry|+2D|+2D|0|32mm|Leader,Elite,Pilgrim|2025/05/War-Prophet.jpg|Loudspeakers::A War Prophet can take a Loudspeakers Action. If they d;;Laying On Hands::War Prophet can take a Laying on of Hands Action. If th;;Memento Mori::The War Prophet is touched by a higher power, and the r|A War Prophet can have any Battlekit from the Trench Pilgrims Armoury Tables.|
+U|Elite|Castigator|50|0-1|6''/Infantry|+1D|+1D|0|32mm|Elite,Pilgrim|2025/05/Castigator.jpg|Enforced Orthodoxy::A Castigator can take an Enforced Orthodoxy Action. If ;;Whip of God::When a Castigator makes a Melee Attack, they can target|A Castigator can have any Battlekit from the Trench Pilgrims Armoury Tables.|Zealot Strength - 5The model may have the Keyword Strong. In addition, chan
+U|Infantry|Anchorite Shrine (War Pilgrimage of Saint Methodius)|140|0-2|6''/Infantry|0D|+2D|-3|60mm|Negate Shrapnel,Fear,Strong,Negate Heavy,Tough,Pilgrim,+1 Injury Dice,Risky,+1 Dice,Deadly,Heavy,Risky|2025/05/Anchorite-Shrine-1.jpg|Symphony of Slaughter::An Anchorite Shrine is armed with two 1-Handed Melee We|You can only buy two pieces of equipment made for Shrine Anchorites. Each Anchorite is equipped with a special suit of a|
+U|Infantry|Ecclesiastic Prisoner|20|Unlimited|6''/Infantry|0D|-1D|0|25mm|Pilgrim|2025/04/Ecclesiastic-prisoner.jpg|Awaited::An Ecclesiastic Prisoner that is taken Out of Action wh;;Mad Dash::Add +1 Dice to the Risky Success Roll for an Ecclesiast;;Feeble Flailing::An Ecclesiastic Prisoner can make a Melee Attack even t|An Ecclesiastic Prisoner always has an Iron Capirote. Up to 4 Ecclesiastic Prisoners can have a Martyrdom Device for 35 |
+U|Infantry|Stigmatic Nun (War Pilgrimage of Saint Methodius)|50|0-3|8''/Infantry|+1D|+1D|0|25mm|Regenerate 1,Pilgrim|2025/07/Stigmatic-Nun-Methodius.jpg|Blessed Stigmata::Each time you remove a Blood Marker from a Stigmatic Nu;;Agile::Add +1 Dice to Risky Success Rolls when a Stigmatic Nun|A Stigmatic Nun can have Battlekit from the Trench Pilgrims Armoury Tables. The only Ranged Weapons they can have are Au|
+U|Infantry|Trench Pilgrim|30|Unlimited|6''/Infantry|0D|0D|0|25mm|Pilgrim|2025/04/Trench-Pilgrim.jpg||A Trench Pilgrim can have any Battlekit from the Trench Pilgrims Armoury Tables.|Zealot Strength - 5Limit: 1The model may have the Keyword Strong. In additi
+M|Anchorite Shrine|6''/Infantry|0D|+2D|-3|60mm|Fear,Strong,Tough,Pilgrim|2025/05/Anchorite-Shrine.jpg
+M|Anchorite Shrine (War Pilgrimage of Saint Methodius)|6''/Infantry|0D|+2D|-3|60mm|Anchorite Shrine,Fear,Strong,Tough,Pilgrim|2025/05/Anchorite-Shrine-1.jpg
+M|Anchorite Shrine|6''/Infantry|0D|+2D|-3|60mm|Anchorite Shrine,Fear,Strong,Tough,Pilgrim|2026/09/image0-1-scaled.jpeg
+M|Anointed Heavy Infantry|6''/Infantry|+1D|+1D|0|32mm|Strong,Heretic|2025/05/Anointed-Heavy-Infantry-Axe.jpg
+M|Anointed Heavy Infantry (Trench Ghost)|6''/Infantry|+1D|+1D|-2|32mm|Anointed Heavy Infantry,Strong,Heretic|2025/08/Trench-Ghosts-Anointed.jpg
+M|Anointed Heretic Raiders|6''/Infantry|+1D|+1D|0|32mm|Anointed Heretic Raiders|2026/09/IMG_20260908_214916_089.jpg
+M|Anointed Heretic Raiders|6''/Infantry|+1D|+1D|0|32mm|Anointed Heavy Infantry,Strong,Elite,Heretic|2026/09/31317-scaled.jpg
+M|Artillery Witch|6''/Infantry|0D|-1D|0|32mm|Artificial,Heretic|2025/05/Artillery-Witch.jpg
+M|Artillery Witches of Mammon|6''/Infantry|0D|-1D|0|32mm|Artillery Witches of Mammon,Artificial,Heretic|2025/04/Artillery-Witch.jpg
+M|Sea Hag|6''/Infantry|0D|-1D|0|32mm|Sea Hag,Artificial,Heretic|2026/09/1000007447.jpg
+M|Azeb|6''/Infantry|0D|-1D|0|25mm|Sultanate|2025/07/Azeb-Jezzail.jpg
+M|Azeb|6''/Infantry|0D|-1D|0|25mm|Azeb,Sultanate|2025/07/Azeb-Flamer.jpg
+M|Assassin Acolyte|6''/Infantry|0D|-1D|0|25mm|Azeb,Sultanate|2025/07/Azeb-Flag.jpg
+M|Castigator|6''/Infantry|+1D|+1D|0|32mm|Elite,Pilgrim|2025/05/Castigator.jpg
+M|Lazarist Castigator|6''/Infantry|+1D|+1D|0|32mm|Castigator,Elite,Pilgrim|2026/08/castigator-scaled.jpeg
+M|Leper Knight|6''/Infantry|+1D|+2D|0|32mm|Castigator,Elite,Pilgrim|2026/10/20260817_171059-1.png
+M|Combat Medic|6''/Infantry|0D|0D|0|25mm|New Antioch|2025/05/Medic.jpg
+M|Sister of Saint Cosmas|6''/Infantry|0D|0D|0|25mm|Sister of Saint Cosmas|2025/05/Medic.jpg
+M|Communicant|6''/Infantry|-3D|+2D|0|40mm|Strong,Tough,Elite,Pilgrim|2025/05/Communicant.jpg
+M|Lazarist Communicant|6''/Infantry|-3D|+2D|0|40mm|Lazarist Communicant,Strong,Tough,Elite,Pilgrim|
+M|Lazarist Communicant of the Flock|6''/Infantry|-3D|+2D|0|40mm|Communicant,Strong,Tough,Pilgrim|
+M|Corpse Guard|6''/Infantry|0D|+1D|0|32mm|Fear,Elite,Black Grail|2025/05/Corpse-Guard-3.jpg
+M|Dessicated Husk|6''/Infantry|0D|+1D|0|32mm|Corpse Guard,Fear,Elite,Black Grail|2025/09/Great-Hunger-Corpse-Guard.jpg
+M|Death Commando|6''/Infantry|+1D|+2D|0|32mm|Infiltrator,Elite,Heretic|2025/05/Death-Commando.jpg
+M|Abyssal Commando|6''/Infantry|+1D|+2D|0|32mm|Death Commando,Infiltrator,Elite,Heretic|2026/09/1000004976-scaled.jpg
+M|Ecclesiastic Prisoner|6''/Infantry|0D|-1D|0|25mm|Pilgrim|2025/04/Ecclesiastic-prisoner.jpg
+M|Ecclesiastic Prisoner (Sacred Affliction)|6''/Infantry|0D|-1D|0|25mm|Ecclesiastic Prisoner (Sacred Affliction),Pilgrim|2025/12/Trench-Pilgrims-Ecclesiastic-Prisonier.jpg
+M|Ecclesiastic Prisoner|6''/Infantry|0D|-1D|0|25mm|Ecclesiastic Prisoner,Pilgrim|2026/10/20260817_170918-1.png
+M|Ecclesiastic Prisoner|6''/Infantry|-1D|-1D|0|25mm|Ecclesiastic Prisoner,Pilgrim|
+M|Goetic Warlock|6''/Infantry|+1D|+1D|0|40mm|Fear,Demonic,Artificial|2025/05/Screenshot_20260917_075613_Instagram.jpg
+M|Goetic Warlock|6''/Infantry|+1D|+1D|0|40mm|Goetic Warlock,Fear,Demonic,Artificial|2025/05/Classified.jpg
+M|Grail Thrall|5''/Infantry|0D|-1D|0|25mm|Fear,Black Grail|2025/05/Grail-Thrall-2.jpg
+M|Fly Thrall|6''/Flying|0D|-1D|0|25mm|Fly Thrall,Fear,Flying,Black Grail|2025/05/Grail-Thrall.jpg
+M|Fly Bereaved|6''/Flying|0D|-1D|0|25mm|Grail Thrall,Fear,Black Grail|2025/05/Grail-Thrall.jpg
+M|Bereaved|5''/Infantry|0D|-1D|0|25mm|Grail Thrall,Fear,Black Grail|2025/05/Grail-Thrall-2.jpg
+M|Ravenous|5''/Infantry|0D|0D|0|25mm / 32mm / 25mm|Grail Thrall,Fear,Black Grail|2025/09/Great-Hunger-Thrall.jpg
+M|Cradle Ravenous|5''/Infantry|0D|0D|0|25mm / 32mm / 25mm|Grail Thrall,Fear,Infiltrator,Black Grail|2025/09/Great-Hunger-Thrall.jpg
+M|Heretic Chorister|6''/Infantry|-2D|+2D|0|32mm|Fear,Elite,Heretic|2025/05/Chorister.jpg
+M|Barbed Wire Banshee|6''/Infantry|-2D|+2D|0|32mm|Heretic Chorister,Fear,Elite,Heretic|2025/08/Trench-Ghosts-Barbed-wire-Banshee.jpg
+M|Drowned Chorister|6''/Infantry|-2D|+2D|0|32mm|Drowned Chorister,Fear,Elite,Heretic|2026/09/1000020833.jpeg
+M|Leviathal Chorus Chorister|6''/Infantry|-2D|+2D|0|40mm|Leviathal Chorus Chorister,Fear,Tough,Leader,Elite,Heretic|2026/09/Leviathal-Chorus-Front-1-scaled.jpg
+M|Heretic Priest|6''/Infantry|+2D|+2D|0|32mm|Tough,Leader,Elite,Heretic|2025/05/Heretic-Priest.jpg
+M|Heretic Priest of Mammon|6''/Infantry|+2D|+2D|0|32mm|Heretic Priest,Tough,Leader,Elite,Heretic|2025/05/Heretic-Priest.jpg
+M|Heretic Captain|6''/Infantry|+2D|+2D|0|32mm|Heretic Captain,Tough,Leader,Elite,Heretic|2026/08/YFMK42664.jpg
+M|Heretic Captain|6''/Infantry|+2D|+2D|0|32mm|Heretic Priest,Strong,Tough,Leader,Elite,Heretic|2026/08/YFMK42664.jpg
+M|Heretic Trooper|6''/Infantry|0D|0D|0|25mm|Heretic|2025/05/Heretic-Trooper-Pistol.jpg
+M|Sarcophagus Mine|6''/Infantry|0D|0D|0|25mm|Sarcophagus Mine,Heretic|2025/12/Trench-Ghost-Mine.jpg
+M|Heretic Raider|6''/Infantry|0D|0D|0|25mm|Heretic Trooper,Heretic|2026/09/IMG_20260909_214048_148.jpg
+M|Hounds of the Black Grail|8''/Infantry|0D|+1D|0|30x60mm|Fear,Black Grail|2025/05/Grail-Hound.jpg
+M|Hounds of the Black Grail|8''/Infantry|0D|+1D|0|30x60mm|Hounds of the Black Grail,Fear,Black Grail|2025/09/IMG_7475-scaled.jpeg
+M|Janissary|6''/Infantry|+1D|+1D|0|32mm|Strong,Sultanate|2025/05/Janissary-Jezzail-3.jpg
+M|Dervish|6''/Infantry|+1D|+1D|0|32mm|Janissary,Sultanate|2025/07/Janissary-Pole-Arm.jpg
+M|Fāris|6''/Infantry|+1D|+1D|0|32mm|Janissary,Strong,Elite,Sultanate|2025/07/Janissary-Greatsword.jpg
+M|Janissary Officer|6''/Infantry|+1D|+1D|0|32mm|Janissary Officer,Strong,Elite,Sultanate|2025/07/Janissary-Siege-Jezzail.jpg
+M|Lieutenant|6''/Infantry|+2D|+2D|0|32mm|Tough,Leader,Elite,New Antioch|2025/05/Lieutnenant.jpg
+M|Eire Lieutenant|6''/Infantry|+2D|+2D|0|32mm|Lieutenant,Tough,Skirmisher,Leader,Elite,New Antioch|2025/07/Eire-Lieutenant.jpg
+M|Highland Lieutenant|6''/Infantry|+2D|+2D|0|32mm|Lieutenant,Strong,Tough,Leader,Elite,New Antioch|2025/12/New-Antioch-Alba-Lieutenant.jpg
+M|Lord of Tumors|6''/Infantry|+1D|+4D|0|50mm|Fear,Strong,Tough,Leader,Elite,Black Grail|2025/05/Lord-of-Tumors.jpg
+M|Great Maw|6''/Infantry|+1D|+4D|0|50mm|Lord of Tumors,Fear,Strong,Tough,Elite,Black Grail|2025/09/Great-Hunger-Lord-of-Tumors.jpg
+M|Mamluk Faris|6''/Infantry|+1D|+1D|-2|32mm||2025/07/Mamluk-Faris.jpg
+M|Sipahi Automaton Cavalry|6''/Infantry|+1D|+1D|-2|32mm|Sipahi Automaton Cavalry|2025/07/Mamluk-Faris.jpg
+M|Mechanized Heavy Infantry|6''/Infantry|+1D|0D|-2|40mm|Strong,New Antioch|2025/05/HMI-3.jpg
+M|Highland Mechanized Infantry|6''/Infantry|0D|+1D|-2|40mm|Mechanized Heavy Infantry,Strong,New Antioch|2025/12/Alba-Highland-Mechanised-heavy-Infantry.jpg
+M|Abyssinian Mechanized Infantry|6''/Infantry|+1D|0D|-2|40mm|Mechanized Heavy Infantry,Strong,New Antioch|2025/08/Abyssinia.jpg
+M|Mendelist Ammo Monk|6''/Infantry|-1D|-1D|0|25mm||2025/05/Mendelist-Ammo-Monk.jpg
+M|Tank God Cultist|6''/Infantry|-1D|-1D|0|25mm|Tank God Cultist,Heretic|
+M|Plague Knight|6''/Infantry|0D|+2D|0|32mm|Fear,Strong,Elite,Black Grail|2025/05/Plague-Knight.jpg
+M|Executor|6''/Infantry|+1D|+2D|0|32mm|Executor,Fear,Strong,Tough,Leader,Elite,Black Grail|2025/04/Plague-Knight.jpg
+M|Butcher Knight|6''/Infantry|0D|+2D|0|32mm / 32mm / 40mm|Plague Knight,Fear,Strong,Elite,Black Grail|2025/09/Great-Hunger-Butcher.jpg
+M|Shocktrooper|6''/Infantry|0D|+1D|0|25mm|New Antioch|2025/05/NA-Shocktrooper.jpg
+M|Highland Shocktrooper|6''/Infantry|0D|+1D|0|25mm|Shocktrooper,Strong,New Antioch|2025/12/Highland-Shocktrooper.jpg
+M|Stigmatic Nun|8''/Infantry|+1D|+1D|0|25mm|Pilgrim|2025/05/Stigmatic-Nun.jpg
+M|Stigmatic Nun (War Pilgrimage of Saint Methodius)|8''/Infantry|+1D|+1D|0|25mm|Stigmatic Nun,Pilgrim|2025/07/Stigmatic-Nun-Methodius.jpg
+M|Stigmatic Nun|8''/Infantry|+1D|+1D|0|25mm|Stigmatic Nun,Pilgrim|2026/08/nun-scaled.jpeg
+M|Sultanate Assassin|6''/Infantry|+1D|+2D|0|32mm|Infiltrator,Elite,Sultanate|2025/07/Assassin-1.jpg
+M|Master Assassin|6''/Infantry|+1D|+2D|0|32mm|Sultanate Assassin,Tough,Infiltrator,Leader,Elite,Sultanate|2025/07/Assassin-2.jpg
+M|Takwin Homunculus|6''/Infantry|0D|0D|0|25mm|Artificial,Sultanate|2025/07/Brazen-Cow.jpg
+M|Golem|6''/Infantry|0D|0D|0|25mm|Golem,Golem,Artificial|2025/08/Golem.jpg
+M|Trench Cleric|6''/Infantry|+1D|+1D|0|32mm|Elite,New Antioch|2025/05/Trench-Cleric.jpg
+M|Lector|6''/Infantry|+1D|+1D|0|32mm|Trench Cleric,Leader,Elite,New Antioch|2025/07/Lector-Fighter-Image.jpg
+M|Eire Warrior Priest|6''/Infantry|+1D|+1D|0|32mm|Trench Cleric,Elite,New Antioch|2025/08/Trench-Cleric-Abyssinia-Ethiopia.jpg
+M|Holy Warrior|6''/Infantry|+1D|+1D|0|32mm|Trench Cleric,Elite,New Antioch|2025/08/Trench-Cleric-Abyssinia-Ethiopia.jpg
+M|Trench Dog|8''/Infantry|0D|0D|0|25mm||2025/05/Classified.jpg
+M|Guard Dog|8''/Infantry|0D|0D|0|25mm|Guard Dog|2025/05/Classified.jpg
+M|Attack Dog|8''/Infantry|0D|+1D|0|25mm|Attack Dog|2025/05/Classified.jpg
+M|Mercy Dog|8''/Infantry|0D|0D|0|25mm|Mercy Dog|2025/05/Classified.jpg
+M|Martyrdom Dog|8''/Infantry|0D|0D|0|25mm|Martyrdom Dog|2025/05/Classified.jpg
+M|Hellhound|8''/Infantry|0D|+1D|0|25mm|Hellhound|2025/05/Hellhounds_FedericoMeloni.png
+M|Trench Pilgrim|6''/Infantry|0D|0D|0|25mm|Pilgrim|2025/04/Trench-Pilgrim.jpg
+M|Martyr-Penitent|6''/Infantry|0D|0D|0|25mm|Martyr-Penitent,Pilgrim|2025/10/Trench-Pilgrims-Marty-Penitent.jpg
+M|Leper-Pilgrims|6''/Infantry|0D|0D|0|25mm|Leper-Pilgrims,Pilgrim|2026/09/2026-09-14-16_16_40-Window.png
+M|War Prophet|6''/Infantry|+2D|+2D|0|32mm|Leader,Elite,Pilgrim|2025/05/War-Prophet.jpg
+M|War Prophet (Cavalcade of the Tenth Plague)|6''/Infantry|+2D|+2D|0|32mm|War Prophet (Cavalcade of the Tenth Plague),Leader,Elite,Pilgrim|2025/04/War-Prophet.jpg
+M|Lazarist Prophet|6''/Infantry|+2D|+2D|0|32mm|Lazarist Prophet,Leader,Elite,Pilgrim|2025/04/War-Prophet.jpg
+M|Wretched|6''/Infantry|-1D|-1D|0|25mm|Heretic|2025/05/Wretched-1.jpg
+M|Wretched|6''/Infantry|-1D|-1D|0|25mm|Wretched,The Court|2025/05/Wretched-1.jpg
+M|Raider's Wretched|6''/Infantry|-1D|-1D|0|25mm|Raider's Wretched,Heretic|
+M|Choir Wretched|6''/Infantry|-1D|0D|0|25mm|Choir Wretched|
+M|Yeoman|6''/Infantry|0D|0D|0|25mm|New Antioch|2025/05/Yeoman-3.jpg
+M|Survivor Yeoman|6''/Infantry|0D|0D|0|25mm|Survivor Yeoman,New Antioch|2025/05/Yeoman-4.jpg
+M|Yüzbaşı Captain|6''/Infantry|+2D|+2D|0|32mm|Tough,Leader,Elite,Sultanate|2025/05/Yuzbasi-captain.jpg
+M|Silahdar|6''/Infantry|+2D|+2D|0|32mm|Silahdar,Strong,Tough,Leader,Elite,Sultanate|2025/05/Yuzbasi-captain.jpg
