@@ -369,10 +369,10 @@ async function boardClick(x, y){
 function frame(){ requestAnimationFrame(frame); if(G){ draw(); if(typeof render3d === 'function') render3d(); } }
 const px = v => v*SC;
 // Polygone de ligne de vue : lancer de rayons contre les murs
-function losPolygon(u){
+function losPolygon(u, maxRange = 70){
   const walls = G.terrain.filter(t => t.block), pts = [];
   for(let a = 0; a < 720; a++){
-    const ang = a/720*Math.PI*2, dx = Math.cos(ang), dy = Math.sin(ang); let best = 70;
+    const ang = a/720*Math.PI*2, dx = Math.cos(ang), dy = Math.sin(ang); let best = maxRange;
     for(const w of walls){
       let t0 = 0, t1 = 1e9, ok = true;
       for(const [o, d, lo, hi] of [[u.x, dx, w.x, w.x+w.w], [u.y, dy, w.y, w.y+w.h]]){
@@ -417,10 +417,10 @@ function draw(){
   alive().forEach(u => { if(u.ft){ const p = alive(u.side).find(f => f.ft === u.ft && f.id > u.id); if(p){ ctx.strokeStyle = OWNER_COL[u.side] + '88'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(px(u.x), px(u.y)); ctx.lineTo(px(p.x), px(p.y)); ctx.stroke(); ctx.setLineDash([]); } } });
   G.units.filter(u => u.dead && u.placed).forEach(u => { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(px(u.x), px(u.y), px(u.r*0.8), 0, 7); ctx.fill(); ctx.fillStyle = '#999'; ctx.font = `${px(0.9)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('✝', px(u.x), px(u.y)+px(0.3)); });
   if(G.losUnit && !G.losUnit.dead){
-    const L = G.losUnit, poly = losPolygon(L);
+    const L = G.losUnit, range = m && m.type === 'shoot' && L === cu ? WEAPONS[m.wid].range : undefined, poly = losPolygon(L, range);
     ctx.beginPath(); poly.forEach((p, i) => i ? ctx.lineTo(px(p[0]), px(p[1])) : ctx.moveTo(px(p[0]), px(p[1]))); ctx.closePath();
     ctx.fillStyle = 'rgba(255,255,160,.13)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,160,.5)'; ctx.lineWidth = 1; ctx.stroke();
-    alive().forEach(o => { if(o === L) return; const v = hasLOS(L, o); ctx.strokeStyle = v ? '#7dff9b' : '#777'; ctx.lineWidth = v ? 2.5 : 1; ctx.setLineDash(v ? [] : [3, 3]); ctx.beginPath(); ctx.arc(px(o.x), px(o.y), px(o.r*1.2)+4, 0, 7); ctx.stroke(); ctx.setLineDash([]); });
+    alive().forEach(o => { if(o === L) return; const v = hasLOS(L, o) && (range === undefined || edge(L, o) <= range); ctx.strokeStyle = v ? '#7dff9b' : '#777'; ctx.lineWidth = v ? 2.5 : 1; ctx.setLineDash(v ? [] : [3, 3]); ctx.beginPath(); ctx.arc(px(o.x), px(o.y), px(o.r*1.2)+4, 0, 7); ctx.stroke(); ctx.setLineDash([]); });
   }
   if(!V3) alive().filter(u => u.placed).forEach(drawUnit);
   G.shots = G.shots.filter(s => (s.t += 0.02) < 1.5);
