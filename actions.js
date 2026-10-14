@@ -287,6 +287,25 @@ async function initiativePhase(){
   if(isAI(first)) G.init = first;
   else G.init = (await ask(`${SETUP[first].name} a l'initiative`, [{label:'Activer en premier', value:first}, {label:'Activer en second', value:1-first}], 'Choisissez qui active le premier modèle.')) ;
 }
+function moraleTestBanner(side, summary, net, resolveEffect){
+  const banner=$('#moraleBanner');
+  if(!banner){const roll=roll2(net),success=roll.total>=7;return Promise.resolve({success,effect:resolveEffect(success),roll});}
+  return new Promise(resolve=>{
+    const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    banner.innerHTML=`<div class="morale-card"><div class="morale-kicker">TEST DE MORAL</div><h1>${esc(SETUP[side].name)}</h1><p>${esc(summary)}</p><button id="moraleRoll" class="morale-roll">Lancer le test</button></div>`;
+    banner.classList.remove('hidden');
+    $('#moraleRoll').onclick=async event=>{
+      event.currentTarget.disabled=true;
+      const roll=roll2(net),success=roll.total>=7,effect=resolveEffect(success);
+      const result=success?'Réussite — la bande tient bon.':effect.includes('fuit')?'Échec — la bande fuit.':'Échec — la bande est ébranlée.';
+      showDice(`Test de moral — ${SETUP[side].name}`,roll,result,success?'success':'fail');
+      log(`Test de moral — ${SETUP[side].name} : ${diceHTML(roll)} = ${roll.total} (7 requis) → <b class="${success?'success':'fail'}">${result}</b> <small>${effect}</small>`);
+      banner.innerHTML=`<div class="morale-card"><div class="morale-kicker">RÉSULTAT DU TEST</div><h1 class="${success?'success':'fail'}">${success?'Réussite':'Échec'}</h1><div class="morale-dice">${diceHTML(roll)} <b>${roll.total}</b> <small>/ 7</small></div><p>${esc(effect)}</p></div>`;
+      refresh();await sleep(2600);banner.classList.add('hidden');banner.replaceChildren();resolve({success,effect});
+    };
+  });
+}
+
 async function moralePhase(){
   for(let s = 0; s < 2; s++){
     if(typeof moraleSkipped === 'function' && moraleSkipped(s)) continue;
@@ -297,12 +316,21 @@ async function moralePhase(){
     if(!roll) continue;
     const leader = alive(s).some(u => u.kw.has('leader') && !u.down);
     const wb = (typeof pilMoraleBonus === 'function' ? pilMoraleBonus(s) : 0) + (/cultoftheblackgrail/.test(SETUP[1 - s].fid) && !/court|cultoftheblackgrail/.test(SETUP[s].fid) ? -1 : 0);
-    const r = roll2((leader ? 1 : 0) + wb), res = r.total >= 7 ? 'success' : 'fail';
-    showDice(`Moral de ${SETUP[s].name} ${leader ? '(+1D Leader)' : ''}${wb ? ` (${wb > 0 ? '+' : ''}${wb}D Whip of God / Terreur du Grail)` : ''}`, r, res === 'success' ? 'Réussite' : 'Échec', res);
-    log(`Test de moral — ${SETUP[s].name} (${bad}/${total} à terre ou HdC) : ${diceHTML(r)} = ${r.total} → <b class="${res}">${res === 'success' ? 'tient bon' : 'échec'}</b>`);
-    if(res === 'success'){ award('hold', s, 'Hold Your Ground'); if(P.shaken){ P.shaken = false; log(`${SETUP[s].name} n'est plus Ébranlée.`); } }
-    else if(P.shaken){ log(`<b class="fail">${SETUP[s].name} s'enfuit !</b>`); return s; }
-    else { P.shaken = true; P.since = G.turn; log(`<b class="fail">${SETUP[s].name} est Ébranlée</b> (tous ses jets sont Risqués).`); }
+    const wasShaken=P.shaken,net=(leader?1:0)+wb;
+    const summary=`${bad}/${total} modèles à terre ou hors de combat. Seuil : 7+. ${leader?'+1 dé (Chef). ':''}${wb?`${wb>0?'+':''}${wb} dé(s) (Whip of God / Terreur du Grail).`:''}`;
+    let flee=false;
+    await moraleTestBanner(s,summary,net,success=>{
+      if(success){
+        const vpBefore=G.vp[s];
+        award('hold',s,'Hold Your Ground');
+        const deedText=G.vp[s]>vpBefore?' +1 VP : Haut Fait Hold Your Ground accompli.':'';
+        if(wasShaken){P.shaken=false;log(`${SETUP[s].name} n'est plus Ébranlée.`);return `La bande n’est plus Ébranlée.${deedText}`;}
+        return `La bande tient bon.${deedText}`;
+      }
+      if(wasShaken){flee=true;log(`<b class="fail">${SETUP[s].name} s'enfuit !</b>`);return 'Déjà Ébranlée : la bande fuit et perd la partie.';}
+      P.shaken=true;P.since=G.turn;log(`${SETUP[s].name} est Ébranlée (tous ses jets sont Risqués).`);return 'La bande est Ébranlée ; tous ses jets deviennent risqués.';
+    });
+    if(flee)return s;
   }
   return -1;
 }

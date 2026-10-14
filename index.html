@@ -74,6 +74,13 @@ aside>div{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padd
 #deedBanner h1{font-size:clamp(30px,5vw,52px);color:var(--gold);margin:8px 0 12px;line-height:1.15}
 #deedBanner p{font-size:clamp(16px,2.4vw,22px);line-height:1.45;margin:8px 0}
 #deedBanner .deed-kicker{font-size:15px;letter-spacing:.16em;color:#dbc995;text-transform:uppercase}
+#moraleBanner{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:min(620px,calc(100vw - 28px));box-sizing:border-box;text-align:center;background:rgba(17,14,10,.97);border:3px solid var(--gold);border-radius:14px;padding:26px 30px;box-shadow:0 12px 70px #000d;animation:moraleReveal .25s ease-out}
+.morale-card .morale-kicker{font-size:14px;letter-spacing:.18em;color:var(--mut);text-transform:uppercase}
+.morale-card h1{font-size:clamp(30px,5vw,46px);color:var(--gold);margin:8px 0;line-height:1.1}
+.morale-card p{font-size:clamp(16px,2.2vw,21px);line-height:1.45;margin:12px 0}
+.morale-roll{font-size:20px;font-weight:700;padding:11px 28px;margin-top:8px;border-color:var(--gold)}
+.morale-dice{font-size:25px;margin:14px 0}.morale-dice .die{font-size:24px}
+@keyframes moraleReveal{from{opacity:0;transform:translate(-50%,-46%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 #deeds details{border:1px solid var(--bd);border-radius:6px;padding:8px;margin:8px 0;background:var(--pn)}
 #deeds summary{cursor:pointer;color:var(--gold)}.deed-row{padding:8px 0;border-top:1px solid var(--bd);margin-top:6px}.deed-row p{font-size:12px;color:var(--mut);margin:4px 0}.deed-row .deed-states{font-size:12px}.deed-row button{font-size:12px;margin:4px 4px 0 0}
 @keyframes deedReveal{0%{opacity:0;transform:translate(-50%,-50%) scale(.9)}7%{opacity:1;transform:translate(-50%,-50%) scale(1)}88%{opacity:1}100%{opacity:0}}
@@ -128,6 +135,7 @@ aside>div{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padd
 
 <div id="banner" class="hidden"></div>
 <div id="deedBanner" class="hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="moraleBanner" class="hidden" role="dialog" aria-modal="true" aria-live="polite" aria-atomic="true"></div>
 <div id="modal" class="hidden"></div>
 <script src="libs/three.min.js"></script>
 <script src="libs/GLTFLoader.js"></script>
