@@ -195,7 +195,7 @@ async function courtGameStart(){
   for(const s of [0, 1]){
     if(!isCourt(s)) continue; const v = courtVar(s), mine = alive(s);
     if(v === 'hungeringthroneofgluttony'){ const top = [...mine].sort((a, b) => b.cost - a.cost)[0]; if(top) gainSin(top, 2, 'Conspicuous Consumption'); }
-    mine.filter(u => hasP(u, 'Forbidden Pleasures')).forEach(() => { const t = mine.filter(x => !isDemonic(x)).sort((a, b) => a.cost - b.cost)[0]; if(t){ t.blood = Math.min(6, t.blood + 3); log(`<small>Forbidden Pleasures : 3 marqueurs de sang sur ${t.name}.</small>`); } });
+    for(const u of mine.filter(x=>hasP(x,'Forbidden Pleasures'))){const t=mine.filter(x=>!isDemonic(x)&&!x.wrath).sort((a,b)=>a.cost-b.cost)[0];if(t){const n=await giveBlood(u,t,3);if(n)log(`<small>Forbidden Pleasures : ${n} marqueur(s) de sang sur ${t.name}.</small>`);}}
     mine.filter(u => hasP(u, 'Greedy Hearts')).forEach(u => { const n = foes(u).filter(e => e.cost >= 150).length; if(n){ u.bless += n; log(`<small>Greedy Hearts : ${n} bénédiction(s) pour ${u.name}.</small>`); } });
   }
 }
@@ -209,7 +209,7 @@ const CAST = {
     else if(act === 's'){ const best = bestShotFor(tgt); if(best) await doShoot(tgt, best.wid, best.t); else log('<small>Aucune cible.</small>'); }
     else if(act === 'f'){ const e = engagedWith(tgt)[0]; if(e) await resolveAttack(tgt, e, tgt.melee[0], {melee:true}); else log('<small>Aucun ennemi au contact.</small>'); }
     else if(act === 'm'){ const R = reachOf(tgt, tgt.move, 'move'); let bk = -1, bd = Infinity; const en = foes(tgt); for(let k = 0; k < GN*GN; k++){ if(!cellOK(tgt, R, k, tgt.move, 'move')) continue; const [cx, cy] = cellXY(k); const d = Math.min(...en.map(e => Math.hypot(cx - e.x, cy - e.y))); if(d < bd){ bd = d; bk = k; } } if(bk >= 0) await execMove(tgt, pathTo(R, bk)); } }},
-  'exquisite pain':{target:'anyLOS', async run(u, c, tgt){ tgt.blood = Math.min(6, tgt.blood + c.cost); fx(tgt.x, tgt.y, `+${c.cost}🩸`, '#e55'); log(`${tgt.name} reçoit ${c.cost} marqueur(s) de sang.`); }},
+  'exquisite pain':{target:'anyLOS', async run(u, c, tgt){ const n=await giveBlood(u,tgt,c.cost);if(n)log(`${tgt.name} reçoit ${n} marqueur(s) de sang.`); }},
   'what is yours is mine':{target:'anyLOS', async run(u, c, tgt){ if(tgt.blood > 0){ tgt.blood--; u.blood = Math.min(6, u.blood + 1); log(`${u.name} prend 1 marqueur de sang de ${tgt.name}.`); } else if(tgt.bless > 0){ tgt.bless--; u.bless++; log(`${u.name} prend 1 bénédiction de ${tgt.name}.`); } else log('<small>Rien à prendre.</small>'); }},
   'dispassionate gaze':{target:'enemyLOS12', async run(u, c, tgt){ await giveBlood(u, tgt, tgt.acted ? 2 : 1); }},
   'raining blood':{target:'none', async run(u, c){ const n = c.sin; const cand = foes(u).filter(e => edge(u, e) <= 18).sort((a, b) => b.cost - a.cost).slice(0, n); for(const e of cand) await giveBlood(u, e, 1); log(`Raining Blood : ${cand.length} ennemi(s) touché(s).`); }},

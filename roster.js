@@ -7,8 +7,14 @@ const buildable = fkey => FACTIONS[fkey].units.filter(u => !u.merc);
 const mercsOf = fkey => FACTIONS[fkey].units.filter(u => u.merc);
 function newEntry(t){ return {t, ranged:'', ranged2:'', melee1:'', melee2:'', melee3:'', armour:'', shield:'', gren:'', eq:[], ups:[], gp:[], ft:'', leg:''}; }
 
-function itemAllowed(it, def, cat){
+function itemAllowed(it, def, cat, fkey){
   const isElite = def.kw.includes('elite');
+  const sacred=!!(fkey && /processionofthesacredaffliction/.test(fkey));
+  const ignoreEliteRestriction=sacred&&cat==='melee'&&/anti.?tank hammer/i.test(it.n);
+  if(sacred){
+    if(cat==='equip'&&/iron capirote/i.test(it.n))return false;
+    if(cat==='ranged'&&/\bmachine gun\b/i.test(it.n))return false;
+  }
   if(def.maxItemCost && it.c > def.maxItemCost && !it.glory) return false;
   if(def.maxCostCat && def.maxCostCat[cat] && it.c > def.maxCostCat[cat]) return false;
   if(it.not && it.not.some(n => normName(def.n).startsWith(normName(n)))) return false;
@@ -16,7 +22,7 @@ function itemAllowed(it, def, cat){
   if(def.banCat && def.banCat[cat] && def.banCat[cat].has(normName(it.n))) return false;
   if(it.only || it.elite){
     const byName = it.only && it.only.some(n => normName(def.n).startsWith(normName(n)) || normName(n).startsWith(normName(def.n)));
-    return !!byName || !!(it.elite && isElite);
+    return !!byName || !!(it.elite && (isElite || ignoreEliteRestriction));
   }
   return true;
 }
@@ -62,7 +68,7 @@ function validate(side){
     const chk = (cat, id, locked) => {
       if(!id || locked) return; const it = findItem(S.fid, cat, id);
       if(!it){ errs.push(`${def.n} : ${id} indisponible dans cette bande`); return; }
-      if(!itemAllowed(it, def, cat)) errs.push(`${def.n} : ${it.n} non autorisé`);
+      if(!itemAllowed(it, def, cat, S.fid)) errs.push(`${def.n} : ${it.n} non autorisé`);
       if(it.lim){ const k = cat + ':' + id; lim[k] = (lim[k] || 0) + 1; if(lim[k] > it.lim) errs.push(`${it.n} : limite ${it.lim}`); }
       if(it.lug && !(WEAPONS[x.ranged] && WEAPONS[x.ranged].lug) && !(typeof pilLugOK === 'function' && pilLugOK(S.fid, x.ranged))) errs.push(`${def.n} : ${it.n} exige une arme à baïonnette`);
     };
@@ -152,7 +158,7 @@ function presetRoster(fkey){
   return roster;
 }
 function cheapest(fkey, def, cat){
-  const items = (FACTIONS[fkey].arm[cat] || []).filter(i => itemAllowed(i, def, cat) && !i.lug && !i.lim); items.sort((a, b) => a.c - b.c); return items;
+  const items = (FACTIONS[fkey].arm[cat] || []).filter(i => itemAllowed(i, def, cat, fkey) && !i.lug && !i.lim); items.sort((a, b) => a.c - b.c); return items;
 }
 function autoRoster(fkey){
   const F = FACTIONS[fkey], roster = [], defs = buildable(fkey);

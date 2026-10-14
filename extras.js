@@ -188,11 +188,11 @@ async function exGameStart(){
     const total = validate(s).total, n = Math.floor(total / 200); if(!n) continue;
     log(`<b>Wear and Tear :</b> ${SETUP[s].name} (${total} d.) commence avec ${n} marqueur(s) de sang, répartis par ${SETUP[1 - s].name}.`);
     for(let i = 0; i < n; i++){
-      const us = alive(s), mn = Math.min(...us.map(u => u.blood)), el = us.filter(u => u.blood === mn); if(!el.length) break;
+      const us=alive(s).filter(u=>!u.wrath),mn=Math.min(...us.map(u=>u.blood)),el=us.filter(u=>u.blood===mn); if(!el.length) break;
       let t;
       if(isAI(1 - s)) t = el.slice().sort((a, b) => b.cost - a.cost)[0];
       else { const k = await ask(`Wear and Tear (${i + 1}/${n})`, el.map((u, j) => ({label:`${u.name} (${u.cost} d., 🩸${u.blood})`, value:j})), `${SETUP[1 - s].name} : placez 1 marqueur de sang sur un modèle de ${SETUP[s].name} (pas de 2e marqueur tant qu'un modèle n'en a aucun).`); t = el[k]; }
-      t.blood = Math.min(6, t.blood + 1); fx(t.x, t.y, '+🩸', '#e55'); log(`${ulabel(t)} reçoit 1 marqueur de sang (Wear and Tear).`);
+      const placed=await giveBlood(null,t,1);if(placed)log(`${ulabel(t)} reçoit 1 marqueur de sang (Wear and Tear).`);
     }
   }
 }

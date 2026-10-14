@@ -189,13 +189,124 @@ function roundedTerrainBox3(w,h,d,r){
   }
   geo.computeVertexNormals();return geo;
 }
+// Palettes historiques, instanciées séparément pour éviter qu'un style ne réutilise le précédent.
+let prewarMaterials3={};
+function prewarArchitectureMaterials3(){
+  const style=G?.architectureStyle?.id||'roman';
+  if(prewarMaterials3[style])return prewarMaterials3[style];
+  const palettes={
+    roman:{base:'#77705e',stone:'#b0a487',brick:'#78604b',plaster:'#665f52',metal:'#51473a'},
+    gothic:{base:'#59636b',stone:'#929da1',brick:'#554d4e',plaster:'#50595d',metal:'#42444a'},
+    renaissance:{base:'#826650',stone:'#b7a27f',brick:'#985f42',plaster:'#796952',metal:'#55483b'},
+    baroque:{base:'#72564d',stone:'#b79a7b',brick:'#815349',plaster:'#715754',metal:'#584443'},
+    neoclassical:{base:'#898a83',stone:'#c0bca9',brick:'#806a5b',plaster:'#85847b',metal:'#54534e'}
+  }[style];
+  prewarMaterials3[style]=['brick','plaster','stone','iron','wood','sign'].map((kind,index)=>{
+    const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),random=mulberry(1900+index),R=(a,b)=>a+random()*(b-a);
+    g.fillStyle=kind==='brick'?palettes.brick:kind==='plaster'?palettes.plaster:kind==='stone'?palettes.stone:kind==='iron'?palettes.metal:kind==='wood'?'#615446':style==='gothic'?'#303c46':style==='baroque'?'#57413b':'#3d4943';g.fillRect(0,0,256,256);
+    if(kind==='brick'||kind==='plaster'){
+      for(let row=0;row<20;row++)for(let col=-1;col<8;col++){
+        const x=col*36+(row%2)*18,y=row*13;
+        g.fillStyle=kind==='brick'?`rgb(${R(95,151)|0},${R(65,112)|0},${R(49,87)|0})`:palettes.base;g.fillRect(x+1,y+1,34,11);
+        if(kind==='brick'&&style==='renaissance'){
+          g.fillStyle='rgba(225,190,142,.24)';g.fillRect(x+2,y+1,32,1);
+        }else if(kind==='brick'&&style==='baroque'){
+          g.fillStyle='rgba(42,25,23,.30)';g.fillRect(x+1,y+9,34,2);
+        }else if(kind==='plaster'){
+          g.fillStyle='rgba(220,213,190,.13)';g.fillRect(x+2,y+2,32,1);
+        }
+      }
+      if(kind==='plaster'){
+        // Enduit charbon rongé par la suie, briques sombres dans les arrachements.
+        g.fillStyle=palettes.base;g.fillRect(0,0,256,256);
+        for(let i=0;i<16;i++){
+          const x=R(0,256),y=R(0,256);g.save();g.beginPath();
+          for(let j=0;j<8;j++){const a=j/8*Math.PI*2,r=R(8,31);g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);}g.closePath();g.clip();
+          g.fillStyle=palettes.brick;g.fillRect(x-35,y-35,70,70);
+          for(let row=Math.floor((y-35)/13);row<(y+35)/13;row++)for(let col=-1;col<9;col++){g.fillStyle=palettes.brick;g.fillRect(col*36+(row%2)*18+1,row*13+1,34,11);}g.restore();
+        }
+      }
+    }
+    for(let i=0;i<2400;i++){g.fillStyle=i%2?'rgba(191,194,180,.10)':'rgba(13,17,15,.23)';g.fillRect(R(0,256),R(0,256),R(.5,2.5),kind==='wood'?R(4,22):R(.5,2));}
+    if(kind==='plaster'||kind==='stone')for(let i=0;i<14;i++){const x=R(0,256),y=R(0,230);g.strokeStyle='rgba(13,17,16,.58)';g.lineWidth=.7;g.beginPath();g.moveTo(x,y);g.lineTo(x+5,y+12);g.lineTo(x+2,y+23);g.lineTo(x+10,y+30);g.stroke();}
+    if(kind==='plaster'||kind==='brick'){
+      for(let i=0;i<26;i++){const x=R(0,256),y=R(0,256),length=R(12,65),fade=g.createLinearGradient(0,y,0,y+length);fade.addColorStop(0,'rgba(6,11,10,.48)');fade.addColorStop(1,'rgba(6,11,10,0)');g.fillStyle=fade;g.fillRect(x,y,R(2,9),length);}
+      for(let i=0;i<20;i++){const x=R(0,256),y=R(0,256);g.fillStyle='rgba(50,41,32,.48)';g.beginPath();g.arc(x,y,R(.7,1.7),0,7);g.fill();g.fillStyle='rgba(155,160,144,.27)';g.fillRect(x+1,y+1,1,1);}
+    }
+    if(kind==='iron')for(let i=0;i<100;i++){g.fillStyle='rgba(132,69,38,.4)';g.fillRect(R(0,256),R(0,256),R(1,6),R(1,8));}
+    if(kind==='sign'){g.strokeStyle='#cbb889';g.lineWidth=6;g.strokeRect(7,7,242,242);g.fillStyle='#d9ceb1';g.textAlign='center';g.font='bold 29px Georgia';g.fillText('RUE DES',128,95);g.fillText('TILLEULS',128,139);g.font='22px Georgia';g.fillText('1898',128,192);}
+    const map=new THREE.CanvasTexture(c);map.encoding=THREE.sRGBEncoding;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=8;
+    const bump=new THREE.CanvasTexture(c);bump.wrapS=bump.wrapT=THREE.RepeatWrapping;
+    return new THREE.MeshStandardMaterial({color:0xffffff,map,bumpMap:bump,bumpScale:kind==='brick'?.018:.009,roughness:kind==='iron'?.75:.96,metalness:kind==='iron'?.45:0});
+  });return prewarMaterials3[style];
+}
+function prewarFacadeDetails3(t,piece,wallMeshes,add){
+  const [brick,plaster,stone,iron,wood,sign]=prewarArchitectureMaterials3();
+  const style=G?.architectureStyle?.id||'roman';
+  const horizontal=t.w>=t.h,len=horizontal?t.w:t.h,depth=horizontal?t.h:t.w;
+  const boxes=wallMeshes.filter(m=>m.isMesh&&m.name!=='broken-window-frame'&&m.geometry.type==='BoxGeometry').map(m=>{m.updateMatrixWorld(true);return new THREE.Box3().setFromObject(m);});
+  const heightAt=a=>Math.max(0,...boxes.filter(b=>{const v=(horizontal?t.x:t.y)+a;return v>=(horizontal?b.min.x:b.min.z)-.001&&v<=(horizontal?b.max.x:b.max.z)+.001&&b.min.y<.05;}).map(b=>b.max.y));
+  const front=depth/2+.035;
+  const put=(a,y,w,h,d,across,material,name)=>{const mesh=add(new THREE.BoxGeometry(horizontal?w:d,h,horizontal?d:w),material,horizontal?t.x+a:t.x+t.w/2+across,y,horizontal?t.y+t.h/2+across:t.y+a);mesh.name=name;return mesh;};
+  // Soubassement et bandeau mouluré, interrompus aux pans effondrés.
+  const count=Math.ceil(len/.55),step=len/count;
+  for(let i=0;i<count;i++){
+    const a=(i+.5)*step,height=heightAt(a);
+    if(height>.38){put(a,.17,step*.98,.27,.07,front,stone,'period-stone-plinth');put(a,.33,step,.055,.11,front,stone,'period-moulding');}
+    if(piece.kind==='building'&&height>2.8){put(a,2.70,step,.08,.11,front,stone,'period-string-course');put(a,2.77,step,.045,.15,front,stone,'period-cornice');}
+  }
+  // Chaînages d’angle en pierre de taille aux extrémités conservées.
+  for(const a of [.15,len-.15]){const height=Math.min(heightAt(a),2.65);for(let y=.49;y<height-.08;y+=.26)put(a,y,.26+(Math.round(y*10)%2)*.08,.22,.095,front,stone,'period-corner-quoin');}
+  // Motifs de façade propres à l'unique courant architectural tiré pour la partie.
+  const facadeN=Math.max(1,Math.floor(len/1.5));
+  for(let i=0;i<facadeN;i++){
+    const a=(i+.5)*len/facadeN,top=Math.min(heightAt(a),2.55);
+    if(top<1.5)continue;
+    if(style==='roman'||style==='gothic'){
+      let arch;
+      if(style==='roman')arch=add(new THREE.TorusGeometry(.39,.075,7,14,Math.PI),stone,horizontal?t.x+a:t.x+t.w/2+front,1.85,horizontal?t.y+t.h/2+front:t.y+a);
+      else{
+        const ogive=new THREE.Shape();ogive.moveTo(0,0);ogive.lineTo(0,.47);ogive.lineTo(.35,.92);ogive.lineTo(.70,.47);ogive.lineTo(.70,0);ogive.lineTo(.59,0);ogive.lineTo(.59,.43);ogive.lineTo(.35,.73);ogive.lineTo(.11,.43);ogive.lineTo(.11,0);ogive.closePath();
+        arch=add(new THREE.ShapeGeometry(ogive),stone,horizontal?t.x+a-.35:t.x+t.w/2+front,1.4,horizontal?t.y+t.h/2+front:t.y+a-.35);
+      }
+      arch.name=style==='roman'?'roman-round-arch':'gothic-pointed-arch';
+      if(!horizontal)arch.rotation.y=Math.PI/2;
+      if(style==='gothic'){
+        // Deux nervures dressent une ogive brisée au-dessus des ouvertures.
+        const left=put(a-.20,2.05,.09,.72,.12,front+.04,stone,'gothic-arch-rib');left.rotation[horizontal?'z':'x']=-.36;
+        const right=put(a+.20,2.05,.09,.72,.12,front+.04,stone,'gothic-arch-rib');right.rotation[horizontal?'z':'x']=.36;
+      }
+    }else if(style==='renaissance'){
+      for(const side of [-1,1])put(a+side*.29,1.72,.075,1.45,.11,front+.035,stone,'renaissance-pilaster');
+      put(a,2.48,.72,.10,.14,front+.04,stone,'renaissance-entablature');
+    }else if(style==='baroque'){
+      for(const side of [-1,1]){const scroll=add(new THREE.TorusGeometry(.13,.035,6,12,Math.PI*1.6),stone,horizontal?t.x+a+side*.23:t.x+t.w/2+front,2.27,horizontal?t.y+t.h/2+front:t.y+a+side*.23);scroll.name='baroque-stone-scroll';}
+      put(a,2.48,.45,.10,.15,front+.04,stone,'baroque-broken-pediment');
+    }else{
+      const col=add(new THREE.CylinderGeometry(.10,.13,1.6,10),stone,horizontal?t.x+a:t.x+t.w/2+front,1.75,horizontal?t.y+t.h/2+front:t.y+a);col.name='neoclassical-pilaster-column';
+      put(a,2.58,.4,.15,.21,front+.04,stone,'neoclassical-capital');
+    }
+  }
+  // Volets, traces d'enseignes et ferronnerie complètent les façades endommagées.
+  if(piece.kind==='building'){
+    const n=Math.max(2,Math.floor(len/1.2)),seg=len/n;
+    for(let i=0;i<n;i++)if(i%2===0){const a=(i+.5)*seg-seg*.44;for(let j=0;j<5;j++)put(a,3.22+j*.10,.16,.065,.04,front+.03,wood,'broken-louvred-shutter');put(a,3.45,.035,.61,.045,front+.055,iron,'shutter-hinge');}
+  }
+  // Descente d’eau en fonte avec colliers et extrémité arrachée.
+  const pipeA=len*.22,pipeHeight=Math.min(heightAt(pipeA)-.22,2.25);
+  if(pipeHeight>.8){const x=horizontal?t.x+pipeA:t.x+t.w+.12,z=horizontal?t.y+t.h+.12:t.y+pipeA;
+    const pipe=add(new THREE.CylinderGeometry(.033,.033,pipeHeight,8),iron,x,pipeHeight/2+.12,z);pipe.name='cast-iron-downpipe';
+    for(const y of [.4,Math.min(1.5,pipeHeight)]){const ring=add(new THREE.TorusGeometry(.042,.009,5,10).rotateX(Math.PI/2),iron,x,y,z);ring.name='pipe-collar';}
+  }
+  if(heightAt(len*.7)>.95){const plate=add(new THREE.PlaneGeometry(.43,.27),sign,horizontal?t.x+len*.7:t.x+t.w+.06,.85,horizontal?t.y+t.h+.06:t.y+len*.7);if(!horizontal)plate.rotation.y=Math.PI/2;plate.name='enamel-street-sign';}
+}
 // Habillage purement visuel : aucun ajout à G.terrain, aux obstacles ou aux proxies de clic.
 function addBattlefieldDetails3(world){
   const group=new THREE.Group();group.name='battlefield-details';group.userData.cosmetic=true;
   const random=mulberry(81347),R=(a,b)=>a+random()*(b-a);
   const texture=(kind)=>{
     const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
-    g.fillStyle={wood:'#66513a',bark:'#51483a',leaf:'#535339',paper:'#b8ac85'}[kind];g.fillRect(0,0,128,128);
+    g.fillStyle={wood:'#66513a',bark:'#51483a',leaf:'#535339',paper:'#b8ac85',rust:'#665044',brass:'#80704b',cloth:'#71694c'}[kind];g.fillRect(0,0,128,128);
     for(let i=0;i<1100;i++){
       g.fillStyle=i%2?'rgba(222,203,152,.16)':'rgba(20,17,12,.23)';
       g.fillRect(R(0,128),R(0,128),kind==='wood'||kind==='bark'?R(.5,2):R(1,4),kind==='wood'||kind==='bark'?R(5,30):R(1,4));
@@ -205,6 +316,8 @@ function addBattlefieldDetails3(world){
       g.fillStyle='#96805a';g.fillRect(0,8,128,10);g.fillRect(0,110,128,10);
       for(const x of [8,119])for(const y of [13,115]){g.fillStyle='#2c2922';g.fillRect(x,y,3,3);}
     }
+    if(kind==='cloth'){g.strokeStyle='rgba(28,25,18,.24)';g.lineWidth=.6;for(let j=0;j<128;j+=4){g.beginPath();g.moveTo(j,0);g.lineTo(j,128);g.moveTo(0,j);g.lineTo(128,j);g.stroke();}}
+    if(kind==='rust'||kind==='brass')for(let j=0;j<100;j++){g.fillStyle=j%2?'rgba(160,82,38,.4)':'rgba(20,24,20,.4)';g.fillRect(R(0,128),R(0,128),R(1,7),R(1,6));}
     if(kind==='paper'){
       g.strokeStyle='#645538';g.lineWidth=3;g.strokeRect(8,8,112,112);
       g.fillStyle='#773e30';g.beginPath();g.arc(64,43,20,0,7);g.fill();g.fillStyle='#c7b890';g.fillRect(60,27,8,32);g.fillRect(50,37,28,7);
@@ -244,6 +357,64 @@ function addBattlefieldDetails3(world){
       }
     }
   }
+  // Débris bas en groupes instanciés : beaucoup de détails, peu d’appels de rendu.
+  const rust=texture('rust'),brass=texture('brass'),cloth=texture('cloth');
+  const period=prewarArchitectureMaterials3(),batches=new Map(),detailCounts={};
+  const scatter=(key,geometry,material,x,y,z,sx,sy,sz,angle=0,tilt=0)=>{
+    if(!batches.has(key))batches.set(key,{geometry,material,transforms:[]});else geometry.dispose();
+    const dummy=new THREE.Object3D();dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(tilt,angle,0);dummy.updateMatrix();batches.get(key).transforms.push(dummy.matrix.clone());
+  };
+  const ruins=(G.terrainPieces||[]).filter(p=>p&&['building','corner'].includes(p.kind));
+  const types=['brick','tile','timber','sheet','sandbag','cartridge','pipe','wheel','bottle'];
+  let placed=0;
+  for(let attempt=0;attempt<1200&&placed<190;attempt++){
+    const kind=types[placed%types.length],radius=kind==='timber'||kind==='sheet'||kind==='wheel'?.48:.32;
+    let x=R(.6,BW-.6),z=R(.6,BH-.6);
+    if(ruins.length&&random()<.6){
+      const p=ruins[Math.floor(random()*ruins.length)],edge=Math.floor(random()*4),offset=R(.7,1.7);
+      x=edge===0?p.x-offset:edge===1?p.x+p.w+offset:R(p.x,p.x+p.w);
+      z=edge===2?p.y-offset:edge===3?p.y+p.h+offset:R(p.y,p.y+p.h);
+    }
+    if(!free(x,z,radius))continue;
+    occupied.push({x,z,r:radius});placed++;detailCounts[kind]=(detailCounts[kind]||0)+1;
+    const angle=R(0,Math.PI*2);
+    if(kind==='brick'||kind==='tile'){
+      for(let i=0;i<6;i++){
+        const tile=kind==='tile',sx=tile?R(.16,.26):R(.12,.23),sy=tile?.025:R(.055,.10),sz=tile?R(.13,.22):R(.07,.12);
+        scatter(kind,new THREE.BoxGeometry(1,1,1),period[0],x+R(-.22,.22),sy/2+R(0,.025),z+R(-.22,.22),sx,sy,sz,R(0,6.28),R(-.12,.12));
+      }
+    }else if(kind==='timber'){
+      for(let i=0;i<3;i++)scatter('timber',new THREE.BoxGeometry(1,1,1),wood,x+R(-.12,.12),.035+i*.025,z+R(-.12,.12),R(.45,.85),.045,R(.06,.11),angle+R(-.45,.45));
+      scatter('beam',new THREE.BoxGeometry(1,1,1),bark,x,.07,z,.65,.11,.12,angle+.4);
+    }else if(kind==='sheet'){
+      // Tôle ondulée froissée : vraie surface en relief, bords irréguliers.
+      const geo=new THREE.PlaneGeometry(.7,.48,16,4),pos=geo.attributes.position;
+      for(let i=0;i<pos.count;i++)pos.setZ(i,.025*Math.sin(pos.getX(i)*90)+.04*Math.pow(pos.getY(i)/.24,2));geo.computeVertexNormals();geo.rotateX(-Math.PI/2);
+      const mesh=add(geo,rust,x,.055,z);mesh.rotation.y=angle;mesh.name='scattered-corrugated-sheet';mesh.material.side=THREE.DoubleSide;
+    }else if(kind==='sandbag'){
+      for(let i=0;i<3;i++)scatter('torn-bags',roundedTerrainBox3(1,1,1,.15),cloth,x+R(-.17,.17),.055+i*.012,z+R(-.17,.17),.29,.10,.18,angle+R(-.7,.7));
+      for(let i=0;i<4;i++)scatter('spilled-earth',new THREE.DodecahedronGeometry(1,0),stones[1],x+R(-.26,.26),.025,z+R(-.26,.26),.045,.025,.035,R(0,6.28));
+    }else if(kind==='cartridge'){
+      for(let i=0;i<7;i++)scatter('spent-cartridges',new THREE.CylinderGeometry(1,1,1,6).rotateZ(Math.PI/2),brass,x+R(-.24,.24),.022,z+R(-.24,.24),.09,.018,.018,R(0,6.28));
+      scatter('ammo-box-fragment',new THREE.BoxGeometry(1,1,1),wood,x,.045,z,.25,.08,.15,angle);
+    }else if(kind==='pipe'){
+      scatter('broken-pipe',new THREE.CylinderGeometry(.07,.07,1,8,1,true).rotateZ(Math.PI/2),rust,x,.075,z,.65,1,1,angle);
+      scatter('pipe-flange',new THREE.TorusGeometry(.085,.016,5,10).rotateY(Math.PI/2),rust,x+Math.cos(angle)*.29,.075,z-Math.sin(angle)*.29,1,1,1,angle);
+    }else if(kind==='wheel'){
+      // Restes d’une charrette, jante couchée et rayons cassés.
+      scatter('cart-wheel',new THREE.TorusGeometry(.25,.025,5,16,Math.PI*1.7).rotateX(Math.PI/2),rust,x,.04,z,1,1,1,angle);
+      for(let i=0;i<4;i++)scatter('cart-spokes',new THREE.BoxGeometry(1,1,1),wood,x+R(-.05,.05),.045,z,.44,.035,.035,angle+i*Math.PI/4);
+      scatter('cart-hub',new THREE.CylinderGeometry(.06,.06,.08,8),wood,x,.05,z,1,1,1);
+    }else{
+      for(let i=0;i<3;i++)scatter('bottle-shards',new THREE.DodecahedronGeometry(1,0),leaf,x+R(-.2,.2),.035,z+R(-.2,.2),.05,.03,.09,R(0,6.28));
+      scatter('fallen-sign-board',new THREE.BoxGeometry(1,1,1),period[5],x,.025,z,.32,.035,.21,angle);
+    }
+  }
+  for(const [key,batch] of batches){
+    const mesh=new THREE.InstancedMesh(batch.geometry,batch.material,batch.transforms.length);mesh.name='scattered-'+key;
+    batch.transforms.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));mesh.instanceMatrix.needsUpdate=true;mesh.receiveShadow=true;mesh.castShadow=false;group.add(mesh);
+  }
+  group.userData.detailCounts=detailCounts;
   // Affiches sur une face réellement existante ; petites caisses au pied de cette face.
   for(const t of G.terrain.filter(t=>t.k==='wall')){
     const horizontal=t.w>=t.h;
@@ -263,13 +434,14 @@ function addBattlefieldDetails3(world){
 function ruinedBuildingWall3(t,piece,add){
   const horizontal=t.w>=t.h,len=horizontal?t.w:t.h,depth=horizontal?t.h:t.w;
   const random=mulberry(Math.round(piece.w*197+piece.h*977+piece.x*113+piece.y*313)),R=(a,b)=>a+random()*(b-a);
-  const storeys=1+Math.floor(random()*3),baseHeight=2.85,top=baseHeight+.55+(storeys-1)*1.7;
-  const materials=ruinWallMaterials3(),stone=materials[1],dark=materials[0].clone();dark.color.multiplyScalar(.48);
-  const put=(along,y,width,height,thickness=depth,across=0,material=stone,tag='ruin-wall')=>{
+  const type=piece.buildingType||'house',storeys=type==='apartment'?3:type==='church'?2:(type==='warehouse'||type==='market')?1:1+Math.floor(random()*3);
+  const baseHeight=type==='warehouse'?3.25:type==='church'?3.05:2.85,top=baseHeight+.55+(storeys-1)*1.7;
+  const period=prewarArchitectureMaterials3(),materials=[period[1],period[0],period[1]],stone=period[2],dark=period[4].clone();dark.color.multiplyScalar(.48);
+  const put=(along,y,width,height,thickness=depth,across=0,material=stone,tag='ruin-wall',exposed=false)=>{
     const geometry=new THREE.BoxGeometry(horizontal?width:thickness,height,horizontal?thickness:width,2,1,2);
     const uv=geometry.attributes.uv,pos=geometry.attributes.position,norm=geometry.attributes.normal;
     for(let i=0;i<pos.count;i++){
-      if(tag==='ruin-wall' && y-height/2>=baseHeight-.01 && pos.getY(i)>0){
+      if(exposed && pos.getY(i)>0){
         // Cassures cohérentes sur les sommets, sans réduire le soubassement occultant.
         const a=horizontal?pos.getX(i):pos.getZ(i);
         pos.setY(i,pos.getY(i)-Math.min(height*.42,.07+.13*Math.abs(Math.sin(a*19+along*13+y*7))));
@@ -290,14 +462,17 @@ function ruinedBuildingWall3(t,piece,add){
     }else for(let floor=0;floor<storeys-1;floor++){
       const sill=baseHeight+floor*1.7,opening=.95,band=.28;
       put(c,sill+band/2,seg,band);
-      put(c-seg*.4,sill+band+opening/2,seg*.2,opening);
-      put(c+seg*.4,sill+band+opening/2,seg*.2,opening);
-      const lintelY=sill+band+opening+.13;
+      put(c-seg*.4,sill+band+opening/2,seg*.2,opening,depth,0,stone,'ruin-wall',floor===storeys-2);
+      put(c+seg*.4,sill+band+opening/2,seg*.2,opening,depth,0,stone,'ruin-wall',floor===storeys-2);
+      const exposedTop=floor===storeys-2;
+      // Les linteaux intermédiaires rejoignent exactement le niveau suivant (pas de bande flottante).
+      const lintelHeight=exposedTop?.26:1.7-band-opening;
+      const lintelY=sill+band+opening+lintelHeight/2;
       // Quelques linteaux absents : fenêtres éventrées jusqu’au sommet.
-      if(floor<storeys-2 || i%3!==1)put(c,lintelY,seg,.26);
+      if(!exposedTop || i%3!==1)put(c,lintelY,seg,lintelHeight,depth,0,stone,'ruin-wall',exposedTop);
       put(c,sill+.24,seg*.77,.10,depth+.12,0,materials[2],'broken-window-sill');
       for(const side of [-1,1]){
-        const frame=put(c+side*seg*.31,sill+.73,.045,.68,.045,depth/2+.025,dark,'broken-window-frame');
+        const frame=put(c+side*seg*.31,sill+.73,.045,.68,.085,depth/2+.025,stone,'broken-window-frame');
         if(i%2)frame.rotation[horizontal?'z':'x']=side*.09;
       }
       // Tessons opaques et irréguliers, limités aux coins de l’ouverture.
@@ -320,9 +495,9 @@ function ruinedBuildingWall3(t,piece,add){
 }
 function ruinedBuildingFloors3(piece,add){
   const random=mulberry(Math.round(piece.w*197+piece.h*977+piece.x*113+piece.y*313));
-  const storeys=1+Math.floor(random()*3);if(storeys===1)return;
-  const material=ruinWallMaterials3()[1],flipX=piece.turn===1||piece.turn===2,flipY=(piece.turn||0)>=2;
-  const x=flipX?piece.x+.55:piece.x+piece.w-.55,z=flipY?piece.y+.55:piece.y+piece.h-.55,dx=flipX?1:-1,dz=flipY?1:-1;
+  const type=piece.buildingType||'house',storeys=type==='apartment'?3:type==='church'?2:(type==='warehouse'||type==='market')?1:1+Math.floor(random()*3);if(storeys===1)return;
+  const material=prewarArchitectureMaterials3()[2],iron=prewarArchitectureMaterials3()[3],flipX=piece.turn===1||piece.turn===2,flipY=(piece.turn||0)>=2;
+  const x=flipX?piece.x+.48:piece.x+piece.w-.48,z=flipY?piece.y+.48:piece.y+piece.h-.48,dx=flipX?1:-1,dz=flipY?1:-1;
   for(let floor=0;floor<storeys-1;floor++){
     const y=2.83+floor*1.7,w=Math.min(piece.w-.9,2.1+random()*.6),h=Math.min(piece.h-.9,1.6+random()*.6);
     const shape=new THREE.Shape();shape.moveTo(0,0);shape.lineTo(w,0);shape.lineTo(w*.9,h*.3);shape.lineTo(w*.55,h*.32);shape.lineTo(w*.6,h*.65);shape.lineTo(w*.18,h);shape.lineTo(0,h*.9);shape.closePath();
@@ -335,15 +510,113 @@ function ruinedBuildingFloors3(piece,add){
     const bx=x+dx*Math.min(w*.7,1.45),bz=z+dz*Math.min(h*.6,1.05);
     const balcony=add(roundedTerrainBox3(.85,.12,.5,.03),material,bx,y+.1,bz);balcony.name='ruined-balcony';
     for(let i=0;i<3;i++){
-      const post=add(new THREE.BoxGeometry(.065,.38-i*.07,.065),material,bx-.3+i*.26,y+.3,bz+dz*.22);post.rotation.z=i===2?.23:0;post.name='broken-balustrade';
+      const post=add(new THREE.BoxGeometry(.035,.38-i*.07,.035),iron,bx-.3+i*.26,y+.3,bz+dz*.22);post.rotation.z=i===2?.23:0;post.name='broken-balustrade';
     }
-    const rail=add(new THREE.BoxGeometry(.48,.065,.065),material,bx-.08,y+.49,bz+dz*.22);rail.rotation.z=.12;
+    const rail=add(new THREE.BoxGeometry(.48,.035,.035),iron,bx-.08,y+.49,bz+dz*.22);rail.rotation.z=.12;
+    for(let i=0;i<2;i++){const curl=add(new THREE.TorusGeometry(.075,.012,5,12,Math.PI*1.65),iron,bx-.19+i*.25,y+.30,bz+dz*.22);curl.rotation.z=i*.5;curl.name='wrought-iron-scroll';}
   }
+}
+function ruinedBuildingTypeDetails3(piece,add){
+  const type=piece.buildingType||'house',horizontal=(piece.buildingFace||'x')==='x';
+  const [brick,plaster,stone,iron,wood]=prewarArchitectureMaterials3();
+  const length=horizontal?piece.w:piece.h,mid=length/2,front=horizontal?piece.y+piece.h+.05:piece.x+piece.w+.05;
+  const box=(along,y,width,height,depth,material,name)=>{
+    const mesh=add(new THREE.BoxGeometry(horizontal?width:depth,height,horizontal?depth:width),material,
+      horizontal?piece.x+along:front,y,horizontal?front:piece.y+along);mesh.name=name;return mesh;
+  };
+  if(type==='house'){
+    const width=Math.max(1.5,Math.min(length-.6,length*.72)),gable=new THREE.Shape();
+    gable.moveTo(0,0);gable.lineTo(width,0);gable.lineTo(width*.5,.95);gable.closePath();
+    const mesh=add(new THREE.ExtrudeGeometry(gable,{depth:.18,bevelEnabled:false}),brick,
+      horizontal?piece.x+(length-width)/2:front,2.75,horizontal?front:piece.y+(length-width)/2);
+    if(!horizontal)mesh.rotation.y=Math.PI/2;mesh.name='house-gable-roof';
+    // Deux pans de toiture cassés donnent une vraie silhouette de maison.
+    if(horizontal){
+      for(const side of [-1,1]){const roof=add(new THREE.BoxGeometry(width,.13,piece.h*.58),brick,piece.x+(length-width)/2+width/2,3.22,piece.y+piece.h*(side<0?.25:.75));roof.rotation.x=side*.46;roof.name='house-pitched-roof';}
+    }else{
+      for(const side of [-1,1]){const roof=add(new THREE.BoxGeometry(piece.w*.58,.13,length),brick,piece.x+piece.w*(side<0?.25:.75),3.22,piece.y+(length-width)/2+width/2);roof.rotation.z=-side*.46;roof.name='house-pitched-roof';}
+    }
+    for(const side of [-1,1]){
+      const brace=box(length*.5+side*.48,2.98,.07,.60,.08,wood,'house-gable-brace');brace.rotation[horizontal?'z':'x']=side*.52;
+    }
+    const chimney=box(length*.78,3.20,.38,1.0,.42,stone,'house-chimney');
+    box(length*.78,3.73,.52,.12,.52,brick,'house-chimney-cap');
+  }else if(type==='apartment'){
+    // Étages superposés, bandeaux continus et baies répétées signalent un immeuble urbain.
+    for(const y of [3.02,4.70,6.38]){
+      box(mid,y,length*.94,.12,.22,stone,'apartment-floor-belt');
+      for(const along of [length*.18,length*.5,length*.82]){
+        box(along,y+.68,.64,.82,.18,brick,'apartment-window-recess');
+        box(along,y+1.12,.76,.10,.22,stone,'apartment-window-lintel');
+      }
+    }
+    for(const along of [length*.3,length*.7]){
+      for(const y of [3.58,5.26]){
+        box(along,y,.98,.16,.78,stone,'apartment-balcony-slab');
+        for(let i=0;i<7;i++)box(along-.42+i*.14,y+.31,.035,.60,.045,iron,'apartment-balcony-rail');
+        box(along,y+.62,.96,.05,.05,iron,'apartment-handrail');
+      }
+    }
+    box(mid,6.98,length*.94,.23,.32,stone,'apartment-cornice');
+  }else if(type==='church'){
+    const tx=horizontal?piece.x+length*.76:front,tz=horizontal?front:piece.y+length*.76;
+    const tower=add(new THREE.BoxGeometry(.86,3.2,.86),stone,tx,3.05,tz);tower.name='church-bell-tower';
+    for(let side=0;side<2;side++){
+      const aperture=add(new THREE.BoxGeometry(.27,.54,.035),mat3(0x302b28),tx+(side?0:-.19),4.0,tz+.45);aperture.name='church-belfry-arch';
+    }
+    const roof=add(new THREE.ConeGeometry(.76,1.2,4),brick,tx,5.18,tz);roof.rotation.y=Math.PI/4;roof.name='church-spire';
+    const crossStem=add(new THREE.BoxGeometry(.07,.72,.07),iron,tx,6.12,tz);crossStem.name='church-cross';
+    add(new THREE.BoxGeometry(.42,.07,.07),iron,tx,6.18,tz).name='church-crossbar';
+    // Nef à toit en bâtière et abside arrondie, visibles au-dessus des murs éventrés.
+    if(horizontal){
+      const nave=add(new THREE.BoxGeometry(piece.w*.72,.14,piece.h*.66),brick,piece.x+piece.w*.39,3.0,piece.y+piece.h*.48);nave.rotation.x=.36;nave.name='church-nave-roof';
+      const apse=add(new THREE.CylinderGeometry(.72,.72,2.45,12,1,true,0,Math.PI),stone,piece.x+piece.w*.23,1.25,piece.y+piece.h*.52);apse.rotation.y=Math.PI/2;apse.name='church-apse';
+    }else{
+      const nave=add(new THREE.BoxGeometry(piece.w*.66,.14,piece.h*.72),brick,piece.x+piece.w*.48,3.0,piece.y+piece.h*.39);nave.rotation.z=-.36;nave.name='church-nave-roof';
+      const apse=add(new THREE.CylinderGeometry(.72,.72,2.45,12,1,true,0,Math.PI),stone,piece.x+piece.w*.52,1.25,piece.y+piece.h*.23);apse.name='church-apse';
+    }
+    for(const along of [length*.2,length*.48])box(along,1.65,.34,2.75,.28,stone,'church-buttress');
+  }else if(type==='warehouse'){
+    const doorWidth=Math.min(1.9,length*.48);
+    box(mid,1.2,doorWidth,2.15,.12,wood,'warehouse-loading-door');
+    for(let i=-2;i<=2;i++)box(mid+i*.23,1.2,.04,2.1,.16,iron,'warehouse-door-strapping');
+    box(mid,2.34,doorWidth+.25,.17,.24,stone,'warehouse-loading-lintel');
+    for(const along of [length*.17,length*.83])box(along,2.25,.24,.35,.24,stone,'warehouse-door-pier');
+    box(mid,2.63,length*.84,.15,.22,wood,'warehouse-beam');
+    for(const along of [length*.22,length*.5,length*.78]){
+      const rafter=box(along,3.10,.12,.92,.13,wood,'warehouse-roof-rafter');rafter.rotation[horizontal?'z':'x']=along<mid?-.42:.42;
+    }
+    for(let i=0;i<3;i++){
+      const crate=add(new THREE.BoxGeometry(.48,.42,.42),wood,horizontal?piece.x+length*.2+i*.56:front,.23,horizontal?front:piece.y+length*.2+i*.56);
+      crate.name='warehouse-loading-crate';
+    }
+  }else if(type==='market'){
+    const fabrics=marketFabricMaterials3(),count=Math.max(3,Math.floor(length/.46)),seg=length/count;
+    for(let i=0;i<count;i++)box((i+.5)*seg,2.35,seg*.98,.13,.84,fabrics[i%2],'market-striped-awning');
+    for(const along of [length*.17,length*.5,length*.83])box(along,1.2,.075,2.4,.075,iron,'market-awning-post');
+    box(mid,.95,length*.7,.13,.7,wood,'market-stall-counter');
+    for(const along of [length*.25,length*.5,length*.75]){
+      box(along,1.42,.42,.36,.48,wood,'market-display-crate');
+      const goods=add(new THREE.SphereGeometry(.13,8,6),mat3(0x8d5739),horizontal?piece.x+along:front+.08,1.68,horizontal?front+.08:piece.y+along);goods.scale.set(1,.65,1);goods.name='market-produce';
+    }
+    const sign=add(new THREE.BoxGeometry(.7,.38,.08),prewarArchitectureMaterials3()[5],horizontal?piece.x+mid:front,2.75,horizontal?front:piece.y+mid);sign.name='market-hanging-sign';
+  }
+}
+let marketFabrics3=null;
+function marketFabricMaterials3(){
+  if(marketFabrics3)return marketFabrics3;
+  marketFabrics3=['#713f35','#b09a70'].map((base,index)=>{
+    const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,128,128);
+    for(let x=0;x<128;x+=8){g.fillStyle=index?'rgba(54,43,32,.13)':'rgba(220,190,145,.12)';g.fillRect(x,0,3,128);}
+    for(let y=0;y<128;y+=4){g.fillStyle='rgba(27,23,19,.12)';g.fillRect(0,y,128,1);}
+    const map=new THREE.CanvasTexture(c);map.encoding=THREE.sRGBEncoding;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=8;
+    return new THREE.MeshStandardMaterial({map,bumpMap:map,bumpScale:.03,roughness:1,side:THREE.DoubleSide});
+  });return marketFabrics3;
 }
 function build3dWorld(){
   // L'édition reconstruit le monde : libérer les anciens matériaux et marqueurs,
   // en conservant les textures partagées des décors.
-  const shared=new Set([...(ruinMaterials3 || []),...(cornerMaterials3 || []),...(rubbleMaterials3 || []),...(sandbagMaterials3 || [])]);
+  const shared=new Set([...(ruinMaterials3 || []),...(cornerMaterials3 || []),...(rubbleMaterials3 || []),...(sandbagMaterials3 || []),...(marketFabrics3 || []),...Object.values(prewarMaterials3 || {}).flat()]);
   const keptTextures=new Set([...shared].flatMap(m=>[m.map,m.bumpMap]).filter(Boolean)),disposed=new Set();
   const dispose=o=>{
     R3.scene.remove(o);
@@ -382,7 +655,7 @@ function build3dWorld(){
       const other = isCorner && G.terrain.find(o => o !== t && o.pieceId === t.pieceId && o.k === 'wall');
       const junction = other && (horiz ? other.x+other.w/2-t.x : other.y+other.h/2-t.y);
       const profile = c => Math.max(.3, .42+1.8*Math.pow(Math.max(0, 1-Math.abs(c-junction)/len), .8)+.1*Math.sin(c*14)-.08*Math.abs(Math.sin(c*23)));
-      const materials = isCorner ? ruinCornerMaterials3() : wallMats;
+      const materials = isCorner ? [prewarArchitectureMaterials3()[1],prewarArchitectureMaterials3()[0],prewarArchitectureMaterials3()[1]] : wallMats;
       for(let i = 0; i < n; i++){
         const sampledHeight = rnd() < 0.18 ? R(0.5, 0.9) : R(1.3, 2.0), c = (i + .5)*seg;
         const hgt = isCorner ? profile(c) : sampledHeight;
@@ -502,11 +775,13 @@ function build3dWorld(){
     } else if(t.k === 'trench'){
       add(new THREE.BoxGeometry(t.w, 0.25, 0.3), mat3(0x4a3d2a), t.x + t.w/2, 0.12, t.y); add(new THREE.BoxGeometry(t.w, 0.25, 0.3), mat3(0x4a3d2a), t.x + t.w/2, 0.12, t.y + t.h);
     }
+    const periodPiece=G.terrainPieces && G.terrainPieces[t.pieceId];
+    if(t.k==='wall' && periodPiece && ['building','corner'].includes(periodPiece.kind))prewarFacadeDetails3(t,periodPiece,w.children.slice(firstTerrainMesh),add);
     for(const mesh of w.children.slice(firstTerrainMesh))mesh.userData.terrainPieceId=t.pieceId;
   }
   for(const piece of (G.terrainPieces||[])){
     if(!piece || piece.kind!=='building')continue;
-    const start=w.children.length;ruinedBuildingFloors3(piece,add);
+    const start=w.children.length;ruinedBuildingTypeDetails3(piece,add);ruinedBuildingFloors3(piece,add);
     const id=G.terrainPieces.indexOf(piece);for(const mesh of w.children.slice(start))mesh.userData.terrainPieceId=id;
   }
   // décors

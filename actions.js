@@ -31,7 +31,7 @@ async function execMove(u, path){
     await animatePath(u, path.slice(0, di+1));
     log(`${ulabel(u)} entre dans des barbelés…`);
     const res = await successRoll(u, {risky:true, label:'Barbelés', noEnd:true});
-    if(res === 'fail'){ u.blood = Math.min(6, u.blood+1); u.down = true; fx(u.x, u.y, 'Empêtré !', '#fa4'); endAct(); return; }
+    if(res === 'fail'){ await giveBlood(u, u, 1); u.down = true; fx(u.x, u.y, 'Empêtré !', '#fa4'); endAct(); return; }
     await animatePath(u, path.slice(di));
   } else await animatePath(u, path);
   if(typeof exAfterMove === 'function') await exAfterMove(u);

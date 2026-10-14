@@ -6,6 +6,7 @@ const PIL_RX = /processionofthesacredaffliction|trenchpilgrim/;
 const isPil = side => PIL_RX.test(SETUP[side].fid);
 const pilVar = side => { const m = /_fv_(.*)$/.exec(SETUP[side].fid); return m ? m[1] : 'base'; };
 const pilCF = side => /^fc_cf_/.test(SETUP[side].fid);
+const isSacredAffliction = fid => /processionofthesacredaffliction/.test(fid || '');
 const hasAb = (u, n) => { if(!u._abn) u._abn = new Set(u.def.abilList.map(a => normName(a[0]))); return u._abn.has(normName(n)); };
 const hasItem = (u, n) => (u.items || []).some(i => normName(i) === normName(n));
 const kwAny = (u, rx) => [...u.kw].some(k => rx.test(k));
@@ -19,12 +20,20 @@ const PIL_PASSIVE_EQ = new Set(['Minenhelm']);
     fc_cf_processionofthesacredaffliction_fv_processionoftheblessedflock:['Lazarist Castigator'], fc_trenchpilgrim_fv_processionofthesacredaffliction:['Trench Pilgrim', 'Castigator']};
   for(const k in FACTIONS){
     if(!PIL_RX.test(k)) continue; const F = FACTIONS[k];
+    if(isSacredAffliction(k))ownArm(F);
     (F.units || []).forEach(d => {
       const seen = new Set();
       d.up = (d.up || []).filter(x => { if(/Res+urrection/i.test(x.n) || seen.has(x.n)) return false; seen.add(x.n); if(x.n === 'Zealot Strength' && !x.kws.includes('strong')) x.kws = [...x.kws, 'strong']; return true; });   // la résurrection en Martyr Penitent est une règle de campagne
+      if(isSacredAffliction(k)){
+        const eligibleZealot=/^(Trench Pilgrim|Leper-Pilgrims|Martyr-Penitent)s?$/.test(d.n);
+        d.up=d.up.filter(x=>x.n!=='Zealot Strength'||eligibleZealot);
+        d.up.filter(x=>x.n==='Zealot Strength').forEach(x=>x.lim=3);
+        if(/^Ecclesiastic Prisoner(?: \(Sacred Affliction\))?$/.test(d.n))d.fixed.equip=(d.fixed.equip||[]).filter(id=>normName(id)!=='iron capirote');
+      }
       if((WRATH_ON[k] || []).includes(d.n) && !d.up.some(x => x.n === 'Wrath of God')) d.up.push(Object.assign({}, WRATH));
       if(/cavalcadeofthetenthplague/.test(k) && d.n === 'Castigator' && !d.kw.includes('tough')) d.kw.push('tough');   // Blood of the Lamb
     });
+    if(isSacredAffliction(k))(F.arm.ranged||[]).filter(i=>/punt gun/i.test(i.n)).forEach(i=>i.lim=1);
     ['equip'].forEach(c => (F.arm[c] || []).forEach(i => { if(i.n === 'Blessed Millstone' && i.only && !i.only.includes('Leper-Pilgrims')) i.only = [...i.only, 'Leper-Pilgrims']; }));   // les Leper-Pilgrims sont les Trench Pilgrims de cette bande
     (F.units || []).filter(d => /^Anchorite Shrine \(War Pilgrimage/.test(d.n)).forEach(d => {   // Anchorite Armoury : armes et Battlekit réservés aux Shrines
       d.allowCat = d.allowCat || {};
@@ -71,9 +80,8 @@ if(WEAPONS.polearm) WEAPONS.polearm_ls = Object.assign({}, WEAPONS.polearm, {n:'
 
 // ---------- Règles de bande ----------
 function pilMillstones(u){
-  if(!isPil(u.side) || u.def.merc) return false;
-  if(pilCF(u.side)) return true;
-  return pilVar(u.side) === 'processionofthesacredaffliction' && !/\(Sacred Affliction\)/.test(u.def.n);
+  if(!u || u.def.merc || !isSacredAffliction(SETUP[u.side].fid)) return false;
+  return !/^Ecclesiastic Prisoner(?: \(Sacred Affliction\))?$/.test(u.def.n);
 }
 function pilLugOK(fid, rangedId){   // Bayonet Flamethrowers
   const w = WEAPONS[rangedId]; return /^fc_cf_/.test(fid) && !!w && w.kw.includes('flamethrower');
@@ -378,8 +386,21 @@ function pilValidate(S, errs){
   S.roster.forEach(e => {
     const def = unitDef(fid, e.t); if(!def) return; cnt[def.n] = (cnt[def.n] || 0) + 1;
     if((e.ups || []).includes('Wrath of God')){
-      if(e.ranged) errs.push(`${def.n} : Wrath of God ne peut pas avoir d'arme à distance`);
-      if(e.armour && e.armour !== 'none') errs.push(`${def.n} : Wrath of God ne peut pas porter d'armure`);
+      const kit=eff(fid,e);
+      if(kit.ranged || e.ranged2) errs.push(`${def.n} : Wrath of God ne peut pas avoir d'arme à distance`);
+      if(kit.armour && kit.armour !== 'none') errs.push(`${def.n} : Wrath of God ne peut pas porter d'armure`);
+    }
+    if(isSacredAffliction(fid)){
+      const equipped=[...((def.fixed||{}).equip||[]),...(e.eq||[])].map(id=>normName(id.replace(/_/g,' ')));
+      if(equipped.includes('iron capirote'))errs.push(`${def.n} : Iron Capirote interdit par Face Thy Fears`);
+      const zealot=(e.ups||[]).includes('Zealot Strength');
+      if(zealot&&!/^(Trench Pilgrim|Leper-Pilgrims|Martyr-Penitent)s?$/.test(def.n))errs.push(`${def.n} : Zealot Strength réservé aux Trench Pilgrims et Martyr-Penitents`);
+      if(zealot)cnt.__zealot=(cnt.__zealot||0)+1;
+      const effective=eff(fid,e);
+      const guns=[effective.ranged,e.ranged2].filter(Boolean).map(id=>WEAPONS[id]).filter(Boolean);
+      if(guns.some(w=>/\bmachine gun\b/i.test(w.n)))errs.push(`${def.n} : Machine Guns interdites par Melee-Focused`);
+      if([e.ranged,e.ranged2].filter(id=>id&&WEAPONS[id]&&/punt gun/i.test(WEAPONS[id].n)).length>1)errs.push('Punt Gun : limite de 1 par bande');
+      if((e.ups||[]).includes('Wrath of God')&&!/^(Castigator|Lazarist Castigator|Trench Pilgrim|Leper-Pilgrims|Martyr-Penitent)s?$/.test(def.n))errs.push(`${def.n} : Wrath of God réservé au Castigator, Trench Pilgrim ou Martyr-Penitent`);
     }
     if(v === 'theknightsofsaintlazarus'){
       const r = itemOf('ranged', e.ranged); if(r && (r.glory || r.c > 15)) errs.push(`${def.n} : Blessed Armoury interdit ${r.n} (plus de 15 ducats)`);
@@ -393,6 +414,7 @@ function pilValidate(S, errs){
       if(n > 2) errs.push('Anchorite Shrine : 2 pièces de Battlekit d\'Anchorite maximum');
     }
   });
+  if(isSacredAffliction(fid) && (cnt.__zealot||0)>3)errs.push('Zealot Strength : maximum 3 Trench Pilgrims et/ou Martyr-Penitents');
   if(v === 'processionoftheblessedflock'){
     const c = cnt['Lazarist Communicant of the Flock'] || 0, k = cnt['Lazarist Castigator'] || 0;
     if(k < Math.ceil(c/2)) errs.push(`Shepherds and Lambs : ${Math.ceil(c/2)} Lazarist Castigator(s) requis pour ${c} Communicant(s)`);

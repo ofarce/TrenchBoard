@@ -163,11 +163,11 @@ function rowHTML(s, i, e){
   const f = def.fixed || {}, lock = def.lock || [], A = F.arm;
   const sel = (cat, cur, field, none, locked) => {
     const o = [opt('', none, cur || '')], seen = new Set();
-    (A[cat] || []).forEach(it => { if(seen.has(it.id)) return; seen.add(it.id); if(!itemAllowed(it, def, cat)) return;
+    (A[cat] || []).forEach(it => { if(seen.has(it.id)) return; seen.add(it.id); if(!itemAllowed(it, def, cat, fkey)) return;
       const w = (WEAPONS[it.id] || ARMOURS[it.id] || SHIELDS[it.id] || {n:it.n}); o.push(opt(it.id, `${it.n} (${it.c}${it.glory ? ' G' : ''}${it.est ? "*" : ""}${it.lim ? ', max ' + it.lim : ''})`, cur || '')); });
     return `<select data-s="${s}" data-i="${i}" data-f="${field}" ${locked ? 'disabled' : ''}>${o.join('')}</select>`;
   };
-  const eqSel = (() => { const o = [`<option value="">+ équipement…</option>`]; const seen = new Set(); (A.equip || []).forEach(it => { if(seen.has(it.id) || e.eq.includes(it.id) || (f.equip || []).includes(it.id) || !itemAllowed(it, def, 'equip')) return; seen.add(it.id); o.push(`<option value="${it.id}">${it.n} (${it.c}${it.glory ? ' G' : ''})</option>`); });
+  const eqSel = (() => { const o = [`<option value="">+ équipement…</option>`]; const seen = new Set(); (A.equip || []).forEach(it => { if(seen.has(it.id) || e.eq.includes(it.id) || (f.equip || []).includes(it.id) || !itemAllowed(it, def, 'equip', fkey)) return; seen.add(it.id); o.push(`<option value="${it.id}">${it.n} (${it.c}${it.glory ? ' G' : ''})</option>`); });
     return `<select data-s="${s}" data-i="${i}" data-f="eqadd" ${lock.includes('equip') ? 'disabled' : ''}>${o.join('')}</select>`; })();
   const eqName = id => ((A.equip || []).find(x => x.id === id) || {n:id}).n;
   const chips = [...(f.equip || []).map(id => `<span class="chip fx">${eqName(id)}</span>`), ...e.eq.map(id => `<span class="chip">${eqName(id)} <button class="x" data-act="eqdel" data-s="${s}" data-i="${i}" data-id="${id}">✕</button></span>`)].join('');
@@ -194,7 +194,7 @@ function rowHTML(s, i, e){
 }
 function ranged2Sel(s, i, e, def, A){
   const o = [opt('', '— 2e arme à distance (1 main) —', e.ranged2 || '')], seen = new Set();
-  (A.ranged || []).forEach(it => { if(seen.has(it.id) || !oneHandRanged(it.id) || !itemAllowed(it, def, 'ranged')) return; seen.add(it.id); o.push(opt(it.id, `${it.n} (${it.c}${it.glory ? ' G' : ''}${it.lim ? ', max ' + it.lim : ''})`, e.ranged2 || '')); });
+  (A.ranged || []).forEach(it => { if(seen.has(it.id) || !oneHandRanged(it.id) || !itemAllowed(it, def, 'ranged', SETUP[s].fid)) return; seen.add(it.id); o.push(opt(it.id, `${it.n} (${it.c}${it.glory ? ' G' : ''}${it.lim ? ', max ' + it.lim : ''})`, e.ranged2 || '')); });
   return `<select data-s="${s}" data-i="${i}" data-f="ranged2">${o.join('')}</select>`;
 }
 function gpHTML(s, i, e, def, fkey){
@@ -319,6 +319,14 @@ function newGame(roles){
 function generateGameTerrain(){
   for(const k in staticCache) delete staticCache[k];
   G.deco = []; G.layer = null; G.terrainPlacement = null; G.terrainPieces = []; G.manualTerrain = []; G.terrainNotice = ''; G.terrainSelected = null; G.terrainMoving = false;
+  // Un style historique tiré une seule fois par génération et partagé par toutes les ruines.
+  G.architectureStyle = pick([
+    {id:'roman',name:'Roman (XIe–XIIe siècle)'},
+    {id:'gothic',name:'Gothique (XIIe–XVe siècle)'},
+    {id:'renaissance',name:'Renaissance (XVe–XVIIe siècle)'},
+    {id:'baroque',name:'Baroque (XVIIe–XVIIIe siècle)'},
+    {id:'neoclassical',name:'Néoclassique (XVIIIe–XIXe siècle)'}
+  ]);
   if(G.scn.layout==='decimated'){const m=decimatedRuinsMap(G.scn.id==='claim'?claimObjectives():[],['l','r'].includes(G.zones[G.defender]));G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.id === 'claim'){ const m = claimRandomMap(); G.scn.layout = 'claimrandom'; G.objectives = m.objs; G.terrain = m.T; G.deco = m.deco; G.terrainPieces = m.pieces; }
   else if(G.scn.id === 'supply'){ G.objectives = []; G.terrain = genTerrain([], G.scn.layout === 'claimmap' || G.scn.layout === 'claimrandom' ? 'nml' : G.scn.layout, true); }
@@ -331,6 +339,15 @@ function generateGameTerrain(){
       const kind=parts.some(t=>t.k==='wall')?'corner':({low:'linear',wire:'dangerous',crater:'difficult',rubble:'difficult',landmark:'landmark',trench:'trench'}[parts[0].k]);
       G.terrainPieces[id]={x,y,w:Math.max(...parts.map(t=>t.x+t.w))-x,h:Math.max(...parts.map(t=>t.y+t.h))-y,kind,variant:parts[0].style || (kind==='difficult'?parts[0].k:undefined),turn:0};
     }
+  }
+  // L'époque est commune au champ de bataille, tandis que chaque ruine reçoit
+  // une typologie distincte (maison, immeuble, église, entrepôt ou marché).
+  const buildingTypes=['house','apartment','church','warehouse','market'];
+  for(let i=buildingTypes.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[buildingTypes[i],buildingTypes[j]]=[buildingTypes[j],buildingTypes[i]];}
+  let buildingIndex=0;
+  for(const p of G.terrainPieces)if(p.kind==='building'&&!p.buildingType){
+    p.buildingType=buildingTypes[buildingIndex++%buildingTypes.length];
+    p.buildingFace=pick(['x','z']);
   }
   const originalCount=G.terrainPieces.length;
   G.terrainPieces=deploymentTerrainPieces(G.terrainPieces,[zoneOf(0),zoneOf(1)],G.scn.layout!=='decimated');
@@ -361,6 +378,7 @@ function placeTerrain(x,y){
   const p = terrainPlacementPiece(x,y), error = terrainPlacementError(p);
   if(error){ G.terrainNotice = error; refresh(); return; }
   const pieceId = G.terrainPieces.length;
+  if(p.kind==='building'){p.buildingType=pick(['house','apartment','church','warehouse','market']);p.buildingFace=pick(['x','z']);}
   G.terrainPieces.push(p); G.manualTerrain.push(pieceId);
   G.terrain = [...G.terrain, ...terrainPieceParts(p,pieceId)];
   for(const k in staticCache) delete staticCache[k];
@@ -371,6 +389,8 @@ function terrainChanged(){
   G.terrain = G.terrain.slice(); G.layer=null; refresh();
 }
 function terrainPieceLabel(p){
+  const buildingNames={house:'Maison',apartment:'Immeuble',church:'Église',warehouse:'Petit entrepôt',market:'Marché'};
+  if(p.kind==='building'&&p.buildingType)return `${buildingNames[p.buildingType]||'Bâtiment'} en ruine`;
   return p.name || (p.kind==='landmark' ? {statue:'Statue',shrine:'Sanctuaire',altar:'Autel'}[p.variant] : p.variant==='crater' ? `Cratère (${p.w}″)` : {building:'Bâtiment en ruine',corner:'Angle en ruine',linear:'Terrain linéaire',dangerous:'Barbelés',difficult:'Décombres',trench:'Tranchée'}[p.kind]) || 'Décor';
 }
 function selectTerrainAt(x,y){
@@ -428,7 +448,7 @@ function undoTerrainPlacement(){
 }
 function terrainSetupHTML(){
   const choice = G.terrainPlacement, selected=G.terrainSelected===null ? null : G.terrainPieces[G.terrainSelected];
-  return `<div class="hint">Vérifiez le terrain avant de déployer vos bandes.</div>
+  return `<div class="hint">Vérifiez le terrain avant de déployer vos bandes.${G.architectureStyle ? `<br>Style commun des ruines : <b>${G.architectureStyle.name}</b>` : ''}</div>
     <div class="btns"><button onclick="regenerateTerrain()">Régénérer le terrain</button><button onclick="beginDeployment()">Commencer le déploiement</button></div>
     <p>Cliquez sur un décor pour le modifier.</p>
     ${selected ? `<div class="card"><b>${terrainPieceLabel(selected)}</b><div class="btns"><button onclick="startMovingTerrain()">Déplacer</button><button onclick="rotateSelectedTerrain()">Tourner de ${selected.kind==='dangerous'?'180':'90'}°</button><button onclick="deleteSelectedTerrain()">Supprimer</button><button onclick="cancelTerrainEdit()">${G.terrainMoving?'Annuler le déplacement':'Désélectionner'}</button></div></div>` : ''}

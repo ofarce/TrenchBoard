@@ -404,9 +404,12 @@ function attackPreview(att, tgt, wid, o = {}){
   let injD = w.injD || 0; const ign = w.kw.includes('ignoreArmour') || (w.kw.includes('despatch') && tgt.down);
   let am = ign ? 0 : Math.max(-3, armTotal(tgt)); if(!ign && w.kw.includes('armourPiercing')) am = Math.min(0, am+1);
   if(melee && tgt.down) injD += 1;
+  const injuryNotes=[];
+  if(typeof exInjD === 'function')injD += exInjD(att,tgt,w,o,injuryNotes);
   const injM = (w.injM || 0) + am;
   const pi = probInjury(injD, injM, w.kw.includes('deadly'));
   h += `<div>Blessure : <b>${modStr(injD)}</b>, modif. <b>${injM}</b> (armure ${armTotal(tgt)}${ign ? ', ignorée' : ''}) → à terre+ ${Math.round((pi.down + pi.ooa)*100)}% · HdC ${Math.round(pi.ooa*100)}%</div>`;
+  if(injuryNotes.length)h += `<div><small>${injuryNotes.join(' · ')}</small></div>`;
   if(w.auto) h += `<div>${w.auto} attaques (Automatic ${w.auto})</div>`;
   if(w.blast) h += `<div>Explosion ${w.blast}''</div>`;
   return h + '</div>';
