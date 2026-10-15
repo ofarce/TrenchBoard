@@ -150,7 +150,7 @@ function sideHTML(s){
       <textarea id="imp${s}" rows="5" placeholder="Collez ici l'export du warband builder (texte ou JSON)…"></textarea>
       <button data-act="import" data-s="${s}">Importer</button> <span class="impmsg" id="impmsg${s}"></span></details>
     <details class="frules"><summary>Règles de faction (${F.rules.length})</summary><ul>${F.rules.map(r => `<li>${r}</li>`).join('')}</ul></details>
-    <div class="total ${v.errs.length ? 'bad' : ''}">${v.total} / ${S.budget || BUDGET} ducats${v.glory ? ' · ' + v.glory + ' G (mercenaires)' : ''} — ${S.roster.length} modèles</div>
+    <div class="total ${v.errs.length ? 'bad' : ''}">${v.total} / ${effBudget(S)} ducats${isPapal(S.fid) ? ' (Specialist Force : -200)' : ''}${v.glory ? ' · ' + v.glory + (isPapal(S.fid) ? '/' + GLORY_CAP_PAPAL : '') + ' G (mercenaires)' : ''} — ${S.roster.length} modèles</div>
     <div class="adds">${Object.keys(bySec).map(sec => bySec[sec].map(d => `<button data-act="add" data-s="${s}" data-t="${d.id}" title="${(d.txt || '').replace(/"/g, '&quot;')}">+ ${d.n} (${d.cost}${d.est ? '*' : ''})</button>`).join('')).join('')}</div>
     <div class="adds merc">${mercsOf(S.fid).map(d => `<button data-act="add" data-s="${s}" data-t="${d.id.replace(/"/g, '&quot;')}" title="${(d.txt || '').replace(/"/g, '&quot;')}">+ Mercenaire : ${d.n} (${d.glory} G)</button>`).join('')}</div>
     <div class="rows">${rows}</div>
@@ -164,10 +164,10 @@ function rowHTML(s, i, e){
   const sel = (cat, cur, field, none, locked) => {
     const o = [opt('', none, cur || '')], seen = new Set();
     (A[cat] || []).forEach(it => { if(seen.has(it.id)) return; seen.add(it.id); if(!itemAllowed(it, def, cat, fkey)) return;
-      const w = (WEAPONS[it.id] || ARMOURS[it.id] || SHIELDS[it.id] || {n:it.n}); o.push(opt(it.id, `${it.n} (${it.c}${it.glory ? ' G' : ''}${it.est ? "*" : ""}${it.lim ? ', max ' + it.lim : ''})`, cur || '')); });
+      const w = (WEAPONS[it.id] || ARMOURS[it.id] || SHIELDS[it.id] || {n:it.n}); o.push(opt(it.id, `${it.n}${it.tag ? ' [' + it.tag + ']' : ''} (${it.c}${it.glory ? ' G' : ''}${it.est ? "*" : ""}${it.lim ? ', max ' + it.lim : ''})`, cur || '')); });
     return `<select data-s="${s}" data-i="${i}" data-f="${field}" ${locked ? 'disabled' : ''}>${o.join('')}</select>`;
   };
-  const eqSel = (() => { const o = [`<option value="">+ équipement…</option>`]; const seen = new Set(); (A.equip || []).forEach(it => { if(seen.has(it.id) || e.eq.includes(it.id) || (f.equip || []).includes(it.id) || !itemAllowed(it, def, 'equip', fkey)) return; seen.add(it.id); o.push(`<option value="${it.id}">${it.n} (${it.c}${it.glory ? ' G' : ''})</option>`); });
+  const eqSel = (() => { const o = [`<option value="">+ équipement…</option>`]; const seen = new Set(); (A.equip || []).forEach(it => { if(seen.has(it.id) || e.eq.includes(it.id) || (f.equip || []).includes(it.id) || !itemAllowed(it, def, 'equip', fkey)) return; seen.add(it.id); o.push(`<option value="${it.id}">${it.n}${it.tag ? ' [' + it.tag + ']' : ''} (${it.c}${it.glory ? ' G' : ''})</option>`); });
     return `<select data-s="${s}" data-i="${i}" data-f="eqadd" ${lock.includes('equip') ? 'disabled' : ''}>${o.join('')}</select>`; })();
   const eqName = id => ((A.equip || []).find(x => x.id === id) || {n:id}).n;
   const chips = [...(f.equip || []).map(id => `<span class="chip fx">${eqName(id)}</span>`), ...e.eq.map(id => `<span class="chip">${eqName(id)} <button class="x" data-act="eqdel" data-s="${s}" data-i="${i}" data-id="${id}">✕</button></span>`)].join('');
@@ -176,7 +176,7 @@ function rowHTML(s, i, e){
     return `<label class="ck" title="${u.text.replace(/"/g, '&quot;')}"><input type="checkbox" data-s="${s}" data-i="${i}" data-f="up" data-n="${u.n.replace(/"/g, '&quot;')}" ${e.ups.includes(u.n) ? 'checked' : ''}> ${u.n} (+${u.c})</label>`;
   };
   const ups = def.up.filter(u => !u.rule).map(mkUp).join(' ') + (def.up.some(u => u.rule) ? `<details class="ruleups"><summary>Règles de faction (${def.up.filter(u => u.rule).length})</summary>${def.up.filter(u => u.rule).map(mkUp).join(' ')}</details>` : '');
-  const ft = hasRule(fkey, /fireteam/i) ? `<select data-s="${s}" data-i="${i}" data-f="ft">${opt('', 'Sans Fireteam', e.ft)}${opt('A', 'Fireteam A', e.ft)}${opt('B', 'Fireteam B', e.ft)}</select>` : '';
+  const ft = hasRule(fkey, /fireteam/i) ? `<select data-s="${s}" data-i="${i}" data-f="ft">${opt('', 'Sans Fireteam', e.ft)}${opt('A', 'Fireteam A', e.ft)}${/fidaiofalamut/.test(fkey) ? '' : opt('B', 'Fireteam B', e.ft)}${/prussia/.test(fkey) ? opt('C', 'Fireteam C', e.ft) : ''}</select>` : '';
   const meleeLocked = lock.includes('melee');
   return `<div class="row">
     <div class="rn">${def.img ? `<img class="timg" src="${IMG_BASE}${def.img}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}<b>${def.n}</b> <span class="c">${def.merc ? def.glory + ' G' : entryCost(fkey, e) + ' d.'}</span> <button class="x" data-act="del" data-s="${s}" data-i="${i}">✕</button></div>
@@ -194,7 +194,7 @@ function rowHTML(s, i, e){
 }
 function ranged2Sel(s, i, e, def, A){
   const o = [opt('', '— 2e arme à distance (1 main) —', e.ranged2 || '')], seen = new Set();
-  (A.ranged || []).forEach(it => { if(seen.has(it.id) || !oneHandRanged(it.id) || !itemAllowed(it, def, 'ranged', SETUP[s].fid)) return; seen.add(it.id); o.push(opt(it.id, `${it.n} (${it.c}${it.glory ? ' G' : ''}${it.lim ? ', max ' + it.lim : ''})`, e.ranged2 || '')); });
+  (A.ranged || []).forEach(it => { if(seen.has(it.id) || !oneHandRanged(it.id) || !itemAllowed(it, def, 'ranged', SETUP[s].fid)) return; seen.add(it.id); o.push(opt(it.id, `${it.n}${it.tag ? ' [' + it.tag + ']' : ''} (${it.c}${it.glory ? ' G' : ''}${it.lim ? ', max ' + it.lim : ''})`, e.ranged2 || '')); });
   return `<select data-s="${s}" data-i="${i}" data-f="ranged2">${o.join('')}</select>`;
 }
 function gpHTML(s, i, e, def, fkey){
@@ -257,7 +257,7 @@ function renderPick(){
       <div class="plab">★ Rosters favoris</div><select data-ps="${side}" data-pf="fav">${favOpts(S.favoriteId)}</select> <button data-pdel="${side}" title="Supprimer le favori sélectionné">🗑</button>
       <div class="plab">Faction <small style="color:var(--mut)">(✅ vérifiée et déboguée · 🚧 en cours)</small></div><select data-ps="${side}" data-pf="group">${gOpts}</select>
       <div class="plab">Sous-faction / variante</div><select data-ps="${side}" data-pf="sub">${sOpts}</select>
-      ${loaded?`<div class="pick-roster-summary"><b>${S.rosterSource==='favorite'?'Favori chargé':S.rosterSource==='import'?'Roster importé':'Roster en cours'}</b> — ${S.roster.length} modèles · ${validation.total}/${S.budget || BUDGET} ducats</div>`:''}
+      ${loaded?`<div class="pick-roster-summary"><b>${S.rosterSource==='favorite'?'Favori chargé':S.rosterSource==='import'?'Roster importé':'Roster en cours'}</b> — ${S.roster.length} modèles · ${validation.total}/${effBudget(S)} ducats</div>`:''}
       ${S.pickMessage?`<div class="pick-roster-message ${S.pickMessageError?'bad':(S.importWarnings || []).length?'warn':'okm'}" role="status">${deedText(S.pickMessage)}</div>`:''}
       ${(S.importWarnings || []).filter(w=>!(S.pickMessage || '').includes(w)).length?`<ul class="warn pick-roster-message">${S.importWarnings.filter(w=>!(S.pickMessage || '').includes(w)).map(w=>`<li>${deedText(w)}</li>`).join('')}</ul>`:''}
       ${validation && validation.errs.length?`<ul class="errs">${validation.errs.map(error=>`<li>${deedText(error)}</li>`).join('')}</ul>`:''}
@@ -313,7 +313,7 @@ function newGame(roles){
   let id = 0;
   [0, 1].forEach(s => {
     const S = SETUP[s]; const tot = {}, seen = {}; S.roster.forEach(e => tot[e.t] = (tot[e.t]||0) + 1);
-    S.roster.forEach(e => { seen[e.t] = (seen[e.t]||0) + 1; const u = makeUnit(s, e, id++, tot[e.t] > 1 ? seen[e.t] : 1); if(claim) u.kw.delete('infiltrator'); G.units.push(u); });
+    S.roster.forEach(e => { seen[e.t] = (seen[e.t]||0) + 1; const u = makeUnit(s, e, id++, tot[e.t] > 1 ? seen[e.t] : 1); if(claim){ u.kw.delete('infiltrator'); u.flanking = false; } G.units.push(u); });
   });
 }
 function generateGameTerrain(){
@@ -469,6 +469,7 @@ async function beginDeployment(){
   await playGame();
 }
 async function startGame(){
+  if(typeof SFX !== 'undefined') SFX.ambient(true);   // fond sonore de guerre lointaine
   const roles = pickRoles();
   newGame(roles);
   G.phase = 'terrain';
@@ -547,18 +548,20 @@ function panelHTML(){
   if(isAI(u.side)) return `<div class="hint">L'IA active ${u.name}…</div>${unitCard(u)}`;
   const m = G.mode, eng = touching(u), btn = (cls, label, js, dis, tip) => `<button class="${cls}" ${dis ? 'disabled' : ''} onclick="${js}" title="${tip || ''}">${label}</button>`;
   let b = '';
-  b += btn(m && m.type === 'move' ? 'on' : '', 'Déplacer', "UI.mode('move')", u.used.move || eng.length || u.hevShot, eng.length ? 'Au contact : Retraite ou Combat' : '');
-  b += btn(m && m.type === 'dashmove' ? 'on' : '', 'Dash', 'UI.dash()', u.used.dash || u.hevShot, 'Jet risqué puis déplacement supplémentaire');
-  b += btn(m && m.type === 'charge' ? 'on' : '', 'Charger', "UI.mode('charge')", !canCharge(u) || !foes(u).some(t => edge(u, t) <= 12 && hasLOS(u, t) && !isHidden(t)));
-  b += btn(m && m.type === 'retreat' ? 'on' : '', 'Retraite', "UI.mode('retreat')", !eng.length || u.used.move || !canRetreat(u), 'Les ennemis au contact vous frappent avant que vous bougiez');
-  b += btn(m && m.type === 'fight' ? 'on' : '', 'Combattre', "UI.mode('fight')", (!eng.length && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)) || u.used.fight || u.shotNonAssault || u.noAtk);
+  b += btn((m && m.type === 'move' ? 'on ' : '') + 'exA', 'Déplacer', "UI.mode('move')", (u.used.move && !(u.moveLeft >= 0.5)) || eng.length || u.hevShot, eng.length ? 'Au contact : Retraite ou Combat' : (u.moveLeft >= 0.5 ? `Il reste ${u.moveLeft.toFixed(1)}'' de mouvement` : ''));
+  b += btn(m && m.type === 'dashmove' ? 'on' : '', 'Dash', 'UI.dash()', (u.used.dash && !(u.dashLeft >= 0.5)) || u.hevShot, u.dashLeft >= 0.5 ? `Il reste ${u.dashLeft.toFixed(1)}'' de Dash` : 'Jet risqué puis déplacement supplémentaire');
+  b += btn((m && m.type === 'charge' ? 'on ' : '') + 'exA exB', 'Charger', "UI.mode('charge')", !canCharge(u) || !chargeCandidates(u).length);
+  b += btn((m && m.type === 'retreat' ? 'on ' : '') + 'exA', 'Retraite', "UI.mode('retreat')", !eng.length || u.used.move || !canRetreat(u), 'Les ennemis au contact vous frappent avant que vous bougiez');
+  b += btn((m && m.type === 'fight' ? 'on ' : '') + 'exB', 'Combattre', "UI.mode('fight')", (!eng.length && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)) || u.used.fight || u.shotNonAssault || u.noAtk);
   b += btn(G.losUnit === u ? 'on' : '', 'Ligne de vue', 'toggleLOS(G.cur);refresh()', false, 'Affiche la ligne de vue du modèle (touche L sur un pion)');
   b += '<hr>';
   allWeapons(u).forEach(wid => { const w = WEAPONS[wid], why = rangedState(u, wid);
-    b += btn(m && m.type === 'shoot' && m.wid === wid ? 'on' : '', `${w.t === 'g' ? 'Lancer' : 'Tirer'} : ${w.n} (${w.range}'')`, `UI.shoot('${wid}')`, !!why, why); });
+    b += btn((m && m.type === 'shoot' && m.wid === wid ? 'on ' : '') + (w.kw.includes('assault') ? '' : 'exB'), `${w.t === 'g' ? 'Lancer' : 'Tirer'} : ${w.n} (${w.range}'')`, `UI.shoot('${wid}')`, !!why, why); });
   const sp = specialsFor(u);
   if(sp.length) b += '<hr>' + sp.map(x => `<button class="${(m && m.type === x.key ? 'on ' : '') + (x.coded ? '' : 'man')}" ${x.used ? 'disabled' : ''} onclick="UI.special('${x.key.replace(/'/g, "\\'")}')" onmouseover="UI.tip('${x.key.replace(/'/g, "\\'")}')" onmouseout="updateHover()">${x.n}${x.coded ? '' : ' ✎'}</button>`).join('');
   b += `<hr>${btn('end', 'Terminer l\'activation', 'UI.end()', false)}${canCancel() ? btn('', 'Annuler la sélection', 'cancelActivation()', false, 'Disponible tant que le modèle n\'a rien fait (ou cliquez de nouveau sur le pion)') : ''}`;
+  const legend = `<div class="exleg">Actions mutuellement exclusives : <i style="background:#e8892b"></i>Déplacer / Charger / Retraite (une seule) <i style="background:#4aa3e8"></i>Charger / Combattre / Tir sans Assault (une seule)</div>`;
+  b += legend;
   const set = G.act.set.length > 1 ? `<div class="hint">Fireteam : cliquez sur l'un des deux modèles pour changer de sélection.</div>` : '';
   return `${set}${unitCard(u)}<div class="hint">${modeHint()}</div><div class="actions">${b}</div>`;
 }
@@ -571,8 +574,8 @@ function modeHint(){
 }
 
 // ---------- Actions humaines ----------
-function setReach(u, type){
-  const mv = unitMove(u), mode = type === 'retreat' ? 'retreat' : 'move';
+function setReach(u, type, bm){
+  const mode = type === 'retreat' ? 'retreat' : 'move', mv = type === 'retreat' ? unitMove(u) : moveBudget(u, bm || 'move');
   G.reach = reachOf(u, mv, mode); G.reachCells = [];
   for(let k = 0; k < GN*GN; k++) if(k !== G.reach.s && cellOK(u, G.reach, k, mv, mode)) G.reachCells.push(k);
 }
@@ -580,12 +583,12 @@ const UI = {
   mode(type){
     if(G.busy || !G.act) return; const u = G.cur; G.reachCells = []; G.mode = {type};
     if(type === 'move' || type === 'retreat') setReach(u, type);
-    if(type === 'charge') G.mode.targets = foes(u).filter(t => edge(u, t) <= 12 && hasLOS(u, t) && !isHidden(t));
+    if(type === 'charge') G.mode.targets = chargeCandidates(u);
     if(type === 'fight'){ G.mode.targets = touching(u); if(G.mode.targets.length === 1 && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)){ this.run(async () => { await doFight(u, G.mode.targets[0]); G.mode = null; }); return; } }
     refresh();
   },
   shoot(wid){ if(G.busy) return; const u = G.cur; G.losUnit = u; G.reachCells = []; G.mode = {type:'shoot', wid, targets:validShootTargets(u, wid)}; if(!G.mode.targets.length) log('<small>Aucune cible en vue et à portée.</small>'); refresh(); },
-  async dash(){ if(G.busy) return; const u = G.cur; await this.run(async () => { if(await doDashRoll(u)){ G.mode = {type:'dashmove'}; setReach(u, 'move'); } }); },
+  async dash(){ if(G.busy) return; const u = G.cur; await this.run(async () => { if(u.used.dash && u.dashLeft >= 0.5){ G.mode = {type:'dashmove'}; setReach(u, 'move', 'dash'); return; } if(await doDashRoll(u)){ G.mode = {type:'dashmove'}; setReach(u, 'move', 'dash'); } }); },
   async special(key){
     if(G.busy) return; const u = G.cur; G.reachCells = [];
     await this.run(async () => {
@@ -659,8 +662,14 @@ async function boardClick(x, y){
       case 'move': case 'retreat': case 'dashmove': {
         const k = cellIdx(x, y); if(await doMoveTo(u, k, G.reach, m.type === 'dashmove' ? 'dash' : m.type)){ G.mode = null; G.reachCells = []; }
         break; }
-      case 'charge': if(ok){ G.mode = null; await doCharge(u, t); } break;
-      case 'shoot': if(ok){ G.mode = null; await doShoot(u, m.wid, t); } break;
+      case 'charge': if(ok){ G.mode = null; if(await doCharge(u, t) && !u.dead && !u.down && !G.act.done) await chainFight(u); } break;
+      case 'shoot': if(ok){
+        const melee = friends(u).filter(f => edge(f, t) <= 1.0);
+        if(melee.length){
+          const go = await ask('Tir dans une mêlée', [{label:'Tirer quand même', value:true}, {label:'Annuler', value:false}], `${t.name} est au corps à corps avec ${melee.map(f => f.name).join(', ')}. Lancez D6 : sur 1-3, vous devez viser un allié engagé (4-6 : la cible ennemie reste valide).`);
+          if(!go) break;
+        }
+        G.mode = null; await doShoot(u, m.wid, t); } break;
       case 'fight': if(ok){ G.mode = null; await doFight(u, t); } break;
       case 'spell': if(ok){ G.mode = null; await CAST[m.key].run(u, m.c, t); } break;
       case 'gaze': if(ok){ G.mode = null; await doGaze(u, t); } break;
@@ -750,12 +759,24 @@ function draw(){
     ctx.fillStyle = `rgba(255,80,60,${a})`; ctx.beginPath(); ctx.arc(px(s.bx), px(s.by), 6, 0, 7); ctx.fill(); });
   if(G.deploy && G.deploy.queue.length && G.hover){ const u = G.deploy.queue[0]; const ok = validPlace(u, G.hover.x, G.hover.y);
     ctx.globalAlpha = .6; ctx.fillStyle = ok ? OWNER_COL[u.side] : '#f33'; ctx.beginPath(); ctx.arc(px(G.hover.x), px(G.hover.y), px(u.r), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
-  if(G.blastFx){ const b = G.blastFx; b.t += 0.03; if(b.t > 1) G.blastFx = null; else { ctx.fillStyle = `rgba(255,140,40,${0.5*(1-b.t)})`; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r), 0, 7); ctx.fill(); } }
+  if(G.blastFx){ const b = G.blastFx; b.t += 0.03; if(b.t > 1) G.blastFx = null; else { const g = Math.min(1, 0.3 + b.t*2.4), a = 1 - b.t; ctx.fillStyle = `rgba(255,140,40,${0.55*a})`; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r*g), 0, 7); ctx.fill(); ctx.fillStyle = `rgba(255,240,170,${0.9*a})`; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r*g*0.45), 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(255,90,20,${a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r*g), 0, 7); ctx.stroke(); } }
   G.slashes = (G.slashes || []).filter(s => (s.t += 0.035) < 1);
   G.slashes.forEach(s => { const k = s.t, R = s.r + 0.9; ctx.save(); ctx.translate(px(s.x), px(s.y)); ctx.rotate(s.ang + Math.PI/2); ctx.lineCap = 'round'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 8;
     [[-0.45, 0], [0, 0.12], [0.45, 0.24]].forEach(([ox, dl]) => { const p = Math.min(1, Math.max(0, (k - dl)/0.5)); if(p <= 0) return; const a = (1 - k) ; ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 3.2*(1 - k*0.5); ctx.beginPath(); ctx.moveTo(px(ox*R - R*0.9), px(-R*0.9 + 0.0)); ctx.lineTo(px(ox*R - R*0.9 + 1.8*R*p), px(-R*0.9 + 1.8*R*p)); ctx.stroke(); }); ctx.restore(); });
+  (G.lobs || []).forEach(L => { const k = L.t, x = L.ax + (L.bx - L.ax)*k, y = L.ay + (L.by - L.ay)*k, h = Math.sin(Math.PI*k), r = 0.28 + 0.22*h;
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px(x), px(y), px(r), px(r*0.7), 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0a0a0a'; ctx.strokeStyle = '#6a6a6a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px(x), px(y) - px(h*1.6), px(r), 0, 7); ctx.fill(); ctx.stroke(); });
+  if(!V3) drawRollTags();
   G.fx = G.fx.filter(f => (f.t += (f.spd || 0.012)) < 1);
   G.fx.forEach(f => { if(V3) return; ctx.globalAlpha = Math.min(1, 2*(1 - f.t)); ctx.fillStyle = f.col; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText(f.text, px(f.x), px(f.y - 1 - f.t*2 + (f.dy || 0))); ctx.fillText(f.text, px(f.x), px(f.y - 1 - f.t*2 + (f.dy || 0))); ctx.globalAlpha = 1; });
+}
+// Jets d'une attaque affichés sous la figurine ciblée (vue de dessus ; la vue 3D les place en DOM)
+const TAG_COL = {success:'#8f8', crit:'#ffe14a', fail:'#f88', none:'#bbb', minor:'#ffd24a', down:'#ff9a3c', ooa:'#ff4a4a'};
+function drawRollTags(){
+  (G.rollTags || []).forEach(tag => { const u = G.units.find(x => x.id === tag.uid), age = (Date.now() - tag.t0)/1000; if(!u || age > 6) return;
+    ctx.save(); ctx.globalAlpha = age > 5 ? 6 - age : 1; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+    tag.lines.forEach((l, i) => { const x = px(u.x), y = px(u.y + u.r) + 18 + i*15; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(l.txt, x, y); ctx.fillStyle = TAG_COL[l.cls] || '#fff'; ctx.fillText(l.txt, x, y); });
+    ctx.restore(); });
 }
 // ---------- Rendu détaillé du terrain (couche statique mise en cache) ----------
 function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }

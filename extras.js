@@ -3,9 +3,12 @@
 
 const isGhost = side => /trenchghosts/.test(SETUP[side].fid);
 const isRB = side => /^fc_newantioch_fv_redbrigade/.test(SETUP[side].fid);
-const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers/.test(fid);
+const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers|papalstates/.test(fid);   // Far from Home : pas de Trench Moles chez les Papal States
 
 (function exPatch(){
+  // La sous-faction « Heretic Naval Raiders (Raiding Party) » de l'Heretic Legion est supprimée (on garde la bande Heretic Naval Raiders de base)
+  // Sous-factions supprimées : Raiding Party (Heretic Legion) et Procession of the Sacred Affliction (Trench Pilgrims) — on garde les bandes de base
+  ['fc_hereticlegion_fv_hereticnavalraidingparty', 'fc_trenchpilgrim_fv_processionofthesacredaffliction'].forEach(rp => { delete FACTIONS[rp]; const i = FACTION_ORDER.indexOf(rp); if(i >= 0) FACTION_ORDER.splice(i, 1); });
   for(const k in FACTIONS){
     const F = FACTIONS[k];
     // Trench Ghosts : Undead Horror (Fear, Negate Difficult Terrain, Negate Gas pour tous) ; Lost Souls (Anointed sans Infernal Brand)
@@ -16,10 +19,51 @@ const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers/.test(fi
     (F.units || []).filter(d => d.n === 'Wretched' && !d.maxItemCost && /up to 10/i.test(d.bk || '')).forEach(d => { d.maxItemCost = 10; });
     // Trench Moles : jusqu'à 2 Yeomen Infiltrator à +10 (3 si le coût du reste de la bande atteint 1000)
     if(isNA(k)) (F.units || []).filter(d => d.n === 'Yeoman').forEach(d => { d.up = d.up || []; if(!d.up.some(x => x.n === 'Infiltrator')) d.up.push({n:'Infiltrator', c:10, lim:3, kws:['infiltrator'], eqs:[], text:'Trench Mole : le modèle devient Infiltrator (2 maximum ; un 3e si le coût du reste de la bande atteint 1000 ducats).'}); });
+    // Heretic Naval Raiders : Unseen Advance — l'amélioration Infiltrator est réservée aux modèles sans le mot-clé Elite
+    if(/hereticnaval/.test(k)) (F.units || []).filter(d => d.kw.includes('elite')).forEach(d => { d.up = (d.up || []).filter(x => x.n !== 'Infiltrator'); });
+    // Drowned Choir : Dread Harmony (Leviathal Chorus) ; Leviathan Shoal : un seul profil Anointed Heretic Raiders (0-4) dont 1 peut être Élite sans surcoût
+    if(k === 'fc_cf_hereticnavalraiders_fv_drownedchoir'){ const lv = (F.units || []).find(d => d.n === 'Leviathal Chorus Chorister'); if(lv){ lv.abil.add('dread'); lv.abil.delete('hymns'); } }
+    if(k === 'fc_cf_hereticnavalraiders_fv_leviathanshoal'){
+      const an = (F.units || []).filter(d => d.n === 'Anointed Heretic Raiders'), base = an.find(d => !d.kw.includes('elite'));
+      if(base && an.length > 1){ F.units = F.units.filter(d => d === base || d.n !== 'Anointed Heretic Raiders'); base.max = 4; base.up = base.up || []; if(!base.up.some(x => x.n === 'Elite')) base.up.push({n:'Elite', c:0, lim:1, kws:['elite'], eqs:[], text:'Only the Strong Survive : 1 seul Anointed Heretic Raider peut être recruté avec le mot-clé Elite, sans surcoût.', rule:true}); }
+    }
+    // Eire Rangers : Fianna (Shocktroopers uniquement), Berserker (Lieutenant ou Fianna), Light Infantry (pas de Greatsword pour le Mechanized Heavy Infantry)
+    if(/eirerangers/.test(k)){
+      ownArm(F);
+      (F.units || []).forEach(d => { if(d.n !== 'Shocktrooper') d.up = (d.up || []).filter(x => x.n !== 'Fianna'); if(!/^(Eire Lieutenant|Shocktrooper)$/.test(d.n)) d.up = (d.up || []).filter(x => x.n !== 'Berserker'); });
+      (F.arm.melee || []).filter(i => /Greatsword/i.test(i.n)).forEach(i => { i.not = [...(i.not || []), 'Mechanized Heavy Infantry']; });
+    }
+    // Stosstruppen of Prussia : Rapid Assault (Lieutenant et Shocktroopers), Forward Positions (Shocktroopers), Light Melee, Masters of the Grenade (dans exMakeUnit)
+    if(/prussia/.test(k)){
+      (F.units || []).forEach(d => { if(d.n !== 'Shocktrooper') d.up = (d.up || []).filter(x => x.n !== 'Infiltrator'); if(!/^(Lieutenant|Shocktrooper)$/.test(d.n)) d.up = (d.up || []).filter(x => x.n !== 'Rapid Assault'); });
+      (F.units || []).filter(d => d.n === 'Shocktrooper').forEach(d => { d.abilList = d.abilList.filter(a => !/Assault Drill/i.test(a[0])); });
+    }
+    // Abyssinia : Vanguard Forces (Flanking à la place des Trench Moles), Warrior Nobles (Chewa : Shocktroopers et Élites)
+    if(/expeditionaryforc/.test(k)) (F.units || []).forEach(d => {
+      if(d.n === 'Yeoman') d.up = (d.up || []).filter(x => x.n !== 'Infiltrator').concat(d.up.some(x => x.n === 'Flanking') ? [] : [{n:'Flanking', c:5, lim:4, kws:[], eqs:[], text:'Vanguard Forces : déploiement normal ou au contact d’un bord, à plus de 8″ des ennemis (avant les Infiltrators, après les autres).', rule:true}]);
+      if(!(d.n === 'Shocktrooper' || d.kw.includes('elite'))) d.up = (d.up || []).filter(x => x.n !== 'Chewa');
+    });
+    // Red Brigade : Loyal Hound (5, limite 2) — le chien peut former une Fireteam avec 1 modèle
+    if(k === 'fc_newantioch_fv_redbrigade') (F.units || []).filter(d => /Dog$/.test(d.n)).forEach(d => { d.up = d.up || []; if(!d.up.some(x => x.n === 'Loyal Hound')) d.up.push({n:'Loyal Hound', c:5, lim:2, kws:[], eqs:[], text:'Le chien peut former une Fireteam avec 1 modèle de la bande.', rule:true}); });
+    // Knights of Avarice : Corrupt Merchants, Preserve the Loot, Goetic Warlocks (mercenaires)
+    if(k === 'fc_hereticlegion_fv_knightsofavarice'){
+      ownArm(F);
+      const bad = i => { const w = WEAPONS[i.id]; return !!(w && (w.kw || []).some(x => x === 'fire' || x === 'shrapnel')); };
+      [['fc_newantioch', 'NA'], ['fc_ironsultanate', 'IS']].forEach(([fk, tag]) => { const SRC = FACTIONS[fk]; if(!SRC) return;
+        for(const c in SRC.arm) SRC.arm[c].forEach(i => { if(i.glory || (F.arm[c] || []).some(x => x.id === i.id)) return; (F.arm[c] = F.arm[c] || []).push(Object.assign({}, i, {corrupt:tag, tag:'Armurerie ' + tag + ' — Corrupt Merchants'})); }); });
+      ['ranged', 'melee', 'gren'].forEach(c => { F.arm[c] = F.arm[c].filter(i => !bad(i)); });   // Preserve the Loot : ni Feu ni Éclats
+      F.arm.equip = F.arm.equip.filter(i => !/(fire|flame|incendiary)/i.test(i.n));
+      const w = F.units.find(d => d.n === 'Goetic Warlock' && !d.merc);
+      if(w && !F.units.some(d => d.merc && d.n === 'Goetic Warlock')) F.units.push(Object.assign({}, w, {id:'Goetic Warlock (Mercenaire)', cost:0, glory:4, merc:true, min:0, max:2, sec:'Mercenaries'}));
+    }
+    // Infernal Gas Bomb (Artillery Witches of Mammon) : même zone d'effet que la Bombe infernale (Blast 3'')
+    if(WEAPONS.x_infernal_gas_bomb){ const gb = WEAPONS.x_infernal_gas_bomb; gb.blast = 3; gb.hands = 2; ['ignoreCover', 'ignoreLong'].forEach(x => { if(!gb.kw.includes(x)) gb.kw.push(x); }); }
     // Dirge of the Great Hegemon : Infested Carcasses (Hounds)
     if(/dirgeofthegreathegemon/.test(k)) (F.units || []).filter(d => /^Hounds of the Black Grail/.test(d.n)).forEach(d => { d.up = d.up || []; if(!d.up.some(x => x.n === 'Infested Carcasses')) d.up.push({n:'Infested Carcasses', c:5, lim:0, kws:[], eqs:[], text:'Les attaques de mêlée de ce Hound posent des marqueurs d\'infection.'}); });
     // Red Brigade : Fury of Saint Ernest, le Lieutenant peut avoir Gunslinger (5 ducats)
     if(k === 'fc_newantioch_fv_redbrigade') (F.units || []).filter(d => d.n === 'Lieutenant').forEach(d => { d.up = d.up || []; if(!d.up.some(x => x.n === 'Gunslinger')) d.up.push({n:'Gunslinger', c:5, lim:1, kws:[], eqs:[], text:'Armé de deux pistolets, le modèle tire avec les deux lors d\'une attaque à distance, sans malus de main faible ; ses pistolets ont Assault.'}); });
+    // Red Brigade : Fury of Saint Ernest — pas de Troop Flag ; Molotov Cocktail une seule fois dans la liste (5 ducats)
+    if(k === 'fc_newantioch_fv_redbrigade'){ ownArm(F); F.arm.equip = F.arm.equip.filter(i => !/Troop Flag/i.test(i.n)); const seen = new Set(); F.arm.gren = F.arm.gren.filter(i => !seen.has(i.id) && seen.add(i.id)); }
     // Fidai of Alamut : le Master Assassin utilise l'entrée Sultanate Assassin (Golden Khanjar, Assassin's Dagger, Bow of Alamut, Cloak…)
     if(k === 'fc_ironsultanate_fv_fidaiofalamut') ['melee', 'ranged', 'gren', 'armour', 'shield', 'equip'].forEach(c => (F.arm[c] || []).forEach(i => { if(i.only && i.only.some(o => /^Sultanate Assassin/.test(o)) && !i.only.includes('Master Assassin')) i.only = [...i.only, 'Master Assassin']; }));
   }
@@ -29,6 +73,21 @@ const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers/.test(fi
 const oneHandRanged = id => !!id && !!WEAPONS[id] && WEAPONS[id].hands === 1;
 function exMakeUnit(u, e){
   u.negDiff = u.kw.has('negateDifficult'); u.ghost = isGhost(u.side); u.mine = u.armourId === 'sarcophagus';
+  if((e.ups || []).includes('Berserker')) u.noBlood = true;   // Berserker : jamais de marqueur de sang
+  if(u.items.includes('Carnyx')) u.kw.add('fear');   // Carnyx : Fear
+  if(u.items.includes('Armour-Piercing Bullets')) u.apBullets = true;
+  if(/prussia/.test(SETUP[u.side].fid)) u.gren = u.gren.map(id => { const w = WEAPONS[id]; if(!w || w.t !== 'g') return id; const nid = id + '_p4'; if(!WEAPONS[nid]) WEAPONS[nid] = Object.assign({}, w, {range:w.range + 4}); return nid; });   // Masters of the Grenade : +4''
+  if(/kingdomofalba/.test(SETUP[u.side].fid) && u.armourId === 'celtic') u.r = 40 / 25.4 / 2;   // Celtic Machine Armour : socle 40 mm
+  if(/expeditionaryforc/.test(SETUP[u.side].fid) && (e.ups || []).includes('Flanking')) u.flanking = true;
+  if(typeof hungerMakeUnit === 'function') hungerMakeUnit(u, e);
+  if(typeof ironMakeUnit === 'function') ironMakeUnit(u, e);
+  // Équipements qui modifient le mouvement : ailes (vol), Locust Gait, Thunderbolt of Alamut, Craven Vassalage
+  { const own = n => (u.items || []).includes(n) || (e.ups || []).includes(n);
+    if(own('Insect Wings') || own('Armour of the Fly')){ u.move = 8; u.fly = true; }
+    if(own('Ducal Winged Armour')){ u.move = 10; u.fly = true; }
+    if(own('Locust Gait')){ u.move = 6; u.fly = true; }
+    if(own('Craven Vassalage')){ u.move = 6; u.fly = true; u.r = 50 / 25.4 / 2; }
+    if(own('Thunderbolt of Alamut')) u.move += 2; }
   if(u.armourId === 'tankpal'){ u.r = 50 / 25.4 / 2; u.steadfast = true; u.kw.add('strong'); u.strong = true; }
   u.inf = 0; if((e.ups || []).includes('Infested Carcasses') || hasAb(u, 'Infected Proboscis')) u.infMelee = true;
   if((e.ups || []).includes('Gunslinger')){
@@ -60,6 +119,8 @@ function exSpecials(u){
   if(hasAb(u, 'Torturer')) o.push({key:'ex:tort', n:'Torturer (attaquer un allié)', tip:'Attaque de mêlée contre un allié à 1″ qui n’est pas Démoniaque. Le Yoke Fiend ne peut pas attaquer de nouveau pendant cette activation.', used:!!u.used.fight || !!u.used['ex:tort'], coded:true});
   if(hasAb(u, "Hegemon's Will")) o.push({key:'ex:cmd', n:"Command Bereaved (Hegemon's Will)", tip:'Retire des marqueurs d\'infection d\'ennemis ; pour chaque marqueur retiré, un Bereaved à 18\'\' (1 commande par tour et par Bereaved) exécute un Move, un Shoot, une Charge ou un Fight.', used:!!u.used['ex:cmd'], coded:true});
   if(u.mine && !u.mineDone) o.push({key:'ex:mine', n:'Trigger (Sarcophagus Mine)', tip:'Jet risqué +1D. Réussite : le Sarcophagus Mine explose — tous les modèles à 3\'\' en vue (amis et ennemis) subissent une attaque à distance avec Éclats (+1 dé de blessure à 1\'\'), puis le porteur est mis Hors de combat. Détonation automatique si un ennemi finit un mouvement à 3\'\'.', used:!!u.used['ex:mine'], coded:true});
+  if(typeof hungerSpecials === 'function') o.push(...hungerSpecials(u));
+  if(typeof ironSpecials === 'function') o.push(...ironSpecials(u));
   return o;
 }
 async function mineDetonate(m){
@@ -68,6 +129,8 @@ async function mineDetonate(m){
   if(!m.dead){ m.dead = true; fx(m.x, m.y, '☠ Mine', '#f44'); log(`<b class="ooa">☠ ${m.name} est mis Hors de combat.</b>`); if(G.act && G.act.set.includes(m)) endAct(); }
 }
 async function exRun(u, key){
+  if(key.startsWith('ex:hg:')) return hungerRun(u, key);
+  if(key.startsWith('ex:ir:')) return ironRun(u, key);
   if(key === 'ex:tort'){
     const tg = friends(u).filter(f => edge(u, f) <= 1 && !f.kw.has('demonic'));
     if(!tg.length){ log('<small>Torturer : aucun allié non Démoniaque à 1″.</small>'); return; }
@@ -95,6 +158,7 @@ async function aiEx(u){
 async function exActivationStart(x){
   if(x.inf > 0){ x.inf = Math.min(6, x.inf + 1); log(`<small>Infection : ${x.name} reçoit 1 marqueur d'infection supplémentaire (${x.inf}).</small>`); }
   if(foes(x).some(h => hasAb(h, 'Disease Carrier') && !h.dead && edge(h, x) <= 1)){ x.inf = Math.min(6, (x.inf || 0) + 1); log(`<small>Disease Carrier : ${x.name} reçoit 1 marqueur d'infection.</small>`); fx(x.x, x.y, '+🦠', '#9c4'); }
+  if(typeof hungerActivationStart === 'function') await hungerActivationStart(x);   // Eternal Appetence (après l'infection croissante)
 }
 async function exAfterInjury(att, t, placed, out, w, o){   // Parasite Host (Corpse Guard), Self Sacrifice (Viscera Cannon)
   if(w && w.n === 'Viscera Cannon' && !o.melee && att && !att.dead && att.blood < 6){
@@ -161,8 +225,19 @@ async function exCommand(u){
 
 // ---------- Règles de bande ----------
 const exCanRetreat = u => !isRB(u.side);   // No Retreat (Red Brigade)
+// Cold Steel (Kingdom of Alba) : la première arme de mêlée achetée coûte moitié moins cher
+function coldSteelDiscount(S){
+  if(!/kingdomofalba/.test(S.fid)) return 0;
+  for(const e of S.roster){ const d = unitDef(S.fid, e.t); if(!d || d.merc) continue; const f = d.fixed || {};
+    for(const [fld, locked] of [['melee1', f.melee], ['melee2', f.melee2], ['melee3', false]]){ const id = e[fld]; if(!id || locked) continue; const it = findItem(S.fid, 'melee', id); if(it && !it.glory && it.c > 0) return Math.floor(it.c / 2); } }
+  return 0;
+}
 function exValidate(S, errs){
   const fid = S.fid, defs = S.roster.map(e => unitDef(fid, e.t)).filter(Boolean), count = rx => defs.filter(d => rx.test(d.n)).length;
+  if(isPapal(fid)){   // Supreme Blessing : le Supreme Pontiff ’s Crucifix doit être porté par un (seul) modèle
+    const n = S.roster.filter(e => (e.eq || []).includes(CRUCIFIX_ID)).length;
+    if(n !== 1) errs.push('Supreme Blessing : un modèle (et un seul) doit porter le Supreme Pontiff ’s Crucifix (gratuit)');
+  }
   if(isNA(fid)){
     const moles = S.roster.filter(e => { const d = unitDef(fid, e.t); return d && d.n === 'Yeoman' && (e.ups || []).includes('Infiltrator'); }).length;
     if(moles){ let rest = 0; S.roster.forEach(e => { rest += entryCost(fid, e); }); const max = rest >= 1000 ? 3 : 2; if(moles > max) errs.push(`Trench Moles : ${max} Yeomen Infiltrator maximum`); }
@@ -174,6 +249,31 @@ function exValidate(S, errs){
       if(e.armour && /tankpal/.test(e.armour) && e.shield && e.shield !== 'none') errs.push('Tank Palanquin : pas de bouclier'); });
   }
   S.roster.forEach(e => { const d = unitDef(fid, e.t); if(d && d.n === 'Wretched' && !e.ranged && !e.melee1 && !e.melee2) errs.push('Wretched : au moins 1 arme'); });
+  if(/expeditionaryforc/.test(fid)){   // Weapons of Mobile Warfare : 3 armes à distance Lourdes maximum
+    let hv = 0; S.roster.forEach(e => { const x = eff(fid, e); [x.ranged, e.ranged2].forEach(id => { const w = id && WEAPONS[id]; if(w && (w.kw || []).includes('heavy')) hv++; }); });
+    if(hv > 3) errs.push(`Weapons of Mobile Warfare : 3 armes à distance Lourdes maximum (${hv})`);
+  }
+  if(S.roster.some(e => e.ft === 'C') && !/prussia/.test(fid)) errs.push('Fireteam C : réservée aux Stosstruppen (Expert Fireteams)');
+  if(fid === 'fc_newantioch_fv_redbrigade') S.roster.forEach(e => { if(e.ft && /Dog$/.test(e.t) && !(e.ups || []).includes('Loyal Hound')) errs.push(`${e.t} : doit avoir Loyal Hound pour rejoindre une Fireteam`); });
+  if(/eirerangers/.test(fid)) S.roster.forEach(e => { const d = unitDef(fid, e.t); if(!d) return; const x = eff(fid, e);
+    if((e.ups || []).includes('Berserker')){ if(d.n === 'Shocktrooper' && !(e.ups || []).includes('Fianna')) errs.push('Berserker : un Shocktrooper doit être Fianna'); if(x.armour && x.armour !== 'none') errs.push(`${d.n} : un Berserker ne peut pas porter d'armure`); }
+    if(!/^Mechanized Heavy Infantry$/.test(d.n)) [x.ranged, e.ranged2, x.melee1, x.melee2, e.melee3].forEach(id => { const w = id && WEAPONS[id]; if(w && (w.kw || []).includes('heavy') && !/Greatsword|Great Sword/i.test(w.n) && !/Satchel/i.test(w.n)) errs.push(`${d.n} : Light Infantry — seul le Mechanized Heavy Infantry peut avoir ${w.n}`); }); });
+  if(/leviathanshoal/.test(fid)){   // Charge and Rend
+    let rg = 0, ml = 0;
+    S.roster.forEach(e => { const x = eff(fid, e); rg += [x.ranged, e.ranged2].filter(Boolean).length; ml += [x.melee1, x.melee2, e.melee3].filter(Boolean).length;
+      [x.ranged, e.ranged2].forEach(id => { if(id && WEAPONS[id] && (WEAPONS[id].kw || []).includes('heavy')) errs.push('Charge and Rend : aucune arme à distance Lourde'); }); });
+    if(rg > ml) errs.push(`Charge and Rend : pas plus d'armes à distance (${rg}) que d'armes de mêlée (${ml})`);
+  }
+  if(/hereticnaval/.test(fid)) S.roster.forEach(e => { const d = unitDef(fid, e.t); if(d && (e.ups || []).includes('Infiltrator') && (d.kw.includes('elite') || eff(fid, e).kw.includes('elite'))) errs.push(`${d.n} : Unseen Advance exclut les modèles Élite`); });
+  if(fid === 'fc_hereticlegion_fv_knightsofavarice'){
+    const cnt = {NA:0, IS:0};
+    S.roster.forEach(e => { const ids = [['ranged', e.ranged], ['ranged', e.ranged2], ['melee', e.melee1], ['melee', e.melee2], ['melee', e.melee3], ['gren', e.gren], ['armour', e.armour], ['shield', e.shield], ...(e.eq || []).map(id => ['equip', id])];
+      ids.forEach(([c, id]) => { const it = id && findItem(fid, c, id); if(it && it.corrupt) cnt[it.corrupt]++; }); });
+    if(cnt.NA > 1) errs.push('Corrupt Merchants : 1 seul objet de l’armurerie New Antioch');
+    if(cnt.IS > 1) errs.push('Corrupt Merchants : 1 seul objet de l’armurerie Iron Sultanate');
+    S.roster.forEach(e => { const d = unitDef(fid, e.t); if(!d || d.merc || d.n === 'Wretched') return; const c = entryCost(fid, e); if(c < 80) errs.push(`Mammon's Chosen : ${d.n} coûte ${c} (80 minimum avec son Battlekit)`); });
+    if(count(/^Goetic Warlock$/) > 2) errs.push('Goetic Warlocks : 2 maximum');
+  }
   if(fid === 'fc_newantioch_fv_redbrigade'){
     const cl = count(/^Trench Cleric$/), sp = count(/^Sniper Priest$/);
     if(!((cl <= 1 && sp <= 1) || (cl === 0 && sp <= 2))) errs.push('Displeasure of the Church : 1 Trench Cleric + 1 Sniper Priest, ou 2 Sniper Priests sans Trench Cleric');

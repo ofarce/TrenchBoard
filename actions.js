@@ -5,6 +5,8 @@ const cellIdx = (x, y) => clamp(Math.floor(y/CS), 0, GN-1)*GN + clamp(Math.floor
 const cellXY = k => [((k%GN)+.5)*CS, (Math.floor(k/GN)+.5)*CS];
 const allWeapons = u => [...new Set([...u.ranged, ...u.gren])];
 const touching = u => engagedWith(u);
+// Cibles de charge : en vue (sauf Papillal Hide), à 12'' au plus
+const chargeCandidates = u => foes(u).filter(t => edge(u, t) <= 12 && (u.noLOSCharge || hasLOS(u, t)) && !isHidden(t));
 
 function rangedState(u, wid){
   const w = WEAPONS[wid];
@@ -19,7 +21,7 @@ function canCharge(u){ return !u.used.move && !touching(u).length && !u.shotNonA
 const isHidden = t => { if(!t.hidden) return false; if(foes(t).some(e => edge(e, t) <= 1.5)){ t.hidden = false; return false; } return true; };
 function validShootTargets(u, wid){
   const w = WEAPONS[wid];
-  return foes(u).filter(t => edge(u, t) <= w.range && hasLOS(u, t) && !isHidden(t));
+  return foes(u).filter(t => edge(u, t) <= w.range + 1e-6 && hasLOS(u, t) && !isHidden(t));
 }
 
 // ---- Déplacements ----
@@ -38,31 +40,35 @@ async function execMove(u, path){
 }
 async function doMoveTo(u, k, R, mode){
   u.hidden = false;
-  const budget = mode === 'dash' ? unitMove(u) : unitMove(u);
+  const budget = moveBudget(u, mode);
   if(!cellOK(u, R, k, budget, mode === 'retreat' ? 'retreat' : 'move')) return false;
+  const travelled = R.dist[k];
   const path = pathTo(R, k);
   if(mode === 'retreat'){
     note(u, 'Retraite'); u.retreatedFrom = engagedWith(u).map(e => e.id);
+    if(typeof hungerOnRetreat === 'function') await hungerOnRetreat(u);
     let skipHits = false; if(typeof offerSpell === 'function' && hasP(u, 'Shadow Walker')) skipHits = !!await offerSpell(u, 'Shadow Walker', 'les ennemis ne peuvent pas frapper pendant sa retraite.');
     if(typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'cathedraofpride'){ const o = alive(1 - u.side)[0]; if(o){ o.bless++; log(`<small>Burning Shame : ${o.name} reçoit une bénédiction.</small>`); } }
     const adj = skipHits ? [] : engagedWith(u).filter(e => !e.down);
     for(const e of adj){
       if(u.dead || u.down) break;
       log(`${ulabel(e)} frappe ${ulabel(u)} pendant la retraite !`);
-      await resolveAttack(e, u, e.melee[0], {melee:true, bonus:e.ghost ? -1 : 0});
+      await resolveAttack(e, u, e.melee[0], {melee:true, bonus:(e.ghost ? -1 : 0) + (/eirerangers/.test(SETUP[u.side].fid) ? -1 : 0)});   // Hit-and-Run Tactics : -1D contre un Éire qui bat en retraite
     }
     u.used.move = true;
     if(u.dead || u.down){ return true; }
   }
   note(u, mode === 'dash' ? 'Dash' : 'Déplacement');
-  if(mode === 'move') u.used.move = true;
-  if(mode === 'dash') u.used.dash = true;
-  await execMove(u, path); u.slowDash = false;
+  if(mode === 'move'){ u.used.move = true; u.moveLeft = Math.max(0, budget - travelled); }
+  if(mode === 'dash'){ u.used.dash = true; u.dashLeft = Math.max(0, budget - travelled); }
+  await execMove(u, path);
+  if(mode !== 'dash' || u.dashLeft < 0.5) u.slowDash = false;
   return true;
 }
 async function doDashRoll(u){
   if(u.used.dash || u.hevShot) return false;
-  const mod = (/hereticnaval/.test(SETUP[u.side].fid) ? 1 : 0) + (typeof hasP === 'function' && hasP(u, 'Blind Rage') ? 1 : 0) + (typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'hungeringthroneofgluttony' && !u.kw.has('elite') ? 1 : 0);
+  const fanfare = alive(u.side).some(f => (f === u || edge(u, f) <= 4) && (f.items || []).some(i => /^(Musical Instrument|Carnyx|Bagpipes)$/.test(i))) ? 1 : 0;   // Fanfare : +1D au Dash à 4'' d'un instrument
+  const mod = fanfare + (u.thunder ? 1 : 0) + ((u.ups || []).includes('Rapid Assault') ? 1 : 0) + (/hereticnaval/.test(SETUP[u.side].fid) ? 1 : 0) + (typeof hasP === 'function' && hasP(u, 'Blind Rage') ? 1 : 0) + (typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'hungeringthroneofgluttony' && !u.kw.has('elite') ? 1 : 0);
   const pb = typeof pilDashBonus === 'function' ? pilDashBonus(u) : 0;
   note(u, 'Dash (jet)'); const res = await successRoll(u, {mod:mod + pb, risky:true, label:'Dash' + (pb ? ` (+${pb}D pèlerin)` : ''), noEnd:false});
   u.used.dash = true;
@@ -120,11 +126,17 @@ async function doCharge(u, t){
   if(ok){log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);}
   return ok;
 }
+// Après une charge réussie, on enchaîne directement sur l'action Combattre si elle est possible
+async function chainFight(u){
+  const eng = touching(u); if(!eng.length || u.used.fight || u.shotNonAssault || u.noAtk || u.down || u.dead) return;
+  if(eng.length === 1) await doFight(u, eng[0]);
+  else { G.mode = {type:'fight', targets:eng}; G.reachCells = []; log('<small>Charge réussie : choisissez la cible du combat.</small>'); }
+}
 async function doShoot(u, wid, t){
   const w = WEAPONS[wid]; (w.t === 'g' ? u.used.throw = true : u.used.shoot = true); u.hidden = false; note(u, (w.t === 'g' ? 'Lancer ' : 'Tir ') + w.n + ' → ' + t.name);
   if(!w.kw.includes('assault')) u.shotNonAssault = true;
   let target = t;
-  const near = friends(u).filter(f => edge(f, t) <= 1.0);
+  const near = friends(u).filter(f => edge(f, t) <= 1.0 && edge(u, f) <= w.range + 1e-6);   // un allié hors de portée ne peut pas être visé
   if(near.length){
     const r = d6();
     log(`Tir dans une mêlée : D6 = ${r} ${r <= 3 ? '→ <b class="fail">doit viser un allié</b>' : '→ cible ennemie autorisée'}`);
@@ -150,7 +162,7 @@ async function doFight(u, t){
   const attackWith = async (wid, off) => {
     const w = WEAPONS[wid];
     if(w.sweep){ for(const e of nearby()){ if(u.dead || u.down) return; await resolveAttack(u, e, wid, {melee:true, offhand:off}); } return; }
-    const n = w.cleave || 1;
+    const n = Math.max(w.cleave || 1, u.cleaveMelee || 0);
     for(let i = 0; i < n; i++){
       if(u.dead || u.down) return;
       let tg = (!t.dead && edge(u, t) <= 1.0) ? t : pick(nearby().length ? nearby() : [null]);
@@ -233,7 +245,7 @@ async function runActivation(u){
   if(typeof pilFollowers === 'function') await pilFollowers(u, set);
   G.act = {unit:u, set, beganDown:new Set(set.filter(x=>x.down).map(x=>x.id)), done:false, hits:{}, resolve:null, cancelled:false};
   G.hist = G.hist || []; G.hist.unshift({turn:G.turn, side:u.side, uid:u.id, name:u.name, notes:[]}); if(G.hist.length > 40) G.hist.pop();
-  set.forEach(x => { x.snap = {down:x.down, blood:x.blood, inf:x.inf || 0}; x.used = {}; x.charged = false; x.fought = false; x.aim = 0; x.shotNonAssault = false; x.hevShot = false; x.standing = false;
+  set.forEach(x => { x.snap = {down:x.down, blood:x.blood, inf:x.inf || 0}; x.used = {}; x.charged = false; x.fought = false; x.aim = 0; x.shotNonAssault = false; x.hevShot = false; x.standing = false; x.moveLeft = null; x.dashLeft = null;
     if(x.regen && x.blood){ const rg = Math.min(x.blood, x.regen); x.blood -= rg; log(`${ulabel(x)} régénère ${rg} marqueur(s) de sang.`); if(typeof pilRegen === 'function') pilRegen(x, rg); }
     if(x.sac) x.sac.started = true;
     if(x.down){ x.down = false; x.standing = true; log(`${ulabel(x)} se relève (mouvement divisé par 2).`); } });
@@ -241,6 +253,7 @@ async function runActivation(u){
   if(typeof pilActivationStart === 'function') for(const x of set) await pilActivationStart(x);
   if(typeof exActivationStart === 'function') for(const x of set) await exActivationStart(x);
   G.cur = u; G.mode = null; G.reach = null; refresh();
+  if(isAI(u.side) && typeof focusCamera === 'function') focusCamera(u);   // l'adversaire joue : la caméra le suit
   log(`<hr>▶ Activation de ${ulabel(u)}${set.length > 1 ? ' + ' + ulabel(set[1]) + ' (Fireteam)' : ''}`);
   if(typeof hatefulTarget === 'function'){ for(const x of set){ const ht = hatefulTarget(x); if(ht){ log(`${ulabel(x)} est <b>Hateful</b> : il doit charger ${ulabel(ht)}.`); await doCharge(x, ht); const e = touching(x); if(e.length && !x.used.fight && !x.shotNonAssault && !x.dead) await doFight(x, e[0]); } } }
   if(isAI(u.side)){ await sleep(G.fast ? 0 : 350); await aiRun(set); }
@@ -248,11 +261,11 @@ async function runActivation(u){
   if(G.act.cancelled){
     set.forEach(x => { x.down = x.snap.down; x.blood = x.snap.blood; x.inf = x.snap.inf; x.standing = false; x.used = {}; if(x.sac) x.sac.started = false; });
     G.hist.shift(); log('<small>Sélection annulée.</small>');
-    G.act = null; G.mode = null; G.reach = null; G.cur = null; refresh(); return 'cancel';
+    G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh(); return 'cancel';
   }
   if(typeof courtActivationEnd === 'function') for(const x of set) await courtActivationEnd(x);
   set.forEach(x => { x.acted = true; x.aim = 0; if(x.sac && x.sac.started) delete x.sac; });
-  G.act = null; G.mode = null; G.reach = null; G.cur = null; refresh();
+  G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh();   // modèle désélectionné : plus de ligne de vue
 }
 const canCancel = () => !!(G.act && !G.act.done && !isAI(G.act.unit.side) && G.act.set.every(x => !Object.keys(x.used).length && !x.charged && !x.fought));
 function cancelActivation(){ if(!canCancel() || G.busy) return; G.act.cancelled = true; G.mode = null; G.reachCells = []; endAct(); }
@@ -315,7 +328,7 @@ async function moralePhase(){
     if(P.shaken && G.turn > P.since) roll = true; else if(!P.shaken && needs) roll = true;
     if(!roll) continue;
     const leader = alive(s).some(u => u.kw.has('leader') && !u.down);
-    const wb = (typeof pilMoraleBonus === 'function' ? pilMoraleBonus(s) : 0) + (/cultoftheblackgrail/.test(SETUP[1 - s].fid) && !/court|cultoftheblackgrail/.test(SETUP[s].fid) ? -1 : 0);
+    const wb = (typeof pilMoraleBonus === 'function' ? pilMoraleBonus(s) : 0) + (/kingdomofalba/.test(SETUP[s].fid) ? 1 : 0) + (typeof ironMoraleBonus === 'function' ? ironMoraleBonus(s) : 0) + (/cultoftheblackgrail/.test(SETUP[1 - s].fid) && !/court|cultoftheblackgrail/.test(SETUP[s].fid) ? -1 : 0);
     const wasShaken=P.shaken,net=(leader?1:0)+wb;
     const summary=`${bad}/${total} modèles à terre ou hors de combat. Seuil : 7+. ${leader?'+1 dé (Chef). ':''}${wb?`${wb>0?'+':''}${wb} dé(s) (Whip of God / Terreur du Grail).`:''}`;
     let flee=false;
@@ -335,6 +348,7 @@ async function moralePhase(){
   return -1;
 }
 async function endGame(loser, reason){
+  if(typeof SFX !== 'undefined'){ SFX.ambient(false); SFX.end(); }   // petit son de fin de partie
   G.phase = 'over'; let msg;
   if(loser >= 0) msg = `${SETUP[1-loser].name} remporte la partie ! (${reason})`;
   else { if(G.scn.id === 'skirmish') G.vp = [casualtyValue(0), casualtyValue(1)]; if(G.scn.id === 'supply') G.vp = supplyVP(); const a = G.vp[0], b = G.vp[1]; msg = a === b ? `Égalité aux points de victoire (${a} – ${b})` : `${SETUP[a > b ? 0 : 1].name} gagne aux points ${G.scn.id !== 'skirmish' ? 'de victoire' : '(ducats ennemis hors de combat)'} : ${a} – ${b}`; }
@@ -355,6 +369,8 @@ async function playGame(){
     await turnBanner();
     if(G.scn.id === 'supply') await supplyReinforce();
     if(typeof pilTurnStart === 'function') await pilTurnStart();
+    if(typeof hungerTurnStart === 'function') await hungerTurnStart();
+    if(typeof ironTurnStart === 'function') await ironTurnStart();
     await initiativePhase();
     await activationPhase();
     for(const s of [0, 1]) if(sideDead(s)) return endGame(s, 'plus aucun modèle sur le champ de bataille');
@@ -378,6 +394,7 @@ function deploymentTerrainClear(u,x,y){
   });
 }
 function validPlace(u, x, y){
+  if(G.secretPaths) return validSecret(u, x, y);
   if(!deploymentTerrainClear(u,x,y))return false;
   if(G.reinforce) return validReinf(u, x, y);
   if(x < u.r || x > BW-u.r || y < u.r || y > BH-u.r) return false;
@@ -386,13 +403,19 @@ function validPlace(u, x, y){
   if(u.kw.has('infiltrator')){
     const ghost = {x, y, r:u.r};
     const en = G.units.filter(o => o.side !== u.side && o.placed);
-    if(en.some(e => Math.hypot(x-e.x, y-e.y)-u.r-e.r < 8 || hasLOS(e, ghost))) return false;
-    if(G.scn.id === 'trench' && u.side === G.attacker){ const z = zoneOf(u.side); if(y < z.y0 - 12 || y > z.y1 + 12) return false; }
-  } else { const z = zoneOf(u.side); if(y < z.y0 || y > z.y1 || x < z.x0 || x > z.x1) return false; }
+    if(en.some(e => Math.hypot(x-e.x, y-e.y)-u.r-e.r < 8 || (!u.hallucinogen && hasLOS(e, ghost)))) return false;   // Hallucinogen Disguise : seule la distance de 8'' compte
+    if(!u.hallucinogen && G.scn.id === 'trench' && u.side === G.attacker){ const z = zoneOf(u.side); if(y < z.y0 - 12 || y > z.y1 + 12) return false; }
+  } else { const z = zoneOf(u.side); const inZone = !(y < z.y0 || y > z.y1 || x < z.x0 || x > z.x1);
+    if(!inZone && !(u.flanking && flankEdgeOK(u, x, y))) return false; }   // Vanguard : zone normale ou contact d'un bord à plus de 8'' des ennemis
   return true;
+}
+function flankEdgeOK(u, x, y){
+  if(!(x - u.r <= 0.6 || BW - x - u.r <= 0.6 || y - u.r <= 0.6 || BH - y - u.r <= 0.6)) return false;
+  return !G.units.some(o => o.side !== u.side && o.placed && !o.dead && Math.hypot(x - o.x, y - o.y) - u.r - o.r <= 8);
 }
 function autoPlace(u){
   if(G.reinforce) return autoReinforce(u);
+  if(u.flanking && Math.random() < .5){ for(let i = 0; i < 300; i++){ const e = Math.floor(Math.random()*4), a = Math.random(); const x = e === 0 ? u.r + .3 : e === 1 ? BW - u.r - .3 : a*(BW - 2*u.r) + u.r, y = e === 2 ? u.r + .3 : e === 3 ? BH - u.r - .3 : a*(BH - 2*u.r) + u.r; if(validPlace(u, x, y)){ u.x = x; u.y = y; u.placed = true; return true; } } }
   const z = zoneOf(u.side);
   for(let i = 0; i < 600; i++){
     const x = u.kw.has('infiltrator') ? rnd(1, BW-1) : rnd(Math.max(1, z.x0), Math.min(BW-1, z.x1)), y = u.kw.has('infiltrator') ? rnd(8, BH-8) : rnd(Math.max(1, z.y0), Math.min(BH-1, z.y1));
@@ -402,10 +425,13 @@ function autoPlace(u){
   return false;
 }
 async function deployment(){
+  if(typeof ironPreDeploy === 'function') await ironPreDeploy();
   if(G.scn.id === 'supply'){ await supplySetup(); supplyLimits(); }
   // Déploiement alterné modèle par modèle, l'attaquant en premier (Infiltrateurs ensuite)
-  for(const inf of [false, true]){
-    const q = [[], []]; G.units.forEach(u => { if(!u.reserve && u.kw.has('infiltrator') === inf) q[u.side].push(u); });
+  const dphase = u => u.kw.has('infiltrator') ? 2 : u.flanking ? 1 : 0;   // 0 : normaux, 1 : Flanking (Vanguard), 2 : Infiltrators
+  for(const ph of [0, 1, 2]){
+    const inf = ph === 2;
+    const q = [[], []]; G.units.forEach(u => { if(!u.reserve && dphase(u) === ph) q[u.side].push(u); });
     let cur = G.attacker;
     while(q[0].length || q[1].length){
       if(!q[cur].length){ cur = 1 - cur; continue; }
@@ -549,6 +575,7 @@ async function turnBanner(){
   const sc = G.scn.id !== 'skirmish' ? [G.vp[0] + ' VP', G.vp[1] + ' VP'] : [casualtyValue(0) + ' d.', casualtyValue(1) + ' d.'];
   b.innerHTML = `<h1>Tour ${G.turn}</h1><div style="color:${OWNER_COL[0]}">${SETUP[0].name} — <b>${sc[0]}</b></div><div style="color:${OWNER_COL[1]}">${SETUP[1].name} — <b>${sc[1]}</b></div>`;
   b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+  if(typeof SFX !== 'undefined') SFX.bell();   // cloche grave au début de chaque tour
   await sleep(G.fast ? 50 : 2300); b.classList.add('hidden');
 }
 

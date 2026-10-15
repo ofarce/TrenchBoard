@@ -25,7 +25,7 @@ const PIL_PASSIVE_EQ = new Set(['Minenhelm']);
     if(isSacredAffliction(k))ownArm(F);
     (F.units || []).forEach(d => {
       const seen = new Set();
-      d.up = (d.up || []).filter(x => { if(/Res+urrection/i.test(x.n) || seen.has(x.n)) return false; seen.add(x.n); if(x.n === 'Zealot Strength' && !x.kws.includes('strong')) x.kws = [...x.kws, 'strong']; return true; });   // la résurrection en Martyr Penitent est une règle de campagne
+      d.up = (d.up || []).filter(x => { if(/Res+ur+ection/i.test(x.n) || seen.has(x.n)) return false; seen.add(x.n); if(x.n === 'Zealot Strength' && !x.kws.includes('strong')) x.kws = [...x.kws, 'strong']; return true; });   // la résurrection en Martyr Penitent est une règle de campagne
       if(isSacredAffliction(k)){
         // Les Castigators et Lazarist Castigators sont également éligibles dans cette bande.
         d.up=d.up.filter(x=>x.n!=='Zealot Strength'||canTakeZealotStrength(d.n));
@@ -86,7 +86,7 @@ function pilMillstones(u){
   return !/^Ecclesiastic Prisoner(?: \(Sacred Affliction\))?$/.test(u.def.n);
 }
 function pilLugOK(fid, rangedId){   // Bayonet Flamethrowers
-  const w = WEAPONS[rangedId]; return /^fc_cf_/.test(fid) && !!w && w.kw.includes('flamethrower');
+  const w = WEAPONS[rangedId]; return /^fc_cf_processionofthesacredaffliction/.test(fid) && !!w && w.kw.includes('flamethrower');
 }
 const pilCanRetreat = u => !(isPil(u.side) && pilVar(u.side) === 'theknightsofsaintlazarus');   // Sacred Code
 

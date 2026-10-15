@@ -2,6 +2,10 @@
 // ===== Constitution des bandes : entrées, coût, validation, création des modèles, import =====
 parseCompendium(COMP_TXT);
 const BUDGET = 700;
+// Papal States Intervention Force (Specialist Force) : 200 ducats de moins et 11 de gloire ; Supreme Pontiff ’s Crucifix offert
+const isPapal = fid => /papalstatesinterventionforce/.test(fid);
+const budgetShift = fid => isPapal(fid) ? 200 : 0, GLORY_CAP_PAPAL = 11, CRUCIFIX_ID = 'supreme pontiff s crucifix';
+const effBudget = S => (S.budget || BUDGET) - budgetShift(S.fid);
 const unitDef = (fkey, name) => FACTIONS[fkey].units.find(u => u.id === name);
 const buildable = fkey => FACTIONS[fkey].units.filter(u => !u.merc);
 const mercsOf = fkey => FACTIONS[fkey].units.filter(u => u.merc);
@@ -64,7 +68,7 @@ function validate(side){
     const x = eff(S.fid, e), isElite = def.kw.includes('elite') || x.kw.includes('elite'); const f = def.fixed || {};
     total += entryCost(S.fid, e); glory += def.glory || 0;
     ['ranged', 'melee1', 'melee2', 'gren', 'armour', 'shield'].forEach(fld => { const cat = fld.replace(/\d/, ''), id = e[fld]; if(id){ const it = findItem(S.fid, cat === 'melee' ? 'melee' : cat, id); if(it && it.glory) glory += it.c; } });
-    (e.eq || []).forEach(id => { const it = findItem(S.fid, 'equip', id); if(it && it.glory) glory += it.c; }); counts[def.id] = (counts[def.id] || 0) + 1; if(isElite) elite++;
+    (e.eq || []).forEach(id => { const it = findItem(S.fid, 'equip', id); if(it && it.glory && !(isPapal(S.fid) && id === CRUCIFIX_ID)) glory += it.c; }); counts[def.id] = (counts[def.id] || 0) + 1; if(isElite) elite++;
     const chk = (cat, id, locked) => {
       if(!id || locked) return; const it = findItem(S.fid, cat, id);
       if(!it){ errs.push(`${def.n} : ${id} indisponible dans cette bande`); return; }
@@ -78,7 +82,7 @@ function validate(side){
     chk('gren', e.gren, !!f.gren || def.lock.includes('gren')); chk('armour', e.armour && e.armour !== 'none' ? e.armour : '', !!f.armour || def.lock.includes('armour') || (e.ups || []).includes('Machine Armour'));
     chk('shield', e.shield && e.shield !== 'none' ? e.shield : '', def.lock.includes('shield')); (e.eq || []).forEach(id => chk('equip', id, def.lock.includes('equip')));
     if(def.lock.includes('equip') && (e.eq || []).length) errs.push(`${def.n} : aucun équipement possible`);
-    (e.ups || []).forEach(n => { const u = def.up.find(u => u.n === n); if(u && u.lim){ ulim[n] = (ulim[n] || 0) + 1; if(ulim[n] > u.lim) errs.push(`${n} : limite ${u.lim}`); } });
+    (e.ups || []).forEach(n => { const u = def.up.find(u => u.n === n); if(u && u.lim && !(n === 'Swiss Guard' && def.n === 'Lieutenant')){ ulim[n] = (ulim[n] || 0) + 1; if(ulim[n] > u.lim) errs.push(`${n} : limite ${u.lim}`); } });
     const isSaint = /^Desecrated Saint/.test(def.n);
     const w1 = WEAPONS[x.melee1], w2 = WEAPONS[x.melee2], strong = def.kw.includes('strong') || x.kw.includes('strong');
     if(w2 && !isSaint && !f.melee2 && (!w1 || w1.hands !== 1 || w2.hands !== 1) && !def.kw.includes('ignoreOffhandWeapon')) errs.push(`${def.n} : 2 armes de mêlée = deux armes à 1 main`);
@@ -98,11 +102,15 @@ function validate(side){
   if(/court/.test(S.fid) && !/blackklismos/.test(S.fid) && !S.roster.some(e => /^(Praetor|Sorcerer)$/.test(e.t))) errs.push('Nobles of the Court : la bande doit inclure un Praetor ou un Sorcerer');
   if(typeof pilValidate === 'function') pilValidate(S, errs);
   if(typeof exValidate === 'function') exValidate(S, errs);
+  if(typeof hungerValidate === 'function') hungerValidate(S, errs);
+  if(typeof ironValidate === 'function') ironValidate(S, errs);
   if(elite > 6) errs.push('Maximum 6 Élites');
-  ['A', 'B'].forEach(k => { const c = counts['ft' + k]; if(c && c !== 2) errs.push(`Fireteam ${k} : doit contenir exactement 2 modèles`); });
+  ['A', 'B', 'C'].forEach(k => { const c = counts['ft' + k]; if(c && c !== 2) errs.push(`Fireteam ${k} : doit contenir exactement 2 modèles`); });
   const legion = S.roster.filter(e => e.leg).length, troopers = S.roster.filter(e => /Trooper$/.test(e.t)).length;
   if(legion > Math.floor(troopers/2)) errs.push('Legionnaires : max la moitié des Troopers');
-  const bud = S.budget || BUDGET; if(total > bud) errs.push(`Budget dépassé (${total}/${bud})`);
+  total -= (typeof coldSteelDiscount === 'function' ? coldSteelDiscount(S) : 0);   // Cold Steel
+  const bud = effBudget(S); if(total > bud) errs.push(`Budget dépassé (${total}/${bud})${budgetShift(S.fid) ? ' — Specialist Force : -' + budgetShift(S.fid) + ' ducats' : ''}`);
+  if(isPapal(S.fid) && glory > GLORY_CAP_PAPAL) errs.push(`Gloire dépassée (${glory}/${GLORY_CAP_PAPAL}) — Specialist Force`);
   if(S.roster.length < 3) errs.push('Au moins 3 modèles');
   return {total, errs, glory};
 }
@@ -158,7 +166,7 @@ function presetRoster(fkey){
   return roster;
 }
 function cheapest(fkey, def, cat){
-  const items = (FACTIONS[fkey].arm[cat] || []).filter(i => itemAllowed(i, def, cat, fkey) && !i.lug && !i.lim); items.sort((a, b) => a.c - b.c); return items;
+  const items = (FACTIONS[fkey].arm[cat] || []).filter(i => itemAllowed(i, def, cat, fkey) && !i.lug && !i.lim && !i.corrupt); items.sort((a, b) => a.c - b.c); return items;
 }
 function autoRoster(fkey){
   const F = FACTIONS[fkey], roster = [], defs = buildable(fkey);
@@ -166,6 +174,7 @@ function autoRoster(fkey){
     const e = newEntry(def.id), f = def.fixed || {};
     if(!def.lock.includes('ranged') && !f.ranged){ const r = cheapest(fkey, def, 'ranged').filter(i => i.c >= 5 && i.c <= 12)[0]; if(r) e.ranged = r.id; }
     if(!def.lock.includes('melee') && !f.melee){ const m = cheapest(fkey, def, 'melee').filter(i => WEAPONS[i.id] && WEAPONS[i.id].hands === 1)[0]; if(m) e.melee1 = m.id; }
+    if((/must have a suit of armour/i.test(def.bk || '') || /^Leper Knight/.test(def.n)) && !f.armour && !def.lock.includes('armour')){ const ar = cheapest(fkey, def, 'armour')[0]; if(ar) e.armour = ar.id; }
     return e;
   };
   const count = d => roster.filter(e => e.t === d.id).length;
@@ -176,6 +185,12 @@ function autoRoster(fkey){
   elites.slice(0, 2).forEach(d => tryAdd(d));
   const basics = defs.filter(d => d.max > 3 && d.cost <= 60).sort((a, b) => b.max - a.max || a.cost - b.cost);
   for(let guard = 0; guard < 30 && basics.length; guard++){ const d = basics[guard % Math.min(2, basics.length)]; if(!tryAdd(d)) { basics.splice(guard % Math.min(2, basics.length), 1); } if(roster.length >= 11) break; }
+  if(/knightsofavarice/.test(fkey)){   // Mammon's Chosen : 80 ducats minimum (modèle + Battlekit) sauf Wretched
+    for(let i = roster.length - 1; i >= 0; i--){ const e = roster[i], d = unitDef(fkey, e.t); if(d.n === 'Wretched' || entryCost(fkey, e) >= 80) continue;
+      const ar = !(d.fixed || {}).armour && cheapest(fkey, d, 'armour')[0]; if(ar) e.armour = ar.id;
+      if(entryCost(fkey, e) < 80) roster.splice(i, 1); }
+  }
+  if(isPapal(fkey) && roster.length) roster[0].eq = [...(roster[0].eq || []), CRUCIFIX_ID];   // Supreme Blessing
   while(roster.length > 3 && validate_(fkey, roster).errs.length){ roster.pop(); }
   return roster;
 }
@@ -265,8 +280,8 @@ function parseWarbandImport(text, side){
     roster.push(e);
   }
   if(!roster.length) return {ok:false, msg:'Aucun modèle de la faction « ' + F.name + ' » reconnu. ' + warn.join(' · ')};
-  S.fid = F.key; S.roster = roster; S.budget = Math.max(BUDGET, rating ? +rating[1] : BUDGET);
-  S.budget = Math.max(S.budget, validate(side).total);
+  S.fid = F.key; S.roster = roster; S.budget = Math.max(BUDGET, (rating ? +rating[1] : BUDGET) + budgetShift(F.key));
+  S.budget = Math.max(S.budget, validate(side).total + budgetShift(F.key));
   const v = validate(side), warnings=[...new Set([...warn,...[...ruleUps].map(u=>`Amélioration non appliquée : ${u}`)])];
   return {ok:true,title,warnings,errors:v.errs, msg:`${roster.length} modèles importés pour « ${F.name} » (${v.total}/${S.budget} ducats).` + (roster.some(e => unitDef(F.key, e.t).merc) ? ` ${roster.filter(e => unitDef(F.key, e.t).merc).length} mercenaire(s) importé(s) (coût en gloire).` : '') + (ruleUps.size ? ` Améliorations de règle de faction non appliquées : ${[...ruleUps].join(', ')}.` : '') + (info.length ? ' ' + info.join(' · ') + '.' : '') + ([...warn, ...v.errs].length ? ' À vérifier : ' + [...warn, ...v.errs].join(' · ') : '')};
 }

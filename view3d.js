@@ -68,13 +68,13 @@ function bind3d(){
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if(!d.moved && Math.hypot(dx, dy) < 5) return; d.moved = true; d.x = e.clientX; d.y = e.clientY;
       if(d.b === 0){ cam.yaw -= dx*0.006; cam.el = Math.max(0.28, Math.min(1.45, cam.el + dy*0.005)); }
-      else { const k = cam.dist*0.0016, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.tx = Math.max(0, Math.min(BW, cam.tx + (-dx*c - dy*s)*k)); cam.tz = Math.max(0, Math.min(BH, cam.tz + (dx*s - dy*c)*k)); }
+      else { R3.camGoal = null; const k = cam.dist*0.0016, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.tx = Math.max(0, Math.min(BW, cam.tx + (-dx*c - dy*s)*k)); cam.tz = Math.max(0, Math.min(BH, cam.tz + (dx*s - dy*c)*k)); }
       return;
     }
     if(!G) return; const p = pick(e); if(p){ G.hover = p; updateHover(); }
   });
   el.addEventListener('contextmenu', e => e.preventDefault());
-  el.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(16, Math.min(95, cam.dist*Math.exp(e.deltaY*0.0012))); }, {passive:false});
+  el.addEventListener('wheel', e => { e.preventDefault(); R3.camGoal = null; cam.dist = Math.max(16, Math.min(95, cam.dist*Math.exp(e.deltaY*0.0012))); }, {passive:false});
   el.addEventListener('dblclick', () => { cam.yaw = 0; cam.el = 0.95; cam.dist = 46; cam.tx = BW/2; cam.tz = BH/2 + 1; });
 }
 
@@ -856,10 +856,58 @@ Object.assign(MODEL3D, {
   'Communicant':G3(['communicant'], 'communicant'),
   'Lazarist Communicant':G3(['communicant'], 'communicant'),
   'Lazarist Communicant of the Flock':G3(['communicant'], 'communicant'),
-  'Communicant Anti-Tank Hunter':G3(['communicant'], 'communicant'),
+  'Communicant Anti-Tank Hunter':G3(['cath'], 'communicant'),
+  'Grail Thrall':G3(['thrall_1', 'thrall_2', 'thrall_3', 'thrall_4'], 'thrall'),
+  'Fly Thrall':G3(['thrall_1', 'thrall_2', 'thrall_3', 'thrall_4'], 'thrall'),
+  'Castigator':G3(['castigator'], 'pilgrim'),
+  'Lazarist Castigator':G3(['castigator'], 'pilgrim'),
+  'Trench Pilgrim':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4'], 'pilgrim'),
+  'Leper-Pilgrims':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4'], 'pilgrim'),
+  'War Prophet':G3(['warprophet'], 'pilgrim'),
+  'Observer':G3(['observer'], 'observer'),
+  'Mamluk Faris':G3(['mamluk'], 'sultan'),
+  'Sipahi Automaton Cavalry':G3(['mamluk'], 'sultan'),
+  'Mendelist Ammo Monk':G3(['monk'], 'monk'),
+  'Sin Eater':G3(['sineater'], 'sineater'),
+  'Sin Eater of Gluttony':G3(['sineater'], 'sineater'),
+  'Witchburner':G3(['witchburner'], 'witchburner'),
+  'Combat Medic':G3(['medic'], 'medic'),
+  'Trench Dog':G3(['dog'], 'dog'),
+  'Guard Dog':G3(['dog'], 'dog'),
+  'Mercy Dog':G3(['dog'], 'dog'),
+  'Attack Dog':G3(['dog'], 'dog'),
+  'Goetic Warlock':G3(['warlock'], 'warlock'),
+  'Desecrated Saint':G3(['saint'], 'hell'),
+  'Desecrated Saint of Lust':G3(['saint'], 'hell'),
+  'Desecrated Saint of Pride':G3(['saint'], 'hell'),
+  'Desecrated Saint of Sloth':G3(['saint'], 'hell'),
+  'Scripture Guardian':G3(['guardian'], 'pilgrim'),
+  'Anchorite Shrine':G3(['shrine'], 'shrine'),
+  'Lord of Tumors':G3(['tumours'], 'grail'),
+  'Amalgam':G3(['amalgam'], 'grail'),
+  'Herald of Beelzebub':G3(['herald'], 'hound'),
+  'Hunter of the Left-Hand Path':G3(['hunter'], 'hell'),
+  'Pit Locust':G3(['locust'], 'wretched'),
+  'Death Commando':G3(['deathcommando'], 'commando'),
+  'Jabirean Alchemist':G3(['alchemist'], 'alchemist'),
+});
+// Variantes régionales : même figurine que l'unité de base
+Object.assign(MODEL3D, {
+  'Eire Lieutenant':MODEL3D['Lieutenant'], 'Highland Lieutenant':MODEL3D['Lieutenant'],
+  'Highland Shocktrooper':MODEL3D['Shocktrooper'],
+  'Highland Mechanized Infantry':MODEL3D['Mechanized Heavy Infantry'], 'Abyssinian Mechanized Infantry':MODEL3D['Mechanized Heavy Infantry'],
+  'Holy Warrior':MODEL3D['Trench Cleric'], 'Eire Warrior Priest':MODEL3D['Trench Cleric'],
+  'Lazarist Prophet':MODEL3D['War Prophet'],
 });
 MODEL3D['Survivor Yeoman'] = MODEL3D['Yeoman'];   // même modèle que le Yeoman classique
-const modelKey = u => { const spec = MODEL3D[u.def.n] || MODEL3D[u.def.n.replace(/\s*\(.*\)\s*$/, '')]; return spec ? {key:spec.keys[u.id % spec.keys.length], spec} : null; };
+// Figurines propres à la Red Brigade (prioritaires sur les modèles génériques)
+const MODEL3D_RB = {
+  'Trench Cleric':G3(['rb_cleric'], 'rbred'),
+  'Lieutenant':G3(['rb_lieutenant'], 'rbred'),
+  'Combat Medic':G3(['rb_medic'], 'rbred'),
+  'Crimson Communicant':G3(['crimson'], 'rbred'),
+};
+const modelKey = u => { const base = u.def.n.replace(/\s*\(.*\)\s*$/, ''), rb = /redbrigade/.test((SETUP[u.side] || {}).fid || ''); const spec = (rb && (MODEL3D_RB[u.def.n] || MODEL3D_RB[base])) || MODEL3D[u.def.n] || MODEL3D[base]; return spec ? {key:spec.keys[u.id % spec.keys.length], spec} : null; };
 // Palettes des figurines de la Cour (peinture par zone : pieds, tissu bas, armure, tête, cornes, armes éloignées du corps)
 const PAL = {
   sorcerer:{foot:0x2a1f2a, horn:0xd2c6aa, metal:0xb4b8c0, skin:0xb8a2ad, cloth:0x5a1f44, cloth2:0x7e2c40, armor:0x3b2a45},
@@ -887,6 +935,18 @@ const PAL = {
   cleric2:{foot:0x2a2420, horn:0xa89a80, metal:0x9a9a9a, skin:0xd2b39c, cloth:0xa89a80, cloth2:0x7a1c1c, armor:0x8a7c66},
   mhi:{foot:0x2a2a2c, horn:0x5a5f66, metal:0x77797c, skin:0xd2b39c, cloth:0x3a4a63, cloth2:0x57493a, armor:0x5a5f66},
   shock:{foot:0x2a2420, horn:0x4b4f45, metal:0x77797c, skin:0xd2b39c, cloth:0x4f5b45, cloth2:0x6b5e4a, armor:0x5a5240},
+  pilgrim:{foot:0x2a241e, horn:0xcfc7a3, metal:0x7d8084, skin:0xc2a48e, cloth:0x6a5a44, cloth2:0x4a3f32, armor:0x5a5648},
+  observer:{foot:0x20201f, horn:0xd8d2c0, metal:0xb4b8c0, skin:0xcdb8a8, cloth:0xcfc8b4, cloth2:0x7a7a72, armor:0x8a8a84},
+  monk:{foot:0x2a2018, horn:0xcfc7a3, metal:0x8c9096, skin:0xc3a58f, cloth:0x5a3f2a, cloth2:0x3a2a1c, armor:0x6b5b48},
+  sineater:{foot:0x2a2018, horn:0xcfc7a3, metal:0x8a8d90, skin:0xb58b6c, cloth:0x4a2a24, cloth2:0x2f1c18, armor:0x5a4636},
+  witchburner:{foot:0x1f1a18, horn:0xcfc7a3, metal:0x8a8d90, skin:0xc3a58f, cloth:0x2a2a2c, cloth2:0x6a1c1c, armor:0x3a3a3c},
+  medic:{foot:0x2a2420, horn:0xe6e0d2, metal:0x9a9a9a, skin:0xd2b39c, cloth:0xe0dccf, cloth2:0xa83030, armor:0x8a8a82},
+  dog:{foot:0x2a2018, horn:0xcfc7a3, metal:0x8a8d90, skin:0x7a5a40, cloth:0x7a5a40, cloth2:0x5a4030, armor:0x7a1c1c},
+  warlock:{foot:0x201a1c, horn:0xc9a24a, metal:0xb08a40, skin:0xa88c82, cloth:0x3a1f44, cloth2:0x5a2a54, armor:0x2e2430},
+  rbred:{foot:0x2a2018, horn:0xd8cfb4, metal:0x8a8d90, skin:0xd2b39c, cloth:0x9a1c1c, cloth2:0x5a1214, armor:0x6a1c1c},
+  shrine:{foot:0x3a342c, horn:0xc9a24a, metal:0x8a8d90, skin:0x8a7a66, cloth:0x5a5446, cloth2:0x4a4438, armor:0x6a6a64},
+  commando:{foot:0x1f1a1c, horn:0xcfc4a6, metal:0x9ea5ad, skin:0xa38d82, cloth:0x4a2a2a, cloth2:0x2f1c1c, armor:0x3b3437},
+  alchemist:{foot:0x2a2018, horn:0xe0d6c0, metal:0xb08a40, skin:0xb58b6c, cloth:0x3a4a5a, cloth2:0x7a3a2a, armor:0x6a5a3a},
   communicant:{foot:0x2e2822, horn:0xcfc7a3, metal:0x8c9096, skin:0xb59a85, cloth:0x6b5b48, cloth2:0x4f4234, armor:0x7a7468},
 };
 function paintFigure(scenes, P){
@@ -1008,7 +1068,11 @@ function render3d(){
   if(R3.worldKey !== G.terrain) build3dWorld();
   sync3dProps();
   // caméra
-  const c = R3.cam; camera.position.set(c.tx + c.dist*Math.sin(c.yaw)*Math.cos(c.el), c.dist*Math.sin(c.el), c.tz + c.dist*Math.cos(c.yaw)*Math.cos(c.el)); camera.lookAt(c.tx, 0, c.tz);
+  const c = R3.cam;
+  if(R3.camGoal){ const g = R3.camGoal; c.tx += (g.tx - c.tx)*0.1; c.tz += (g.tz - c.tz)*0.1; let done = Math.hypot(g.tx - c.tx, g.tz - c.tz) < 0.05;
+    if(g.dist != null){ c.dist += (g.dist - c.dist)*0.1; c.el += (g.el - c.el)*0.1; c.yaw = lerpAngle(c.yaw, g.yaw, 0.1); done = done && Math.abs(g.dist - c.dist) < 0.2 && Math.abs(g.el - c.el) < 0.01 && Math.abs(Math.atan2(Math.sin(g.yaw - c.yaw), Math.cos(g.yaw - c.yaw))) < 0.01; }
+    if(done) R3.camGoal = null; }
+  camera.position.set(c.tx + c.dist*Math.sin(c.yaw)*Math.cos(c.el), c.dist*Math.sin(c.el), c.tz + c.dist*Math.cos(c.yaw)*Math.cos(c.el)); camera.lookAt(c.tx, 0, c.tz);
   // figurines
   const seen = new Set(); R3.proxies = [];
   for(const u of G.units){
@@ -1050,6 +1114,17 @@ function render3d(){
     const col = G.phase === 'play' ? (u.acted ? '#ff9f1a' : '#4cd964') : OWNER_COL[u.side];
     b.style.borderColor = G.cur === u && G.act ? '#fff' : col; b.style.boxShadow = `0 0 0 2px ${OWNER_COL[u.side]}, 0 2px 6px #000${G.hl === u.id ? ', 0 0 14px 4px #ffeb50' : ''}`; b.style.fontSize = Math.max(10, s*0.34) + 'px';
   }
+  // jets de l'attaque sous la figurine ciblée
+  { const tags = G.rollTags || [], tl = new Set(tags); R3.tagEls = R3.tagEls || new Map();
+    for(const [t, e] of R3.tagEls) if(!tl.has(t)){ e.remove(); R3.tagEls.delete(t); }
+    for(const tag of tags){
+      const u = G.units.find(x => x.id === tag.uid), age = (Date.now() - tag.t0)/1000; let e = R3.tagEls.get(tag);
+      if(!u || age > 6 || !R3.figs.get(u.id)){ if(e) e.style.display = 'none'; continue; }
+      if(!e){ e = document.createElement('div'); e.className = 'rt3'; wrapEl.appendChild(e); R3.tagEls.set(tag, e); }
+      if(e._rev !== tag.rev){ e._rev = tag.rev; e.innerHTML = tag.lines.map(l => `<div class="${l.cls}">${l.txt}</div>`).join(''); }
+      const p = place(u.x, 0.05, u.y + u.r*0.9); if(p.z > 1){ e.style.display = 'none'; continue; }
+      e.style.display = 'block'; e.style.opacity = String(age > 5 ? 6 - age : 1); e.style.transform = `translate(${p.sx.toFixed(1)}px, ${(p.sy + 4).toFixed(1)}px) translate(-50%, 0)`; e.style.zIndex = '19000';
+    } }
   const live = new Set(G.fx);
   for(const [f, e] of R3.fxEls) if(!live.has(f)){ e.remove(); R3.fxEls.delete(f); }
   for(const f of G.fx){
@@ -1060,4 +1135,17 @@ function render3d(){
   }
 }
 
+// Recentre la caméra sur un modèle (activation d'un ennemi)
+// Cadre le tireur et la cible dans la même vue : angle perpendiculaire à la ligne de tir, distance adaptée
+function focusBoth(a, b){
+  if(!R3 || !VIEW3D || !a || !b) return;
+  const dx = b.x - a.x, dz = b.y - a.y, len = Math.max(1, Math.hypot(dx, dz)), cam = R3.cam;
+  const cand = [[-dz/len, dx/len], [dz/len, -dx/len]].map(([px, pz]) => Math.atan2(px, pz));
+  const diff = y => Math.abs(Math.atan2(Math.sin(y - cam.yaw), Math.cos(y - cam.yaw)));
+  const yaw = diff(cand[0]) <= diff(cand[1]) ? cand[0] : cand[1];
+  const el = 0.8, asp = (R3.W && R3.H) ? R3.W/R3.H : 1.6, half = len/2 + 5;
+  const dist = Math.max(20, Math.min(95, half/(Math.tan(21*Math.PI/180)*asp*0.85)));
+  R3.camGoal = {tx:(a.x + b.x)/2, tz:(a.y + b.y)/2, dist, yaw, el};
+}
+function focusCamera(u){ if(R3 && VIEW3D && u) R3.camGoal = {tx:Math.max(0, Math.min(BW, u.x)), tz:Math.max(0, Math.min(BH, u.y))}; }
 window.addEventListener('DOMContentLoaded', () => { if(VIEW3D) init3d(); else setView(false); });

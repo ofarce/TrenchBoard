@@ -15,6 +15,8 @@ button{background:#3a3425;color:var(--tx);border:1px solid var(--bd);padding:6px
 button:hover:not(:disabled){background:#51482f}
 button:disabled{opacity:.4;cursor:not-allowed}
 button.on{background:#6b5a22;border-color:var(--gold)}
+button.exA{border:2px solid #e8892b}button.exB{border:2px solid #4aa3e8}
+button.exA.exB{border:2px solid #e8892b;box-shadow:0 0 0 2px #4aa3e8}.exleg{width:100%;font-size:11px;color:var(--mut);margin:4px 0}.exleg i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin:0 3px 0 6px}
 button.end{background:#5a2a24}
 select{background:#2b271d;color:var(--tx);border:1px solid var(--bd);border-radius:4px;padding:4px;font:inherit;max-width:100%}
 .hidden{display:none!important}
@@ -49,6 +51,7 @@ select{background:#2b271d;color:var(--tx);border:1px solid var(--bd);border-radi
 .b3 .ini{position:relative}
 .b3 .chips{position:absolute;left:50%;top:100%;transform:translateX(-50%);display:flex;gap:2px;white-space:nowrap;margin-top:2px}
 .b3 .cb{font-style:normal;background:#000b;color:#fff;font-size:10px;font-weight:600;padding:0 3px;border-radius:6px;line-height:14px}
+.rt3{position:absolute;left:0;top:0;font:bold 12px sans-serif;text-align:center;text-shadow:-1px -1px 2px #000,1px -1px 2px #000,-1px 1px 2px #000,1px 1px 2px #000;white-space:nowrap;pointer-events:none;background:#000a;border-radius:6px;padding:2px 6px}.rt3 .fail{color:#f88}.rt3 .success{color:#8f8}.rt3 .crit{color:#ffe14a}.rt3 .none{color:#bbb}.rt3 .minor{color:#ffd24a}.rt3 .down{color:#ff9a3c}.rt3 .ooa{color:#ff4a4a}
 .fx3{position:absolute;left:0;top:0;font:bold 15px sans-serif;text-shadow:-1px -1px 2px #000,1px -1px 2px #000,-1px 1px 2px #000,1px 1px 2px #000;white-space:nowrap;pointer-events:none}
 aside{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 70px);overflow:auto}
 aside>div{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padding:8px}
@@ -150,8 +153,11 @@ aside>div{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padd
 <script src="court.js"></script>
 <script src="pilgrims.js"></script>
 <script src="extras.js"></script>
+<script src="hunger.js"></script>
+<script src="iron.js"></script>
 <script src="supply.js"></script>
 <script src="ui.js"></script>
 <script src="view3d.js"></script>
+<script src="sfx.js"></script>
 </body>
 </html>
