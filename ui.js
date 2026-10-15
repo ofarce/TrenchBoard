@@ -29,7 +29,7 @@ function showNextDeedBanner(){
   },5000);
 }
 function claimDeedsHTML(open=false){
-  const sup=G.scn.id==='supply',T=G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:null,done=(k,s)=>sup?supplyDeedCompleted(k,s):claimDeedCompleted(k,s);
+  const sup=G.scn.id==='supply',trn=G.scn.id==='train',T=G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:trn?TRAIN_DEEDS:null,done=(k,s)=>sup?supplyDeedCompleted(k,s):trn?trainDeedCompleted(k,s):claimDeedCompleted(k,s);
   if(!T || G.phase==='terrain')return '';
   const keys=Object.keys(T),counts=[0,1].map(side=>keys.filter(key=>done(key,side)).length);
   return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts[0]} / ${counts[1]} VP</summary><p><small>+1 VP immédiatement, une fois par Haut Fait et par bande. Hold Your Ground est réservé à la première bande qui le réalise.</small></p>${keys.map(key=>{
@@ -318,14 +318,15 @@ function backToPick(){$('#setup').classList.add('hidden');$('#pick').classList.r
 // ---------- Lancement ----------
 function newGame(roles){
   closeRotationControls();
+  setBoardSize(SCN_CFG.id === 'train' ? TRAIN_SIZE : 36);   // Armoured Train : plateau de 48" × 48"
   for(const k in staticCache) delete staticCache[k];
   G = {units:[], terrain:[], turn:0, players:[{shaken:false, since:0}, {shaken:false, since:0}], fx:[], act:null, mode:null, reach:null, reachCells:[], hover:null,
        fast:$('#fast').checked, ignoreTerrainSpacing:false, phase:'deploy', cur:null, busy:false, forced:null, init:0, hint:''};
   G.attacker = roles.attacker; G.defender = roles.defender;
   G.scn = {id:SCN_CFG.id, layout:SCN_CFG.layout};
-  const claim = SCN_CFG.id === 'claim', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';
+  const claim = SCN_CFG.id === 'claim' || SCN_CFG.id === 'train', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';   // claim : infiltrateurs interdits (Claim No Man's Land, Armoured Train)
   const dz = SCN_CFG.zone === 'top' ? A : SCN_CFG.zone === 'bottom' ? B : (Math.random() < .5 ? A : B); G.zones = {[G.defender]:dz, [G.attacker]:dz === A ? B : A};
-  G.vp = [0, 0]; G.deeds = {}; G.maxTurns = G.scn.id === 'trench' ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;
+  G.vp = [0, 0]; G.deeds = {}; G.maxTurns = (G.scn.id === 'trench' || G.scn.id === 'train') ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;
   resetDeedBanners();
   generateGameTerrain();
   let id = 0;
@@ -346,7 +347,8 @@ function generateGameTerrain(){
     {id:'baroque',name:'Baroque (XVIIe–XVIIIe siècle)'},
     {id:'neoclassical',name:'Néoclassique (XVIIIe–XIXe siècle)'}
   ]);
-  if(G.scn.layout==='decimated'){const m=decimatedRuinsMap(G.scn.id==='claim'?claimObjectives():[],['l','r'].includes(G.zones[G.defender]));G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
+  if(G.scn.id==='train'){const m=trainTerrain();G.objectives=[];G.terrain=m.T;G.terrainPieces=m.pieces;trainSetup(m.wagons);}
+  else if(G.scn.layout==='decimated'){const m=decimatedRuinsMap(G.scn.id==='claim'?claimObjectives():[],['l','r'].includes(G.zones[G.defender]));G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.id === 'claim'){ const m = claimRandomMap(); G.scn.layout = 'claimrandom'; G.objectives = m.objs; G.terrain = m.T; G.deco = m.deco; G.terrainPieces = m.pieces; }
   else if(G.scn.id === 'supply'){ G.objectives = []; G.terrain = genTerrain([], G.scn.layout === 'claimmap' || G.scn.layout === 'claimrandom' ? 'nml' : G.scn.layout, true); }
   else { G.objectives = []; G.terrain = genTerrain(G.scn.id === 'trench' ? scenarioTrenches(G.defender, G.zones) : [], (G.scn.layout === 'claimmap' || G.scn.layout === 'claimrandom') ? 'nml' : G.scn.layout); }
@@ -413,7 +415,7 @@ function terrainPieceLabel(p){
   return p.name || (p.kind==='landmark' ? {statue:'Statue',shrine:'Sanctuaire',altar:'Autel'}[p.variant] : p.variant==='crater' ? `Cratère (${p.w}″)` : {building:'Bâtiment en ruine',corner:'Angle en ruine',linear:'Terrain linéaire',dangerous:'Barbelés',difficult:'Décombres',trench:'Tranchée'}[p.kind]) || 'Décor';
 }
 function selectTerrainAt(x,y){
-  G.terrainSelected = G.terrainPieces.findIndex(p=>x>=p.x && x<=p.x+p.w && y>=p.y && y<=p.y+p.h);
+  G.terrainSelected = G.terrainPieces.findIndex(p=>p.kind!=='train' && x>=p.x && x<=p.x+p.w && y>=p.y && y<=p.y+p.h);   // le train est fixe
   if(G.terrainSelected<0)G.terrainSelected=null;
   G.terrainMoving=false;G.terrainNotice='';refresh();
 }
@@ -508,7 +510,7 @@ function backToRosters(){ $('#scn').classList.add('hidden'); $('#setup').classLi
 function renderScenario(){
   const c = SCN_CFG, trench = c.id === 'trench', roles = pickRoles_preview();
   const sc = SCN_LIST.map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
-  const lay = Object.keys(LAYOUTS).filter(k => c.id === 'claim' ? (k === 'claimrandom' || k === 'decimated') : c.id === 'supply' ? (k === 'nml' || k === 'decimated') : !LAYOUTS[k].claimOnly).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
+  const lay = Object.keys(LAYOUTS).filter(k => c.id === 'train' ? k === 'nml' : c.id === 'claim' ? (k === 'claimrandom' || k === 'decimated') : c.id === 'supply' ? (k === 'nml' || k === 'decimated') : !LAYOUTS[k].claimOnly).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
   const dc = validate(roles.defender).total, half = BUDGET / 2, over = trench && c.half && dc > half;
   $('#scnbody').innerHTML = `<div class="scol"><h3>Scénario</h3>${sc}</div>
     <div class="scol"><h3>Disposition du terrain</h3>${lay}</div>
@@ -517,8 +519,9 @@ function renderScenario(){
       ${trench ? `<div class="plab">Attaquant</div><select id="oatt"><option value="auto" ${c.att === 'auto' ? 'selected' : ''}>Automatique (bande la plus nombreuse)</option><option value="0" ${c.att === '0' ? 'selected' : ''}>${SETUP[0].name}</option><option value="1" ${c.att === '1' ? 'selected' : ''}>${SETUP[1].name}</option></select>
       <label class="ck"><input type="checkbox" id="ohalf" ${c.half ? 'checked' : ''}> Appliquer la règle « le défenseur divise son budget par deux » (${half} d.)</label>
       <div class="${over ? 'bad' : 'okm'}" style="font-size:12px">Défenseur actuel : ${SETUP[roles.defender].name} — ${dc} d. ${c.half ? (over ? '→ trop cher pour la règle' : '→ conforme') : '(règle non appliquée)'}</div>` : ''}
-      <div class="plab">${c.id === 'claim' || c.id === 'supply' ? 'Zone de déploiement de ' + SETUP[roles.defender].name + (c.id === 'supply' ? ' (défenseur)' : '') : 'Zone du défenseur / premier joueur'}</div><select id="ozone"><option value="rand" ${c.zone === 'rand' ? 'selected' : ''}>Aléatoire</option><option value="top" ${c.zone === 'top' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À gauche' : 'En haut'}</option><option value="bottom" ${c.zone === 'bottom' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À droite' : 'En bas'}</option></select>
+      <div class="plab">${c.id === 'claim' || c.id === 'supply' || c.id === 'train' ? 'Zone de déploiement de ' + SETUP[roles.defender].name + (c.id === 'supply' ? ' (défenseur)' : '') : 'Zone du défenseur / premier joueur'}</div><select id="ozone"><option value="rand" ${c.zone === 'rand' ? 'selected' : ''}>Aléatoire</option><option value="top" ${c.zone === 'top' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À gauche' : 'En haut'}</option><option value="bottom" ${c.zone === 'bottom' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À droite' : 'En bas'}</option></select>
       ${c.id === 'supply' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : autorisés · L\'attaquant (bande la plus nombreuse) déploie en premier ; le défenseur place la 1re caisse.</div>' : ''}
+      ${c.id === 'train' ? '<div class="okm" style="font-size:12px">Durée : 5 tours · Plateau 48″ × 48″ · Infiltrateurs : interdits · Le plus gros effectif déploie en premier.</div>' : ''}
       ${c.id === 'claim' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : interdits (déploiement normal) · Le plus gros effectif déploie en premier.</div>' : ''}
     </div>`;
   $('#scnStart').disabled = over;
@@ -529,6 +532,7 @@ function scenarioEvents(){
   $('#scnbody').addEventListener('change', e => {
     const t = e.target;
     if(t.name === 'scn'){ SCN_CFG.id = t.value; SCN_CFG.layout = SCN_CFG.layout==='decimated' ? 'decimated' : t.value === 'claim' ? 'claimrandom' : ((SCN_CFG.layout === 'claimmap' || SCN_CFG.layout === 'claimrandom') ? 'nml' : SCN_CFG.layout); } else if(t.name === 'lay') SCN_CFG.layout = t.value; else if(t.id === 'oatt') SCN_CFG.att = t.value; else if(t.id === 'ohalf') SCN_CFG.half = t.checked; else if(t.id === 'ozone') SCN_CFG.zone = t.value;
+    if(SCN_CFG.id === 'train') SCN_CFG.layout = 'nml';
     if(SCN_CFG.id === 'supply' && !['nml', 'decimated'].includes(SCN_CFG.layout)) SCN_CFG.layout = 'nml';   // Supply Raid : No Man's Land ou Decimated Ruins
     renderScenario();
   });
@@ -550,6 +554,7 @@ function refresh(){
   if(!G) return;
   if(G.rotationUnit && (G.rotationUnit.dead || !G.units.includes(G.rotationUnit)))closeRotationControls();
   if(G.scn && G.scn.id === 'supply' && G.phase !== 'deploy' && G.phase !== 'terrain') G.vp = supplyVP();
+  if(G.scn && G.scn.id === 'train' && G.train && G.phase !== 'terrain') G.vp = trainVP();
   const st = $('#status');
   const ps = [0, 1].map(s => `<span style="color:${OWNER_COL[s]}">${SETUP[s].name}</span> : ${alive(s).length}/${G.units.filter(u => u.side === s).length} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`).join(' &nbsp;|&nbsp; ');
   st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`}`;
@@ -571,7 +576,8 @@ function panelHTML(){
   if(!G.act) return G.phase === 'play' ? `<div class="hint">Tour de l'adversaire…</div>` : '';
   const u = G.cur; if(!u) return '';
   if(isAI(u.side)) return `<div class="hint">L'IA active ${u.name}…</div>${unitCard(u)}`;
-  const m = G.mode, eng = touching(u), btn = (cls, label, js, dis, tip) => `<button class="${cls}" ${dis ? 'disabled' : ''} onclick="${js}" title="${tip || ''}">${label}</button>`;
+  if(G.cmdLock) return `${unitCard(u)}<div class="hint">${modeHint()}</div>${G.cmdCancel ? '<div class="actions"><button class="end" onclick="cmdFinish()">Terminer les commandes</button></div>' : ''}`;   // Hegemon's Will en cours : seules les actions de la séquence sont proposées
+  const m = G.mode, eng = touching(u), carryOK = js => !u.carry || /UI\.mode\('(move|retreat)'\)|UI\.end|cancelActivation|toggleLOS/.test(js), btn = (cls, label, js, dis, tip) => `<button class="${cls}" ${dis || !carryOK(js) ? 'disabled' : ''} onclick="${js}" title="${tip || ''}">${label}</button>`;
   let b = '';
   b += btn((m && m.type === 'move' ? 'on ' : '') + 'exA', 'Déplacer', "UI.mode('move')", (u.used.move && !(u.moveLeft >= 0.5)) || eng.length || u.hevShot, eng.length ? 'Au contact : Retraite ou Combat' : (u.moveLeft >= 0.5 ? `Il reste ${u.moveLeft.toFixed(1)}'' de mouvement` : ''));
   b += btn(m && m.type === 'dashmove' ? 'on' : '', 'Dash', 'UI.dash()', (u.used.dash && !(u.dashLeft >= 0.5)) || u.hevShot, u.dashLeft >= 0.5 ? `Il reste ${u.dashLeft.toFixed(1)}'' de Dash` : 'Jet risqué puis déplacement supplémentaire');
@@ -583,7 +589,7 @@ function panelHTML(){
   allWeapons(u).forEach(wid => { const w = WEAPONS[wid], why = rangedState(u, wid);
     b += btn((m && m.type === 'shoot' && m.wid === wid ? 'on ' : '') + (w.kw.includes('assault') ? '' : 'exB'), `${w.t === 'g' ? 'Lancer' : 'Tirer'} : ${w.n} (${w.range}'')`, `UI.shoot('${wid}')`, !!why, why); });
   const sp = specialsFor(u);
-  if(sp.length) b += '<hr>' + sp.map(x => `<button class="${(m && m.type === x.key ? 'on ' : '') + (x.coded ? '' : 'man')}" ${x.used ? 'disabled' : ''} onclick="UI.special('${x.key.replace(/'/g, "\\'")}')" onmouseover="UI.tip('${x.key.replace(/'/g, "\\'")}')" onmouseout="updateHover()">${x.n}${x.coded ? '' : ' ✎'}</button>`).join('');
+  if(sp.length) b += '<hr>' + sp.map(x => `<button class="${(m && m.type === x.key ? 'on ' : '') + (x.coded ? '' : 'man')}" ${x.used || (u.carry && !/^ex:tr:/.test(x.key)) ? 'disabled' : ''} onclick="UI.special('${x.key.replace(/'/g, "\\'")}')" onmouseover="UI.tip('${x.key.replace(/'/g, "\\'")}')" onmouseout="UI.tipOut()">${x.n}${x.coded ? '' : ' ✎'}</button>`).join('');
   b += `<hr>${btn('end', 'Terminer l\'activation', 'UI.end()', false)}${canCancel() ? btn('', 'Annuler la sélection', 'cancelActivation()', false, 'Disponible tant que le modèle n\'a rien fait (ou cliquez de nouveau sur le pion)') : ''}`;
   const legend = `<div class="exleg">Actions mutuellement exclusives : <i style="background:#e8892b"></i>Déplacer / Charger / Retraite (une seule) <i style="background:#4aa3e8"></i>Charger / Combattre / Tir sans Assault (une seule)</div>`;
   b += legend;
@@ -633,7 +639,8 @@ const UI = {
     });
   },
   end(){ if(G.busy) return; endAct(); },
-  tip(key){ const x = specialsFor(G.cur).find(y => y.key === key); if(x) $('#hover').innerHTML = `<div class="pv"><b>${x.n}</b><div>${x.tip}</div></div>`; G._hh = null; },
+  tip(key){ const x = specialsFor(G.cur).find(y => y.key === key); if(x) $('#hover').innerHTML = `<div class="pv"><b>${x.n}</b><div>${x.tip}</div></div>`; G._hh = null; G.hoverKey = key; },
+  tipOut(){ G.hoverKey = null; updateHover(); },
   async run(fn){ G.busy = true; try{ await fn(); } finally { G.busy = false; if(G.act && !G.act.done) refresh(); else refresh(); } },
 };
 function unitAt(x, y, side){
@@ -682,6 +689,7 @@ async function boardClick(x, y){
   if(!m){ const p = unitAt(x, y); if(p && G.act.set.includes(p) && canCancel()){ cancelActivation(); return; } if(p && G.act.set.includes(p)){ G.cur = p; refresh(); } if(p) toggleLOS(p); return; }
   const t = unitAt(x, y), ok = t && m.targets && m.targets.includes(t);
   if(!t && (m.type === 'fight' || m.type === 'shoot') && typeof cacheAt === 'function'){ const c = cacheAt(x, y); if(c && cacheTargets(u, m.type === 'fight' ? 'melee' : 'ranged').includes(c)){ await UI.run(async () => { G.mode = null; await doCacheAttack(u, m.type === 'fight' ? u.melee[0] : (u.ranged.find(id => WEAPONS[id].kw.includes('heavy') && id === m.wid) || m.wid), c, m.type === 'fight'); }); return; } }
+  if(!t && m.type === 'spell' && typeof cacheAt === 'function'){ const c = cacheAt(x, y); if(c && m.targets.includes(c)){ await UI.run(async () => { G.mode = null; await CAST[m.key].run(u, m.c, c); }); return; } }   // Burning Inferno sur une caisse de ravitaillement
   await UI.run(async () => {
     switch(m.type){
       case 'move': case 'retreat': case 'dashmove': {
@@ -694,7 +702,7 @@ async function boardClick(x, y){
           const go = await ask('Tir dans une mêlée', [{label:'Tirer quand même', value:true}, {label:'Annuler', value:false}], `${t.name} est au corps à corps avec ${melee.map(f => f.name).join(', ')}. Lancez D6 : sur 1-3, vous devez viser un allié engagé (4-6 : la cible ennemie reste valide).`);
           if(!go) break;
         }
-        G.mode = null; await doShoot(u, m.wid, t); } break;
+        G.mode = null; if(m.battery) await trainBatteryShoot(u, t); else await doShoot(u, m.wid, t); } break;
       case 'fight': if(ok){ G.mode = null; await doFight(u, t); } break;
       case 'spell': if(ok){ G.mode = null; await CAST[m.key].run(u, m.c, t); } break;
       case 'gaze': if(ok){ G.mode = null; await doGaze(u, t); } break;
@@ -715,7 +723,7 @@ async function boardClick(x, y){
 }
 
 // ---------- Rendu ----------
-function frame(){ requestAnimationFrame(frame); if(G){ draw(); if(typeof render3d === 'function') render3d(); } }
+function frame(){ requestAnimationFrame(frame); if(G){ if(typeof trainSyncLevels === 'function') trainSyncLevels(); draw(); if(typeof render3d === 'function') render3d(); } }
 const px = v => v*SC;
 // Polygone de ligne de vue : lancer de rayons contre les murs
 function losPolygon(u, maxRange = 70){
@@ -741,6 +749,12 @@ function tokenImg(u){
   let e = imgCache[url]; if(!e){ e = imgCache[url] = {img:new Image(), ok:false, bad:false}; e.img.onload = () => e.ok = true; e.img.onerror = () => e.bad = true; e.img.src = url; }
   return e.ok ? e.img : null;
 }
+// Voie vue de dessus (2D) : traverses puis deux rails à ± 2,45″ de l'axe
+function trainTrack2d(g, x, y, w, h){
+  const k = w / 12, cx = x + w/2;
+  for(let yy = y + 0.25*k; yy < y + h; yy += 0.95*k){ g.fillStyle = '#3a2c1d'; g.fillRect(cx - 2.6*k, yy, 5.2*k, 0.46*k); }
+  [-1, 1].forEach(sg => { const rx = cx + sg*1.7*k; g.fillStyle = '#2b2d31'; g.fillRect(rx - .19*k, y, .38*k, h); g.fillStyle = '#8b8e95'; g.fillRect(rx - .05*k, y, .1*k, h); });
+}
 function draw(){
   const V3 = typeof VIEW3D !== 'undefined' && VIEW3D && !!R3;   // en 3D, ce canvas ne sert que de surcouche transparente posée sur le sol
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
@@ -748,7 +762,8 @@ function draw(){
   ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
   if(!V3) for(let i = 0; i <= BW; i += 6){ ctx.beginPath(); ctx.moveTo(px(i), 0); ctx.lineTo(px(i), cv.height); ctx.moveTo(0, px(i)); ctx.lineTo(cv.width, px(i)); ctx.stroke(); }
   if(G.phase === 'deploy' || G.phase === 'terrain'){ [0, 1].forEach(s => { const z = zoneOf(s); ctx.fillStyle = OWNER_COL[s] + '22'; ctx.fillRect(px(z.x0), px(z.y0), px(z.x1 - z.x0), px(z.y1 - z.y0)); }); }
-  (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
+  if(G.markerPlace && typeof drawMarkerZones === 'function') drawMarkerZones();
+  (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(255,200,60,.2)'; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
     if(G.cur && G.mode && (G.mode.type === 'fight' || G.mode.type === 'shoot') && cacheTargets(G.cur, G.mode.type === 'fight' ? 'melee' : 'ranged').includes(c)){ ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(c.x), px(c.y), s + 6, 0, 7); ctx.stroke(); } });
   (G.objectives || []).forEach(o => { const c = claimControl(o), col = c < 0 ? '#e8d27a' : OWNER_COL[c]; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col + '22'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.fillRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.strokeRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.setLineDash([]); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px(o.cx - 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx + 0.6), px(o.cy + 0.6)); ctx.moveTo(px(o.cx + 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx - 0.6), px(o.cy + 0.6)); ctx.stroke(); ctx.restore(); });
   if(G.reachCells.length){ ctx.fillStyle = G.mode && G.mode.type === 'retreat' ? 'rgba(240,180,60,.28)' : 'rgba(90,220,130,.28)'; G.reachCells.forEach(k => { const [cx, cy] = cellXY(k); ctx.fillRect(px(cx-CS/2), px(cy-CS/2), px(CS), px(CS)); }); }
@@ -762,11 +777,16 @@ function draw(){
       ctx.fillRect(px(p.x),px(p.y),px(p.w),px(p.h));ctx.strokeRect(px(p.x),px(p.y),px(p.w),px(p.h));ctx.restore();
     }
   }
+  if(G.hoverKey === 'ex:cmd' && G.cur && !G.mode && !isAI(G.cur.side) && typeof cmdCandidates === 'function'){   // survol de Hegemon's Will : zone de 18'' et Bereaved candidats
+    const hu = G.cur; ctx.save(); ctx.fillStyle = 'rgba(120,210,255,.08)'; ctx.strokeStyle = 'rgba(120,210,255,.7)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(px(hu.x), px(hu.y), px(18 + hu.r), 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#5fe08a'; ctx.lineWidth = 3.5; cmdCandidates(hu).forEach(b => { ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r + 0.45), 0, 7); ctx.stroke(); }); ctx.restore();
+  }
   const cu = G.cur, m = G.mode;
   if(m && cu && !isAI(cu.side)){
-    if(m.type === 'shoot'){ ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([6, 6]); const w = WEAPONS[m.wid]; ctx.beginPath(); ctx.arc(px(cu.x), px(cu.y), px(w.range), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(px(cu.x), px(cu.y), px(w.range/2), 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    if(m.type === 'shoot'){ ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.setLineDash([6, 6]); const w = WEAPONS[m.wid], O = (m.battery && G.train) ? G.train.battery : cu; ctx.beginPath(); ctx.arc(px(O.x), px(O.y), px(w.range), 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(px(O.x), px(O.y), px(w.range/2), 0, 7); ctx.stroke(); ctx.setLineDash([]); }
     if(m.type === 'charge'){ ctx.strokeStyle = 'rgba(255,200,100,.35)'; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(px(cu.x), px(cu.y), px(12+cu.r), 0, 7); ctx.stroke(); ctx.setLineDash([]); }
-    (m.targets || []).forEach(t => { ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(t.x), px(t.y), px(t.r+0.35), 0, 7); ctx.stroke(); });
+    if(m.rangeR){ ctx.save(); ctx.fillStyle = 'rgba(120,210,255,.08)'; ctx.strokeStyle = 'rgba(120,210,255,.7)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(px(cu.x), px(cu.y), px(m.rangeR + cu.r), 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); }
+    (m.targets || []).forEach(t => { ctx.strokeStyle = m.friendly ? '#5fe08a' : '#ff5544'; ctx.lineWidth = m.friendly ? 3.5 : 2.5; ctx.beginPath(); ctx.arc(px(t.x), px(t.y), px(t.r+0.35), 0, 7); ctx.stroke(); });
     if(G.hover && m.targets && m.type === 'shoot'){
       const t = unitAt(G.hover.x, G.hover.y); if(t && m.targets.includes(t)){ ctx.strokeStyle = '#ff8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px(cu.x), px(cu.y)); ctx.lineTo(px(t.x), px(t.y)); ctx.stroke(); }
     }
@@ -780,6 +800,7 @@ function draw(){
     ctx.fillStyle = 'rgba(255,255,160,.13)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,160,.5)'; ctx.lineWidth = 1; ctx.stroke();
     alive().forEach(o => { if(o === L) return; const v = hasLOS(L, o) && (range === undefined || edge(L, o) <= range); ctx.strokeStyle = v ? '#7dff9b' : '#777'; ctx.lineWidth = v ? 2.5 : 1; ctx.setLineDash(v ? [] : [3, 3]); ctx.beginPath(); ctx.arc(px(o.x), px(o.y), px(o.r*1.2)+4, 0, 7); ctx.stroke(); ctx.setLineDash([]); });
   }
+  if(!V3 && typeof drawTrain === 'function') drawTrain();   // en 3D, portes, canon et caisses sont des modèles : pas de dessin au sol
   if(!V3) alive().filter(u => u.placed).forEach(drawUnit);
   G.shots = G.shots.filter(s => (s.t += 0.02) < 1.5);
   G.shots.forEach(s => { const a = Math.max(0, 1 - s.t/1.5); ctx.strokeStyle = `rgba(255,40,30,${a})`; ctx.lineWidth = 3; ctx.shadowColor = '#f00'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.moveTo(px(s.ax), px(s.ay)); ctx.lineTo(px(s.bx), px(s.by)); ctx.stroke(); ctx.shadowBlur = 0;
@@ -861,7 +882,7 @@ function battlefieldMat(W,H){
   }
   g.restore(); battlefieldMatCache=c;return c;
 }
-function buildTerrainLayer(){
+function buildTerrainLayer(skipTrain){   // skipTrain : sol 3D sans le dessin 2D du train (remblais, pont, wagons : ce sont des modèles 3D)
   const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d');
   let seed = 7; G.terrain.forEach(t => { seed = (seed * 31 + Math.round(t.x * 10) + Math.round(t.y * 17)) | 0; }); const rnd = mulberry(seed), R = (a, b) => a + rnd() * (b - a);
   const W = cv.width, H = cv.height;
@@ -872,6 +893,7 @@ function buildTerrainLayer(){
   for(let i=0;i<9;i++)for(let j=0;j<6;j++)rnd();
   const shadow = (x, y, w, h) => { g.fillStyle = 'rgba(0,0,0,.33)'; g.fillRect(x + 3, y + 4, w, h); };
   for(const t of G.terrain){
+    if(skipTrain && (t.k === 'embank' || t.k === 'slope' || t.k === 'bridge' || t.k === 'wagon' || t.k === 'battery')) continue;
     const x = px(t.x), y = px(t.y), w = px(t.w), h = px(t.h), horiz = w >= h;
     if(t.k === 'wall'){
       shadow(x, y, w, h);
@@ -1044,6 +1066,22 @@ function buildTerrainLayer(){
         g.fillStyle='#d0c3a1';g.beginPath();g.arc(x+w*.5,y+h*.31,w*.12,0,Math.PI*2);g.fill();
       }
       g.restore();
+    } else if(t.k === 'slope'){   // talus du remblai : sombre au pied, clair en haut, courbes de niveau
+      const gr = g.createLinearGradient(x, y, x + w, y), lo = '#3f3524', hi = '#6a5b3c'; gr.addColorStop(0, t.dir < 0 ? lo : hi); gr.addColorStop(1, t.dir < 0 ? hi : lo); g.fillStyle = gr; g.fillRect(x, y, w, h);
+      for(let i = 0; i < 70; i++){ g.fillStyle = 'rgba(20,16,10,.22)'; g.fillRect(x + R(0, w), y + R(0, h), 2, 2); }
+      g.strokeStyle = 'rgba(25,20,12,.4)'; g.lineWidth = 1; g.setLineDash([4, 4]); for(let i = 1; i < 5; i++){ const xx = x + w * i / 5; g.beginPath(); g.moveTo(xx, y); g.lineTo(xx, y + h); g.stroke(); } g.setLineDash([]);
+    } else if(t.k === 'embank'){   // remblai du train
+      g.fillStyle = '#6a5b3c'; g.fillRect(x, y, w, h);
+      for(let i = 0; i < 90; i++){ g.fillStyle = 'rgba(20,16,10,.25)'; g.fillRect(x + R(0, w), y + R(0, h), 2, 2); }
+      trainTrack2d(g, x, y, w, h);
+      g.strokeStyle = 'rgba(25,20,12,.8)'; g.lineWidth = 3; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    } else if(t.k === 'bridge'){
+      g.fillStyle = '#6f6a5a'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(30,28,22,.6)'; g.lineWidth = 1; for(let i = 0; i < h; i += 9){ g.beginPath(); g.moveTo(x, y + i); g.lineTo(x + w, y + i); g.stroke(); }
+      trainTrack2d(g, x, y, w, h); g.strokeStyle = '#3a362b'; g.lineWidth = 3; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    } else if(t.k === 'wagon'){
+      shadow(x, y, w, h); g.fillStyle = '#3b3f45'; g.fillRect(x, y, w, h); g.strokeStyle = '#1b1d20'; g.lineWidth = 3; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      g.fillStyle = '#4c5158'; for(let i = 6; i < h - 6; i += 22) g.fillRect(x + 5, y + i, w - 10, 16);
+      g.fillStyle = '#8a8f96'; for(let i = 4; i < h; i += 14){ g.fillRect(x + 3, y + i, 2, 2); g.fillRect(x + w - 5, y + i, 2, 2); }
     } else if(t.k === 'trench'){
       g.fillStyle = '#211c15'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(95,72,40,.8)'; g.lineWidth = 1; for(let i = 0; i < w; i += 7){ g.beginPath(); g.moveTo(x + i, y + 2); g.lineTo(x + i, y + h - 2); g.stroke(); }
       g.strokeStyle = '#5a4c36'; g.lineWidth = 3; g.strokeRect(x, y, w, h);

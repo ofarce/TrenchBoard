@@ -6,12 +6,13 @@ const SCN = {name:'Trench Warfare', trenchMin:6};
 const SCN_CFG = {id:'claim', layout:'claimrandom', att:'auto', half:false, zone:'rand'};
 const SCENARIOS_ALL = {
   supply:{name:'Supply Raid', turns:'4 tours', txt:'Scénario du compendium : 6 caisses de ravitaillement à détruire (attaquant) ou protéger (défenseur). Déploiement limité à 6 modèles (6+D3 pour l\'attaquant), le reste arrive en renforts à chaque tour. Fin de partie : attaquant 1 VP par caisse détruite, défenseur 2 VP par caisse intacte, 1 VP par ennemi hors de combat. Glorious Deeds (+1 VP chacun) : Daring Raid, Rampage, Hold Your Ground, Stop Them!, Save the Supplies. Anciennement non gérées pour l\'instant.'},
+  train:{name:'Armoured Train', turns:'5 tours', txt:'Scénario du compendium : un train blindé déraillé (plateau 48″×48″, remblais, pont, 3 wagons). Déverrouillez les wagons, portez, détruisez ou pillez les caisses de ravitaillement ; 3 VP par caisse emportée hors du plateau, 2 par caisse détruite, 1 par caisse pillée, +1 par Haut Fait. Une batterie (Grand Cannon) trône sur le wagon central. Infiltrateurs interdits.'},
   claim:{name:"Claim No Man's Land", turns:'4 tours', txt:'Scénario du compendium : 5 objectifs (ruines) sur un terrain de 36"×36", zones de déploiement de 6" sur les côtés gauche et droit. 2 VP par objectif contrôlé à chaque fin de tour. Infiltrateurs interdits. Victoire immédiate si l\'adversaire n\'a plus de modèles ou fuit. Hauts Faits : +1 VP dès leur accomplissement.'},
   trench:{name:'Trench Warfare', turns:'4-5 tours', txt:'Scénario officiel du compendium. Trois tranchées de 8"+ devant le défenseur ; l\'attaquant (bande la plus nombreuse) doit les prendre. Points de victoire à chaque fin de tour (tranchées) + Glorious Deeds ; infiltrateurs autorisés. Fin aléatoire après le tour 4.'},
   skirmish:{name:'Escarmouche libre', turns:'6 tours', txt:'Sans objectif : victoire immédiate si la bande adverse est anéantie ou s\'enfuit, sinon la bande qui a mis hors de combat le plus de ducats ennemis gagne au bout de 6 tours.'},
 };
-const SCENARIOS = {supply:SCENARIOS_ALL.supply, claim:SCENARIOS_ALL.claim, skirmish:SCENARIOS_ALL.skirmish, trench:SCENARIOS_ALL.trench};   // trench conservé pour le code, non proposé
-const SCN_LIST = ['claim', 'supply', 'skirmish'];
+const SCENARIOS = {train:SCENARIOS_ALL.train, supply:SCENARIOS_ALL.supply, claim:SCENARIOS_ALL.claim, skirmish:SCENARIOS_ALL.skirmish, trench:SCENARIOS_ALL.trench};   // trench conservé pour le code, non proposé
+const SCN_LIST = ['claim', 'supply', 'train', 'skirmish'];
 function pickRoles(){
   const a = SETUP[0].roster.length, b = SETUP[1].roster.length; let att;
   if(SCN_CFG.att === '0' || SCN_CFG.att === '1') att = +SCN_CFG.att;
@@ -281,11 +282,13 @@ function claimOnCharge(u,targets){
 }
 function award(key, side, text){
   if(G.scn.id==='claim'){return completeClaimDeed(key,side);}
+  if(G.scn.id==='train'){return completeTrainDeed(key,side);}
   if(G.scn.id==='supply'){return completeSupplyDeed(key,side);}
   if(G.scn.id !== 'trench' || G.deeds[key]) return; G.deeds[key] = {side, text}; G.vp[side] += 1;
   log(`<b class="crit">★ Glorious Deed — ${text}</b> : +1 VP pour ${SETUP[side].name}`); fx(BW/2, BH/2, '★ ' + text, '#ffe14a');
 }
 function noteKill(att, t, w, o){
+  if(G.scn.id==='train'){ if(typeof trainOnKill === 'function') trainOnKill(att, t, w); return; }
   if(G.scn.id==='supply'){ if(G.phase==='play' && att.side!==t.side && att.side===G.defender && inDefenderZone(t)) completeSupplyDeed('stop', att.side); return; }
   if(G.scn.id==='claim'){
     if(G.phase!=='play' || att.side===t.side)return;
@@ -304,6 +307,7 @@ function noteKill(att, t, w, o){
 }
 const casualtyValue = s => G.units.filter(u => u.side === 1 - s && u.dead && !u.freed).reduce((t, u) => t + u.cost, 0);
 function scoreTurn(){
+  if(G.scn.id === 'train'){ trainScoreTurn(); return; }
   if(G.scn.id === 'supply'){ G.vp = supplyVP(); log(`<b>Points de victoire (projection) — ${SETUP[0].name} ${G.vp[0]} : ${G.vp[1]} ${SETUP[1].name}</b> <small>(caisses détruites : ${(G.caches || []).filter(c => !c.alive).length}/6)</small>`); return; }
   if(G.scn.id === 'claim'){
     (G.objectives || []).forEach(o => { const c = claimControl(o); o.ctrl = c; if(c >= 0){ G.vp[c] += 2; log(`Objectif ${o.i + 1} contrôlé par ${SETUP[c].name} : +2 VP`); } });

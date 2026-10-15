@@ -279,6 +279,7 @@ async function runActivation(u){
     G.hist.shift(); log('<small>Sélection annulée.</small>');
     G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh(); return 'cancel';
   }
+  if(typeof trainEndActivation === 'function') for(const x of set) await trainEndActivation(x);   // porteur de caisse : lâcher, passer, détruire, piller ou s'échapper
   if(typeof courtActivationEnd === 'function') for(const x of set) await courtActivationEnd(x);
   set.forEach(x => { x.acted = true; x.aim = 0; if(x.sac && x.sac.started) delete x.sac; });
   G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh();   // modèle désélectionné : plus de ligne de vue
@@ -368,9 +369,9 @@ async function endGame(loser, reason){
   G.phase = 'over'; let msg;
   if(G.scn.id === 'supply' && (G.caches || []).filter(c => c.alive).length >= 4) completeSupplyDeed('save', G.defender);   // Save the Supplies
   if(loser >= 0) msg = `${SETUP[1-loser].name} remporte la partie ! (${reason})`;
-  else { if(G.scn.id === 'skirmish') G.vp = [casualtyValue(0), casualtyValue(1)]; if(G.scn.id === 'supply') G.vp = supplyVP(); const a = G.vp[0], b = G.vp[1]; msg = a === b ? `Égalité aux points de victoire (${a} – ${b})` : `${SETUP[a > b ? 0 : 1].name} gagne aux points ${G.scn.id !== 'skirmish' ? 'de victoire' : '(ducats ennemis hors de combat)'} : ${a} – ${b}`; }
+  else { if(G.scn.id === 'skirmish') G.vp = [casualtyValue(0), casualtyValue(1)]; if(G.scn.id === 'supply') G.vp = supplyVP(); if(G.scn.id === 'train') G.vp = trainVP(); const a = G.vp[0], b = G.vp[1]; msg = a === b ? `Égalité aux points de victoire (${a} – ${b})` : `${SETUP[a > b ? 0 : 1].name} gagne aux points ${G.scn.id !== 'skirmish' ? 'de victoire' : '(ducats ennemis hors de combat)'} : ${a} – ${b}`; }
   log(`<h3>${msg}</h3>`); refresh();
-  const again = await ask('Fin de la partie', [{label:'↻ Recommencer (mêmes bandes)', value:'again'}, {label:'Retour à la composition', value:'back'}], msg + `<br><small>Scénario ${SCN.name} — VP : ${SETUP[0].name} ${G.vp[0]}, ${SETUP[1].name} ${G.vp[1]}.</small>`);
+  const again = await ask('Fin de la partie', [{label:'↻ Recommencer (mêmes bandes)', value:'again'}, {label:'Retour à la composition', value:'back'}], msg + `<br><small>Scénario ${SCENARIOS[G.scn.id].name} — VP : ${SETUP[0].name} ${G.vp[0]}, ${SETUP[1].name} ${G.vp[1]}.</small>`);
   if(again === 'again'){ G.phase = 'restart'; G.hist = []; await startGame(); return; }
   location.reload();
 }
@@ -512,7 +513,7 @@ async function aiMove(u, dash){
   const melee = wantsMelee(u); const maxR = Math.max(0, ...u.ranged.map(w => WEAPONS[w].range));
   let bestK = -1, bs = -Infinity;
   // Claim No Man's Land : viser l'objectif le plus proche non contrôlé
-  const tobj = (typeof supplyGoal === 'function' && supplyGoal(u)) || (G.objectives || []).filter(o => claimControl(o) !== u.side).sort((p, q) => Math.hypot(p.cx - u.x, p.cy - u.y) - Math.hypot(q.cx - u.x, q.cy - u.y))[0];
+  const tobj = (typeof supplyGoal === 'function' && supplyGoal(u)) || (typeof trainGoal === 'function' && u.id % 2 === 0 && trainGoal(u)) || (G.objectives || []).filter(o => claimControl(o) !== u.side).sort((p, q) => Math.hypot(p.cx - u.x, p.cy - u.y) - Math.hypot(q.cx - u.x, q.cy - u.y))[0];
   for(let k = 0; k < GN*GN; k++){ if((k%GN)%2 || ((k/GN)|0)%2) continue;
     if(!(R.dist[k] <= mv) || !cellOK(u, R, k, mv, 'move')) continue;
     const [cx, cy] = cellXY(k); const g = {x:cx, y:cy, r:u.r};
@@ -540,6 +541,7 @@ function aiChargeTarget(u){
 }
 async function aiUnit(u){
   const en = foes(u); if(!en.length || u.dead) return;
+  if(typeof aiTrain === 'function'){ const tr = await aiTrain(u); if(tr === 'done' || G.act.done || u.dead) return; }
   if(typeof aiSupply === 'function' && await aiSupply(u)){ if(G.act.done || u.dead) return; }
   if(typeof aiCourt === 'function'){ await aiCourt(u); if(G.act.done || u.dead) return; }
   if(typeof aiPil === 'function'){ await aiPil(u); if(G.act.done || u.dead) return; }

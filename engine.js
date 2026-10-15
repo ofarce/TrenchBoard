@@ -1,6 +1,6 @@
 'use strict';
 // ===== Moteur de jeu Trench Crusade (vue de dessus) =====
-const BW = 36, BH = 36, SC = 22;          // plateau 36" x 36", 22 px / pouce
+let BW = 36, BH = 36; const SC = 22;      // plateau 36" x 36" (48" x 48" pour Armoured Train), 22 px / pouce
 const $ = s => document.querySelector(s);
 const d6 = () => 1 + Math.floor(Math.random() * 6);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -16,7 +16,7 @@ const SETUP = [
 ];
 
 // (constitution des bandes et création des modèles : voir roster.js)
-const alive = s => G.units.filter(u => !u.dead && !u.reserve && (s === undefined || u.side === s));
+const alive = s => G.units.filter(u => !u.dead && !u.reserve && !u.escaped && (s === undefined || u.side === s));
 const foes = u => alive(1 - u.side);
 const friends = u => alive(u.side).filter(f => f !== u);
 const edge = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r;
@@ -77,7 +77,14 @@ function genTerrain(pre = [], layout = 'nml', transpose = false){
 }
 
 const staticCache = {};
-const CS = 0.5, GN = BW / CS;
+const CS = 0.5; let GN = BW / CS;
+// Change la taille du plateau (Armoured Train : 48"). À appeler avant la génération du terrain.
+function setBoardSize(n){
+  if(BW === n && BH === n) return;
+  BW = BH = n; GN = BW / CS; for(const k in staticCache) delete staticCache[k];
+  if(typeof cv !== 'undefined' && cv){ cv.width = BW*SC; cv.height = BH*SC; }
+  if(typeof resize3dBoard === 'function') resize3dBoard();
+}
 function getStatic(r, fly, nod){
   const key = r.toFixed(2) + (fly ? 'f' : '') + (nod ? 'd' : ''); if(staticCache[key]) return staticCache[key];
   const blocked = new Uint8Array(GN*GN), mul = new Float32Array(GN*GN).fill(1), danger = new Uint8Array(GN*GN);
@@ -87,7 +94,7 @@ function getStatic(r, fly, nod){
     for(const t of G.terrain){
       if(fly) continue;   // les modèles volants ignorent murs, terrain difficile et barbelés
       if(t.block){ if(rectDist(cx, cy, t) < r) { blocked[k] = 1; break; } }
-      else { if(t.diff && !nod && inRect(cx, cy, t)) mul[k] = 2; if(t.danger && rectDist(cx, cy, t) < r*0.6) danger[k] = 1; }
+      else { if(t.diff && !nod && inRect(cx, cy, t)) mul[k] = 2; if(t.open && inRect(cx, cy, t)) mul[k] = 1; if(t.danger && rectDist(cx, cy, t) < r*0.6) danger[k] = 1; }
     }
   }
   return staticCache[key] = {blocked, mul, danger};
@@ -97,8 +104,10 @@ function getStatic(r, fly, nod){
 function hasLOS(a, b){
   const pts = [[b.x, b.y]]; const r = b.r*0.85;
   [[1,0],[-1,0],[0,1],[0,-1]].forEach(d => pts.push([b.x+d[0]*r, b.y+d[1]*r]));
-  const walls = G.terrain.filter(t => t.block);
-  return pts.some(p => !walls.some(w => segRect(a.x, a.y, p[0], p[1], w)));
+  const walls = G.terrain.filter(t => t.block && !t.nolos), wagons = G.terrain.filter(t => t.k === 'wagon'), embs = G.terrain.filter(t => t.k === 'embank');   // wagons et remblais : franchissables, mais ils masquent la vue depuis le sol (pas depuis le dessus)
+  const onTop = (q, w) => q.x >= w.x && q.x <= w.x + w.w && q.y >= w.y && q.y <= w.y + w.h;
+  const trn = G.scn && G.scn.id === 'train' && typeof trainLevel === 'function', lv = q => (trn && q.side !== undefined) ? trainLevel(q) : true, ua = lv(a), ub = lv(b), onRoof = q => (q.side === undefined || lv(q)) && wagons.some(w => onTop(q, w));   // depuis un toit de wagon, on voit par-dessus les autres wagons
+  return pts.some(p => !walls.some(w => segRect(a.x, a.y, p[0], p[1], w)) && !(!onRoof(a) && !onRoof(b) && wagons.some(w => !(w.wid === 1 && !(ua && ub)) && segRect(a.x, a.y, p[0], p[1], w))) && !embs.some(e => !onTop(a, e) && !onTop(b, e) && segRect(a.x, a.y, p[0], p[1], e)));   // wagon central : sur le pont, il ne masque pas la vue de dessous
 }
 function inCover(a, t){
   if(t.fort) return true;
@@ -356,6 +365,7 @@ async function injuryRoll(att, t, w, o = {}){
   } finally {game.attackContext=previousAttack;}
 }
 async function applyInjury(t, out, att){
+  if((out === 'down' || out === 'ooa' || out === 'minorDown') && t.carry && typeof trainDrop === 'function') trainDrop(t);   // Armoured Train : le porteur lâche sa caisse
   if(out === 'minor'){ await giveBlood(att, t, 1); }
   else if(out === 'down' || (out === 'ooa' && t.kw.has('tough') && !t.toughUsed)){
     if(out === 'ooa'){ t.toughUsed = true; log(`<small>${t.name} est Tough : le premier Hors de combat devient À terre.</small>`); }
@@ -506,6 +516,7 @@ async function resolveAttack(att, tgt, wid, o = {}){
     let minorNone = false;
     if(w.n === 'Naamahrite Scourge' && typeof itemsScourgeChoice === 'function'){ if(await itemsScourgeChoice(att, tgt)){ w = Object.assign({}, w, {kw:[...w.kw, 'ignoreArmour']}); minorNone = true; } else gainSin(att, 1, 'As the Tyrant Made Us'); }
     if(w.n === 'Iron Maiden Flail' && att.crushed && res !== 'fail') gainSin(att, 1, 'Iron Maiden Flail');
+    if(melee && tgt.carry && typeof trainDrop === 'function') trainDrop(tgt);   // le porteur lâche la caisse quand on l'attaque en mêlée
     if(w.n === 'Lance of Asmoday' && typeof itemsLanceEffect === 'function') await itemsLanceEffect(att, tgt, res);
     const crit = res === 'crit';
     let victims = [tgt];
@@ -529,11 +540,13 @@ async function resolveAttack(att, tgt, wid, o = {}){
       if(o.instaKill && v === tgt){ log(`<b>Many-Legged Form :</b> la quatrième attaque met ${ulabel(v)} hors de combat sans jet de blessure.`); v.toughUsed = true; await applyInjury(v, 'ooa', att); continue; }
       let vv = (!w.blast && att.side !== v.side && typeof pilRedirect === 'function') ? await pilRedirect(att, v, w) : v;
       if(vv === v && !w.blast && att.side !== v.side && typeof ironRedirect === 'function') vv = await ironRedirect(att, v, w);
-      const out = await injuryRoll(att, vv, w, {crit:crit && v === tgt, melee, long:!prof.auto && prof.notes.some(n=>n.startsWith('longue portée ')), cover:!prof.auto && prof.notes.some(n=>n.startsWith('couvert ')), extraInj:(att.sac && !melee && att.sac.k === 'word' ? 1 : 0) + bm, bbCost:fireteamBB(att, v), sawWire:o.sawWire, minorNone});
+      let wv = w; if(w.infernoIA){ const ia = res !== 'fail' ? (v === tgt && tgt.side !== att.side) : Math.hypot(v.x - target.x, v.y - target.y) <= v.r; wv = ia ? Object.assign({}, w, {kw:[...w.kw, 'ignoreArmour']}) : w; }   // Burning Inferno
+      const out = await injuryRoll(att, vv, wv, {crit:crit && v === tgt, melee, long:!prof.auto && prof.notes.some(n=>n.startsWith('longue portée ')), cover:!prof.auto && prof.notes.some(n=>n.startsWith('couvert ')), extraInj:(att.sac && !melee && att.sac.k === 'word' ? 1 : 0) + bm, bbCost:fireteamBB(att, v), sawWire:o.sawWire, minorNone});
       if(att.ft && out !== undefined) G.act && (G.act.hits[v.id] = att.id);
       if(w.kw.includes('consumable')) { }
     }
     if(w.n === 'Rocket-Propelled Grenade' && typeof itemsRocketPush === 'function') await itemsRocketPush(att, tgt);
+    if(w.battery && typeof trainPush === 'function') await trainPush(att, tgt);   // Gun Battery : Unstoppable Object
     return 'hit';
   } finally {game.attackContext=previousAttack;}
 }

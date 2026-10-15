@@ -124,6 +124,7 @@ function exSpecials(u){
   if(typeof ironSpecials === 'function') o.push(...ironSpecials(u));
   if(typeof itemsSpecials === 'function') o.push(...itemsSpecials(u));
   if(typeof itemsSpecials2 === 'function') o.push(...itemsSpecials2(u));
+  if(typeof trainSpecials === 'function') o.push(...trainSpecials(u));
   return o;
 }
 async function mineDetonate(m){
@@ -135,6 +136,7 @@ async function exRun(u, key){
   if(key.startsWith('ex:hg:')) return hungerRun(u, key);
   if(key.startsWith('ex:ir:')) return ironRun(u, key);
   if(key.startsWith('ex:it:')) return itemsRun(u, key);
+  if(key.startsWith('ex:tr:')) return trainRun(u, key);
   if(key === 'ex:tort'){
     const tg = friends(u).filter(f => edge(u, f) <= 1 && !f.kw.has('demonic'));
     if(!tg.length){ log('<small>Torturer : aucun allié non Démoniaque à 1″.</small>'); return; }
@@ -201,7 +203,39 @@ async function runCommand(u, b, op){
   else if(op.k === 'charge'){ const t = await pickT(foes(b).filter(t => edge(b, t) <= 12 && hasLOS(b, t) && !isHidden(t)), `Cliquez l'ennemi chargé par ${b.name}.`); if(t) await doCharge(b, t); }
   else if(op.k === 'fight'){ const t = await pickT(touching(b), `Cliquez l'ennemi attaqué par ${b.name}.`); if(t) await doFight(b, t); }
 }
+// Candidats à Hegemon's Will : Bereaved amis à 18'' qui n'ont pas déjà reçu de commande ce tour
+const cmdCandidates = u => alive(u.side).filter(b => isBereaved(b) && b !== u && !b.down && edge(u, b) <= 18 && b.cmdTurn !== G.turn);
+function cmdFinish(){ if(G.cmdCancel){ const c = G.cmdCancel; G.cmdCancel = null; G.mode = null; c(); } }
+// Séquence humaine : 1) cliquer le sort (zone et candidats éclairés) 2) cliquer un Bereaved 3) choisir l'action 4) payer 1 marqueur d'infection 5) le Bereaved devient actif
+async function exCommandHuman(u){
+  const avail = () => foes(u).reduce((s, e) => s + (e.inf || 0), 0);
+  if(!avail()){ log("<small>Hegemon's Will : aucun marqueur d'infection ennemi à retirer.</small>"); return; }
+  if(!cmdCandidates(u).length){ log("<small>Hegemon's Will : aucun Bereaved à portée (18'') ou tous déjà commandés ce tour.</small>"); return; }
+  u.used['ex:cmd'] = true; G.cmdLock = true; let done = 0;
+  try {
+    while(!u.dead && avail() && cmdCandidates(u).length){
+      G.cur = u; G.losUnit = null; G.reachCells = [];
+      const list = cmdCandidates(u);
+      const b = await new Promise(res => { G.cmdCancel = () => res(null); G.busy = false; G.mode = {type:'pick', hint:"Hegemon's Will : cliquez le Bereaved à commander (en vert, dans la zone de 18'').", targets:list, friendly:true, rangeR:18, cb:async t => { G.cmdCancel = null; res(t); }}; refresh(); }).then(v => { G.busy = true; return v; });
+      if(!b) break;
+      const opts = cmdOptions(b);
+      if(!opts.length){ log(`<small>${b.name} ne peut exécuter aucune commande.</small>`); continue; }
+      G.cur = b; G.losUnit = null; refresh();
+      const k = await ask('Command Bereaved', [...opts.map((o, j) => ({label:o.label, value:j})), {label:'Annuler', value:-1}], `Commande pour ${b.name} — coût : 1 marqueur d'infection retiré à un ennemi (${avail()} disponible(s)).`);
+      if(k < 0) continue;
+      const op = opts[k], e = foes(u).filter(x => x.inf > 0).sort((p, q) => q.inf - p.inf)[0]; if(!e) break;
+      e.inf--; fx(e.x, e.y, '-🦠', '#9c4'); log(`<b>Hegemon's Will :</b> ${ulabel(u)} retire 1 marqueur d'infection à ${ulabel(e)}.`);
+      b.cmdTurn = G.turn; b.used = {}; b.charged = false; b.fought = false; b.shotNonAssault = false; b.hevShot = false; b.aim = 0; b.hidden = false;
+      log(`${ulabel(b)} reçoit la commande <b>${op.label}</b>.`); note(u, `Commande ${op.k} → ${b.name}`);
+      G.cur = b; G.losUnit = op.k === 'shoot' ? b : null; if(typeof focusCamera === 'function') focusCamera(b); refresh();   // le Bereaved devient actif (ligne de vue visible pour un tir)
+      await runCommand(u, b, op); done++;
+      G.cur = u; G.losUnit = null; G.mode = null; G.reachCells = []; refresh();
+      if(G.act && G.act.done) break;
+    }
+  } finally { G.cmdLock = false; G.cmdCancel = null; G.cur = u; G.losUnit = null; G.mode = null; G.reachCells = []; if(!done) u.used['ex:cmd'] = false; refresh(); }
+}
 async function exCommand(u){
+  if(!isAI(u.side)) return exCommandHuman(u);
   u.used['ex:cmd'] = true; note(u, "Command Bereaved");
   const avail = () => foes(u).reduce((s, e) => s + (e.inf || 0), 0), bers = () => alive(u.side).filter(b => isBereaved(b) && b !== u && edge(u, b) <= 18 && b.cmdTurn !== G.turn);
   if(!avail()){ log('<small>Hegemon\'s Will : aucun marqueur d\'infection ennemi à retirer.</small>'); return; }

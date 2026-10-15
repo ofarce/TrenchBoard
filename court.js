@@ -204,7 +204,7 @@ const moraleSkipped = s => alive(s).some(u => hasP(u, 'Proud Defiance'));
 
 // ================= Sorts lancés par une action « Cast Spell » =================
 const CAST = {
-  'burning inferno':{target:'enemyLOS36', async run(u, c, tgt){ WEAPONS.x_burning_inferno = {n:'Burning Inferno', t:'r', range:36, blast:Math.max(1, c.cost), injD:0, kw:['scatter', 'fire', 'ignoreArmour', 'ignoreLong'], hands:0}; await resolveAttack(u, tgt, 'x_burning_inferno', {}); }},
+  'burning inferno':{target:'enemyLOS36', crates:true, async run(u, c, tgt){ if(tgt && tgt.alive === true && !tgt.def){ WEAPONS.x_burning_inferno = {n:'Burning Inferno', t:'r', range:36, blast:Math.max(1, c.cost), injD:0, kw:['scatter', 'fire', 'ignoreLong'], hands:0}; await infernoOnCache(u, tgt, WEAPONS.x_burning_inferno); return; } WEAPONS.x_burning_inferno = {n:'Burning Inferno', t:'r', range:36, blast:Math.max(1, c.cost), injD:0, kw:['scatter', 'fire', 'ignoreLong'], hands:0, infernoIA:true}; await resolveAttack(u, tgt, 'x_burning_inferno', {});   }},
   'slavemaster':{target:'friendYoke', async run(u, c, tgt){ const act = await ask('Slavemaster', [{label:'Move', value:'m'}, {label:'Shoot', value:'s'}, {label:'Fight', value:'f'}, {label:'Sacrifice', value:'x'}], 'Commande donnée à ' + tgt.name);
     if(act === 'x'){ tgt.dead = true; log(`${tgt.name} se sacrifie.`); fx(tgt.x, tgt.y, '☠', '#f44'); }
     else if(act === 's'){ const best = bestShotFor(tgt); if(best) await doShoot(tgt, best.wid, best.t); else log('<small>Aucune cible.</small>'); }
@@ -249,6 +249,27 @@ function spellTargets(u, type){
     default: return [];
   }
 }
+// Cibles d'un sort : unités, plus les caisses de ravitaillement (Supply Raid) pour les sorts qui peuvent les viser
+function spellTargetsFor(u, impl){
+  const t = spellTargets(u, impl.target);
+  if(impl.crates && typeof isSupply === 'function' && isSupply()) (G.caches || []).filter(k => k.alive && edge(u, k) <= 36 && hasLOS(u, {x:k.x, y:k.y, r:k.r})).forEach(k => t.push(k));
+  return t;
+}
+// Burning Inferno sur une caisse : jet de réussite ; en cas d'échec le point de visée se disperse. Toute caisse touchée par le souffle est détruite
+async function infernoOnCache(u, cr, w){
+  note(u, 'Burning Inferno (caisse)'); log(`${ulabel(u)} lance Burning Inferno sur une caisse de ravitaillement.`);
+  if(typeof focusBoth === 'function') focusBoth(u, {x:cr.x, y:cr.y, r:cr.r});
+  const res = await successRoll(u, {mod:u.rD, attack:true, label:'Attaque (Burning Inferno) sur caisse', noEnd:!(G.act && G.act.set.includes(u))});
+  const p = {x:cr.x, y:cr.y};
+  if(res === 'fail'){ const dist = Math.max(1, 7 - (G.lastRoll || 4)), a = Math.random() * Math.PI * 2; p.x = clamp(cr.x + Math.cos(a) * dist, 0, BW); p.y = clamp(cr.y + Math.sin(a) * dist, 0, BH); log(`<small>Dispersion de ${dist}'' !</small>`); }
+  await lobBlast(u, p); if(typeof SFX !== 'undefined') SFX.boom(); G.blastFx = {x:p.x, y:p.y, r:w.blast, t:0}; await sleep(G.fast ? 0 : 250);
+  (G.caches || []).filter(k => k.alive && Math.hypot(k.x - p.x, k.y - p.y) - k.r <= w.blast).forEach(k => {
+    k.alive = false; k.by = u.side; log(`<b>📦 Caisse de ravitaillement détruite par ${u.name} !</b>`); fx(k.x, k.y, 'Détruite !', '#f94');
+    if(u.side === G.attacker && typeof completeSupplyDeed === 'function'){ completeSupplyDeed('daring', u.side); if((G.caches || []).filter(x => !x.alive && x.by === u.side).length >= 2) completeSupplyDeed('rampage', u.side); } });
+  const ghost = {x:p.x, y:p.y, r:0};
+  for(const v of alive().filter(v => v !== u && Math.hypot(v.x - p.x, v.y - p.y) - v.r <= w.blast && hasLOS(ghost, v))){ if(!v.dead) await injuryRoll(u, v, w, {}); }
+  if(typeof refresh === 'function') refresh();
+}
 async function castSpell(u, key){
   const sp = castableSpells(u).find(s => s.key === key); if(!sp) return;
   if(u.cast && u.cast[key]){
@@ -256,13 +277,16 @@ async function castSpell(u, key){
     else { log('<small>Ce sort a déjà été lancé pendant cette activation.</small>'); return; }
   } else if(u.shroudUsed){ log('<small>Shroud of Balak : plus aucun sort pour cette activation.</small>'); return; }
   const impl = CAST[key];
+  if(impl && impl.target !== 'none' && !spellTargetsFor(u, impl).length){ log(`<small>${sp.n} : aucune cible valide (ligne de vue / portée) — le sort n'est pas lancé et rien n'est payé.</small>`); return; }   // on vérifie avant de payer
   const c = await payGoetic(u, sp.n, sp.costs, sp.txt); if(!c) return;
   u.cast = u.cast || {}; u.cast[key] = true; note(u, '✦ ' + sp.n);
   if(!impl){ log(`<small>Sort payé — appliquez l'effet décrit : ${sp.txt.slice(0, 320)}</small>`); return; }
   if(impl.target === 'none'){ await impl.run(u, c); return; }
-  const targets = spellTargets(u, impl.target);
+  const targets = spellTargetsFor(u, impl);
   if(!targets.length){ log('<small>Aucune cible valide : le sort est perdu.</small>'); return; }
-  if(isAI(u.side)){ const enemy = targets.filter(t => t.side !== u.side); const t = (enemy.length ? enemy : targets).sort((a, b) => b.cost - a.cost)[0]; await impl.run(u, c, t); return; }
+  if(isAI(u.side)){ const caches = targets.filter(t => t.alive === true && !t.def); if(caches.length && isSupply() && u.side === G.attacker){ await impl.run(u, c, caches.sort((a, b) => edge(u, a) - edge(u, b))[0]); return; } targets.splice(0, targets.length, ...targets.filter(t => !(t.alive === true && !t.def)));
+    if(!targets.length){ log('<small>Aucune cible valide : le sort est perdu.</small>'); return; }
+    const enemy = targets.filter(t => t.side !== u.side); const t = (enemy.length ? enemy : targets).sort((a, b) => b.cost - a.cost)[0]; await impl.run(u, c, t); return; }
   G.mode = {type:'spell', key, c, targets};
 }
 async function doGaze(u, t){

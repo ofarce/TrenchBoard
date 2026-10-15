@@ -26,11 +26,19 @@ function init3d(){
   overlay.position.set(BW/2, 0.04, BH/2); overlay.renderOrder = 2; scene.add(overlay);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 8, 40).rotateX(Math.PI/2), new THREE.MeshBasicMaterial({color:0xffffff})); ring.visible = false; scene.add(ring);
   const hl = new THREE.Mesh(new THREE.TorusGeometry(1, 0.1, 8, 40).rotateX(Math.PI/2), new THREE.MeshBasicMaterial({color:0xffeb50})); hl.visible = false; scene.add(hl);
-  R3 = {renderer, scene, camera, el, badges, tex, overlay, ring, hl, world:null, worldKey:null, figs:new Map(), badgeEls:new Map(), fxEls:new Map(), cacheMeshes:[], objMeshes:[], proxies:[], ray:new THREE.Raycaster(), W:0, H:0,
+  R3 = {renderer, scene, camera, el, badges, tex, overlay, ring, hl, sun, world:null, worldKey:null, figs:new Map(), badgeEls:new Map(), fxEls:new Map(), cacheMeshes:[], objMeshes:[], proxies:[], ray:new THREE.Raycaster(), W:0, H:0,
         cam:{yaw:0, el:0.95, dist:46, tx:BW/2, tz:BH/2 + 1}, drag:null};
   bind3d();
   setView(VIEW3D);
 }
+// Plateau de taille variable (Armoured Train : 48" × 48")
+function resize3dBoard(){
+  if(!R3) return; R3.overlay.geometry.dispose(); R3.overlay.geometry = new THREE.PlaneGeometry(BW, BH).rotateX(-Math.PI/2); R3.overlay.position.set(BW/2, 0.04, BH/2);
+  R3.cam.tx = BW/2; R3.cam.tz = BH/2 + 1; R3.cam.dist = BW*1.28; R3.camGoal = null;
+  const s = R3.sun, k = BW*0.85; if(s){ s.target.position.set(BW/2, 0, BH/2); s.position.set(BW/2 - 26, 30, BH/2 - 14); const c = s.shadow.camera; c.left = -k; c.right = k; c.top = k; c.bottom = -k; c.updateProjectionMatrix(); }
+  R3.worldKey = null;
+}
+const elevOf = u => typeof trainElev === 'function' ? trainElev(u.x, u.y, typeof trainLevel === 'function' ? trainLevel(u) : false) : 0;   // hauteur du sol sous la figurine (toit de wagon, remblai…)
 function setView(on){
   VIEW3D = on && typeof THREE !== 'undefined'; try { localStorage.setItem('tc_view3d', VIEW3D ? '1' : '0'); } catch(e){}
   if(VIEW3D && !R3) init3d();
@@ -52,6 +60,7 @@ function bind3d(){
     }
     const hit = R3.ray.intersectObjects(R3.proxies, false)[0];
     if(hit && hit.object.userData.at) return {x:hit.object.userData.at.x, y:hit.object.userData.at.y};
+    if(typeof trainPickElev === 'function'){ const q = trainPickElev(R3.ray.ray); if(q) return q; }   // toits de wagons, remblais, pont
     const pt = new THREE.Vector3(); if(!R3.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) return null;
     return {x:Math.max(0, Math.min(BW, pt.x)), y:Math.max(0, Math.min(BH, pt.z))};
   };
@@ -75,7 +84,7 @@ function bind3d(){
   });
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('wheel', e => { e.preventDefault(); R3.camGoal = null; cam.dist = Math.max(16, Math.min(95, cam.dist*Math.exp(e.deltaY*0.0012))); }, {passive:false});
-  el.addEventListener('dblclick', () => { cam.yaw = 0; cam.el = 0.95; cam.dist = 46; cam.tx = BW/2; cam.tz = BH/2 + 1; });
+  el.addEventListener('dblclick', () => { cam.yaw = 0; cam.el = 0.95; cam.dist = BW*1.28; cam.tx = BW/2; cam.tz = BH/2 + 1; });
 }
 
 // ---------- Monde ----------
@@ -633,9 +642,10 @@ function build3dWorld(){
   if(R3.world)dispose(R3.world);
   for(const prop of [...R3.cacheMeshes,...R3.objMeshes])dispose(prop.g);
   if(!G.layer || G.layer.w !== cv.width || G.layer.src !== G.terrain){ G.layer = buildTerrainLayer(); G.layer.src = G.terrain; }
-  const w = new THREE.Group(); R3.world = w; R3.worldKey = G.terrain; R3.cacheMeshes = []; R3.objMeshes = [];
+  const w = new THREE.Group(); R3.world = w; R3.worldKey = G.terrain; R3.cacheMeshes = []; R3.objMeshes = []; R3.trainDoors = [];
   // sol
-  const gc = document.createElement('canvas'); gc.width = G.layer.c.width; gc.height = G.layer.c.height; const gg = gc.getContext('2d'); gg.fillStyle = '#4a4436'; gg.fillRect(0, 0, gc.width, gc.height); gg.drawImage(G.layer.c, 0, 0);
+  const gl3 = (G.scn && G.scn.id === 'train') ? buildTerrainLayer(true) : G.layer;   // Armoured Train : sol sans le dessin 2D du train (il masquait le dessous du pont)
+  const gc = document.createElement('canvas'); gc.width = gl3.c.width; gc.height = gl3.c.height; const gg = gc.getContext('2d'); gg.fillStyle = '#4a4436'; gg.fillRect(0, 0, gc.width, gc.height); gg.drawImage(gl3.c, 0, 0);
   const gt = new THREE.CanvasTexture(gc); gt.encoding = THREE.sRGBEncoding; gt.anisotropy = 8;
   const groundBump=new THREE.CanvasTexture(battlefieldMat(cv.width,cv.height).relief);groundBump.anisotropy=8;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH).rotateX(-Math.PI/2), new THREE.MeshStandardMaterial({map:gt,bumpMap:groundBump,bumpScale:.055,roughness:.88,metalness:0}));
@@ -772,6 +782,10 @@ function build3dWorld(){
         mesh.position.x=cx+dx*Math.cos(angle)+dz*Math.sin(angle);
         mesh.position.z=cz-dx*Math.sin(angle)+dz*Math.cos(angle);mesh.rotation.y+=angle;
       }
+    } else if(t.k === 'slope'){ /* dessiné avec le remblai */
+    } else if(t.k === 'embank'){ trainEmbank(add, t);
+    } else if(t.k === 'bridge'){ trainBridge(add, t);
+    } else if(t.k === 'wagon'){ trainWagon(add, t);
     } else if(t.k === 'trench'){
       add(new THREE.BoxGeometry(t.w, 0.25, 0.3), mat3(0x4a3d2a), t.x + t.w/2, 0.12, t.y); add(new THREE.BoxGeometry(t.w, 0.25, 0.3), mat3(0x4a3d2a), t.x + t.w/2, 0.12, t.y + t.h);
     }
@@ -779,6 +793,7 @@ function build3dWorld(){
     if(t.k==='wall' && periodPiece && ['building','corner'].includes(periodPiece.kind))prewarFacadeDetails3(t,periodPiece,w.children.slice(firstTerrainMesh),add);
     for(const mesh of w.children.slice(firstTerrainMesh))mesh.userData.terrainPieceId=t.pieceId;
   }
+  if(typeof isTrain === 'function' && isTrain() && G.train) trainBattery(add);   // Gun Battery : Grand Cannon sur le wagon central
   for(const piece of (G.terrainPieces||[])){
     if(!piece || piece.kind!=='building')continue;
     const start=w.children.length;ruinedBuildingTypeDetails3(piece,add);ruinedBuildingFloors3(piece,add);
@@ -794,12 +809,35 @@ function build3dWorld(){
   addBattlefieldDetails3(w);
   R3.scene.add(w);
 }
+// Texture de caisse militaire : planches, cerclage métallique, pochoir « SUPPLY »
+let _crateMats = null;
+function crateMats(){
+  if(_crateMats) return _crateMats;
+  const mk = (face) => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#8f6a3c'; x.fillRect(0, 0, 128, 128);
+    for(let i = 0; i < 8; i++){ x.fillStyle = i % 2 ? '#9c7544' : '#82602f'; x.fillRect(0, i*16, 128, 15); x.fillStyle = 'rgba(40,25,10,.35)'; x.fillRect(0, i*16 + 15, 128, 1); for(let k = 0; k < 6; k++){ x.fillStyle = 'rgba(50,30,10,.18)'; x.fillRect(Math.random()*128, i*16 + 2 + Math.random()*10, 10 + Math.random()*30, 1); } }
+    x.fillStyle = '#4a4a4e'; x.fillRect(0, 10, 128, 10); x.fillRect(0, 108, 128, 10); x.fillRect(10, 0, 10, 128); x.fillRect(108, 0, 10, 128);   // cerclage
+    x.fillStyle = '#9a9aa0'; [[15, 15], [113, 15], [15, 113], [113, 113]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); });
+    if(face === 'side'){ x.fillStyle = '#e8d9a8'; x.font = 'bold 20px sans-serif'; x.textAlign = 'center'; x.fillText('SUPPLY', 64, 70); x.strokeStyle = '#e8d9a8'; x.lineWidth = 2; x.strokeRect(24, 44, 80, 36); }
+    if(face === 'top'){ x.fillStyle = '#d33'; x.fillRect(44, 54, 40, 20); x.fillStyle = '#fff'; x.fillRect(60, 50, 8, 28); x.fillRect(48, 60, 32, 8); }
+    const t = new THREE.CanvasTexture(c); return new THREE.MeshStandardMaterial({map:t, roughness:0.85}); };
+  const side = mk('side'), top = mk('top'), plain = mk('plain');
+  return _crateMats = [side, side, top, plain, side, side];
+}
 function sync3dProps(){
+  // Armoured Train : caisses restantes dans les wagons et caisses posées au sol (visibles au-dessus du remblai)
+  if(typeof trainCrateList === 'function'){ const list = trainCrateList(); R3.trainCrates = R3.trainCrates || [];
+    list.forEach((c, i) => { let m = R3.trainCrates[i]; if(!m){ m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.7), crateMats()); m.castShadow = true; R3.scene.add(m); R3.trainCrates[i] = m; } m.visible = true; m.position.set(c.x, trainElev(c.x, c.y, true) + 0.28, c.y); });
+    for(let i = list.length; i < R3.trainCrates.length; i++) R3.trainCrates[i].visible = false; }
   // caisses de ravitaillement
   (G.caches || []).forEach((c, i) => {
     let m = R3.cacheMeshes[i];
-    if(!m){ const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), mat3(0x9a7040)); box.position.y = 0.6; box.castShadow = true; g.add(box); const band = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.2, 1.56), mat3(0xc9a15a)); band.position.y = 0.6; g.add(band); const px_ = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), new THREE.MeshBasicMaterial({visible:false})); px_.position.y = 0.6; px_.userData.at = {x:c.x, y:c.y}; g.add(px_); g.position.set(c.x, 0, c.y); R3.scene.add(g); m = R3.cacheMeshes[i] = {g, proxy:px_}; }
+    if(!m){ const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), crateMats()); box.position.y = 0.6; box.castShadow = true; g.add(box);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffc83a, transparent:true, opacity:0.22, depthWrite:false})); disc.position.y = 0.07; g.add(disc);   // repère au sol : disque + anneau doré
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 1.95, 48).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffd24a, transparent:true, opacity:0.95, depthWrite:false})); ring.position.y = 0.08; g.add(ring);
+      const beacon = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({color:0xffd24a})); beacon.position.y = 2.1; g.add(beacon); R3.cacheBeacons = (R3.cacheBeacons || []).concat(beacon); const px_ = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), new THREE.MeshBasicMaterial({visible:false})); px_.position.y = 0.6; px_.userData.at = {x:c.x, y:c.y}; g.add(px_); g.position.set(c.x, 0, c.y); R3.scene.add(g); m = R3.cacheMeshes[i] = {g, proxy:px_}; }
     m.g.visible = !!c.alive; m.proxy.userData.cache = c;
+    const bk = m.g.children[3]; if(bk) bk.position.y = 2.1 + 0.15*Math.sin(performance.now()/300 + i);
   });
   // objectifs : mât et fanion
   (G.objectives || []).forEach((o, i) => {
@@ -1075,7 +1113,7 @@ function makeFigure(u){
   return g;
 }
 function badgeHTML(u){
-  const chips = (u.blood ? `<i class="cb">🩸${u.blood}</i>` : '') + (u.inf ? `<i class="cb">🦠${u.inf}</i>` : '') + (u.bless ? `<i class="cb">✨${u.bless}</i>` : '') + (u.sin ? `<i class="cb">☠${u.sin}</i>` : '') + (u.down ? '<i class="cb">↓</i>' : '');
+  const chips = (u.carry ? '<i class="cb">📦</i>' : '') + (u.blood ? `<i class="cb">🩸${u.blood}</i>` : '') + (u.inf ? `<i class="cb">🦠${u.inf}</i>` : '') + (u.bless ? `<i class="cb">✨${u.bless}</i>` : '') + (u.sin ? `<i class="cb">☠${u.sin}</i>` : '') + (u.down ? '<i class="cb">↓</i>' : '');
   const init = u.def.n.split(' ').map(w => w[0]).join('').slice(0, 2);
   return `${u.def.img ? `<img src="${IMG_BASE}${u.def.img}" alt="" onerror="this.style.display='none'">` : ''}<span class="ini">${init}</span><div class="chips">${chips}</div>`;
 }
@@ -1098,13 +1136,13 @@ function render3d(){
   // figurines
   const seen = new Set(); R3.proxies = [];
   for(const u of G.units){
-    const live = !u.dead && !u.reserve && u.placed;
+    const live = !u.dead && !u.reserve && !u.escaped && u.placed;
     const mk = live ? modelKey(u) : null; if(mk) loadModel3d(mk.key, mk.spec);
     let g = R3.figs.get(u.id);
     if(!live){ if(g) g.visible = false; continue; }
     if(!g || Math.abs(g.userData.r - u.r) > 1e-6 || (!g.userData.model && mk && MODELS[mk.key] && MODELS[mk.key].state === 'ready')){ if(g) scene.remove(g); g = makeFigure(u); R3.figs.set(u.id, g); scene.add(g); }
     seen.add(u.id); g.visible = true;
-    const lift = (u.fly && !g.userData.model) ? 1.2 : 0; g.position.set(u.x, lift, u.y);
+    const lift = ((u.fly && !g.userData.model) ? 1.2 : 0) + elevOf(u); g.position.set(u.x, lift, u.y);
     let tgt = null, bd = Infinity; for(const e of alive(1 - u.side)){ const d = Math.hypot(e.x - u.x, e.y - u.y); if(d < bd){ bd = d; tgt = e; } }
     if(Number.isFinite(u.facing)) g.rotation.y=u.facing;
     else if(tgt) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(tgt.x - u.x, tgt.y - u.y), 0.2);
@@ -1115,7 +1153,7 @@ function render3d(){
   for(const [id, g] of R3.figs) if(!seen.has(id)) g.visible = false;
   // anneaux
   const cu = G.act && G.cur && !G.cur.dead ? G.cur : null;
-  R3.ring.visible = !!cu; if(cu){ R3.ring.position.set(cu.x, 0.08, cu.y); R3.ring.scale.setScalar(cu.r*1.5); }
+  R3.ring.visible = !!cu; if(cu){ R3.ring.position.set(cu.x, 0.08 + elevOf(cu), cu.y); R3.ring.scale.setScalar(cu.r*1.5); }
   const hu = G.hl != null ? G.units.find(u => u.id === G.hl && !u.dead) : null;
   R3.hl.visible = !!hu; if(hu){ const k = 0.5 + 0.5*Math.sin(Date.now()/160); R3.hl.position.set(hu.x, 0.1, hu.y); R3.hl.scale.setScalar(hu.r*(1.9 + k*0.5)); }
   R3.tex.needsUpdate = true;
@@ -1129,7 +1167,7 @@ function render3d(){
     if(!live){ if(b) b.style.display = 'none'; continue; }
     if(!b){ b = document.createElement('div'); b.className = 'b3'; wrapEl.appendChild(b); R3.badgeEls.set(u.id, b); }
     const html = badgeHTML(u); if(b._h !== html){ b.innerHTML = html; b._h = html; }
-    const p = place(u.x, ((u.fly && !g.userData.model) ? 1.2 : 0) + g.userData.H*(u.down ? 0.45 : 1.18) + 0.5, u.y);
+    const p = place(u.x, ((u.fly && !g.userData.model) ? 1.2 : 0) + elevOf(u) + g.userData.H*(u.down ? 0.45 : 1.18) + 0.5, u.y);
     if(p.z > 1){ b.style.display = 'none'; continue; }
     const dist = camera.position.distanceTo(g.position), s = Math.max(24, Math.min(70, 1500*Math.max(u.r, 0.45)*1.4/dist));
     b.style.display = 'block'; b.style.width = b.style.height = s + 'px'; b.style.transform = `translate(${(p.sx - s/2).toFixed(1)}px, ${(p.sy - s).toFixed(1)}px)`; b.style.zIndex = String(Math.round((1 - p.z)*10000));
@@ -1147,6 +1185,7 @@ function render3d(){
       const p = place(u.x, 0.05, u.y + u.r*0.9); if(p.z > 1){ e.style.display = 'none'; continue; }
       e.style.display = 'block'; e.style.opacity = String(age > 5 ? 6 - age : 1); e.style.transform = `translate(${p.sx.toFixed(1)}px, ${(p.sy + 4).toFixed(1)}px) translate(-50%, 0)`; e.style.zIndex = '19000';
     } }
+  (R3.trainDoors || []).forEach(({mesh, door}) => { const c = door.open ? 0x5fd35f : 0xe05555; mesh.material.color.set(c); mesh.material.emissive.set(c).multiplyScalar(0.35); });   // portes : rouge = verrouillée, vert = ouverte
   const live = new Set(G.fx);
   for(const [f, e] of R3.fxEls) if(!live.has(f)){ e.remove(); R3.fxEls.delete(f); }
   for(const f of G.fx){

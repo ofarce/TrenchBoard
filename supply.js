@@ -16,8 +16,28 @@ function validCache(x, y, side){
   if(inDef && (G.caches || []).some(c => inRect(c.x, c.y, {x:zd.x0, y:zd.y0, w:zd.x1 - zd.x0, h:zd.y1 - zd.y0}))) return 'un seul marqueur dans la zone du défenseur';
   return '';
 }
+// Zones valides pour la pose du marqueur en cours : grille de cellules de 0,5'' testée avec validCache, mise en cache par étape
+let markerGrid = null;
+function drawMarkerZones(){
+  const mp = G.markerPlace; if(!mp){ markerGrid = null; return; }
+  const key = (G.caches || []).length + ':' + mp.side + ':' + BW;
+  if(!markerGrid || markerGrid.key !== key){ const cs = 0.5, cells = []; for(let x = 0; x < BW; x += cs) for(let y = 0; y < BH; y += cs) if(!validCache(x + cs/2, y + cs/2, mp.side)) cells.push([x, y]); markerGrid = {key, cs, cells}; }
+  if(!markerGrid.img || markerGrid.img.width !== cv.width){   // calque hors écran : le canvas principal contient le terrain en 2D, on ne peut pas y « gommer »
+    const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; const c2 = o.getContext('2d');
+    c2.fillStyle = 'rgba(0,0,0,.45)'; c2.fillRect(0, 0, o.width, o.height);   // tout est interdit…
+    c2.globalCompositeOperation = 'destination-out'; markerGrid.cells.forEach(([x, y]) => c2.fillRect(px(x), px(y), px(markerGrid.cs) + 0.5, px(markerGrid.cs) + 0.5));   // …sauf les cellules valides
+    c2.globalCompositeOperation = 'source-over'; c2.fillStyle = 'rgba(110,255,140,.22)'; markerGrid.cells.forEach(([x, y]) => c2.fillRect(px(x), px(y), px(markerGrid.cs) + 0.5, px(markerGrid.cs) + 0.5));
+    markerGrid.img = o;
+  }
+  ctx.save(); ctx.drawImage(markerGrid.img, 0, 0);
+  ctx.strokeStyle = 'rgba(255,200,90,.9)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]);
+  (G.caches || []).forEach(c => { ctx.beginPath(); ctx.arc(px(c.x), px(c.y), px(6), 0, 7); ctx.stroke(); });   // rayon d'exclusion de 6'' autour des marqueurs déjà posés
+  ctx.setLineDash([]); ctx.fillStyle = '#ffd98a'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+  const za = zoneOf(G.attacker); ctx.fillText('zone interdite (12″ de l’attaquant)', px((za.x0 + za.x1)/2), px(BH/2)); ctx.restore();
+}
 async function supplySetup(){
   G.caches = [];
+  if([G.defender, G.attacker].some(s => !isAI(s))) await ask('Supply Raid — pose des marqueurs de ravitaillement', [{label:'Compris', value:'ok'}], 'Les 6 marqueurs sont posés à tour de rôle, le défenseur en premier. Les zones où le marqueur peut être posé sont éclairées ; le reste est grisé. Règles : à plus de 6″ des bords haut et bas, à plus de 6″ des autres marqueurs (cercles en pointillés), à plus de 1″ d’un terrain infranchissable, à 12″ au moins de la zone de l’attaquant, et un seul marqueur dans la zone du défenseur.');
   for(let i = 0; i < 6; i++){
     const side = i % 2 === 0 ? G.defender : G.attacker;
     if(isAI(side)){
