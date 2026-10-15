@@ -81,6 +81,7 @@ function exMakeUnit(u, e){
   if(/expeditionaryforc/.test(SETUP[u.side].fid) && (e.ups || []).includes('Flanking')) u.flanking = true;
   if(typeof hungerMakeUnit === 'function') hungerMakeUnit(u, e);
   if(typeof ironMakeUnit === 'function') ironMakeUnit(u, e);
+  if(typeof itemsMakeUnit === 'function') itemsMakeUnit(u, e);
   // Équipements qui modifient le mouvement : ailes (vol), Locust Gait, Thunderbolt of Alamut, Craven Vassalage
   { const own = n => (u.items || []).includes(n) || (e.ups || []).includes(n);
     if(own('Insect Wings') || own('Armour of the Fly')){ u.move = 8; u.fly = true; }
@@ -121,6 +122,8 @@ function exSpecials(u){
   if(u.mine && !u.mineDone) o.push({key:'ex:mine', n:'Trigger (Sarcophagus Mine)', tip:'Jet risqué +1D. Réussite : le Sarcophagus Mine explose — tous les modèles à 3\'\' en vue (amis et ennemis) subissent une attaque à distance avec Éclats (+1 dé de blessure à 1\'\'), puis le porteur est mis Hors de combat. Détonation automatique si un ennemi finit un mouvement à 3\'\'.', used:!!u.used['ex:mine'], coded:true});
   if(typeof hungerSpecials === 'function') o.push(...hungerSpecials(u));
   if(typeof ironSpecials === 'function') o.push(...ironSpecials(u));
+  if(typeof itemsSpecials === 'function') o.push(...itemsSpecials(u));
+  if(typeof itemsSpecials2 === 'function') o.push(...itemsSpecials2(u));
   return o;
 }
 async function mineDetonate(m){
@@ -131,6 +134,7 @@ async function mineDetonate(m){
 async function exRun(u, key){
   if(key.startsWith('ex:hg:')) return hungerRun(u, key);
   if(key.startsWith('ex:ir:')) return ironRun(u, key);
+  if(key.startsWith('ex:it:')) return itemsRun(u, key);
   if(key === 'ex:tort'){
     const tg = friends(u).filter(f => edge(u, f) <= 1 && !f.kw.has('demonic'));
     if(!tg.length){ log('<small>Torturer : aucun allié non Démoniaque à 1″.</small>'); return; }
@@ -158,6 +162,8 @@ async function aiEx(u){
 async function exActivationStart(x){
   if(x.inf > 0){ x.inf = Math.min(6, x.inf + 1); log(`<small>Infection : ${x.name} reçoit 1 marqueur d'infection supplémentaire (${x.inf}).</small>`); }
   if(foes(x).some(h => hasAb(h, 'Disease Carrier') && !h.dead && edge(h, x) <= 1)){ x.inf = Math.min(6, (x.inf || 0) + 1); log(`<small>Disease Carrier : ${x.name} reçoit 1 marqueur d'infection.</small>`); fx(x.x, x.y, '+🦠', '#9c4'); }
+  if(typeof itemsActivationStart === 'function') itemsActivationStart(x);   // Broken Crown
+  if(typeof itemsActivationStart2 === 'function') await itemsActivationStart2(x);   // Spoils of Lust, Lanx Ciborum, Rapt In Pleasure
   if(typeof hungerActivationStart === 'function') await hungerActivationStart(x);   // Eternal Appetence (après l'infection croissante)
 }
 async function exAfterInjury(att, t, placed, out, w, o){   // Parasite Host (Corpse Guard), Self Sacrifice (Viscera Cannon)

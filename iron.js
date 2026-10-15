@@ -96,6 +96,7 @@ async function ironRun(u, key){
       if(c === 'up'){ t.down = false; fx(t.x, t.y, 'Debout', '#8f8'); log(`${ulabel(u)} relève ${ulabel(t)} (School of Medicine).`); }
       else if(t.inf > 0 && t.blood < 2){ t.inf--; fx(t.x, t.y, '-🦠', '#8f8'); log(`${ulabel(u)} retire 1 infection de ${ulabel(t)}.`); }
       else { const n = Math.min(2, t.blood); t.blood -= n; fx(t.x, t.y, '-🩸', '#8f8'); log(`${ulabel(u)} retire ${n} marqueur(s) de sang de ${ulabel(t)}.`); }
+      if(typeof itemsOnRemoved === 'function') itemsOnRemoved(u.side);
     };
     if(isAI(u.side)) return go(tg.sort((a, b) => (b.down - a.down) || (b.blood - a.blood))[0]);
     G.mode = {type:'pick', hint:'Cliquez sur le modèle à soigner (1″).', targets:tg, cb:go};

@@ -315,6 +315,7 @@ function newGame(roles){
     const S = SETUP[s]; const tot = {}, seen = {}; S.roster.forEach(e => tot[e.t] = (tot[e.t]||0) + 1);
     S.roster.forEach(e => { seen[e.t] = (seen[e.t]||0) + 1; const u = makeUnit(s, e, id++, tot[e.t] > 1 ? seen[e.t] : 1); if(claim){ u.kw.delete('infiltrator'); u.flanking = false; } G.units.push(u); });
   });
+  if(typeof itemsSpawnDogs === 'function') itemsSpawnDogs();   // Trench Dog Ownership
 }
 function generateGameTerrain(){
   for(const k in staticCache) delete staticCache[k];
@@ -683,6 +684,8 @@ async function boardClick(x, y){
       case 'holdFire': if(ok){ G.mode = null; G.forced = t; log(`${ulabel(u)} : Hold Your Fire ! ${ulabel(t)} devra être activé.`); endAct(); } break;
       case 'puppet1': if(ok) G.mode = {type:'puppet2', t}; break;
       case 'puppet2': G.mode = null; await applyPuppet(u, m.t, x, y); break;
+      case 'rendpoint': G.mode = null; await itemsRendAt(u, x, y); break;
+      case 'vomitpoint': G.mode = null; await itemsVomitAt(u, x, y); break;
     }
   });
 }

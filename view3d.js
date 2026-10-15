@@ -900,6 +900,21 @@ Object.assign(MODEL3D, {
   'Lazarist Prophet':MODEL3D['War Prophet'],
 });
 MODEL3D['Survivor Yeoman'] = MODEL3D['Yeoman'];   // même modèle que le Yeoman classique
+// Unités de variantes qui réutilisent la figurine d'une unité existante
+Object.assign(MODEL3D, {
+  'Abyssal Commando':MODEL3D['Death Commando'],
+  'Dessicated Husk':MODEL3D['Corpse Guard'],
+  'Ravenous':MODEL3D['Grail Thrall'], 'Cradle Ravenous':MODEL3D['Grail Thrall'],
+  'Fly Bereaved':MODEL3D['Bereaved'],
+  'Leper Knight':MODEL3D['Lazarist Castigator'],
+  'Silahdar':MODEL3D['Yüzbaşı Captain'],
+  'Heretic Captain':MODEL3D['Heretic Priest'],
+  'Heretic Raider':MODEL3D['Heretic Trooper'],
+  'Raider\'s Wretched':MODEL3D['Wretched'], 'Choir Wretched':MODEL3D['Wretched'],
+  'Anointed Heretic Raiders':MODEL3D['Anointed Heavy Infantry'],
+  'Sea Hag':MODEL3D['Artillery Witch'],
+  'Drowned Chorister':MODEL3D['Heretic Chorister'], 'Leviathal Chorus Chorister':MODEL3D['Heretic Chorister'],
+});
 // Figurines propres à la Red Brigade (prioritaires sur les modèles génériques)
 const MODEL3D_RB = {
   'Trench Cleric':G3(['rb_cleric'], 'rbred'),

@@ -100,7 +100,8 @@ async function hungerTurnStart(){
     }
   }
 }
-function hungerStep(v, src, dist){   // déplacement en ligne droite vers src, arrêté par contact, obstacle ou terrain difficile/dangereux
+function hungerStep(v, src, dist){
+  if(v.noForce) return 0;   // déplacement en ligne droite vers src, arrêté par contact, obstacle ou terrain difficile/dangereux
   const ang = Math.atan2(src.y - v.y, src.x - v.x), st = getStatic(v.r); let moved = 0;
   for(let s = 0.25; s <= dist + 1e-9; s += 0.25){
     const nx = v.x + Math.cos(ang)*0.25, ny = v.y + Math.sin(ang)*0.25, k = cellIdx(nx, ny);

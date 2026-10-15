@@ -98,6 +98,7 @@ function allocationModal(caster, cost, title){
 }
 // Paie un sort : retourne {cost, sin, blood} ou null
 async function payGoetic(caster, name, costs, text){
+  if(caster.freeSpell){ caster.freeSpell = false; const cost = Math.max(...costs); log(`✦ ${ulabel(caster)} lance <b>${name}</b> gratuitement (Infanticide, coût ${cost} ignoré).`); fx(caster.x, caster.y - 1, '✦ ' + name, '#c9a0ff'); return {cost, sin:0, blood:0}; }
   const total = poolTotal(caster); const ok = costs.filter(c => c <= total); if(!ok.length){ log(`<small>${caster.name} : pas assez de marqueurs pour lancer ${name}.</small>`); return null; }
   let cost = ok[0];
   if(ok.length > 1){
@@ -250,7 +251,10 @@ function spellTargets(u, type){
 }
 async function castSpell(u, key){
   const sp = castableSpells(u).find(s => s.key === key); if(!sp) return;
-  if(u.cast && u.cast[key]){ log('<small>Ce sort a déjà été lancé pendant cette activation.</small>'); return; }
+  if(u.cast && u.cast[key]){
+    if(u.shroud && !u.shroudUsed && Object.keys(u.cast).length === 1) u.shroudUsed = true;   // Shroud of Balak : un même sort deux fois
+    else { log('<small>Ce sort a déjà été lancé pendant cette activation.</small>'); return; }
+  } else if(u.shroudUsed){ log('<small>Shroud of Balak : plus aucun sort pour cette activation.</small>'); return; }
   const impl = CAST[key];
   const c = await payGoetic(u, sp.n, sp.costs, sp.txt); if(!c) return;
   u.cast = u.cast || {}; u.cast[key] = true; note(u, '✦ ' + sp.n);

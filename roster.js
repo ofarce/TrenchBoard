@@ -104,6 +104,7 @@ function validate(side){
   if(typeof exValidate === 'function') exValidate(S, errs);
   if(typeof hungerValidate === 'function') hungerValidate(S, errs);
   if(typeof ironValidate === 'function') ironValidate(S, errs);
+  if(typeof itemsValidate === 'function') itemsValidate(S, errs);
   if(elite > 6) errs.push('Maximum 6 Élites');
   ['A', 'B', 'C'].forEach(k => { const c = counts['ft' + k]; if(c && c !== 2) errs.push(`Fireteam ${k} : doit contenir exactement 2 modèles`); });
   const legion = S.roster.filter(e => e.leg).length, troopers = S.roster.filter(e => /Trooper$/.test(e.t)).length;
@@ -121,7 +122,8 @@ function makeUnit(side, e, id, nameCount){
   const kw = new Set([...def.kw, ...x.kw]); if(e.ft) kw.add('fireteam');
   const abil = new Set(def.abil);
   const ranged = x.ranged ? [x.ranged] : []; if(e.ranged2 && !(def.fixed || {}).ranged) ranged.push(e.ranged2);
-  const melee = [x.melee1, x.melee2, e.melee3].filter(Boolean);
+  const meleeRaw = [x.melee1, x.melee2, e.melee3].filter(Boolean), movedR = meleeRaw.filter(id => WEAPONS[id] && WEAPONS[id].t === 'r');   // Lance of Asmoday, Desidian Matchlock : armes à distance rangées avec la mêlée
+  const melee = meleeRaw.filter(id => !movedR.includes(id)); ranged.push(...movedR);
   const abNames = def.abilList.map(a => a[0]);
   if(!melee.length){ if(abNames.some(n => /Poison Stingers/i.test(n))) melee.push('stingers'); else if(abNames.some(n => /Iron Clawed Hands/i.test(n))) melee.push('ironclaws'); else melee.push('unarmed'); }
   const gren = x.gren ? [x.gren] : [];

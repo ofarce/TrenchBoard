@@ -49,7 +49,8 @@ async function doMoveTo(u, k, R, mode){
     if(typeof hungerOnRetreat === 'function') await hungerOnRetreat(u);
     let skipHits = false; if(typeof offerSpell === 'function' && hasP(u, 'Shadow Walker')) skipHits = !!await offerSpell(u, 'Shadow Walker', 'les ennemis ne peuvent pas frapper pendant sa retraite.');
     if(typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'cathedraofpride'){ const o = alive(1 - u.side)[0]; if(o){ o.bless++; log(`<small>Burning Shame : ${o.name} reçoit une bénédiction.</small>`); } }
-    const adj = skipHits ? [] : engagedWith(u).filter(e => !e.down);
+    if(typeof itemsOnRetreat === 'function' && !(await itemsOnRetreat(u))) return false;   // Takwin Anqā Bird
+    const adj = (skipHits || u.grandAnchorite) ? [] : engagedWith(u).filter(e => !e.down);   // Grand Anchorite : pas d'attaque de mêlée sur sa retraite
     for(const e of adj){
       if(u.dead || u.down) break;
       log(`${ulabel(e)} frappe ${ulabel(u)} pendant la retraite !`);
@@ -67,10 +68,15 @@ async function doMoveTo(u, k, R, mode){
 }
 async function doDashRoll(u){
   if(u.used.dash || u.hevShot) return false;
-  const fanfare = alive(u.side).some(f => (f === u || edge(u, f) <= 4) && (f.items || []).some(i => /^(Musical Instrument|Carnyx|Bagpipes)$/.test(i))) ? 1 : 0;   // Fanfare : +1D au Dash à 4'' d'un instrument
+  if(u.shroud){ log(`<small>${u.name} porte le Shroud of Balak : aucun Dash possible.</small>`); return false; }
+  const angelic = alive(u.side).some(f => f.angelic && !f.dead && edge(u, f) <= 8) ? 1 : 0;   // Angelic Fanfare
+  let serenade = 0; if(typeof courtVar === 'function' && typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'fleshdivanoflust' && (u.sin || 0) > 0 && alive(u.side).some(f => f.horn)){ const go = isAI(u.side) ? true : await ask('Black Serenade', [{label:'Dépenser 1 Péché (+1D)', value:1}, {label:'Non', value:0}], 'Horn of Luxuria : +1D au jet de Dash.'); if(go){ u.sin--; serenade = 1; } }
+  const fanfare0 = alive(u.side).some(f => (f === u || edge(u, f) <= 4) && (f.items || []).some(i => /^(Musical Instrument|Carnyx|Bagpipes)$/.test(i))) ? 1 : 0;
+  const fanfare = Math.max(fanfare0, angelic) + serenade + (u.cup ? 1 : 0);   // Fanfare (instrument 4'' / Angelic Instrument 8''), Black Serenade, Cup of Filth
   const mod = fanfare + (u.thunder ? 1 : 0) + ((u.ups || []).includes('Rapid Assault') ? 1 : 0) + (/hereticnaval/.test(SETUP[u.side].fid) ? 1 : 0) + (typeof hasP === 'function' && hasP(u, 'Blind Rage') ? 1 : 0) + (typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'hungeringthroneofgluttony' && !u.kw.has('elite') ? 1 : 0);
   const pb = typeof pilDashBonus === 'function' ? pilDashBonus(u) : 0;
-  note(u, 'Dash (jet)'); const res = await successRoll(u, {mod:mod + pb, risky:true, label:'Dash' + (pb ? ` (+${pb}D pèlerin)` : ''), noEnd:false});
+  let hd = 0; if(hasIt(u, /^Holy Diesel Engine$/)){ const go = isAI(u.side) ? u.blood < 3 : await ask('Holy Diesel Engine', [{label:'+2D (1 marqueur de sang)', value:1}, {label:'Non', value:0}], 'Advanced Design : +2D au jet de Dash, mais 1 marqueur de sang sur le modèle.'); if(go){ hd = 2; await giveBlood(null, u, 1); } }
+  note(u, 'Dash (jet)'); const res = await successRoll(u, {mod:mod + pb + hd, risky:true, label:'Dash' + (pb ? ` (+${pb}D pèlerin)` : ''), noEnd:false});
   u.used.dash = true;
   if(res !== 'fail' && typeof hasAb === 'function' && (hasAb(u, 'Slow') || u.ghost)) u.slowDash = true;
   return res !== 'fail';
@@ -123,6 +129,7 @@ async function doCharge(u, t){
   }
   await execMove(u, path);
   ok=ok && !u.dead && !u.down && chargeTargets.every(e=>!e.dead && edge(u,e)<=1.000001);
+  if(ok && typeof itemsAfterCharge === 'function') await itemsAfterCharge(u);
   if(ok){log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);}
   return ok;
 }
@@ -142,16 +149,18 @@ async function doShoot(u, wid, t){
     log(`Tir dans une mêlée : D6 = ${r} ${r <= 3 ? '→ <b class="fail">doit viser un allié</b>' : '→ cible ennemie autorisée'}`);
     if(r <= 3) target = pick(near);
   }
-  const n = w.auto || 1;
+  const swid = (typeof itemsShootWid === 'function') ? await itemsShootWid(u, wid) : wid, w2 = WEAPONS[swid], results = [];
+  const n = w2.auto || 1;
   for(let i = 0; i < n && !target.dead && !u.dead; i++){
     if(i > 0) await sleep(G.fast ? 0 : 120);
-    await resolveAttack(u, target, wid, {});
+    results.push(await resolveAttack(u, target, swid, {}));
     if(u.down || u.dead) break;
   }
   if(typeof exAfterShot === 'function') await exAfterShot(u, wid, target);
-  if(w.kw.includes('consumable')){ u.gren = u.gren.filter(g => g !== wid); }
+  if(typeof itemsAfterShot === 'function') await itemsAfterShot(u, wid, target, results);
+  if(w.kw.includes('consumable')){ u.gren = u.gren.filter(g => g !== wid); u.ranged = u.ranged.filter(g => g !== wid); }
   if(w.kw.includes('heavy')) u.hevShot = true;
-  if(w.kw.includes('reload') && !u.dead){ log('<small>Rechargement : fin de l\'activation.</small>'); endAct(); }
+  if(w2.kw.includes('reload') && !u.dead){ log('<small>Rechargement : fin de l\'activation.</small>'); endAct(); }
   u.aim = u.aim; // la visée dure toute l'activation
 }
 async function doFight(u, t){
@@ -162,12 +171,15 @@ async function doFight(u, t){
   const attackWith = async (wid, off) => {
     const w = WEAPONS[wid];
     if(w.sweep){ for(const e of nearby()){ if(u.dead || u.down) return; await resolveAttack(u, e, wid, {melee:true, offhand:off}); } return; }
-    const n = Math.max(w.cleave || 1, u.cleaveMelee || 0);
+    const n = Math.max(w.cleave || 1, u.cleaveMelee || 0); let allHit = true, first = null;
     for(let i = 0; i < n; i++){
       if(u.dead || u.down) return;
       let tg = (!t.dead && edge(u, t) <= 1.0) ? t : pick(nearby().length ? nearby() : [null]);
       if(!tg) break;
-      await resolveAttack(u, tg, wid, {melee:true, offhand:off || (w.cleaveOff && i > 0)});
+      if(i === 0) first = tg;
+      const ik = wid === 'x_fly_limbs' && i === 3 && allHit && tg === first && tg.r*2*25.4 <= 32.5;   // Beelzebub's Embrace : 4 touches sur une cible de 32 mm ou moins
+      const rr = await resolveAttack(u, tg, wid, {melee:true, offhand:off || (w.cleaveOff && i > 0), instaKill:ik});
+      allHit = allHit && rr === 'hit' && tg === first;
     }
   };
   if(u.def.abilList.some(x => /Annihilator/i.test(x[0]))){ for(const wid of ws){ if(u.dead || u.down) return; await attackWith(wid, false); } return; }
@@ -201,16 +213,18 @@ function specialsFor(u){
   return out;
 }
 async function specialRoll(u, key, mod = 0){
+  if(key === 'treat' && hasIt(u, /^Holy Water of Lalibela$/)) mod += 1;   // Healing Waters
   u.used[key] = true; note(u, SPECIALS[key].n); const res = await successRoll(u, {mod, risky:true, label:SPECIALS[key].n});
   return res !== 'fail';
 }
 async function applyGod(u, t){ t.bless++; fx(t.x, t.y, '+✨', '#ffd'); log(`${ulabel(t)} reçoit une bénédiction.`); }
 async function applyTreat(u, t){
   if(t.down){ t.down = false; log(`${ulabel(t)} est relevé par ${ulabel(u)}.`); fx(t.x, t.y, 'Debout', '#8f8'); }
-  else if(t.blood > 0){ t.blood--; log(`${ulabel(u)} soigne ${ulabel(t)} : -1 sang.`); fx(t.x, t.y, '-🩸', '#8f8'); }
+  else if(t.blood > 0){ t.blood--; log(`${ulabel(u)} soigne ${ulabel(t)} : -1 sang.`); fx(t.x, t.y, '-🩸', '#8f8'); if(typeof itemsOnRemoved === 'function') itemsOnRemoved(u.side); }
   else log('<small>Rien à soigner.</small>');
 }
 async function applyPuppet(u, t, px, py){
+  if(t.noForce){ log(`<small>${t.name} ne peut pas être déplacé de force.</small>`); return; }
   const dist = Math.min(d6(), Math.hypot(px-t.x, py-t.y)); const a = Math.atan2(py-t.y, px-t.x);
   const st = getStatic(t.r); let x = t.x, y = t.y;
   for(let s = 0.25; s <= dist; s += 0.25){
@@ -245,10 +259,12 @@ async function runActivation(u){
   if(typeof pilFollowers === 'function') await pilFollowers(u, set);
   G.act = {unit:u, set, beganDown:new Set(set.filter(x=>x.down).map(x=>x.id)), done:false, hits:{}, resolve:null, cancelled:false};
   G.hist = G.hist || []; G.hist.unshift({turn:G.turn, side:u.side, uid:u.id, name:u.name, notes:[]}); if(G.hist.length > 40) G.hist.pop();
-  set.forEach(x => { x.snap = {down:x.down, blood:x.blood, inf:x.inf || 0}; x.used = {}; x.charged = false; x.fought = false; x.aim = 0; x.shotNonAssault = false; x.hevShot = false; x.standing = false; x.moveLeft = null; x.dashLeft = null;
-    if(x.regen && x.blood){ const rg = Math.min(x.blood, x.regen); x.blood -= rg; log(`${ulabel(x)} régénère ${rg} marqueur(s) de sang.`); if(typeof pilRegen === 'function') pilRegen(x, rg); }
+  set.forEach(x => { x.snap = {down:x.down, blood:x.blood, inf:x.inf || 0}; x.used = {}; x.charged = false; x.fought = false; x.aim = 0; x.shotNonAssault = false; x.hevShot = false; x.standing = false; x.moveLeft = null; x.dashLeft = null; x.windBonus = 0; x.jawsTarget = null; x.frenzy = false; x.meleeSeq = undefined; x.shroudUsed = false;
+    const rgv = Math.max(x.regen || 0, (x.jawed && touching(x).length) ? 3 : 0);   // Jawed Bascinet : Regenerate 3 au contact
+    if(rgv && x.blood){ const rg = Math.min(x.blood, rgv); x.blood -= rg; log(`${ulabel(x)} régénère ${rg} marqueur(s) de sang.`); if(typeof pilRegen === 'function') pilRegen(x, rg); }
     if(x.sac) x.sac.started = true;
-    if(x.down){ x.down = false; x.standing = true; log(`${ulabel(x)} se relève (mouvement divisé par 2).`); } });
+    if(x.down && typeof standBlocked === 'function' && standBlocked(x)) log(`<small>Standard of Mammon : ${x.name} ne peut pas se relever.</small>`);
+    else if(x.down){ x.down = false; x.standing = true; log(`${ulabel(x)} se relève (mouvement divisé par 2).`); } });
   if(typeof courtActivationStart === 'function') for(const x of set) await courtActivationStart(x);
   if(typeof pilActivationStart === 'function') for(const x of set) await pilActivationStart(x);
   if(typeof exActivationStart === 'function') for(const x of set) await exActivationStart(x);
@@ -300,16 +316,16 @@ async function initiativePhase(){
   if(isAI(first)) G.init = first;
   else G.init = (await ask(`${SETUP[first].name} a l'initiative`, [{label:'Activer en premier', value:first}, {label:'Activer en second', value:1-first}], 'Choisissez qui active le premier modèle.')) ;
 }
-function moraleTestBanner(side, summary, net, resolveEffect){
+function moraleTestBanner(side, summary, net, resolveEffect, forced){
   const banner=$('#moraleBanner');
-  if(!banner){const roll=roll2(net),success=roll.total>=7;return Promise.resolve({success,effect:resolveEffect(success),roll});}
+  if(!banner){const roll=roll2(net),success=forced?forced==='success':roll.total>=7;return Promise.resolve({success,effect:resolveEffect(success),roll});}
   return new Promise(resolve=>{
     const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     banner.innerHTML=`<div class="morale-card"><div class="morale-kicker">TEST DE MORAL</div><h1>${esc(SETUP[side].name)}</h1><p>${esc(summary)}</p><button id="moraleRoll" class="morale-roll">Lancer le test</button></div>`;
     banner.classList.remove('hidden');
     $('#moraleRoll').onclick=async event=>{
       event.currentTarget.disabled=true;
-      const roll=roll2(net),success=roll.total>=7,effect=resolveEffect(success);
+      const roll=roll2(net),success=forced?forced==='success':roll.total>=7,effect=resolveEffect(success);
       const result=success?'Réussite — la bande tient bon.':effect.includes('fuit')?'Échec — la bande fuit.':'Échec — la bande est ébranlée.';
       showDice(`Test de moral — ${SETUP[side].name}`,roll,result,success?'success':'fail');
       log(`Test de moral — ${SETUP[side].name} : ${diceHTML(roll)} = ${roll.total} (7 requis) → <b class="${success?'success':'fail'}">${result}</b> <small>${effect}</small>`);
@@ -322,13 +338,13 @@ function moraleTestBanner(side, summary, net, resolveEffect){
 async function moralePhase(){
   for(let s = 0; s < 2; s++){
     if(typeof moraleSkipped === 'function' && moraleSkipped(s)) continue;
-    const P = G.players[s], total = G.units.filter(u => u.side === s && !u.freed).length, bad = G.units.filter(u => u.side === s && !u.freed && (u.dead || u.down)).length;
+    const P = G.players[s], total = G.units.filter(u => u.side === s && !u.freed && !u.noMorale).length, bad = G.units.filter(u => u.side === s && !u.freed && !u.noMorale && (u.dead || u.down)).length;
     const needs = bad >= Math.ceil(total/2);
     let roll = false;
     if(P.shaken && G.turn > P.since) roll = true; else if(!P.shaken && needs) roll = true;
     if(!roll) continue;
     const leader = alive(s).some(u => u.kw.has('leader') && !u.down);
-    const wb = (typeof pilMoraleBonus === 'function' ? pilMoraleBonus(s) : 0) + (/kingdomofalba/.test(SETUP[s].fid) ? 1 : 0) + (typeof ironMoraleBonus === 'function' ? ironMoraleBonus(s) : 0) + (/cultoftheblackgrail/.test(SETUP[1 - s].fid) && !/court|cultoftheblackgrail/.test(SETUP[s].fid) ? -1 : 0);
+    const wb = (typeof pilMoraleBonus === 'function' ? pilMoraleBonus(s) : 0) + (/kingdomofalba/.test(SETUP[s].fid) ? 1 : 0) + (typeof ironMoraleBonus === 'function' ? ironMoraleBonus(s) : 0) + (typeof itemsMoraleBonus === 'function' ? itemsMoraleBonus(s) : 0) + (/cultoftheblackgrail/.test(SETUP[1 - s].fid) && !/court|cultoftheblackgrail/.test(SETUP[s].fid) ? -1 : 0);
     const wasShaken=P.shaken,net=(leader?1:0)+wb;
     const summary=`${bad}/${total} modèles à terre ou hors de combat. Seuil : 7+. ${leader?'+1 dé (Chef). ':''}${wb?`${wb>0?'+':''}${wb} dé(s) (Whip of God / Terreur du Grail).`:''}`;
     let flee=false;
@@ -363,6 +379,7 @@ async function playGame(){
   if(typeof courtGameStart === 'function') await courtGameStart();
   if(typeof pilGameStart === 'function') await pilGameStart();
   if(typeof exGameStart === 'function') await exGameStart();
+  if(typeof itemsPostDeploy === 'function') await itemsPostDeploy();
   for(G.turn = 1; G.turn <= G.maxTurns; G.turn++){
     log(`<h3>— Tour ${G.turn} —</h3>`);
     alive().forEach(u => u.acted = false); refresh();
@@ -403,6 +420,7 @@ function validPlace(u, x, y){
   if(u.kw.has('infiltrator')){
     const ghost = {x, y, r:u.r};
     const en = G.units.filter(o => o.side !== u.side && o.placed);
+    { const z0 = zoneOf(u.side), inOwn = !(y < z0.y0 || y > z0.y1 || x < z0.x0 || x > z0.x1); if(!inOwn && en.some(e => e.binoc && !e.dead && Math.hypot(x-e.x, y-e.y)-u.r-e.r <= 16)) return false; }   // Binoculars : Survey the Land
     if(en.some(e => Math.hypot(x-e.x, y-e.y)-u.r-e.r < 8 || (!u.hallucinogen && hasLOS(e, ghost)))) return false;   // Hallucinogen Disguise : seule la distance de 8'' compte
     if(!u.hallucinogen && G.scn.id === 'trench' && u.side === G.attacker){ const z = zoneOf(u.side); if(y < z.y0 - 12 || y > z.y1 + 12) return false; }
   } else { const z = zoneOf(u.side); const inZone = !(y < z.y0 || y > z.y1 || x < z.x0 || x > z.x1);
@@ -426,6 +444,7 @@ function autoPlace(u){
 }
 async function deployment(){
   if(typeof ironPreDeploy === 'function') await ironPreDeploy();
+  if(typeof itemsPreDeploy === 'function') await itemsPreDeploy();
   if(G.scn.id === 'supply'){ await supplySetup(); supplyLimits(); }
   // Déploiement alterné modèle par modèle, l'attaquant en premier (Infiltrateurs ensuite)
   const dphase = u => u.kw.has('infiltrator') ? 2 : u.flanking ? 1 : 0;   // 0 : normaux, 1 : Flanking (Vanguard), 2 : Infiltrators
