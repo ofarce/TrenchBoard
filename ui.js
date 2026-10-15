@@ -755,6 +755,23 @@ function trainTrack2d(g, x, y, w, h){
   for(let yy = y + 0.25*k; yy < y + h; yy += 0.95*k){ g.fillStyle = '#3a2c1d'; g.fillRect(cx - 2.6*k, yy, 5.2*k, 0.46*k); }
   [-1, 1].forEach(sg => { const rx = cx + sg*1.7*k; g.fillStyle = '#2b2d31'; g.fillRect(rx - .19*k, y, .38*k, h); g.fillStyle = '#8b8e95'; g.fillRect(rx - .05*k, y, .1*k, h); });
 }
+// Salve (Black Grail : verte, démons : rouge) : une rafale de projectiles décalés dans le temps, qui s'écartent légèrement avant l'impact
+function drawSalvo(s){
+  const c = s.kind === 'green' ? [90, 255, 130] : [255, 55, 40], rgb = a => `rgba(${c[0]},${c[1]},${c[2]},${a})`, core = a => `rgba(${Math.min(255, c[0] + 130)},${Math.min(255, c[1] + 130)},${Math.min(255, c[2] + 130)},${a})`;
+  const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, TR = 0.4;
+  const at = (b, q) => { const o = b.off * (0.12 + 0.88 * q); return [s.ax + dx * q + nx * o, s.ay + dy * q + ny * o]; };
+  ctx.save(); ctx.lineCap = 'round'; ctx.shadowColor = rgb(1); ctx.shadowBlur = 12;
+  s.salvo.forEach(b => {
+    const k = s.t - b.d; if(k <= 0) return; const p = Math.min(1, k / TR), fade = Math.max(0, 1 - Math.max(0, k - TR) / 0.55);
+    if(p < 1 || fade > 0){
+      const [x1, y1] = at(b, p), [x0, y0] = at(b, Math.max(0, p - 0.2)); const g = ctx.createLinearGradient(px(x0), px(y0), px(x1), px(y1)); g.addColorStop(0, rgb(0)); g.addColorStop(1, rgb(p < 1 ? 0.95 : 0.95 * fade));
+      ctx.strokeStyle = g; ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(px(x0), px(y0)); ctx.lineTo(px(x1), px(y1)); ctx.stroke();
+      if(p < 1){ ctx.fillStyle = core(0.95); ctx.beginPath(); ctx.arc(px(x1), px(y1), b.w * 0.9, 0, 7); ctx.fill(); }
+    }
+    if(k > TR && fade > 0){ const [ex, ey] = at(b, 1), r = 4 + (k - TR) * 26; ctx.fillStyle = rgb(0.45 * fade); ctx.beginPath(); ctx.arc(px(ex), px(ey), r, 0, 7); ctx.fill(); ctx.strokeStyle = core(0.8 * fade); ctx.lineWidth = 1.5; ctx.stroke(); }   // éclaboussure à l'impact
+  });
+  ctx.restore();
+}
 function draw(){
   const V3 = typeof VIEW3D !== 'undefined' && VIEW3D && !!R3;   // en 3D, ce canvas ne sert que de surcouche transparente posée sur le sol
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
@@ -803,7 +820,7 @@ function draw(){
   if(!V3 && typeof drawTrain === 'function') drawTrain();   // en 3D, portes, canon et caisses sont des modèles : pas de dessin au sol
   if(!V3) alive().filter(u => u.placed).forEach(drawUnit);
   G.shots = G.shots.filter(s => (s.t += 0.02) < 1.5);
-  G.shots.forEach(s => { const a = Math.max(0, 1 - s.t/1.5); ctx.strokeStyle = `rgba(255,40,30,${a})`; ctx.lineWidth = 3; ctx.shadowColor = '#f00'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.moveTo(px(s.ax), px(s.ay)); ctx.lineTo(px(s.bx), px(s.by)); ctx.stroke(); ctx.shadowBlur = 0;
+  G.shots.forEach(s => { if(s.salvo){ drawSalvo(s); return; } const a = Math.max(0, 1 - s.t/1.5); ctx.strokeStyle = `rgba(255,40,30,${a})`; ctx.lineWidth = 3; ctx.shadowColor = '#f00'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.moveTo(px(s.ax), px(s.ay)); ctx.lineTo(px(s.bx), px(s.by)); ctx.stroke(); ctx.shadowBlur = 0;
     ctx.fillStyle = `rgba(255,80,60,${a})`; ctx.beginPath(); ctx.arc(px(s.bx), px(s.by), 6, 0, 7); ctx.fill(); });
   if(G.deploy && G.deploy.queue.length && G.hover){ const u = G.deploy.queue[0]; const ok = validPlace(u, G.hover.x, G.hover.y);
     ctx.globalAlpha = .6; ctx.fillStyle = ok ? OWNER_COL[u.side] : '#f33'; ctx.beginPath(); ctx.arc(px(G.hover.x), px(G.hover.y), px(u.r), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }

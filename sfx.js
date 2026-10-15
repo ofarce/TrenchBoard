@@ -24,6 +24,10 @@ const SFX = (() => {
   const osc = (type, f, t0, dur) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0); o.start(t0); o.stop(t0 + dur + 0.05); return o; };
   const chain = (...n) => { for(let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; };
   const out = n => n.connect(master);
+  // saturation : rend les graves râpeux et « inhumains »
+  const shaper = amt => { const w = ctx.createWaveShaper(), c = new Float32Array(256); for(let i = 0; i < 256; i++){ const x = i / 128 - 1; c[i] = Math.tanh(x * amt); } w.curve = c; return w; };
+  // modulation d'amplitude rapide (trémolo râpeux) appliquée à un gain
+  const grit = (g, f, depth, t0, dur) => { const l = ctx.createOscillator(); l.frequency.value = f; const lg = ctx.createGain(); lg.gain.value = depth; l.connect(lg); lg.connect(g.gain); l.start(t0); l.stop(t0 + dur + 0.05); };
 
   const sounds = {
     // pas : deux appuis sourds et graveleux
@@ -34,6 +38,17 @@ const SFX = (() => {
         out(chain(noise(t0, 0.12), filt('lowpass', 500 + Math.random()*250, 0.8), g));
         const o = osc('sine', 95 - i*10, t0, 0.1), g2 = ctx.createGain(); env(g2, t0, 0.5, 0.004, 0.09); o.frequency.exponentialRampToValueAtTime(45, t0 + 0.09); out(chain(o, g2));
       });
+    },
+    // pas démoniaques : sabots / griffes qui claquent de façon irrégulière, avec un traînement visqueux
+    stepD(){
+      const t = ctx.currentTime;
+      [[0, 1], [0.13 + Math.random() * 0.05, 0.8], [0.3 + Math.random() * 0.06, 0.6]].forEach(([dt, v], i) => {
+        const t0 = t + dt, g = ctx.createGain(); env(g, t0, 0.55 * v, 0.002, 0.07);
+        out(chain(noise(t0, 0.08), filt('bandpass', 2300 + Math.random() * 900, 7), g));                                          // claquement sec de griffe sur la pierre
+        const o = osc('triangle', 70 + Math.random() * 15, t0, 0.12), g2 = ctx.createGain(); env(g2, t0, 0.5 * v, 0.003, 0.1); o.frequency.exponentialRampToValueAtTime(38, t0 + 0.1); out(chain(o, g2));   // poids du sabot
+      });
+      const t1 = t + 0.05, gs = ctx.createGain(); env(gs, t1, 0.28, 0.08, 0.4);
+      const fs = filt('bandpass', 700, 2.5); fs.frequency.exponentialRampToValueAtTime(260, t1 + 0.38); out(chain(noise(t1, 0.4), fs, gs));   // traînement humide
     },
     // coup de feu : claquement + grondement
     gun(){
@@ -51,6 +66,17 @@ const SFX = (() => {
       out(chain(noise(t, 0.3), f, g));
       const o = osc('triangle', 130, t + 0.02, 0.2), g2 = ctx.createGain(); env(g2, t + 0.02, 0.7, 0.005, 0.2); o.frequency.exponentialRampToValueAtTime(55, t + 0.2); out(chain(o, g2));
       const g3 = ctx.createGain(); env(g3, t + 0.05, 0.35, 0.01, 0.16); out(chain(noise(t + 0.05, 0.2), filt('highpass', 3500), g3));   // jaillissement
+    },
+    // chair démoniaque déchirée : déchirement visqueux, craquement d'os et grondement dissonant
+    fleshD(){
+      const t = ctx.currentTime, g = ctx.createGain(); env(g, t, 0.85, 0.02, 0.4);
+      const f = filt('bandpass', 1500, 2.5); f.frequency.exponentialRampToValueAtTime(240, t + 0.38); grit(g, 38, 0.4, t, 0.4);
+      out(chain(noise(t, 0.42), f, g));                                                                                           // déchirement haché
+      const gr = ctx.createGain(); env(gr, t + 0.03, 0.5, 0.06, 0.55);
+      [58, 61.7, 87].forEach(fr => { const o = osc('sawtooth', fr, t + 0.03, 0.55); o.frequency.exponentialRampToValueAtTime(fr * 0.7, t + 0.55); o.connect(gr); });
+      grit(gr, 24, 0.35, t + 0.03, 0.55); const tame = ctx.createGain(); tame.gain.value = 0.35; out(chain(gr, shaper(4), filt('lowpass', 520), tame));                                      // grondement dissonant saturé
+      const gb = ctx.createGain(); env(gb, t + 0.08, 0.4, 0.004, 0.07); out(chain(noise(t + 0.08, 0.1), filt('highpass', 3000), gb));   // os
+      const gs = ctx.createGain(); env(gs, t + 0.1, 0.25, 0.01, 0.3); const fh = filt('bandpass', 5200, 4); fh.frequency.exponentialRampToValueAtTime(900, t + 0.35); out(chain(noise(t + 0.1, 0.3), fh, gs));   // sifflement acide
     },
     // épée contre épée : choc métallique
     clang(){
@@ -86,6 +112,22 @@ const SFX = (() => {
       const g2 = ctx.createGain(); env(g2, t + 0.04, 0.5, 0.004, 0.09); out(chain(noise(t + 0.04, 0.1), filt('highpass', 2500), g2));   // os
       const w = osc('sawtooth', 340, t + 0.1, 0.9), g3 = ctx.createGain(); env(g3, t + 0.1, 0.32, 0.05, 0.9); w.frequency.exponentialRampToValueAtTime(70, t + 0.95);
       const lp = filt('lowpass', 1100, 2); lp.frequency.exponentialRampToValueAtTime(200, t + 0.95); out(chain(w, lp, g3));
+    },
+    // mort démoniaque : cri à plusieurs voix désaccordées qui se brise, souffle inversé et chute abyssale
+    ooaD(){
+      const t = ctx.currentTime, dur = 1.3, mg = ctx.createGain(); env(mg, t, 0.85, 0.03, dur);
+      const voices = ctx.createGain();
+      [[150, 1], [158.5, 0.9], [224, 0.7], [91, 0.9]].forEach(([f, v], i) => {
+        const o = osc(i % 2 ? 'sawtooth' : 'square', f * 1.6, t, dur); o.frequency.exponentialRampToValueAtTime(f * 0.45, t + dur * 0.95);   // chute de hauteur inhumaine
+        const vib = ctx.createOscillator(); vib.frequency.value = 9 + i * 3.1; const vg = ctx.createGain(); vg.gain.value = f * 0.06; vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(t + dur + 0.05);
+        const g = ctx.createGain(); g.gain.value = 0.2 * v; o.connect(g); g.connect(voices);
+      });
+      grit(voices, 31, 0.5, t, dur);
+      const fm = filt('bandpass', 900, 4); fm.frequency.exponentialRampToValueAtTime(260, t + dur); out(chain(voices, shaper(5), fm, mg));
+      const gr = ctx.createGain(); gr.gain.setValueAtTime(0.0001, t); gr.gain.exponentialRampToValueAtTime(0.5, t + 0.28); gr.gain.exponentialRampToValueAtTime(0.0001, t + 0.31);
+      const fr = filt('bandpass', 1400, 1.5); out(chain(noise(t, 0.35), fr, gr));                                                  // souffle « à l'envers » qui enfle puis se coupe
+      const dr = osc('sine', 62, t + 0.3, 0.9), gd = ctx.createGain(); env(gd, t + 0.3, 1, 0.01, 0.9); dr.frequency.exponentialRampToValueAtTime(20, t + 1.1); out(chain(dr, gd));   // chute abyssale
+      const g2 = ctx.createGain(); env(g2, t + 0.3, 0.45, 0.004, 0.25); out(chain(noise(t + 0.3, 0.3), filt('lowpass', 700), g2));
     },
     // cloche grave (début de tour) : partiels inharmoniques à longue résonance, frappe sourde
     bell(){
@@ -135,7 +177,7 @@ const SFX = (() => {
   const play = name => { try { if(!ensure()) return; sounds[name](); } catch(e) { if(name !== '__noop') console.warn('SFX', name, e); } };
   const api = {
     play,
-    step: () => play('step'), end: () => play('end'), bell: () => play('bell'), gun: () => play('gun'), flesh: () => play('flesh'), clang: () => play('clang'), whoosh: () => play('whoosh'), ooa: () => play('ooa'), boom: () => play('boom'),
+    step: d => play(d ? 'stepD' : 'step'), end: () => play('end'), bell: () => play('bell'), gun: () => play('gun'), flesh: d => play(d ? 'fleshD' : 'flesh'), clang: () => play('clang'), whoosh: () => play('whoosh'), ooa: d => play(d ? 'ooaD' : 'ooa'), boom: () => play('boom'),
     spell(){ const n = Date.now(); if(n - lastSpell < 700) return; lastSpell = n; play('spell'); },   // une seule incantation même si plusieurs fonctions s'enchaînent
     ambient,
     level(){ if(!analyser) return 0; const d = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((a, v) => a + v*v, 0)/d.length); },

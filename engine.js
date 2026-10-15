@@ -176,7 +176,7 @@ async function animatePath(u, path){
   let sinceStep = 0.6;   // un bruit de pas tous les ~0,9''
   for(let i = 1; i < path.length; i++){
     const [ax, ay] = path[i-1], [bx, by] = path[i]; const steps = 3;
-    sinceStep += Math.hypot(bx - ax, by - ay); if(sinceStep >= 0.9){ sinceStep = 0; if(typeof SFX !== 'undefined') SFX.step(); }
+    sinceStep += Math.hypot(bx - ax, by - ay); if(sinceStep >= 0.9){ sinceStep = 0; if(typeof SFX !== 'undefined') SFX.step(u.kw && u.kw.has('demonic')); }
     for(let s = 1; s <= steps; s++){ u.x = ax + (bx-ax)*s/steps; u.y = ay + (by-ay)*s/steps; await sleep(G.fast ? 2 : 9); }
   }
 }
@@ -341,7 +341,7 @@ async function injuryRoll(att, t, w, o = {}){
     if(typeof exPostInjury === 'function') out = exPostInjury(t, out);
     showDice(`Blessure sur ${t.name} [${modStr(injD)} ${injM >= 0 ? '+' : ''}${injM}]`, r, {none:'Sans effet', minor:'Touche légère', down:'À TERRE', ooa:'HORS DE COMBAT'}[out], out);
     log(`↳ Blessure ${ulabel(t)} : ${diceHTML(r)} ${bloodbath ? '' : (injM ? (injM > 0 ? '+' : '')+injM : '')} = <b>${total}</b> → <b class="${out}">${out === 'none' ? '✘' : '✔'} ${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}</b>${notes.length ? ' <small>('+notes.join(', ')+')</small>' : ''}`);
-    if(o.melee && typeof SFX !== 'undefined'){ if(out === 'none') SFX.clang(); else SFX.flesh(); }   // acier contre acier / lame dans la chair
+    if(o.melee && typeof SFX !== 'undefined'){ if(out === 'none') SFX.clang(); else SFX.flesh(t.kw.has('demonic') || !!(att && att.kw && att.kw.has('demonic'))); }   // acier contre acier / lame dans la chair
     rollTag(t, `🩸 Blessure ${diceTxt(r)}${bloodbath || !injM ? '' : (injM > 0 ? ' +' : ' ') + injM} = ${total} → ${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}`, out);
     { const lab = {none:['Sans effet', '#bbb'], minor:['Touche légère', '#ffd24a'], down:['À TERRE', '#ff9a3c'], ooa:['HORS DE COMBAT', '#ff4a4a']}[out]; fx(t.x, t.y - t.r - 1.1, `${total} · ${lab[0]}`, lab[1], {dy:-1.3, spd:0.006}); }
     const b0 = bTot(t), wasDead=t.dead;
@@ -373,7 +373,7 @@ async function applyInjury(t, out, att){
     if(!wasDown && typeof courtOnDown === 'function' && await courtOnDown(t)){ log(`<small>${t.name} reste debout (Too Proud to Fall).</small>`); }
     else { t.down = true; t.fort = false; fx(t.x, t.y, 'À terre', '#fa4'); if(G.act && G.act.set.includes(t)) endAct(); }
   } else if(out === 'ooa'){
-    if(typeof SFX !== 'undefined') setTimeout(() => SFX.ooa(), 220);
+    if(typeof SFX !== 'undefined'){ const dm = t.kw.has('demonic'); setTimeout(() => SFX.ooa(dm), 220); }
     if(typeof itemsOnDeath === 'function') await itemsOnDeath(t);
     t.dead = true; if(typeof wretchedOOA === 'function') wretchedOOA(t); fx(t.x, t.y, '☠ HORS DE COMBAT', '#f44'); log(`<b class="ooa">☠ ${t.name} est hors de combat !</b>`);
     if(G.act && G.act.set.includes(t)) endAct();
@@ -477,6 +477,12 @@ function attackPreview(att, tgt, wid, o = {}){
   if(w.blast) h += `<div>Explosion ${w.blast}''</div>`;
   return h + '</div>';
 }
+// Trait de tir. Black Grail : salve verte ; démons : salve rouge (plusieurs projectiles étalés) ; les autres gardent le trait unique
+function makeShot(a, b){
+  const s = {ax:a.x, ay:a.y, bx:b.x, by:b.y, t:0}, kind = a.kw && a.kw.has('demonic') ? 'red' : (a.kw && a.kw.has('blackGrail') ? 'green' : null);
+  if(kind){ s.kind = kind; s.salvo = Array.from({length:9}, (_, i) => ({d:i * 0.045 + Math.random() * 0.04, off:(Math.random() - 0.5) * 2, w:2 + Math.random() * 1.6})); }
+  return s;
+}
 // Projectile de tir Blast : une boule noire vole vers la cible (l'explosion est déclenchée à l'arrivée)
 async function lobBlast(att, target){
   const L = {ax:att.x, ay:att.y, bx:target.x, by:target.y, t:0}; (G.lobs = G.lobs || []).push(L);
@@ -494,7 +500,7 @@ async function resolveAttack(att, tgt, wid, o = {}){
     const prof = attackProfile(att, tgt, wid, o), mod = prof.mod, notes = prof.notes;
     let res;
     if(!melee && typeof focusBoth === 'function'){ focusBoth(att, tgt); await sleep(G.fast ? 0 : 700); }   // avant le tir : un seul cadrage qui montre le tireur et la cible
-    if(!melee && !w.blast){ G.shots.push({ax:att.x, ay:att.y, bx:tgt.x, by:tgt.y, t:0}); await sleep(G.fast ? 0 : 350); }
+    if(!melee && !w.blast){ G.shots.push(makeShot(att, tgt)); await sleep(G.fast ? 0 : (att.kw.has('demonic') || att.kw.has('blackGrail') ? 600 : 350)); }
     else if(!melee){ await sleep(G.fast ? 0 : 150); }
     else { slashFx(att, tgt); await sleep(G.fast ? 0 : 300); }
     if(typeof SFX !== 'undefined'){ if(!melee && w.t === 'g') SFX.whoosh(); else if(!melee) SFX.gun(); }
