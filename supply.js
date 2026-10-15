@@ -53,7 +53,8 @@ async function doCacheAttack(u, wid, c, melee){
   else { u.used.shoot = true; u.hidden = false; u.hevShot = true; if(!w.kw.includes('assault')) u.shotNonAssault = true; G.shots.push({ax:u.x, ay:u.y, bx:c.x, by:c.y, t:0}); await sleep(G.fast ? 0 : 300); }
   log(`${ulabel(u)} attaque une caisse de ravitaillement — ${w.n}`);
   const res = await successRoll(u, {mod:(melee ? u.mD : u.rD) + (w.dice || 0), risky:w.kw.includes('risky'), attack:true, label:`Attaque (${w.n}) sur caisse`});
-  if(res !== 'fail'){ c.alive = false; c.by = u.side; log(`<b>📦 Caisse de ravitaillement détruite par ${u.name} !</b>`); fx(c.x, c.y, 'Détruite !', '#f94'); }
+  if(res !== 'fail'){ c.alive = false; c.by = u.side; log(`<b>📦 Caisse de ravitaillement détruite par ${u.name} !</b>`); fx(c.x, c.y, 'Détruite !', '#f94');
+    if(u.side === G.attacker){ completeSupplyDeed('daring', u.side); if((G.caches || []).filter(x => !x.alive && x.by === u.side).length >= 2) completeSupplyDeed('rampage', u.side); } }
   else fx(c.x, c.y, 'Raté', '#aaa');
 }
 async function aiSupply(u){
@@ -73,11 +74,36 @@ function supplyGoal(u){
   return {cx:c.x, cy:c.y, x:c.x - 1.5, y:c.y - 1.5, w:3, h:3};
 }
 
+// ---------- Hauts Faits (Glorious Deeds) ----------
+const SUPPLY_DEEDS = {
+  daring:{name:'Daring Raid', description:'L’attaquant : un modèle ami détruit une caisse de ravitaillement.', side:'att'},
+  rampage:{name:'Rampage', description:'L’attaquant : un modèle ami détruit une deuxième caisse de ravitaillement.', side:'att'},
+  hold:{name:'Hold Your Ground', description:'Être la première bande de la partie à réussir un test de moral.', exclusive:true},
+  stop:{name:'Stop Them!', description:'Le défenseur met hors de combat un ennemi qui se trouve, même en partie, dans sa zone de déploiement.', side:'def'},
+  save:{name:'Save the Supplies', description:'Le défenseur a au moins 4 caisses intactes à la fin de la partie.', side:'def'},
+};
+const supplyDeedKey = (key, side) => `supply:${side}:${key}`;
+const supplyDeedCompleted = (key, side) => !!(G.deeds && G.deeds[supplyDeedKey(key, side)]);
+function completeSupplyDeed(key, side){
+  const deed = SUPPLY_DEEDS[key];
+  if(!G || !G.scn || G.scn.id !== 'supply' || !deed || ![0, 1].includes(side)) return false;
+  if(deed.side === 'att' && side !== G.attacker) return false;
+  if(deed.side === 'def' && side !== G.defender) return false;
+  G.deeds = G.deeds || {};
+  if(supplyDeedCompleted(key, side) || (deed.exclusive && G.deeds['supply:holdWinner'] !== undefined)) return false;
+  G.deeds[supplyDeedKey(key, side)] = {turn:G.turn}; if(deed.exclusive) G.deeds['supply:holdWinner'] = side;
+  log(`<b class="crit">★ Haut Fait — ${deed.name}</b> : ${SETUP[side].name} +1 VP. <small>${deed.description}</small>`);
+  if(typeof queueDeedBanner === 'function') queueDeedBanner(deed, side);
+  G.vp = supplyVP(); refresh(); return true;
+}
+const inDefenderZone = t => { const z = zoneOf(G.defender); return rectDist(t.x, t.y, {x:z.x0, y:z.y0, w:z.x1 - z.x0, h:z.y1 - z.y0}) <= t.r; };
+
 // ---------- Points de victoire ----------
 function supplyVP(){
   const dest = (G.caches || []).filter(c => !c.alive).length, left = (G.caches || []).length - dest, A = G.attacker, D = G.defender;
   const kills = s => G.units.filter(u => u.side === 1 - s && u.dead && !u.freed).length;
-  const vp = [0, 0]; vp[A] = dest + kills(A); vp[D] = 2 * left + kills(D); return vp;
+  const deeds = s => Object.keys(SUPPLY_DEEDS).filter(k => supplyDeedCompleted(k, s)).length;   // 1 VP par Haut Fait
+  const vp = [0, 0]; vp[A] = dest + kills(A) + deeds(A); vp[D] = 2 * left + kills(D) + deeds(D); return vp;
 }
 
 // ---------- Déploiement limité et renforts ----------

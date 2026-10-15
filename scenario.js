@@ -5,7 +5,7 @@ const SCN = {name:'Trench Warfare', trenchMin:6};
 
 const SCN_CFG = {id:'claim', layout:'claimrandom', att:'auto', half:false, zone:'rand'};
 const SCENARIOS_ALL = {
-  supply:{name:'Supply Raid', turns:'4 tours', txt:'Scénario du compendium : 6 caisses de ravitaillement à détruire (attaquant) ou protéger (défenseur). Déploiement limité à 6 modèles (6+D3 pour l\'attaquant), le reste arrive en renforts à chaque tour. Fin de partie : attaquant 1 VP par caisse détruite, défenseur 2 VP par caisse intacte, 1 VP par ennemi hors de combat. Glorious Deeds : non gérées pour l\'instant.'},
+  supply:{name:'Supply Raid', turns:'4 tours', txt:'Scénario du compendium : 6 caisses de ravitaillement à détruire (attaquant) ou protéger (défenseur). Déploiement limité à 6 modèles (6+D3 pour l\'attaquant), le reste arrive en renforts à chaque tour. Fin de partie : attaquant 1 VP par caisse détruite, défenseur 2 VP par caisse intacte, 1 VP par ennemi hors de combat. Glorious Deeds (+1 VP chacun) : Daring Raid, Rampage, Hold Your Ground, Stop Them!, Save the Supplies. Anciennement non gérées pour l\'instant.'},
   claim:{name:"Claim No Man's Land", turns:'4 tours', txt:'Scénario du compendium : 5 objectifs (ruines) sur un terrain de 36"×36", zones de déploiement de 6" sur les côtés gauche et droit. 2 VP par objectif contrôlé à chaque fin de tour. Infiltrateurs interdits. Victoire immédiate si l\'adversaire n\'a plus de modèles ou fuit. Hauts Faits : +1 VP dès leur accomplissement.'},
   trench:{name:'Trench Warfare', turns:'4-5 tours', txt:'Scénario officiel du compendium. Trois tranchées de 8"+ devant le défenseur ; l\'attaquant (bande la plus nombreuse) doit les prendre. Points de victoire à chaque fin de tour (tranchées) + Glorious Deeds ; infiltrateurs autorisés. Fin aléatoire après le tour 4.'},
   skirmish:{name:'Escarmouche libre', turns:'6 tours', txt:'Sans objectif : victoire immédiate si la bande adverse est anéantie ou s\'enfuit, sinon la bande qui a mis hors de combat le plus de ducats ennemis gagne au bout de 6 tours.'},
@@ -281,10 +281,12 @@ function claimOnCharge(u,targets){
 }
 function award(key, side, text){
   if(G.scn.id==='claim'){return completeClaimDeed(key,side);}
+  if(G.scn.id==='supply'){return completeSupplyDeed(key,side);}
   if(G.scn.id !== 'trench' || G.deeds[key]) return; G.deeds[key] = {side, text}; G.vp[side] += 1;
   log(`<b class="crit">★ Glorious Deed — ${text}</b> : +1 VP pour ${SETUP[side].name}`); fx(BW/2, BH/2, '★ ' + text, '#ffe14a');
 }
 function noteKill(att, t, w, o){
+  if(G.scn.id==='supply'){ if(G.phase==='play' && att.side!==t.side && att.side===G.defender && inDefenderZone(t)) completeSupplyDeed('stop', att.side); return; }
   if(G.scn.id==='claim'){
     if(G.phase!=='play' || att.side===t.side)return;
     if(!o.melee && ['r','g'].includes(w.t) && t.kw.has('elite') && o.long && o.cover)completeClaimDeed('sniper',att.side);

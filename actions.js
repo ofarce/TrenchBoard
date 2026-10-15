@@ -366,6 +366,7 @@ async function moralePhase(){
 async function endGame(loser, reason){
   if(typeof SFX !== 'undefined'){ SFX.ambient(false); SFX.end(); }   // petit son de fin de partie
   G.phase = 'over'; let msg;
+  if(G.scn.id === 'supply' && (G.caches || []).filter(c => c.alive).length >= 4) completeSupplyDeed('save', G.defender);   // Save the Supplies
   if(loser >= 0) msg = `${SETUP[1-loser].name} remporte la partie ! (${reason})`;
   else { if(G.scn.id === 'skirmish') G.vp = [casualtyValue(0), casualtyValue(1)]; if(G.scn.id === 'supply') G.vp = supplyVP(); const a = G.vp[0], b = G.vp[1]; msg = a === b ? `Égalité aux points de victoire (${a} – ${b})` : `${SETUP[a > b ? 0 : 1].name} gagne aux points ${G.scn.id !== 'skirmish' ? 'de victoire' : '(ducats ennemis hors de combat)'} : ${a} – ${b}`; }
   log(`<h3>${msg}</h3>`); refresh();

@@ -29,10 +29,11 @@ function showNextDeedBanner(){
   },5000);
 }
 function claimDeedsHTML(open=false){
-  if(G.scn.id!=='claim' || G.phase==='terrain')return '';
-  const keys=Object.keys(CLAIM_DEEDS),counts=[0,1].map(side=>keys.filter(key=>claimDeedCompleted(key,side)).length);
+  const sup=G.scn.id==='supply',T=G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:null,done=(k,s)=>sup?supplyDeedCompleted(k,s):claimDeedCompleted(k,s);
+  if(!T || G.phase==='terrain')return '';
+  const keys=Object.keys(T),counts=[0,1].map(side=>keys.filter(key=>done(key,side)).length);
   return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts[0]} / ${counts[1]} VP</summary><p><small>+1 VP immédiatement, une fois par Haut Fait et par bande. Hold Your Ground est réservé à la première bande qui le réalise.</small></p>${keys.map(key=>{
-    const d=CLAIM_DEEDS[key],states=[0,1].map(side=>`<span style="color:${OWNER_COL[side]}">${deedText(SETUP[side].name)} : ${claimDeedCompleted(key,side)?'✓ +1 VP':'—'}</span>`).join(' · ');
+    const d=T[key],states=[0,1].map(side=>`<span style="color:${OWNER_COL[side]}">${deedText(SETUP[side].name)} : ${done(key,side)?'✓ +1 VP':'—'}</span>`).join(' · ');
     const manual=d.manual?`<p>Déclaration manuelle : les hauteurs et chutes ne sont pas simulées.</p>${[0,1].map(side=>`<button onclick="recordClaimFall(${side})" ${G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted(key,side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:'';
     return `<div class="deed-row" data-deed="${key}"><b>${d.name}</b><p>${d.description}</p><div class="deed-states">${states}</div>${manual}</div>`;
   }).join('')}</details>`;
@@ -472,6 +473,11 @@ async function beginDeployment(){
 async function startGame(){
   if(typeof SFX !== 'undefined') SFX.ambient(true);   // fond sonore de guerre lointaine
   const roles = pickRoles();
+  if(roles.tie && SCN_CFG.id === 'supply' && SCN_CFG.att === 'auto'){   // Supply Raid : à effectif égal, jet d'opposition et le vainqueur choisit son rôle
+    let ra, rb; do { ra = d6(); rb = d6(); } while(ra === rb);
+    const w = ra > rb ? 0 : 1; let att = isAI(w) ? (Math.random() < .5 ? w : 1 - w) : (await ask('Supply Raid : attaquant ou défenseur ?', [{label:'Attaquant', value:w}, {label:'Défenseur', value:1 - w}], `Effectifs égaux : jet d'opposition ${ra} – ${rb}, ${SETUP[w].name} choisit son rôle.`));
+    roles.attacker = att; roles.defender = 1 - att;
+  }
   newGame(roles);
   G.phase = 'terrain';
   $('#scn').classList.add('hidden'); $('#game').classList.remove('hidden');
@@ -485,7 +491,7 @@ function backToRosters(){ $('#scn').classList.add('hidden'); $('#setup').classLi
 function renderScenario(){
   const c = SCN_CFG, trench = c.id === 'trench', roles = pickRoles_preview();
   const sc = SCN_LIST.map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
-  const lay = Object.keys(LAYOUTS).filter(k => c.id === 'claim' ? (k === 'claimrandom' || k === 'decimated') : !LAYOUTS[k].claimOnly).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
+  const lay = Object.keys(LAYOUTS).filter(k => c.id === 'claim' ? (k === 'claimrandom' || k === 'decimated') : c.id === 'supply' ? (k === 'nml' || k === 'decimated') : !LAYOUTS[k].claimOnly).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
   const dc = validate(roles.defender).total, half = BUDGET / 2, over = trench && c.half && dc > half;
   $('#scnbody').innerHTML = `<div class="scol"><h3>Scénario</h3>${sc}</div>
     <div class="scol"><h3>Disposition du terrain</h3>${lay}</div>
@@ -506,6 +512,7 @@ function scenarioEvents(){
   $('#scnbody').addEventListener('change', e => {
     const t = e.target;
     if(t.name === 'scn'){ SCN_CFG.id = t.value; SCN_CFG.layout = SCN_CFG.layout==='decimated' ? 'decimated' : t.value === 'claim' ? 'claimrandom' : ((SCN_CFG.layout === 'claimmap' || SCN_CFG.layout === 'claimrandom') ? 'nml' : SCN_CFG.layout); } else if(t.name === 'lay') SCN_CFG.layout = t.value; else if(t.id === 'oatt') SCN_CFG.att = t.value; else if(t.id === 'ohalf') SCN_CFG.half = t.checked; else if(t.id === 'ozone') SCN_CFG.zone = t.value;
+    if(SCN_CFG.id === 'supply' && !['nml', 'decimated'].includes(SCN_CFG.layout)) SCN_CFG.layout = 'nml';   // Supply Raid : No Man's Land ou Decimated Ruins
     renderScenario();
   });
 }
