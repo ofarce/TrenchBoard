@@ -900,6 +900,11 @@ Object.assign(MODEL3D, {
   'Lazarist Prophet':MODEL3D['War Prophet'],
 });
 MODEL3D['Survivor Yeoman'] = MODEL3D['Yeoman'];   // même modèle que le Yeoman classique
+Object.assign(MODEL3D, {
+  'Ecclesiastic Prisoner':G3(['prisoner_1', 'prisoner_2'], 'prisoner'),
+  'Brazen Bull':G3(['bull'], 'bull'),
+  'Lion of Jabir':G3(['lion'], 'lion'),
+});
 // Unités de variantes qui réutilisent la figurine d'une unité existante
 Object.assign(MODEL3D, {
   'Abyssal Commando':MODEL3D['Death Commando'],
@@ -960,6 +965,9 @@ const PAL = {
   warlock:{foot:0x201a1c, horn:0xc9a24a, metal:0xb08a40, skin:0xa88c82, cloth:0x3a1f44, cloth2:0x5a2a54, armor:0x2e2430},
   rbred:{foot:0x2a2018, horn:0xd8cfb4, metal:0x8a8d90, skin:0xd2b39c, cloth:0x9a1c1c, cloth2:0x5a1214, armor:0x6a1c1c},
   shrine:{foot:0x3a342c, horn:0xc9a24a, metal:0x8a8d90, skin:0x8a7a66, cloth:0x5a5446, cloth2:0x4a4438, armor:0x6a6a64},
+  prisoner:{foot:0x3a2f28, horn:0xcfc7a3, metal:0x7d8084, skin:0xc2a48e, cloth:0x6a5a44, cloth2:0x4a3f32, armor:0x8a7a60},
+  bull:{foot:0x2a2018, horn:0xe0d6c0, metal:0xa0a4a8, skin:0x7a5a40, cloth:0x2f4a6b, cloth2:0x8a2f2a, armor:0x7a6a4a},
+  lion:{foot:0x4a3a28, horn:0xe6dcc0, metal:0xb0a070, skin:0xc8a46a, cloth:0xb88a48, cloth2:0x8a6a38, armor:0xd0b070},
   commando:{foot:0x1f1a1c, horn:0xcfc4a6, metal:0x9ea5ad, skin:0xa38d82, cloth:0x4a2a2a, cloth2:0x2f1c1c, armor:0x3b3437},
   alchemist:{foot:0x2a2018, horn:0xe0d6c0, metal:0xb08a40, skin:0xb58b6c, cloth:0x3a4a5a, cloth2:0x7a3a2a, armor:0x6a5a3a},
   communicant:{foot:0x2e2822, horn:0xcfc7a3, metal:0x8c9096, skin:0xb59a85, cloth:0x6b5b48, cloth2:0x4f4234, armor:0x7a7468},
