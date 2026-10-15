@@ -12,6 +12,7 @@ const mercsOf = fkey => FACTIONS[fkey].units.filter(u => u.merc);
 function newEntry(t){ return {t, ranged:'', ranged2:'', melee1:'', melee2:'', melee3:'', armour:'', shield:'', gren:'', eq:[], ups:[], gp:[], ft:'', leg:''}; }
 
 function itemAllowed(it, def, cat, fkey){
+  if(it.rc && !/^(Executor|Plague Knight)$/.test(def.n)) return false;   // armes d'autres armureries : réservées au Knight of the Rotten Cross
   const isElite = def.kw.includes('elite');
   const sacred=!!(fkey && /processionofthesacredaffliction/.test(fkey));
   const ignoreEliteRestriction=sacred&&cat==='melee'&&/anti.?tank hammer/i.test(it.n);
@@ -130,7 +131,7 @@ function makeUnit(side, e, id, nameCount){
   const arm = ARMOURS[x.armour] || ARMOURS.none, sh = SHIELDS[x.shield] || SHIELDS.none;
   const neg = new Set(def.neg || []); (arm.negate || []).forEach(k => neg.add(k)); x.equip.forEach(k => { const q = EQUIP[k]; if(q && q.neg) neg.add(q.neg); });
   const strong = kw.has('strong'); let heavy = false;
-  [...ranged, ...melee, ...gren].forEach(w => { if(WEAPONS[w] && WEAPONS[w].kw.includes('heavy') && !strong) heavy = true; });
+  [...ranged, ...melee, ...gren].forEach(w => { if(WEAPONS[w] && WEAPONS[w].kw.includes('heavy') && !strong && !neg.has('heavy')) heavy = true; });
   const items = []; const itName = (cat, id) => { const it = id && findItem(fkey, cat, id); if(it) items.push(it.n); };
   itName('ranged', x.ranged); itName('ranged', e.ranged2); itName('melee', x.melee1); itName('melee', x.melee2); itName('melee', e.melee3); itName('gren', x.gren); itName('armour', x.armour); itName('shield', x.shield === 'none' ? '' : x.shield);
   x.equip.forEach(id => { const it = findItem(fkey, 'equip', id); if(it) items.push(it.n); else items.push(id); });

@@ -15,6 +15,16 @@ const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers|papalsta
     if(/trenchghosts/.test(k)) (F.units || []).forEach(d => { ['fear', 'negateDifficult', 'negateGas'].forEach(x => { if(!d.kw.includes(x)) d.kw.push(x); }); if(/^Anointed/.test(d.n) && d.fixed) d.fixed = Object.assign({}, d.fixed, {equip:(d.fixed.equip || []).filter(x => !/infernal_brand/.test(x))}); });
     // Dirge of the Great Hegemon : Hegemon's Will (Executor et Plague Knight)
     if(/dirgeofthegreathegemon/.test(k)) (F.units || []).filter(d => /^(Executor|Plague Knight)$/.test(d.n)).forEach(d => { if(!d.abilList.some(a => /Hegemon.s Will/.test(a[0]))) d.abilList.push(['Hegemon\'s Will', 'Command Bereaved ACTION : retire des marqueurs d\'infection d\'ennemis ; pour chacun, un Bereaved à 18\'\' exécute une commande (Move, Shoot, Charge ou Fight).']); });
+    // Cult of the Black Grail : Plague Knight Ranks (Plague Knight et Executor) + armes d'autres armureries pour le Knight of the Rotten Cross
+    if(/cultoftheblackgrail/.test(k)){
+      (F.units || []).filter(d => /^(Executor|Plague Knight)$/.test(d.n)).forEach(d => { d.up = d.up || [];
+        [{n:'Plague Almoner', c:10, lim:0, text:'If you convert an Injury Roll into a Bloodbath Roll for an attack made by this Plague Knight, the cost in Blood Markers and/or Infection Markers of the Bloodbath Roll is reduced by 1.'},
+         {n:'Knight Companion of the Fly', c:5, lim:0, text:'Add +1 Dice to either the Ranged or the Melee Characteristic of this Plague Knight (applied automatically: Ranged if the model carries a Ranged Weapon, otherwise Melee).'},
+         {n:'Knight of the Rotten Cross', c:5, lim:1, text:'Limit: 1. You can purchase 1 Ranged Weapon or 1 Melee Weapon from the New Antioch or Heretic Legions Armoury Tables for this model (stipulations of the Weapon apply). The Weapon cannot be sold or reallocated in the Quartermaster Step, but can be replaced if lost.'}]
+          .forEach(u => { if(!d.up.some(x => x.n === u.n)) d.up.push(Object.assign({kws:[], eqs:[]}, u)); }); });
+      ['fc_newantioch', 'fc_hereticlegion'].forEach(src => { const SRC = FACTIONS[src]; if(!SRC || !SRC.arm || !F.arm) return;
+        ['ranged', 'melee'].forEach(c => (SRC.arm[c] || []).forEach(i => { if(i.glory || (F.arm[c] || []).some(x => x.id === i.id)) return; (F.arm[c] = F.arm[c] || []).push(Object.assign({}, i, {rc:true, tag:'Rotten Cross — armurerie ' + (src === 'fc_newantioch' ? 'New Antioch' : 'Heretic Legions')})); })); });
+    }
     // Wretched : Battlekit de 10 ducats maximum
     (F.units || []).filter(d => d.n === 'Wretched' && !d.maxItemCost && /up to 10/i.test(d.bk || '')).forEach(d => { d.maxItemCost = 10; });
     // Trench Moles : jusqu'à 2 Yeomen Infiltrator à +10 (3 si le coût du reste de la bande atteint 1000)
@@ -74,6 +84,8 @@ const oneHandRanged = id => !!id && !!WEAPONS[id] && WEAPONS[id].hands === 1;
 function exMakeUnit(u, e){
   u.negDiff = u.kw.has('negateDifficult'); u.ghost = isGhost(u.side); u.mine = u.armourId === 'sarcophagus';
   if((e.ups || []).includes('Berserker')) u.noBlood = true;   // Berserker : jamais de marqueur de sang
+  if((e.ups || []).includes('Plague Almoner')) u.almoner = true;   // coût du Bloodbath réduit de 1 (voir injuryRoll)
+  if((e.ups || []).includes('Knight Companion of the Fly')){ if(u.ranged.some(id => WEAPONS[id] && WEAPONS[id].t === 'r')) u.rD += 1; else u.mD += 1; }   // +1D en Distance (si arme à distance) sinon en Mêlée
   if(u.items.includes('Carnyx')) u.kw.add('fear');   // Carnyx : Fear
   if(u.items.includes('Armour-Piercing Bullets')) u.apBullets = true;
   if(/prussia/.test(SETUP[u.side].fid)) u.gren = u.gren.map(id => { const w = WEAPONS[id]; if(!w || w.t !== 'g') return id; const nid = id + '_p4'; if(!WEAPONS[nid]) WEAPONS[nid] = Object.assign({}, w, {range:w.range + 4}); return nid; });   // Masters of the Grenade : +4''
@@ -204,7 +216,11 @@ async function runCommand(u, b, op){
   else if(op.k === 'fight'){ const t = await pickT(touching(b), `Cliquez l'ennemi attaqué par ${b.name}.`); if(t) await doFight(b, t); }
 }
 // Candidats à Hegemon's Will : Bereaved amis à 18'' qui n'ont pas déjà reçu de commande ce tour
-const cmdCandidates = u => alive(u.side).filter(b => isBereaved(b) && b !== u && !b.down && edge(u, b) <= 18 && b.cmdTurn !== G.turn);
+// La commande est indépendante de l'activation du Bereaved : on évalue ses options sur un état d'action vierge, puis on restaure
+const CMD_FIELDS = ['used', 'charged', 'fought', 'shotNonAssault', 'hevShot', 'aim', 'hidden'];
+function cmdFresh(b){ const snap = {}; CMD_FIELDS.forEach(f => snap[f] = b[f]); b.used = {}; b.charged = false; b.fought = false; b.shotNonAssault = false; b.hevShot = false; b.aim = 0; b.hidden = false; return () => Object.assign(b, snap); }
+function cmdOptionsFresh(b){ const restore = cmdFresh(b); try { return cmdOptions(b); } finally { restore(); } }
+const cmdCandidates = u => alive(u.side).filter(b => isBereaved(b) && b !== u && !b.down && edge(u, b) <= 18 && b.cmdTurn !== G.turn && cmdOptionsFresh(b).length);   // seuls les Bereaved qui peuvent exécuter une commande sont proposés
 function cmdFinish(){ if(G.cmdCancel){ const c = G.cmdCancel; G.cmdCancel = null; G.mode = null; c(); } }
 // Séquence humaine : 1) cliquer le sort (zone et candidats éclairés) 2) cliquer un Bereaved 3) choisir l'action 4) payer 1 marqueur d'infection 5) le Bereaved devient actif
 async function exCommandHuman(u){
@@ -218,14 +234,14 @@ async function exCommandHuman(u){
       const list = cmdCandidates(u);
       const b = await new Promise(res => { G.cmdCancel = () => res(null); G.busy = false; G.mode = {type:'pick', hint:"Hegemon's Will : cliquez le Bereaved à commander (en vert, dans la zone de 18'').", targets:list, friendly:true, rangeR:18, cb:async t => { G.cmdCancel = null; res(t); }}; refresh(); }).then(v => { G.busy = true; return v; });
       if(!b) break;
-      const opts = cmdOptions(b);
-      if(!opts.length){ log(`<small>${b.name} ne peut exécuter aucune commande.</small>`); continue; }
+      const restore = cmdFresh(b), opts = cmdOptions(b);   // options évaluées sur un état d'action vierge (le Bereaved a pu déjà agir ce tour)
+      if(!opts.length){ restore(); log(`<small>${b.name} ne peut exécuter aucune commande.</small>`); fx(b.x, b.y - b.r - 0.8, 'Aucune commande possible', '#f88'); continue; }
       G.cur = b; G.losUnit = null; refresh();
       const k = await ask('Command Bereaved', [...opts.map((o, j) => ({label:o.label, value:j})), {label:'Annuler', value:-1}], `Commande pour ${b.name} — coût : 1 marqueur d'infection retiré à un ennemi (${avail()} disponible(s)).`);
-      if(k < 0) continue;
+      if(k < 0){ restore(); continue; }
       const op = opts[k], e = foes(u).filter(x => x.inf > 0).sort((p, q) => q.inf - p.inf)[0]; if(!e) break;
       e.inf--; fx(e.x, e.y, '-🦠', '#9c4'); log(`<b>Hegemon's Will :</b> ${ulabel(u)} retire 1 marqueur d'infection à ${ulabel(e)}.`);
-      b.cmdTurn = G.turn; b.used = {}; b.charged = false; b.fought = false; b.shotNonAssault = false; b.hevShot = false; b.aim = 0; b.hidden = false;
+      b.cmdTurn = G.turn;
       log(`${ulabel(b)} reçoit la commande <b>${op.label}</b>.`); note(u, `Commande ${op.k} → ${b.name}`);
       G.cur = b; G.losUnit = op.k === 'shoot' ? b : null; if(typeof focusCamera === 'function') focusCamera(b); refresh();   // le Bereaved devient actif (ligne de vue visible pour un tir)
       await runCommand(u, b, op); done++;
@@ -273,6 +289,9 @@ function coldSteelDiscount(S){
   return 0;
 }
 function exValidate(S, errs){
+  S.roster.forEach(e => { const d = unitDef(S.fid, e.t); if(!d || !/^(Executor|Plague Knight)$/.test(d.n)) return;   // Knight of the Rotten Cross : une seule arme d'une autre armurerie
+    const n = [e.ranged, e.ranged2, e.melee1, e.melee2].filter(Boolean).filter(id => ((findItem(S.fid, 'ranged', id) || findItem(S.fid, 'melee', id)) || {}).rc).length;
+    if(n && !(e.ups || []).includes('Knight of the Rotten Cross')){ e.ups = [...(e.ups || []), 'Knight of the Rotten Cross']; } if(n > 1) errs.push(d.n + ' : une seule arme Rotten Cross'); });   // arme d'une autre armurerie : l'amélioration (5 d.) est ajoutée d'office (anciens favoris importés avant qu'elle existe)
   const fid = S.fid, defs = S.roster.map(e => unitDef(fid, e.t)).filter(Boolean), count = rx => defs.filter(d => rx.test(d.n)).length;
   if(isPapal(fid)){   // Supreme Blessing : le Supreme Pontiff ’s Crucifix doit être porté par un (seul) modèle
     const n = S.roster.filter(e => (e.eq || []).includes(CRUCIFIX_ID)).length;

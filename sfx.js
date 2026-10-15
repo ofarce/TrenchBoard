@@ -42,13 +42,33 @@ const SFX = (() => {
     // pas démoniaques : sabots / griffes qui claquent de façon irrégulière, avec un traînement visqueux
     stepD(){
       const t = ctx.currentTime;
-      [[0, 1], [0.13 + Math.random() * 0.05, 0.8], [0.3 + Math.random() * 0.06, 0.6]].forEach(([dt, v], i) => {
-        const t0 = t + dt, g = ctx.createGain(); env(g, t0, 0.55 * v, 0.002, 0.07);
-        out(chain(noise(t0, 0.08), filt('bandpass', 2300 + Math.random() * 900, 7), g));                                          // claquement sec de griffe sur la pierre
-        const o = osc('triangle', 70 + Math.random() * 15, t0, 0.12), g2 = ctx.createGain(); env(g2, t0, 0.5 * v, 0.003, 0.1); o.frequency.exponentialRampToValueAtTime(38, t0 + 0.1); out(chain(o, g2));   // poids du sabot
+      [[0, 1], [0.13 + Math.random() * 0.05, 0.85], [0.3 + Math.random() * 0.06, 0.7]].forEach(([dt, v]) => {
+        const t0 = t + dt, g = ctx.createGain(); env(g, t0, 1.0 * v, 0.002, 0.09);
+        out(chain(noise(t0, 0.1), filt('bandpass', 1500 + Math.random() * 700, 1.6), g));                                         // claquement sec de griffe sur la pierre
+        const g1 = ctx.createGain(); env(g1, t0, 0.9 * v, 0.003, 0.12); out(chain(noise(t0, 0.14), filt('lowpass', 650), g1));     // corps du pas
+        const o = osc('triangle', 95 + Math.random() * 20, t0, 0.14), g2 = ctx.createGain(); env(g2, t0, 0.9 * v, 0.003, 0.12); o.frequency.exponentialRampToValueAtTime(42, t0 + 0.11); out(chain(o, g2));   // poids du sabot
       });
-      const t1 = t + 0.05, gs = ctx.createGain(); env(gs, t1, 0.28, 0.08, 0.4);
-      const fs = filt('bandpass', 700, 2.5); fs.frequency.exponentialRampToValueAtTime(260, t1 + 0.38); out(chain(noise(t1, 0.4), fs, gs));   // traînement humide
+      const t1 = t + 0.05, gs = ctx.createGain(); env(gs, t1, 0.5, 0.06, 0.4);
+      const fs = filt('bandpass', 800, 1.8); fs.frequency.exponentialRampToValueAtTime(280, t1 + 0.38); out(chain(noise(t1, 0.4), fs, gs));   // traînement humide
+    },
+    // tir Black Grail : crépitement acide, sifflement et petites décharges rapides, une par projectile de la salve
+    gunG(){
+      const t = ctx.currentTime, g = ctx.createGain(); env(g, t, 0.9, 0.003, 0.5);
+      const f = filt('bandpass', 3200, 1.5); f.frequency.exponentialRampToValueAtTime(700, t + 0.5); out(chain(noise(t, 0.55), f, g));      // jet acide qui siffle
+      for(let i = 0; i < 9; i++){ const t0 = t + i * 0.045 + Math.random() * 0.02, gz = ctx.createGain(); env(gz, t0, 0.55, 0.001, 0.07); out(chain(noise(t0, 0.08), filt('bandpass', 2400 + Math.random() * 2600, 3), gz));   // grésillement
+        const o = osc('sawtooth', 700 + Math.random() * 500, t0, 0.07), g2 = ctx.createGain(); env(g2, t0, 0.18, 0.001, 0.06); o.frequency.exponentialRampToValueAtTime(180, t0 + 0.06); out(chain(o, g2)); }
+      const gb = ctx.createGain(); env(gb, t, 0.9, 0.004, 0.35); out(chain(noise(t, 0.4), filt('lowpass', 500), gb));                          // détonation sourde
+      const od = osc('sine', 120, t, 0.3), gd = ctx.createGain(); env(gd, t, 0.8, 0.004, 0.3); od.frequency.exponentialRampToValueAtTime(40, t + 0.28); out(chain(od, gd));
+    },
+    // tir démoniaque : souffle infernal grave, cri qui plonge et grondement saturé
+    gunD(){
+      const t = ctx.currentTime, g = ctx.createGain(); env(g, t, 1, 0.004, 0.7);
+      const f = filt('lowpass', 1700); f.frequency.exponentialRampToValueAtTime(200, t + 0.65); out(chain(noise(t, 0.75), f, g));
+      const v = ctx.createGain(); env(v, t, 0.9, 0.01, 0.75);
+      [[420, 'sawtooth'], [447, 'square'], [210, 'sawtooth']].forEach(([fr, ty]) => { const o = osc(ty, fr, t, 0.75); o.frequency.exponentialRampToValueAtTime(fr * 0.18, t + 0.7); const gg = ctx.createGain(); gg.gain.value = 0.22; o.connect(gg); gg.connect(v); });
+      grit(v, 33, 0.4, t, 0.75); const tame = ctx.createGain(); tame.gain.value = 0.5; out(chain(v, shaper(4), filt('lowpass', 1800), tame));
+      const od = osc('sine', 95, t, 0.5), gd = ctx.createGain(); env(gd, t, 1, 0.004, 0.5); od.frequency.exponentialRampToValueAtTime(28, t + 0.45); out(chain(od, gd));
+      const gc = ctx.createGain(); env(gc, t + 0.02, 0.5, 0.002, 0.08); out(chain(noise(t + 0.02, 0.1), filt('highpass', 3000), gc));
     },
     // coup de feu : claquement + grondement
     gun(){
@@ -155,6 +175,43 @@ const SFX = (() => {
     },
   };
 
+  // ---- Fusils à pompe et variantes : détonation réaliste (transitoire très sec, corps grave qui plonge, réverbération de la salle par convolution, rechargement à pompe) ----
+  let reverb = null;
+  const getReverb = () => {   // réponse impulsionnelle synthétique : bruit stéréo qui s'éteint, plus sombre avec le temps
+    if(reverb) return reverb; const len = Math.floor(ctx.sampleRate * 1.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for(let c = 0; c < 2; c++){ const d = ir.getChannelData(c); let lp = 0; for(let i = 0; i < len; i++){ const t = i / ctx.sampleRate, k = Math.min(1, 0.9 - t * 0.45 + 0.1); lp += (Math.random() * 2 - 1 - lp) * Math.max(0.08, k * 0.6); d[i] = lp * Math.exp(-t * 3.4) * (i < 80 ? i / 80 : 1); } }
+    reverb = ctx.createConvolver(); reverb.buffer = ir; const rg = ctx.createGain(); rg.gain.value = 0.9; reverb.connect(rg); rg.connect(master); return reverb;
+  };
+  const clipper = amt => { const w = ctx.createWaveShaper(), c = new Float32Array(512); for(let i = 0; i < 512; i++){ const x = i / 256 - 1; c[i] = Math.tanh(x * amt) / Math.tanh(amt); } w.curve = c; w.oversample = '2x'; return w; };
+  const shotgunCore = (t, o) => {
+    const bus = ctx.createGain(), comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 6; comp.ratio.value = 8; comp.attack.value = 0.001; comp.release.value = 0.16;
+    const send = ctx.createGain(); send.gain.value = o.rev; const mk = ctx.createGain(); mk.gain.value = 2.6; bus.connect(comp); comp.connect(mk); mk.connect(master); mk.connect(send); send.connect(getReverb());   // gain de compensation après le compresseur
+    const to = n => n.connect(bus), L = o.len, jit = () => 1 + (Math.random() - 0.5) * 0.06;
+    // 1) transitoire : claquement ultra bref, large bande, saturé
+    const gc = ctx.createGain(); env(gc, t, 1.0, 0.0004, 0.045); to(chain(noise(t, 0.06), filt('highpass', 700), clipper(3), gc));
+    const gc2 = ctx.createGain(); env(gc2, t, 0.8, 0.0005, 0.03); to(chain(noise(t, 0.04), filt('bandpass', 3200 * jit(), 0.7), gc2));
+    // 2) aboiement médium : gueule du canon
+    const gb = ctx.createGain(); env(gb, t, 1.0, 0.001, 0.14 * L); const fb = filt('bandpass', 900 * jit(), 0.8); fb.frequency.exponentialRampToValueAtTime(260, t + 0.14 * L); to(chain(noise(t, 0.2 * L), fb, gb));
+    // 3) corps de la détonation : bruit qui s'assombrit rapidement
+    const gk = ctx.createGain(); env(gk, t, 1.0, 0.0015, 0.34 * L); const fk = filt('lowpass', o.lp * 1.6); fk.frequency.exponentialRampToValueAtTime(Math.max(120, o.lp * 0.12), t + 0.3 * L); to(chain(noise(t, 0.4 * L), fk, gk));
+    // 4) coup de poing grave : sinus qui plonge + harmonique triangle
+    const th = osc('sine', o.f0 * 1.9, t, 0.4 * L), gt = ctx.createGain(); env(gt, t, o.thump, 0.002, 0.22 * L); th.frequency.exponentialRampToValueAtTime(o.f0 * 0.36, t + 0.2 * L); to(chain(th, gt));
+    const t2 = osc('triangle', o.f0 * 3.2, t, 0.15), g2 = ctx.createGain(); env(g2, t, o.thump * 0.5, 0.002, 0.08); t2.frequency.exponentialRampToValueAtTime(o.f0 * 0.8, t + 0.1); to(chain(t2, g2));
+    // 5) échos de la pièce (rebonds proches) puis longue queue grâce à la réverbération
+    [[0.085, 0.28], [0.19, 0.16]].forEach(([dt, v]) => { const ge = ctx.createGain(); env(ge, t + dt, v * L, 0.004, 0.2 * L); to(chain(noise(t + dt, 0.25 * L), filt('lowpass', o.lp * 0.6), ge)); });
+    if(o.hiss){ const gh = ctx.createGain(); env(gh, t + 0.04, 0.2, 0.04, 0.55); to(chain(noise(t + 0.04, 0.6), filt('highpass', 2800), gh)); }   // nuage de poudre
+    // 6) pompe : coulisse (frottement), claquement métallique, douille qui tinte
+    if(o.pump){
+      const tp = t + 0.5, gf = ctx.createGain(); env(gf, tp, 0.3, 0.02, 0.16); to(chain(noise(tp, 0.2), filt('bandpass', 1400, 1.2), gf));
+      [[tp + 0.1, 1], [tp + 0.21, 1.25]].forEach(([tc, v]) => { const gk2 = ctx.createGain(); env(gk2, tc, 0.5, 0.0008, 0.05); to(chain(noise(tc, 0.06), filt('bandpass', 2300 * v, 3), gk2));
+        [[1750, 0.2], [2900, 0.13], [4300, 0.08]].forEach(([f, vv]) => { const r = osc('sine', f * v * jit(), tc, 0.09), gr = ctx.createGain(); env(gr, tc, vv, 0.0007, 0.08); to(chain(r, gr)); }); });
+      const te = tp + 0.15; [[0, 1], [0.11, 0.5], [0.19, 0.25]].forEach(([dt, v]) => { const r = osc('sine', 4400 + Math.random() * 500, te + dt, 0.08), gr = ctx.createGain(); env(gr, te + dt, 0.12 * v, 0.0005, 0.06); to(chain(r, gr)); });   // douille qui rebondit
+    }
+  };
+  const SHOTGUNS = {pump:{len:1, lp:2600, f0:115, thump:1.0, rev:0.55, pump:true}, hpump:{len:1.3, lp:2100, f0:88, thump:1.2, rev:0.65, pump:true}, auto:{len:0.85, lp:2800, f0:125, thump:0.9, rev:0.5},
+    blunder:{len:1.6, lp:1700, f0:80, thump:1.2, rev:0.7, hiss:true}, punt:{len:2.2, lp:1300, f0:58, thump:1.5, rev:0.8, hiss:true}};
+  Object.keys(SHOTGUNS).forEach(k => { sounds['sg_' + k] = () => shotgunCore(ctx.currentTime, SHOTGUNS[k]); });
+
   // ---- Fond sonore : guerre lointaine (grondement continu, canons et fusillades étouffés) ----
   let amb = null;
   const ambBoom = () => { const t = ctx.currentTime + 0.05, v = 0.10 + Math.random()*0.16;
@@ -177,7 +234,7 @@ const SFX = (() => {
   const play = name => { try { if(!ensure()) return; sounds[name](); } catch(e) { if(name !== '__noop') console.warn('SFX', name, e); } };
   const api = {
     play,
-    step: d => play(d ? 'stepD' : 'step'), end: () => play('end'), bell: () => play('bell'), gun: () => play('gun'), flesh: d => play(d ? 'fleshD' : 'flesh'), clang: () => play('clang'), whoosh: () => play('whoosh'), ooa: d => play(d ? 'ooaD' : 'ooa'), boom: () => play('boom'),
+    step: d => play(d ? 'stepD' : 'step'), end: () => play('end'), bell: () => play('bell'), gun: k => play(k === 'red' ? 'gunD' : k === 'green' ? 'gunG' : (k && SHOTGUNS[k]) ? 'sg_' + k : 'gun'), flesh: d => play(d ? 'fleshD' : 'flesh'), clang: () => play('clang'), whoosh: () => play('whoosh'), ooa: d => play(d ? 'ooaD' : 'ooa'), boom: () => play('boom'),
     spell(){ const n = Date.now(); if(n - lastSpell < 700) return; lastSpell = n; play('spell'); },   // une seule incantation même si plusieurs fonctions s'enchaînent
     ambient,
     level(){ if(!analyser) return 0; const d = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((a, v) => a + v*v, 0)/d.length); },

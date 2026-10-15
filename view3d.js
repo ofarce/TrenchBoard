@@ -13,8 +13,8 @@ function init3d(){
   const el = document.createElement('canvas'); el.id = 'cv3'; wrap.appendChild(el);
   const badges = document.createElement('div'); badges.id = 'badges'; wrap.appendChild(badges);
   const renderer = new THREE.WebGLRenderer({canvas:el, antialias:true});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));   // perf : au-delà, le coût du rendu et de l'anticrénelage explose sans gain visible renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // perf : les ombres ne sont recalculées que lorsque la scène bouge (voir render3d)
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x15130f); scene.fog = new THREE.Fog(0x15130f, 75, 150);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
   scene.add(new THREE.HemisphereLight(0xfff1d6, 0x3a3226, 0.85));
@@ -807,6 +807,7 @@ function build3dWorld(){
     else { for(let i = 0; i < 4; i++){ const m = add(new THREE.BoxGeometry(R(0.3, 0.8), 0.06, 0.12), mat3(i % 2 ? 0x6e5636 : 0x7b7a72), d.x + R(-0.5, 0.5), 0.05, d.y + R(-0.4, 0.4)); m.rotation.y = R(0, 3); } }
   }
   addBattlefieldDetails3(w);
+  w.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); });   // perf : le décor ne bouge plus, on évite de recalculer ses matrices à chaque image
   R3.scene.add(w);
 }
 // Texture de caisse militaire : planches, cerclage métallique, pochoir « SUPPLY »
@@ -1143,9 +1144,9 @@ function render3d(){
     if(!g || Math.abs(g.userData.r - u.r) > 1e-6 || (!g.userData.model && mk && MODELS[mk.key] && MODELS[mk.key].state === 'ready')){ if(g) scene.remove(g); g = makeFigure(u); R3.figs.set(u.id, g); scene.add(g); }
     seen.add(u.id); g.visible = true;
     const lift = ((u.fly && !g.userData.model) ? 1.2 : 0) + elevOf(u); g.position.set(u.x, lift, u.y);
-    let tgt = null, bd = Infinity; for(const e of alive(1 - u.side)){ const d = Math.hypot(e.x - u.x, e.y - u.y); if(d < bd){ bd = d; tgt = e; } }
     if(Number.isFinite(u.facing)) g.rotation.y=u.facing;
-    else if(tgt) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(tgt.x - u.x, tgt.y - u.y), 0.2);
+    else { let tgt = null, bd = Infinity; for(const e of G.units){ if(e.side === u.side || e.dead || e.reserve || e.escaped) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if(d < bd){ bd = d; tgt = e; } }   // ennemi le plus proche (sans allouer de tableau)
+      if(tgt) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(tgt.x - u.x, tgt.y - u.y), 0.2); }
     const inner = g.userData.inner; inner.rotation.z += ((u.down ? 1.45 : 0) - inner.rotation.z)*0.25; inner.position.y += ((u.down ? u.r*0.55 : 0) - inner.position.y)*0.25;
     g.userData.proxy.userData.at = {x:u.x, y:u.y}; R3.proxies.push(g.userData.proxy);
   }
@@ -1156,7 +1157,13 @@ function render3d(){
   R3.ring.visible = !!cu; if(cu){ R3.ring.position.set(cu.x, 0.08 + elevOf(cu), cu.y); R3.ring.scale.setScalar(cu.r*1.5); }
   const hu = G.hl != null ? G.units.find(u => u.id === G.hl && !u.dead) : null;
   R3.hl.visible = !!hu; if(hu){ const k = 0.5 + 0.5*Math.sin(Date.now()/160); R3.hl.position.set(hu.x, 0.1, hu.y); R3.hl.scale.setScalar(hu.r*(1.9 + k*0.5)); }
-  R3.tex.needsUpdate = true;
+  // perf : on ne renvoie à la carte graphique ni la texture de surcouche (canvas 2D, plusieurs Mo) ni la carte d'ombres que si quelque chose a changé (+ filet de sécurité périodique)
+  const fno = R3.frameNo = (R3.frameNo || 0) + 1; let usig = '';
+  for(const u of G.units){ const g = R3.figs.get(u.id); usig += g && g.visible ? u.id + ':' + g.position.x.toFixed(2) + ',' + g.position.y.toFixed(2) + ',' + g.position.z.toFixed(2) + ',' + g.rotation.y.toFixed(2) + ',' + g.userData.inner.rotation.z.toFixed(2) + ';' : '-'; }
+  usig += ':' + scene.children.length + ':' + (R3.trainCrates || []).reduce((s, m) => s + (m.visible ? m.position.x + m.position.z : 0), 0).toFixed(2);
+  if(usig !== R3.usig || R3.shadowWorld !== R3.world || fno % 40 === 0){ R3.usig = usig; R3.shadowWorld = R3.world; renderer.shadowMap.needsUpdate = true; }
+  const osig = [G.phase, G.turn, G.cur && G.cur.id, G.mode && G.mode.type, G.mode && G.mode.targets ? G.mode.targets.length : 0, G.reachCells ? G.reachCells.length : 0, G.losUnit && G.losUnit.id, G.hover ? (G.hover.x * 4 | 0) + ',' + (G.hover.y * 4 | 0) : '', G.hoverKey, G.hl, G.markerPlace ? 1 : 0, G.terrainPlacement ? 1 : 0, G.terrainMoving ? 1 : 0, G.terrainSelected, (G.caches || []).map(c => c.alive ? 1 : 0).join(''), (G.rollTags || []).length, G.deploy && G.deploy.queue ? G.deploy.queue.length : 0, G.waitSelect ? 1 : 0, (G.objectives || []).map(o => claimControl(o)).join(''), R3.worldKey === G.terrain ? 1 : 0, usig].join('|');
+  if(osig !== R3.osig || (G.shots && G.shots.length) || (G.lobs && G.lobs.length) || G.blastFx || fno % 20 === 0){ R3.osig = osig; R3.tex.needsUpdate = true; }
   renderer.render(scene, camera);
   // badges (portraits) et textes flottants
   const v = new THREE.Vector3(), place = (x, y, z) => { v.set(x, y, z).project(camera); return {sx:(v.x*0.5 + 0.5)*W, sy:(-v.y*0.5 + 0.5)*Hh, z:v.z}; };
@@ -1164,15 +1171,17 @@ function render3d(){
   for(const u of G.units){
     let b = R3.badgeEls.get(u.id); const g = R3.figs.get(u.id);
     const live = g && g.visible && !u.dead;
-    if(!live){ if(b) b.style.display = 'none'; continue; }
+    if(!live){ if(b){ b.style.display = 'none'; b._st = null; } continue; }
     if(!b){ b = document.createElement('div'); b.className = 'b3'; wrapEl.appendChild(b); R3.badgeEls.set(u.id, b); }
-    const html = badgeHTML(u); if(b._h !== html){ b.innerHTML = html; b._h = html; }
+    const html = badgeHTML(u); if(b._h !== html){ b.innerHTML = html; b._h = html; }   // (les styles ci-dessous ne sont réécrits que s'ils changent : évite des recalculs de style inutiles)
     const p = place(u.x, ((u.fly && !g.userData.model) ? 1.2 : 0) + elevOf(u) + g.userData.H*(u.down ? 0.45 : 1.18) + 0.5, u.y);
-    if(p.z > 1){ b.style.display = 'none'; continue; }
+    if(p.z > 1){ b.style.display = 'none'; b._st = null; continue; }
     const dist = camera.position.distanceTo(g.position), s = Math.max(24, Math.min(70, 1500*Math.max(u.r, 0.45)*1.4/dist));
-    b.style.display = 'block'; b.style.width = b.style.height = s + 'px'; b.style.transform = `translate(${(p.sx - s/2).toFixed(1)}px, ${(p.sy - s).toFixed(1)}px)`; b.style.zIndex = String(Math.round((1 - p.z)*10000));
     const col = G.phase === 'play' ? (u.acted ? '#ff9f1a' : '#4cd964') : OWNER_COL[u.side];
-    b.style.borderColor = G.cur === u && G.act ? '#fff' : col; b.style.boxShadow = `0 0 0 2px ${OWNER_COL[u.side]}, 0 2px 6px #000${G.hl === u.id ? ', 0 0 14px 4px #ffeb50' : ''}`; b.style.fontSize = Math.max(10, s*0.34) + 'px';
+    const st = [s.toFixed(0), (p.sx - s/2).toFixed(1), (p.sy - s).toFixed(1), Math.round((1 - p.z)*10000), G.cur === u && G.act ? '#fff' : col, G.hl === u.id ? 1 : 0].join('|');
+    if(b._st !== st){ b._st = st;
+      b.style.display = 'block'; b.style.width = b.style.height = s + 'px'; b.style.transform = `translate(${(p.sx - s/2).toFixed(1)}px, ${(p.sy - s).toFixed(1)}px)`; b.style.zIndex = String(Math.round((1 - p.z)*10000));
+      b.style.borderColor = G.cur === u && G.act ? '#fff' : col; b.style.boxShadow = `0 0 0 2px ${OWNER_COL[u.side]}, 0 2px 6px #000${G.hl === u.id ? ', 0 0 14px 4px #ffeb50' : ''}`; b.style.fontSize = Math.max(10, s*0.34) + 'px'; }
   }
   // jets de l'attaque sous la figurine ciblée
   { const tags = G.rollTags || [], tl = new Set(tags); R3.tagEls = R3.tagEls || new Map();

@@ -309,7 +309,7 @@ async function injuryRoll(att, t, w, o = {}){
     if(typeof exInjD === 'function') injD += exInjD(att, t, w, o, notes);
     // sang dépensé par l'attaquant
     let bloodbath = false, spent = 0;
-    const bbCost = o.bbCost || (t.down ? 3 : 6);
+    const bbCost = Math.max(1, (o.bbCost || (t.down ? 3 : 6)) - (att && att.almoner ? 1 : 0));   // Plague Almoner : Bloodbath moins cher de 1
     if(bTot(t) > 0){
       if(isAI(att.side)){
         if(bTot(t) >= bbCost) bloodbath = true; else spent = Math.min(bTot(t), bTot(t) >= 2 ? 3 : 0);
@@ -477,10 +477,20 @@ function attackPreview(att, tgt, wid, o = {}){
   if(w.blast) h += `<div>Explosion ${w.blast}''</div>`;
   return h + '</div>';
 }
+// Fusils à pompe et variantes : 'pump', 'hpump' (lourd), 'auto', 'blunder' (tromblon, Alaybozan), 'punt' (Punt Gun), sinon null
+function shotgunVariant(w){
+  if(!w || w.t !== 'r' || w.blast || w.n === 'Tormentor Chain') return null;
+  if(/punt gun/i.test(w.n)) return 'punt';
+  if(/blunderbuss|alaybozan/i.test(w.n)) return 'blunder';
+  if(/fusil à pompe|shotgun/i.test(w.n)) return w.kw.includes('assault') ? 'auto' : (w.kw.includes('heavy') ? 'hpump' : 'pump');
+  return null;
+}
 // Trait de tir. Black Grail : salve verte ; démons : salve rouge (plusieurs projectiles étalés) ; les autres gardent le trait unique
-function makeShot(a, b){
+function makeShot(a, b, w){
   const s = {ax:a.x, ay:a.y, bx:b.x, by:b.y, t:0}, kind = a.kw && a.kw.has('demonic') ? 'red' : (a.kw && a.kw.has('blackGrail') ? 'green' : null);
   if(kind){ s.kind = kind; s.salvo = Array.from({length:9}, (_, i) => ({d:i * 0.045 + Math.random() * 0.04, off:(Math.random() - 0.5) * 2, w:2 + Math.random() * 1.6})); }
+  const sv = !kind && shotgunVariant(w);
+  if(sv){ const big = sv === 'punt' ? 24 : sv === 'blunder' ? 18 : 13, cone = sv === 'punt' ? 0.2 : sv === 'blunder' ? 0.17 : 0.1; s.kind = 'pellets'; s.sv = sv; s.pellets = Array.from({length:big}, () => ({a:(Math.random() - 0.5) * 2 * cone, d:Math.random() * 0.05, v:0.9 + Math.random() * 0.25, r:1.2 + Math.random() * 1.4})); }   // gerbe de plombs
   return s;
 }
 // Projectile de tir Blast : une boule noire vole vers la cible (l'explosion est déclenchée à l'arrivée)
@@ -500,10 +510,12 @@ async function resolveAttack(att, tgt, wid, o = {}){
     const prof = attackProfile(att, tgt, wid, o), mod = prof.mod, notes = prof.notes;
     let res;
     if(!melee && typeof focusBoth === 'function'){ focusBoth(att, tgt); await sleep(G.fast ? 0 : 700); }   // avant le tir : un seul cadrage qui montre le tireur et la cible
-    if(!melee && !w.blast){ G.shots.push(makeShot(att, tgt)); await sleep(G.fast ? 0 : (att.kw.has('demonic') || att.kw.has('blackGrail') ? 600 : 350)); }
+    const shotKind = att.kw.has('demonic') ? 'red' : att.kw.has('blackGrail') ? 'green' : shotgunVariant(w); let shotHeard = false;
+    if(!melee && !w.blast){ G.shots.push(makeShot(att, tgt, w)); if(shotKind && w.t !== 'g' && typeof SFX !== 'undefined'){ SFX.gun(shotKind); shotHeard = true; }   // salve / gerbe : le bruit part avec les projectiles
+      await sleep(G.fast ? 0 : (att.kw.has('demonic') || att.kw.has('blackGrail') ? 600 : shotKind ? 450 : 350)); }
     else if(!melee){ await sleep(G.fast ? 0 : 150); }
     else { slashFx(att, tgt); await sleep(G.fast ? 0 : 300); }
-    if(typeof SFX !== 'undefined'){ if(!melee && w.t === 'g') SFX.whoosh(); else if(!melee) SFX.gun(); }
+    if(typeof SFX !== 'undefined'){ if(!melee && w.t === 'g') SFX.whoosh(); else if(!melee && !shotHeard) SFX.gun(shotKind); }
     const verb = melee ? 'attaque' : (w.t === 'g' ? 'lance' : 'tire sur');
     log(`${ulabel(att)} ${verb} ${ulabel(tgt)} — ${w.n} <small>(${notes.join(', ')})</small>`);
     if(w.kw.includes('flamethrower')){ res = 'success'; log('<small>Lance-flammes : touche automatiquement.</small>'); }

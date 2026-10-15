@@ -8,9 +8,12 @@ const touching = u => engagedWith(u);
 // Cibles de charge : en vue (sauf Papillal Hide), à 12'' au plus
 const chargeCandidates = u => foes(u).filter(t => edge(u, t) <= 12 && (u.noLOSCharge || hasLOS(u, t)) && !isHidden(t));
 
+// HEAVY : STRONG et Negate Heavy ignorent le mot-clé
+const heavyNegated = u => u.kw.has('strong') || (u.neg && u.neg.has('heavy'));
 function rangedState(u, wid){
   const w = WEAPONS[wid];
   if(touching(u).length) return 'Au contact';
+  if(w.kw.includes('heavy') && !heavyNegated(u) && (u.used.move || u.used.dash || u.charged)) return 'Arme Lourde : pas après un Move / Dash / Charge / Retraite';   // HEAVY : tir et déplacement s'excluent dans les deux sens
   if(w.t === 'g' ? u.used.throw : u.used.shoot) return w.t === 'g' ? 'Grenade déjà lancée' : 'Déjà tiré';
   if(!w.kw.includes('assault') && (u.charged || u.fought)) return 'Pas après Charge/Combat';
   if(u.shotNonAssault && false) return '';
@@ -159,7 +162,7 @@ async function doShoot(u, wid, t){
   if(typeof exAfterShot === 'function') await exAfterShot(u, wid, target);
   if(typeof itemsAfterShot === 'function') await itemsAfterShot(u, wid, target, results);
   if(w.kw.includes('consumable')){ u.gren = u.gren.filter(g => g !== wid); u.ranged = u.ranged.filter(g => g !== wid); }
-  if(w.kw.includes('heavy')) u.hevShot = true;
+  if(w.kw.includes('heavy') && !heavyNegated(u)) u.hevShot = true;
   if(w2.kw.includes('reload') && !u.dead){ log('<small>Rechargement : fin de l\'activation.</small>'); endAct(); }
   u.aim = u.aim; // la visée dure toute l'activation
 }

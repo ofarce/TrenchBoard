@@ -499,12 +499,26 @@ async function startGame(){
   }
   newGame(roles);
   G.phase = 'terrain';
-  $('#scn').classList.add('hidden'); $('#game').classList.remove('hidden');
+  $('#scn').classList.add('hidden'); $('#game').classList.remove('hidden'); $('#restartBtn').style.display = '';   // bouton « Recommencer » visible pendant la partie
   $('#log').innerHTML = ''; log('<b>La guerre commence.</b> Scénario : ' + SCENARIOS[G.scn.id].name + ' — ' + (LAYOUTS[G.scn.layout] || LAYOUTS.nml).name + '.');
   refresh();
 }
 
 // ---------- Écran 3 : scénario et disposition du terrain ----------
+// Recommencer : on mémorise bandes et scénario puis on recharge la page (c'est le moyen le plus sûr d'abandonner la partie en cours, quelle que soit l'action en attente) ; la partie redémarre toute seule
+function restartGame(){
+  if(document.getElementById('restartDlg')) return;
+  const d = document.createElement('div'); d.id = 'restartDlg'; d.style = 'position:fixed;inset:0;z-index:100;background:#000a;display:flex;align-items:center;justify-content:center';
+  d.innerHTML = '<div class="box" style="background:#26231e;border:1px solid #b9a36c;border-radius:10px;padding:18px 22px;max-width:380px;text-align:center"><h3 style="margin:0 0 8px">Recommencer la partie ?</h3><p style="margin:0 0 14px">La partie en cours sera abandonnée. Mêmes bandes, même scénario, nouveau terrain.</p><div class="btns"><button id="rsYes">↻ Recommencer</button> <button id="rsNo">Annuler</button></div></div>';
+  document.body.append(d);
+  d.querySelector('#rsNo').onclick = () => d.remove();
+  d.querySelector('#rsYes').onclick = () => { try { sessionStorage.setItem('tc_restart', JSON.stringify({SETUP:JSON.parse(JSON.stringify(SETUP)), SCN:JSON.parse(JSON.stringify(SCN_CFG)), fast:!!(G && G.fast)})); } catch(e) { d.remove(); alert('Impossible de mémoriser la partie pour la relancer.'); return; } location.reload(); };
+}
+window.addEventListener('load', async () => {   // reprise après « Recommencer »
+  let r = null; try { r = sessionStorage.getItem('tc_restart'); sessionStorage.removeItem('tc_restart'); } catch(e) {} if(!r) return;
+  try { const d = JSON.parse(r); d.SETUP.forEach((s, i) => Object.assign(SETUP[i], s)); Object.assign(SCN_CFG, d.SCN); if(d.fast){ const f = document.getElementById('fast'); if(f) f.checked = true; } toScenario(); await startGame(); if(d.fast && G) G.fast = true; }
+  catch(e) { console.warn('Reprise impossible', e); }
+});
 function toScenario(){ $('#setup').classList.add('hidden'); $('#scn').classList.remove('hidden'); renderScenario(); window.scrollTo(0, 0); }
 function backToRosters(){ $('#scn').classList.add('hidden'); $('#setup').classList.remove('hidden'); }
 function renderScenario(){
@@ -755,6 +769,23 @@ function trainTrack2d(g, x, y, w, h){
   for(let yy = y + 0.25*k; yy < y + h; yy += 0.95*k){ g.fillStyle = '#3a2c1d'; g.fillRect(cx - 2.6*k, yy, 5.2*k, 0.46*k); }
   [-1, 1].forEach(sg => { const rx = cx + sg*1.7*k; g.fillStyle = '#2b2d31'; g.fillRect(rx - .19*k, y, .38*k, h); g.fillStyle = '#8b8e95'; g.fillRect(rx - .05*k, y, .1*k, h); });
 }
+// Fusil à pompe / tromblon : flamme à la bouche, nuage de fumée et gerbe de plombs qui s'écarte en cône avant l'impact
+function drawPellets(s){
+  const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, big = s.sv === 'punt' ? 1.5 : s.sv === 'blunder' ? 1.25 : 1;
+  const mx = s.ax + ux * 0.9, my = s.ay + uy * 0.9;
+  ctx.save(); ctx.lineCap = 'round';
+  if(s.t < 0.14){ const k = 1 - s.t / 0.14, r = px(0.9 + k * 0.9) * big; const g = ctx.createRadialGradient(px(mx), px(my), 0, px(mx), px(my), r); g.addColorStop(0, `rgba(255,250,210,${k})`); g.addColorStop(0.35, `rgba(255,190,70,${0.8 * k})`); g.addColorStop(1, 'rgba(255,120,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px(mx), px(my), r, 0, 7); ctx.fill(); }   // flamme
+  if(s.t < 1.1){ const k = s.t / 1.1; ctx.fillStyle = `rgba(170,165,155,${0.4 * (1 - k)})`; ctx.beginPath(); ctx.arc(px(mx + ux * k * 2), px(my + uy * k * 2), px((0.5 + k * 1.6) * big), 0, 7); ctx.fill(); }   // fumée qui dérive
+  s.pellets.forEach(p => {
+    const k = s.t - p.d; if(k <= 0) return; const q = Math.min(1, k / (0.2 / p.v)), fade = Math.max(0, 1 - Math.max(0, k - 0.2 / p.v) / 0.4); if(fade <= 0) return;
+    const pa = p.a * Math.min(1, 5 / L), ca = Math.cos(pa), sa = Math.sin(pa), vx = ux * ca - uy * sa, vy = ux * sa + uy * ca, D = L * q, D0 = L * Math.max(0, q - 0.12);
+    const x1 = s.ax + vx * D, y1 = s.ay + vy * D, x0 = s.ax + vx * D0, y0 = s.ay + vy * D0;
+    ctx.strokeStyle = `rgba(255,215,140,${0.85 * fade})`; ctx.lineWidth = Math.max(1, p.r * 0.7); ctx.beginPath(); ctx.moveTo(px(x0), px(y0)); ctx.lineTo(px(x1), px(y1)); ctx.stroke();
+    ctx.fillStyle = `rgba(255,245,210,${fade})`; ctx.beginPath(); ctx.arc(px(x1), px(y1), p.r, 0, 7); ctx.fill();
+    if(q >= 1){ ctx.fillStyle = `rgba(255,190,90,${0.6 * fade})`; ctx.beginPath(); ctx.arc(px(x1), px(y1), 2 + (1 - fade) * 7, 0, 7); ctx.fill(); }   // éclat à l'impact
+  });
+  ctx.restore();
+}
 // Salve (Black Grail : verte, démons : rouge) : une rafale de projectiles décalés dans le temps, qui s'écartent légèrement avant l'impact
 function drawSalvo(s){
   const c = s.kind === 'green' ? [90, 255, 130] : [255, 55, 40], rgb = a => `rgba(${c[0]},${c[1]},${c[2]},${a})`, core = a => `rgba(${Math.min(255, c[0] + 130)},${Math.min(255, c[1] + 130)},${Math.min(255, c[2] + 130)},${a})`;
@@ -820,7 +851,7 @@ function draw(){
   if(!V3 && typeof drawTrain === 'function') drawTrain();   // en 3D, portes, canon et caisses sont des modèles : pas de dessin au sol
   if(!V3) alive().filter(u => u.placed).forEach(drawUnit);
   G.shots = G.shots.filter(s => (s.t += 0.02) < 1.5);
-  G.shots.forEach(s => { if(s.salvo){ drawSalvo(s); return; } const a = Math.max(0, 1 - s.t/1.5); ctx.strokeStyle = `rgba(255,40,30,${a})`; ctx.lineWidth = 3; ctx.shadowColor = '#f00'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.moveTo(px(s.ax), px(s.ay)); ctx.lineTo(px(s.bx), px(s.by)); ctx.stroke(); ctx.shadowBlur = 0;
+  G.shots.forEach(s => { if(s.salvo){ drawSalvo(s); return; } if(s.pellets){ drawPellets(s); return; } const a = Math.max(0, 1 - s.t/1.5); ctx.strokeStyle = `rgba(255,40,30,${a})`; ctx.lineWidth = 3; ctx.shadowColor = '#f00'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.moveTo(px(s.ax), px(s.ay)); ctx.lineTo(px(s.bx), px(s.by)); ctx.stroke(); ctx.shadowBlur = 0;
     ctx.fillStyle = `rgba(255,80,60,${a})`; ctx.beginPath(); ctx.arc(px(s.bx), px(s.by), 6, 0, 7); ctx.fill(); });
   if(G.deploy && G.deploy.queue.length && G.hover){ const u = G.deploy.queue[0]; const ok = validPlace(u, G.hover.x, G.hover.y);
     ctx.globalAlpha = .6; ctx.fillStyle = ok ? OWNER_COL[u.side] : '#f33'; ctx.beginPath(); ctx.arc(px(G.hover.x), px(G.hover.y), px(u.r), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
