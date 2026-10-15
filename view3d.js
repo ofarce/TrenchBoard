@@ -814,7 +814,7 @@ function sync3dProps(){
 // keys : un fichier (ou plusieurs variantes de sculpture, choisies par numéro de modèle) ; files : chemins GLB de secours ; paint : fonction de peinture
 const G3 = (keys, pal, extra) => Object.assign({keys, dir:'gen', scale:1/25.4, rotY:0, tint:0xb8a88c, paint:sc => paintFigure(sc, PAL[pal])}, extra || {});
 const MODEL3D = {
-  'Praetor':{keys:['praetor'], files:{praetor:['praetor/body.glb', 'praetor/tail.glb', 'praetor/wings.glb']}, scale:1/25.4, rotY:Math.PI, tint:0xb8a88c, paint:paintPraetor},
+  'Praetor':{keys:['praetor'], scale:1/25.4, rotY:Math.PI, tint:0xb8a88c, paint:paintPraetor},
   'Sorcerer':{keys:['sorcerer'], scale:1/25.4, rotY:0, tint:0xb8a88c, paint:sc => paintFigure(sc, PAL.sorcerer)},
   'Yoke Fiend':{keys:['yokefiend_1', 'yokefiend_2', 'yokefiend_3'], scale:1/25.4, rotY:0, tint:0xb8a88c, paint:sc => paintFigure(sc, PAL.yoke)},
   'Wretched':{keys:['wretched'], scale:1/25.4, rotY:0, tint:0xb8a88c, paint:sc => paintFigure(sc, PAL.wretched)},
@@ -991,21 +991,20 @@ function paintVertices(root, fn){
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); o.material = new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.55, metalness:0.12}); });
 }
 const lerpHex = (c, a, b, t) => { const k = Math.max(0, Math.min(1, t)); c.set(a).lerp(new THREE.Color(b), k); };
-function paintPraetor(scenes){
-  const [body, tail, wings] = scenes, B = new THREE.Box3().setFromObject(body), T = new THREE.Box3().setFromObject(tail), W = new THREE.Box3().setFromObject(wings);
-  paintVertices(body, (c, x, y, z) => {
-    const t = (y - B.min.y)/(B.max.y - B.min.y), side = (x - B.min.x)/(B.max.x - B.min.x);
-    if(t < 0.04) c.set(0x2e2321);                                        // sabots
-    else if(t < 0.30) c.set(0x5b3a33);                                   // jambes : chair brun-rouge
-    else if(t > 0.93) c.set(0xcdbfa4);                                   // cornes et couronne : os
-    else if(t > 0.80) lerpHex(c, 0x8c1d1d, 0x6a1212, (t - 0.8)*6);       // masque / casque rouge sang
-    else if(side < 0.22 && t > 0.72) c.set(0x9ea5ad);                    // lame de l'épée
-    else if(side < 0.2) c.set(0xb98f84);                                 // bras nu
-    else if(side > 0.82) c.set(0x3f4348);                                // gantelet de l'autre bras
-    else lerpHex(c, 0x4a4e54, 0x62666d, (t - 0.3)*2);                    // armure gris acier
+function paintPraetor(scenes){   // corps, queue et ailes sont fondus dans un seul maillage : on colore par zone
+  const root = scenes[0], B = new THREE.Box3().setFromObject(root), H = B.max.y - B.min.y;
+  paintVertices(root, (c, x, y, z) => {
+    const t = (y - B.min.y)/H, back = z < -47;
+    if(back && t < 0.3) lerpHex(c, 0x8a1c1c, 0x6b4a40, Math.min(1, t*3));                       // queue
+    else if(back || Math.abs(x - 14) > 38) lerpHex(c, 0x7a1414, 0xc4a398, Math.min(1, Math.max(0, (1 - t)*1.5)));   // ailes
+    else if(t < 0.04) c.set(0x2e2321);                                                            // sabots
+    else if(t < 0.30) c.set(0x5b3a33);                                                            // jambes : chair brun-rouge
+    else if(t > 0.93) c.set(0xcdbfa4);                                                            // cornes, couronne, étendard : os
+    else if(t > 0.80) lerpHex(c, 0x8c1d1d, 0x6a1212, (t - 0.8)*6);                                // masque / casque rouge sang
+    else if(x < -2 && t > 0.6) c.set(0x9ea5ad);                                                   // lame de l'épée
+    else if(x > 34) c.set(0x3f4348);                                                              // gantelet de l'autre bras
+    else lerpHex(c, 0x4a4e54, 0x62666d, (t - 0.3)*2);                                             // armure gris acier
   });
-  paintVertices(tail, (c, x, y, z) => { const t = (x - T.min.x)/(T.max.x - T.min.x); lerpHex(c, 0x8a1c1c, 0x6b4a40, t*1.6); });
-  paintVertices(wings, (c, x, y, z) => { const t = (y - W.min.y)/(W.max.y - W.min.y); lerpHex(c, 0x7a1414, 0xc4a398, (t - 0.12)*1.6); });
 }
 const MODELS = {};
 const MODEL_BASES = ['public/models/', 'models/', '/models/', '/public/models/'];   // selon la racine du serveur local
