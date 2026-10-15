@@ -57,8 +57,14 @@ function renderBuilder(){
 }
 // ---------- Rosters favoris (localStorage) ----------
 const FAV_KEY = 'tc_favs';
-const favLoad = () => { try { const list=JSON.parse(localStorage.getItem(FAV_KEY));return Array.isArray(list)?list.filter(f=>f && typeof f.id==='string' && typeof f.name==='string'):[]; } catch(e){ return []; } };
-const favSave = list => { try { localStorage.setItem(FAV_KEY,JSON.stringify(list));return {ok:true}; }catch(error){return {ok:false,msg:'Impossible d’enregistrer les favoris : '+error.message};} };
+const FAV_HIDDEN_KEY = 'tc_favs_hidden';   // favoris du dépôt masqués sur ce navigateur
+const favHidden = () => { try { const l=JSON.parse(localStorage.getItem(FAV_HIDDEN_KEY)); return Array.isArray(l)?l:[]; } catch(e){ return []; } };
+const favRepo = () => (Array.isArray(window.REPO_FAVORITES)?window.REPO_FAVORITES:[]).filter(f=>f && typeof f.id==='string' && typeof f.name==='string');
+// Favoris = ceux du fichier favorites.js (dépôt Git) + ceux enregistrés dans ce navigateur (un favori local de même identifiant remplace celui du dépôt)
+const favLoad = () => { let local=[]; try { const list=JSON.parse(localStorage.getItem(FAV_KEY)); local=Array.isArray(list)?list.filter(f=>f && typeof f.id==='string' && typeof f.name==='string'):[]; } catch(e){}
+  const hidden=new Set(favHidden()), byId=new Map(); favRepo().forEach(f=>byId.set(f.id,Object.assign({},f,{repo:true}))); local.forEach(f=>byId.set(f.id,f));
+  return [...byId.values()].filter(f=>!hidden.has(f.id)); };
+const favSave = list => { try { localStorage.setItem(FAV_KEY,JSON.stringify(list.filter(f=>!f.repo)));return {ok:true}; }catch(error){return {ok:false,msg:'Impossible d’enregistrer les favoris : '+error.message};} };
 const favOpts = (selected='') => { const list=favLoad();return `<option value="">— choisir un roster favori${list.length?'':' (aucun)'} —</option>`+list.map(f=>`<option value="${deedText(f.id)}" ${f.id===selected?'selected':''}>★ ${deedText(f.name)} — ${deedText(FACTIONS[f.fid]?FACTIONS[f.fid].name:f.fid)}</option>`).join(''); };
 function saveRosterFavorite(side,name){
   const S=SETUP[side];name=String(name || '').trim();
@@ -92,7 +98,17 @@ function favApply(side,id){
     return true;
   }catch(error){SETUP[side]={...previous,pickMessage:'Chargement impossible : '+error.message,pickMessageError:true};return false;}
 }
-function favDel(id){return favSave(favLoad().filter(f=>f.id!==id));}
+function favDel(id){
+  if(favRepo().some(f=>f.id===id)){ try{ localStorage.setItem(FAV_HIDDEN_KEY,JSON.stringify([...new Set([...favHidden(),id])])); }catch(e){} }   // un favori du dépôt est seulement masqué ici (supprimez-le dans favorites.js pour tous)
+  return favSave(favLoad().filter(f=>f.id!==id));
+}
+// Exporte tous les favoris au format du fichier favorites.js (à placer à la racine du projet puis commiter)
+function favExport(){
+  const list = favLoad().map(({repo, ...f}) => f);
+  const text = '// Rosters favoris versionnés avec le projet (fusionnés avec ceux du navigateur au chargement).\n// Pour les mettre à jour : dans le jeu, bouton « ⬇ Exporter les favoris » → remplacer ce fichier → git commit / push.\nwindow.REPO_FAVORITES = ' + JSON.stringify(list, null, 1) + ';\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:'text/javascript'})); a.download = 'favorites.js'; document.body.appendChild(a); a.click(); a.remove();
+  return list.length;
+}
 function rosterEdited(side){
   SETUP[side].rosterSource=null;SETUP[side].favoriteId=null;SETUP[side].importWarnings=[];SETUP[side].pickMessage='';SETUP[side].pickMessageError=false;
 }
@@ -146,6 +162,7 @@ function sideHTML(s){
       <button data-act="clear" data-s="${s}">Vider</button>
       <button data-act="fav" data-s="${s}" title="Enregistre ce roster dans vos favoris">★ Mettre en favori</button>
       <select data-s="${s}" data-f="favload">${favOpts()}</select>
+      <button onclick="alert(favExport()+' favori(s) exporté(s) : remplacez favorites.js à la racine du projet puis commitez.')" title="Télécharge tous vos favoris dans favorites.js (à mettre dans le dépôt Git)">⬇ Exporter les favoris</button>
     </div>
     <details class="imp"><summary>Importer une bande (export du constructeur Trench Companion)</summary>
       <textarea id="imp${s}" rows="5" placeholder="Collez ici l'export du warband builder (texte ou JSON)…"></textarea>
@@ -255,7 +272,7 @@ function renderPick(){
     return `<div class="pcol" style="border-color:${OWNER_COL[side]}"><h3 style="color:${OWNER_COL[side]}">${side===0?'Vous':'Adversaire'}</h3>
       <label class="ck"><input type="checkbox" data-ps="${side}" data-pf="ai" ${S.ai?'checked':''}> Contrôlé par l’IA</label>
       <div class="pick-actions"><button data-pimport="${side}">Importer...</button>${loaded?`<button data-pfavadd="${side}">★ Ajouter aux favoris</button>`:''}</div>
-      <div class="plab">★ Rosters favoris</div><select data-ps="${side}" data-pf="fav">${favOpts(S.favoriteId)}</select> <button data-pdel="${side}" title="Supprimer le favori sélectionné">🗑</button>
+      <div class="plab">★ Rosters favoris</div><select data-ps="${side}" data-pf="fav">${favOpts(S.favoriteId)}</select> <button data-pdel="${side}" title="Supprimer le favori sélectionné">🗑</button> <button onclick="alert(favExport()+' favori(s) exporté(s) : remplacez favorites.js à la racine du projet puis commitez.')" title="Télécharge tous vos favoris dans favorites.js (à mettre dans le dépôt Git)">⬇ Exporter</button>
       <div class="plab">Faction <small style="color:var(--mut)">(✅ vérifiée et déboguée · 🚧 en cours)</small></div><select data-ps="${side}" data-pf="group">${gOpts}</select>
       <div class="plab">Sous-faction / variante</div><select data-ps="${side}" data-pf="sub">${sOpts}</select>
       ${loaded?`<div class="pick-roster-summary"><b>${S.rosterSource==='favorite'?'Favori chargé':S.rosterSource==='import'?'Roster importé':'Roster en cours'}</b> — ${S.roster.length} modèles · ${validation.total}/${effBudget(S)} ducats</div>`:''}
