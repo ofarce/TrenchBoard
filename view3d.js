@@ -658,7 +658,13 @@ function build3dWorld(){
   for(const t of G.terrain){
     const firstTerrainMesh=w.children.length;
     const horiz = t.w >= t.h;
-    if(t.k === 'wall'){
+    if(t.k === 'battery' && t.warbandBattery){
+      const cx=t.x+t.w/2, cz=t.y+t.h/2;
+      add(new THREE.CylinderGeometry(t.w/2,t.w/2,.12,24),mat3(0x343735),cx,.06,cz);
+      add(new THREE.BoxGeometry(.65,.45,.8),mat3(0x596052),cx,.35,cz);
+      const barrel=add(new THREE.CylinderGeometry(.13,.17,1.5,12),mat3(0x454b42),cx+.55,.65,cz);
+      barrel.rotation.z=-Math.PI/2;
+    } else if(t.k === 'wall'){
       const piece = G.terrainPieces && G.terrainPieces[t.pieceId], isCorner = piece && piece.kind === 'corner';
       if(piece && piece.kind==='building'){ruinedBuildingWall3(t,piece,add);}else{
       const len = horiz ? t.w : t.h, n = Math.max(1, Math.round(len/1.15)), seg = len/n;

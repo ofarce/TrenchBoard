@@ -14,7 +14,8 @@ const SCENARIOS_ALL = {
 const SCENARIOS = {train:SCENARIOS_ALL.train, supply:SCENARIOS_ALL.supply, claim:SCENARIOS_ALL.claim, skirmish:SCENARIOS_ALL.skirmish, trench:SCENARIOS_ALL.trench};   // trench conservé pour le code, non proposé
 const SCN_LIST = ['claim', 'supply', 'train', 'skirmish'];
 function pickRoles(){
-  const a = SETUP[0].roster.length, b = SETUP[1].roster.length; let att;
+  const size = s => SETUP[s].roster.filter(e => !unitDef(SETUP[s].fid, e.t).battery).length;
+  const a = size(0), b = size(1); let att;
   if(SCN_CFG.att === '0' || SCN_CFG.att === '1') att = +SCN_CFG.att;
   else if(a !== b) att = a > b ? 0 : 1; else att = Math.random() < .5 ? 0 : 1;
   return {attacker:att, defender:1-att, tie:a === b};

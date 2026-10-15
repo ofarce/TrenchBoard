@@ -11,6 +11,33 @@ const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers|papalsta
   ['fc_hereticlegion_fv_hereticnavalraidingparty', 'fc_trenchpilgrim_fv_processionofthesacredaffliction'].forEach(rp => { delete FACTIONS[rp]; const i = FACTION_ORDER.indexOf(rp); if(i >= 0) FACTION_ORDER.splice(i, 1); });
   for(const k in FACTIONS){
     const F = FACTIONS[k];
+    if(/hereticnaval/.test(k)){
+      ownArm(F);
+      F.arm.melee = F.arm.melee.map(i => i.id === 'claws' ? Object.assign({}, i, {only:[...(i.only || []), 'Abyssal Commando']}) : i);
+    }
+    (F.units || []).filter(d => d.n === 'Herald of Beelzebub').forEach(d => {
+      if(!d.up.some(u => u.n === 'Maddening Buzz')) d.up.push({n:'Maddening Buzz', c:10, lim:1, kws:[], eqs:[], text:'Maddening Buzzing : amélioration du Herald of Beelzebub.'});
+    });
+    (F.units || []).filter(d => d.n === 'Hounds of the Black Grail').forEach(d => {
+      if(!d.up.some(u => u.n === 'Infested Carcasses')) d.up.push({n:'Infested Carcasses', c:5, kws:[], eqs:[], text:'Les attaques de mêlée gagnent Infection Markers.'});
+    });
+    // Le profil à 85 ducats inclut l'armure renforcée ; Machine Armour coûte +10.
+    (F.units || []).filter(d => d.n === 'Mechanized Heavy Infantry').forEach(d => {
+      if(!d.up.some(u => u.n === 'Machine Armour')) d.up.push({n:'Machine Armour', c:10, kws:[], eqs:['Machine Armour'], text:'Remplace Reinforced Armour par Machine Armour.'});
+    });
+    (F.units || []).filter(d => d.n === 'Highland Mechanized Infantry').forEach(d => {
+      if(!d.up.some(u => u.n === 'Celtic Machine Armour')) d.up.push({n:'Celtic Machine Armour', c:10, kws:[], eqs:['Celtic Machine Armour'], text:'Remplace Reinforced Armour par Celtic Machine Armour.'});
+    });
+    // Le fusil du Yeoman est une option à 5 ducats, pas du Battlekit gratuit.
+    (F.units || []).filter(d => d.n === 'Yeoman' && /reduced cost of 5/.test(d.bk || '')).forEach(d => {
+      d.fixed = Object.assign({}, d.fixed); delete d.fixed.ranged;
+      d.lock = d.lock.filter(c => c !== 'ranged');
+      d.itemCosts = {ranged:{bolt:5}};
+    });
+    // La cloche obligatoire n'empêche pas le Communicant de porter une arme.
+    (F.units || []).filter(d => d.n === 'Crimson Communicant').forEach(d => {
+      d.lock = d.lock.filter(c => c !== 'melee');
+    });
     // Trench Ghosts : Undead Horror (Fear, Negate Difficult Terrain, Negate Gas pour tous) ; Lost Souls (Anointed sans Infernal Brand)
     if(/trenchghosts/.test(k)) (F.units || []).forEach(d => { ['fear', 'negateDifficult', 'negateGas'].forEach(x => { if(!d.kw.includes(x)) d.kw.push(x); }); if(/^Anointed/.test(d.n) && d.fixed) d.fixed = Object.assign({}, d.fixed, {equip:(d.fixed.equip || []).filter(x => !/infernal_brand/.test(x))}); });
     // Dirge of the Great Hegemon : Hegemon's Will (Executor et Plague Knight)
@@ -36,6 +63,10 @@ const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers|papalsta
     if(k === 'fc_cf_hereticnavalraiders_fv_leviathanshoal'){
       const an = (F.units || []).filter(d => d.n === 'Anointed Heretic Raiders'), base = an.find(d => !d.kw.includes('elite'));
       if(base && an.length > 1){ F.units = F.units.filter(d => d === base || d.n !== 'Anointed Heretic Raiders'); base.max = 4; base.up = base.up || []; if(!base.up.some(x => x.n === 'Elite')) base.up.push({n:'Elite', c:0, lim:1, kws:['elite'], eqs:[], text:'Only the Strong Survive : 1 seul Anointed Heretic Raider peut être recruté avec le mot-clé Elite, sans surcoût.', rule:true}); }
+    }
+    if(/kingdomofalba/.test(k)){
+      ownArm(F);
+      F.arm.armour = F.arm.armour.map(i => i.id === 'reinf' ? Object.assign({}, i, {only:[...(i.only || []), 'Highland Lieutenant', 'Highland Mechanized Infantry']}) : i);
     }
     // Eire Rangers : Fianna (Shocktroopers uniquement), Berserker (Lieutenant ou Fianna), Light Infantry (pas de Greatsword pour le Mechanized Heavy Infantry)
     if(/eirerangers/.test(k)){
@@ -168,6 +199,8 @@ async function exAfterMove(u){   // interruption : un ennemi finit son mouvement
   }
 }
 async function aiEx(u){
+  if(typeof ironAIBattery === 'function') await ironAIBattery(u);
+  if(G.act.done || u.dead) return;
   if(hasAb(u, "Hegemon's Will") && !u.used['ex:cmd'] && !u.down && foes(u).some(e => e.inf > 0)) await exCommand(u);
   if(u.mine && !u.mineDone && !u.used['ex:mine']){ const en = foes(u).filter(o => edge(u, o) <= 3).length, fr = friends(u).filter(o => edge(u, o) <= 3).length; if(en >= 2 && en > fr) await exRun(u, 'ex:mine'); }
 }
@@ -316,7 +349,7 @@ function exValidate(S, errs){
   if(fid === 'fc_newantioch_fv_redbrigade') S.roster.forEach(e => { if(e.ft && /Dog$/.test(e.t) && !(e.ups || []).includes('Loyal Hound')) errs.push(`${e.t} : doit avoir Loyal Hound pour rejoindre une Fireteam`); });
   if(/eirerangers/.test(fid)) S.roster.forEach(e => { const d = unitDef(fid, e.t); if(!d) return; const x = eff(fid, e);
     if((e.ups || []).includes('Berserker')){ if(d.n === 'Shocktrooper' && !(e.ups || []).includes('Fianna')) errs.push('Berserker : un Shocktrooper doit être Fianna'); if(x.armour && x.armour !== 'none') errs.push(`${d.n} : un Berserker ne peut pas porter d'armure`); }
-    if(!/^Mechanized Heavy Infantry$/.test(d.n)) [x.ranged, e.ranged2, x.melee1, x.melee2, e.melee3].forEach(id => { const w = id && WEAPONS[id]; if(w && (w.kw || []).includes('heavy') && !/Greatsword|Great Sword/i.test(w.n) && !/Satchel/i.test(w.n)) errs.push(`${d.n} : Light Infantry — seul le Mechanized Heavy Infantry peut avoir ${w.n}`); }); });
+    if(!/^Mechanized Heavy Infantry$/.test(d.n)) [x.ranged, e.ranged2, x.melee1, x.melee2, e.melee3].forEach(id => { const w = id && WEAPONS[id]; if(w && (w.kw || []).includes('heavy') && id !== 'gsword' && !/Satchel/i.test(w.n)) errs.push(`${d.n} : Light Infantry — seul le Mechanized Heavy Infantry peut avoir ${w.n}`); }); });
   if(/leviathanshoal/.test(fid)){   // Charge and Rend
     let rg = 0, ml = 0;
     S.roster.forEach(e => { const x = eff(fid, e); rg += [x.ranged, e.ranged2].filter(Boolean).length; ml += [x.melee1, x.melee2, e.melee3].filter(Boolean).length;

@@ -113,7 +113,7 @@ async function trainRun(u, key){
 async function trainOpenCrate(u){
   const T = G.train, ds = doorsNear(u, d => d.open && d.wagon.crates > 0), lc = looseNear(u); if(!ds.length && !lc.length) return;
   u.used['ex:tr:open'] = true; note(u, 'Open Crate');
-  const choice = isAI(u.side) ? 'carry' : await ask('Open Crate', [{label:'Porter la caisse', value:'carry'}, {label:'Détruire (jet)', value:'destroy'}, {label:'Piller (jet)', value:'draw'}], 'Aucun jet n’est requis pour ouvrir. Un modèle qui porte une caisse ne peut plus que Bouger ou battre en retraite.');
+  const choice = isAI(u.side) ? (typeof aiTrainCrateChoice === 'function' ? aiTrainCrateChoice(u) : 'carry') : await ask('Open Crate', [{label:'Porter la caisse', value:'carry'}, {label:'Détruire (jet)', value:'destroy'}, {label:'Piller (jet)', value:'draw'}], 'Aucun jet n’est requis pour ouvrir. Un modèle qui porte une caisse ne peut plus que Bouger ou battre en retraite.');
   const take = () => { if(lc.length){ const c = lc[0]; T.loose = T.loose.filter(x => x !== c); return c; } ds[0].wagon.crates--; return {id:crateId()}; };
   if(choice === 'carry'){ const c = take(); u.carry = c; log(`${ulabel(u)} ramasse une caisse de ravitaillement.`); fx(u.x, u.y, '📦', '#fc6'); return; }
   const res = await successRoll(u, {label:choice === 'destroy' ? 'Détruire la caisse' : 'Piller la caisse'});
@@ -144,7 +144,7 @@ function trainEscape(u){
 async function trainEndActivation(u){
   if(!isTrain() || !u.carry || u.dead || u.escaped) return;
   if(touchesEdge(u)){ trainEscape(u); return; }                       // au contact d'un bord : il s'échappe
-  if(isAI(u.side)) return;                                             // l'IA garde la caisse et continue de courir vers un bord
+  if(isAI(u.side)){ if(typeof aiTrainEnd==='function')await aiTrainEnd(u); return; }
   const c = await ask(`${u.name} porte une caisse`, [{label:'Garder la caisse', value:'keep'}, {label:'Lâcher', value:'drop'}, ...(friends(u).some(f => edge(u, f) <= 1 && !f.carry && !f.down) ? [{label:'Passer à un allié', value:'hand'}] : []), {label:'Détruire (jet)', value:'destroy'}, {label:'Piller (jet)', value:'draw'}], 'Fin d’activation : que fait le porteur de la caisse ?');
   if(c === 'drop') trainDrop(u); else if(c === 'hand'){ const fr = friends(u).filter(f => edge(u, f) <= 1 && !f.carry && !f.down); trainHand(u, fr[0]); }
   else if(c === 'destroy') await trainRun(u, 'ex:tr:cdestroy'); else if(c === 'draw') await trainRun(u, 'ex:tr:cdraw');
@@ -180,12 +180,12 @@ async function trainCarryMove(u){
 }
 async function aiTrain(u){
   if(!isTrain() || !G.train || u.dead || u.down || u.escaped) return false;
-  if(u.carry){ await trainCarryMove(u); return 'done'; }
+  if(u.carry){ if(typeof aiTrainCarrier==='function')await aiTrainCarrier(u);else await trainCarryMove(u); return 'done'; }
   if(touching(u).length) return false;
+  if(doorsNear(u, d => !d.open).length && !u.used['ex:tr:unlock']){ await trainRun(u, 'ex:tr:unlock'); if(G.act.done || u.dead) return 'done'; }
+  if(!u.carry && (doorsNear(u, d => d.open && d.wagon.crates > 0).length || looseNear(u).length) && !u.used['ex:tr:open']){ await trainOpenCrate(u); if(u.carry){ if(typeof aiTrainCarrier==='function')await aiTrainCarrier(u);else await trainCarryMove(u); return 'done'; } }
   const batt = trainBatteryReady(u) ? trainBatteryTargets(u).sort((a, b) => b.cost - a.cost)[0] : null;
   if(batt){ await trainBatteryShoot(u, batt); if(G.act.done || u.dead) return 'done'; }
-  if(doorsNear(u, d => !d.open).length && !u.used['ex:tr:unlock']){ await trainRun(u, 'ex:tr:unlock'); if(G.act.done || u.dead) return 'done'; }
-  if(!u.carry && (doorsNear(u, d => d.open && d.wagon.crates > 0).length || looseNear(u).length) && !u.used['ex:tr:open']){ await trainOpenCrate(u); if(u.carry){ await trainCarryMove(u); return 'done'; } }
   return false;
 }
 
@@ -246,7 +246,7 @@ const trainBatteryTargets = u => { const g = batteryGhost(); return foes(u).filt
 async function trainBatteryShoot(u, t){
   const B = G.train.battery, ox = u.x, oy = u.y, or_ = u.r; G.train.batteryTurn = G.turn;
   u.x = B.x; u.y = B.y; u.r = B.r;
-  try { await doShoot(u, 'gunbattery', t); } finally { if(!u.dead){ u.x = ox; u.y = oy; } u.r = or_; }
+  try { await doShoot(u, 'gunbattery', t); u.hevShot=true; } finally { if(!u.dead){ u.x = ox; u.y = oy; } u.r = or_; }
 }
 // Unstoppable Object : le modèle touché mais pas hors de combat est projeté de D6″ en ligne droite, à l'opposé du canon
 async function trainPush(att, tgt){

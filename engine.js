@@ -427,7 +427,7 @@ function attackProfile(att, tgt, wid, o = {}){
   const stat = melee ? att.mD : att.rD;
   const {v, m} = attackMods(att, tgt, w, melee);
   let mod = stat + v; const notes = [`profil ${modStr(stat)}`, ...m];
-  if(o.offhand){ mod -= 1; notes.push('main faible -1D'); }
+  if(o.offhand && !att.kw.has('ignoreOffhandWeapon')){ mod -= 1; notes.push('main faible -1D'); }
   if(o.bonus){ mod += o.bonus; notes.push(`bonus +${o.bonus}D`); }
   if(att.sac && !melee && att.sac.k === 'guided'){ mod += 1; notes.push('sacrement Guided Path +1D'); }
   if(!melee && att.items && att.items.includes('Restraining Muzzle')){ mod += 1; notes.push('Restraining Muzzle +1D'); }

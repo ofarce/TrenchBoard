@@ -41,7 +41,8 @@ async function supplySetup(){
   for(let i = 0; i < 6; i++){
     const side = i % 2 === 0 ? G.defender : G.attacker;
     if(isAI(side)){
-      let ok = false; for(let k = 0; k < 1500 && !ok; k++){ const x = rnd(1, BW - 1), y = rnd(6, BH - 6); if(!validCache(x, y, side)){ G.caches.push({x, y, alive:true, r:CACHE_R}); ok = true; } }
+      const planned=typeof aiSupplyMarker === 'function' ? aiSupplyMarker(side) : null;
+      let ok = !!planned;if(planned)G.caches.push({...planned,alive:true}); for(let k = 0; k < 1500 && !ok; k++){ const x = rnd(1, BW - 1), y = rnd(6, BH - 6); if(!validCache(x, y, side)){ G.caches.push({x, y, alive:true, r:CACHE_R}); ok = true; } }
       if(!ok) G.caches.push({x:BW/2 + (i - 3), y:BH/2, alive:true, r:CACHE_R});
     } else {
       G.markerPlace = {side}; G.phase = 'deploy';
@@ -70,20 +71,25 @@ function cacheTargets(u, kind){
 async function doCacheAttack(u, wid, c, melee){
   const w = WEAPONS[wid]; note(u, 'Caisse de ravitaillement');
   if(melee){ u.used.fight = true; u.fought = true; u.fort = false; }
-  else { u.used.shoot = true; u.hidden = false; u.hevShot = true; if(!w.kw.includes('assault')) u.shotNonAssault = true; G.shots.push({ax:u.x, ay:u.y, bx:c.x, by:c.y, t:0}); await sleep(G.fast ? 0 : 300); }
+  else { u.used.shoot = true; u.hidden = false; if(!heavyNegated(u))u.hevShot = true; if(!w.kw.includes('assault')) u.shotNonAssault = true; G.shots.push({ax:u.x, ay:u.y, bx:c.x, by:c.y, t:0}); await sleep(G.fast ? 0 : 300); }
   log(`${ulabel(u)} attaque une caisse de ravitaillement — ${w.n}`);
   const res = await successRoll(u, {mod:(melee ? u.mD : u.rD) + (w.dice || 0), risky:w.kw.includes('risky'), attack:true, label:`Attaque (${w.n}) sur caisse`});
   if(res !== 'fail'){ c.alive = false; c.by = u.side; log(`<b>📦 Caisse de ravitaillement détruite par ${u.name} !</b>`); fx(c.x, c.y, 'Détruite !', '#f94');
     if(u.side === G.attacker){ completeSupplyDeed('daring', u.side); if((G.caches || []).filter(x => !x.alive && x.by === u.side).length >= 2) completeSupplyDeed('rampage', u.side); } }
   else fx(c.x, c.y, 'Raté', '#aaa');
+  if(!melee && w.kw.includes('reload'))endAct();
 }
 async function aiSupply(u){
-  if(!isSupply() || u.side !== G.attacker || u.dead || u.down) return false;
+  if(!isSupply() || u.side !== G.attacker || u.dead || u.down || u.noAtk) return false;
   if(touching(u).length) return false;
-  const m = cacheTargets(u, 'melee')[0];
-  if(m && !u.used.fight){ await doCacheAttack(u, u.melee[0], m, true); return true; }
-  const r = cacheTargets(u, 'ranged')[0];
-  if(r && !u.used.shoot){ const wid = u.ranged.find(id => WEAPONS[id].kw.includes('heavy') && edge(u, r) <= WEAPONS[id].range); if(wid){ await doCacheAttack(u, wid, r, false); return true; } }
+  const melee=cacheTargets(u,'melee').filter(c=>!u.used.fight&&!u.shotNonAssault);
+  if(melee.length){await doCacheAttack(u,u.melee[0],melee[0],true);return true;}
+  const shots=[];
+  for(const c of cacheTargets(u,'ranged'))for(const wid of u.ranged){
+    const w=WEAPONS[wid];
+    if(w.kw.includes('heavy')&&!rangedState(u,wid)&&edge(u,c)<=w.range&&hasLOS(u,c))shots.push({c,wid});
+  }
+  if(shots.length){await doCacheAttack(u,shots[0].wid,shots[0].c,false);return true;}
   return false;
 }
 // objectif de déplacement de l'IA : caisse restante la plus proche
@@ -130,7 +136,10 @@ function supplyVP(){
 function supplyLimits(){
   const lim = {[G.defender]:6, [G.attacker]:6 + d3()};
   log(`<b>Supply Raid :</b> le défenseur déploie 6 modèles maximum, l'attaquant ${lim[G.attacker]} (6 + D3) ; les autres arrivent en renforts.`);
-  [0, 1].forEach(s => { G.units.filter(u => u.side === s).forEach((u, i) => { if(i >= lim[s]) u.reserve = true; }); });
+  [0, 1].forEach(s => { const units=G.units.filter(u=>u.side===s);
+    if(isAI(s)&&typeof aiForcePriority==='function')units.sort((a,b)=>aiForcePriority(b)-aiForcePriority(a));
+    units.forEach((u,i)=>{if(i>=lim[s])u.reserve=true;});
+  });
 }
 const sideEdgeX = (s, r) => G.zones[s] === 'l' ? r + 0.3 : BW - r - 0.3;   // contre le bord (marge d'une case de la grille)
 function validReinf(u, x, y){
@@ -143,6 +152,7 @@ function validReinf(u, x, y){
   return !foes(u).some(e => Math.hypot(x - e.x, y - e.y) - u.r - e.r <= 8);
 }
 function autoReinforce(u){
+  if(typeof aiReinforcementPlacement==='function' && aiReinforcementPlacement(u))return true;
   for(let i = 0; i < 800; i++){ const y = rnd(u.r, BH - u.r), x = sideEdgeX(u.side, u.r); if(validReinf(u, x, y)){ u.x = x; u.y = y; u.placed = true; u.reserve = false; return true; } }
   return false;   // pas de place : reste en réserve ce tour
 }

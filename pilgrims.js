@@ -7,7 +7,7 @@ const isPil = side => PIL_RX.test(SETUP[side].fid);
 const pilVar = side => { const m = /_fv_(.*)$/.exec(SETUP[side].fid); return m ? m[1] : 'base'; };
 const pilCF = side => /^fc_cf_/.test(SETUP[side].fid);
 const isSacredAffliction = fid => /processionofthesacredaffliction/.test(fid || '');
-const ZEALOT_STRENGTH_UNITS = new Set(['trench pilgrim', 'leper pilgrim', 'leper pilgrims', 'martyr penitent', 'martyr penitents', 'castigator', 'lazarist castigator']);
+const ZEALOT_STRENGTH_UNITS = new Set(['trench pilgrim', 'leper pilgrim', 'leper pilgrims', 'martyr penitent', 'martyr penitents', 'castigator', 'lazarist castigator', 'leper knight']);
 const canTakeZealotStrength = name => ZEALOT_STRENGTH_UNITS.has(normName(name));
 const hasAb = (u, n) => { if(!u._abn) u._abn = new Set(u.def.abilList.map(a => normName(a[0]))); return u._abn.has(normName(n)); };
 const hasItem = (u, n) => (u.items || []).some(i => normName(i) === normName(n));
@@ -24,6 +24,7 @@ const PIL_PASSIVE_EQ = new Set(['Minenhelm']);
     if(!PIL_RX.test(k)) continue; const F = FACTIONS[k];
     if(isSacredAffliction(k))ownArm(F);
     (F.units || []).forEach(d => {
+      if(/knightsofsaintlazarus/.test(k) && d.n === 'Leper Knight' && !d.up.some(u => u.n === 'Zealot Strength')) d.up.push({n:'Zealot Strength', c:5, lim:3, kws:['strong'], eqs:[], text:'Le modèle gagne Strong.'});
       const seen = new Set();
       d.up = (d.up || []).filter(x => { if(/Res+ur+ection/i.test(x.n) || seen.has(x.n)) return false; seen.add(x.n); if(x.n === 'Zealot Strength' && !x.kws.includes('strong')) x.kws = [...x.kws, 'strong']; return true; });   // la résurrection en Martyr Penitent est une règle de campagne
       if(isSacredAffliction(k)){

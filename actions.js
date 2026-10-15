@@ -170,7 +170,12 @@ async function doFight(u, t){
   if(u.noAtk){ log(`<small>${u.name} n'a aucune arme et ne peut pas attaquer.</small>`); return; }
   note(u, 'Combat : ' + t.name);
   u.used.fight = true; u.fought = true; u.fort = false;
-  const ws = u.melee, nearby = () => engagedWith(u);
+  let ws = u.melee;
+  if(u.chooseMelee && ws.length > 1){
+    const wid = isAI(u.side) ? ws[0] : await ask('Arme de mêlée', ws.map(id => ({label:WEAPONS[id].n, value:id})), 'Choisissez une arme ; les autres restent en réserve pendant ce combat.');
+    ws = [wid];
+  }
+  const nearby = () => engagedWith(u);
   const attackWith = async (wid, off) => {
     const w = WEAPONS[wid];
     if(w.sweep){ for(const e of nearby()){ if(u.dead || u.down) return; await resolveAttack(u, e, wid, {melee:true, offhand:off}); } return; }
@@ -380,6 +385,7 @@ async function endGame(loser, reason){
 }
 async function playGame(){
   await deployment();
+  if(typeof ironDeployBatteries === 'function') ironDeployBatteries();
   G.phase = 'play';
   if(typeof courtGameStart === 'function') await courtGameStart();
   if(typeof pilGameStart === 'function') await pilGameStart();
@@ -437,6 +443,7 @@ function flankEdgeOK(u, x, y){
   return !G.units.some(o => o.side !== u.side && o.placed && !o.dead && Math.hypot(x - o.x, y - o.y) - u.r - o.r <= 8);
 }
 function autoPlace(u){
+  if(typeof aiScenarioActive === 'function' && aiScenarioActive() && !G.reinforce){ const placed=aiScenarioPlacement(u); if(placed)return true; }
   if(G.reinforce) return autoReinforce(u);
   if(u.flanking && Math.random() < .5){ for(let i = 0; i < 300; i++){ const e = Math.floor(Math.random()*4), a = Math.random(); const x = e === 0 ? u.r + .3 : e === 1 ? BW - u.r - .3 : a*(BW - 2*u.r) + u.r, y = e === 2 ? u.r + .3 : e === 3 ? BH - u.r - .3 : a*(BH - 2*u.r) + u.r; if(validPlace(u, x, y)){ u.x = x; u.y = y; u.placed = true; return true; } } }
   const z = zoneOf(u.side);
@@ -490,6 +497,7 @@ function shotScore(u, wid, t){
   if(w.blast){ mult = 0; const g = {x:t.x, y:t.y, r:0}; alive().forEach(o => { if(Math.hypot(o.x-t.x, o.y-t.y)-o.r <= w.blast && hasLOS(g, o)) mult += o.side === u.side ? -1.5 : 1; }); }
   let s = p * leth * val * mult * (w.t === 'g' ? 1.25 : 1);
   if(friends(u).some(f => edge(f, t) <= 1.0)) s *= 0.4;
+  if(s>0 && typeof aiScenarioTargetBonus === 'function')s+=aiScenarioTargetBonus(u,t)*p*leth;
   return s;
 }
 function bestShot(u){
@@ -505,12 +513,14 @@ async function aiShoot(u){
   await doShoot(u, b.wid, b.t); return true;
 }
 function aiChoose(side){
+  if(typeof aiScenarioActive === 'function' && aiScenarioActive())return aiScenarioChoose(side);
   const r = ready(side); const eng = r.filter(u => touching(u).length);
   const sh = r.filter(u => bestShot(u)); const pool = eng.length ? eng : sh.length && Math.random() < .6 ? sh : r;
   return pick(pool);
 }
 const wantsMelee = u => (!u.ranged.length && !u.gren.length) || (u.mD >= u.rD && u.mD >= 1) || u.mD > u.rD;
 async function aiMove(u, dash){
+  if(typeof aiScenarioActive === 'function' && aiScenarioActive())return aiScenarioMove(u,dash);
   const mv = unitMove(u), R = reachOf(u, mv, 'move');
   const en = foes(u); if(!en.length) return;
   const melee = wantsMelee(u); const maxR = Math.max(0, ...u.ranged.map(w => WEAPONS[w].range));
@@ -536,9 +546,10 @@ function aiChargeTarget(u){
   let best = null;
   for(const t of foes(u)){
     if(edge(u, t) > 12 || !hasLOS(u, t)) continue;
+    if(typeof aiScenarioChargeAllowed === 'function' && !aiScenarioChargeAllowed(u,t))continue;
     const R = reachOf(u, unitMove(u)+3.5, 'charge', t); let d = Infinity;
     for(let k = 0; k < GN*GN; k++){ if(!(R.dist[k] < d)) continue; const [cx, cy] = cellXY(k); const e = Math.hypot(cx-t.x, cy-t.y)-u.r-t.r; if(e <= 1.0 && e > 0.02) d = R.dist[k]; }
-    if(d <= unitMove(u)+2){ const s = -d + (t.down ? 4 : 0) - armTotal(t)*-1.5 + t.cost/30; if(!best || s > best.s) best = {t, s}; }
+    if(d <= unitMove(u)+2){ const s = -d + (t.down ? 4 : 0) - armTotal(t)*-1.5 + t.cost/30 + (typeof aiScenarioTargetBonus === 'function' ? aiScenarioTargetBonus(u,t)/10 : 0); if(!best || s > best.s) best = {t, s}; }
   }
   return best && best.t;
 }
@@ -583,10 +594,18 @@ async function aiUnit(u){
     if(t){ await doCharge(u, t); if(G.act.done || u.dead) return; const eng2 = touching(u); if(eng2.length && !u.used.fight && !u.shotNonAssault) await doFight(u, eng2[0]); return; }
   }
   if(!u.used.move && !u.hevShot){
+    await aiMove(u); if(G.act.done || u.dead) return;
+    if(typeof aiScenarioActive==='function' && aiScenarioActive()){
+      if(typeof aiTrain==='function'){const tr=await aiTrain(u);if(tr==='done'||G.act.done||u.dead)return;}
+      if(typeof aiSupply==='function'){await aiSupply(u);if(G.act.done||u.dead)return;}
+    }
+    // Dépenser d'abord le déplacement sans risque, puis réévaluer le besoin de Dash.
     const near = Math.min(...en.map(e => edge(u, e)));
-    if(near > 18 || (wantsMelee(u) && near > 14)){ if(await doDashRoll(u)) await aiMove(u, true); if(G.act.done) return; }
-    await aiMove(u); if(G.act.done) return;
+    if(typeof aiScenarioActive === 'function' && aiScenarioActive() ? aiScenarioDashNeeded(u) : near > 18 || (wantsMelee(u) && near > 14)){ if(await doDashRoll(u)) await aiMove(u, true); if(G.act.done) return; }
   }
+  // Les interactions deviennent disponibles après Move/Dash, pendant la même activation.
+  if(typeof aiTrain === 'function'){ const tr=await aiTrain(u); if(tr==='done'||G.act.done||u.dead)return; }
+  if(typeof aiSupply === 'function'){await aiSupply(u);if(G.act.done||u.dead)return;}
   if(!u.used.shoot || !u.used.throw) await aiShoot(u);
 }
 async function aiRun(set){

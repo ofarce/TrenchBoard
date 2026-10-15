@@ -181,11 +181,11 @@ function rowHTML(s, i, e){
   const f = def.fixed || {}, lock = def.lock || [], A = F.arm;
   const sel = (cat, cur, field, none, locked) => {
     const o = [opt('', none, cur || '')], seen = new Set();
-    (A[cat] || []).forEach(it => { if(seen.has(it.id)) return; seen.add(it.id); if(!itemAllowed(it, def, cat, fkey)) return;
+    (A[cat] || []).forEach(it => { if(seen.has(it.id)) return; seen.add(it.id); if(!itemAllowed(it, def, cat, fkey, e.ups)) return;
       const w = (WEAPONS[it.id] || ARMOURS[it.id] || SHIELDS[it.id] || {n:it.n}); o.push(opt(it.id, `${it.n}${it.tag ? ' [' + it.tag + ']' : ''} (${it.c}${it.glory ? ' G' : ''}${it.est ? "*" : ""}${it.lim ? ', max ' + it.lim : ''})`, cur || '')); });
     return `<select data-s="${s}" data-i="${i}" data-f="${field}" ${locked ? 'disabled' : ''}>${o.join('')}</select>`;
   };
-  const eqSel = (() => { const o = [`<option value="">+ équipement…</option>`]; const seen = new Set(); (A.equip || []).forEach(it => { if(seen.has(it.id) || e.eq.includes(it.id) || (f.equip || []).includes(it.id) || !itemAllowed(it, def, 'equip', fkey)) return; seen.add(it.id); o.push(`<option value="${it.id}">${it.n}${it.tag ? ' [' + it.tag + ']' : ''} (${it.c}${it.glory ? ' G' : ''})</option>`); });
+  const eqSel = (() => { const o = [`<option value="">+ équipement…</option>`]; const seen = new Set(); (A.equip || []).forEach(it => { if(seen.has(it.id) || e.eq.includes(it.id) || (f.equip || []).includes(it.id) || !itemAllowed(it, def, 'equip', fkey, e.ups)) return; seen.add(it.id); o.push(`<option value="${it.id}">${it.n}${it.tag ? ' [' + it.tag + ']' : ''} (${it.c}${it.glory ? ' G' : ''})</option>`); });
     return `<select data-s="${s}" data-i="${i}" data-f="eqadd" ${lock.includes('equip') ? 'disabled' : ''}>${o.join('')}</select>`; })();
   const eqName = id => ((A.equip || []).find(x => x.id === id) || {n:id}).n;
   const chips = [...(f.equip || []).map(id => `<span class="chip fx">${eqName(id)}</span>`), ...e.eq.map(id => `<span class="chip">${eqName(id)} <button class="x" data-act="eqdel" data-s="${s}" data-i="${i}" data-id="${id}">✕</button></span>`)].join('');
@@ -941,9 +941,13 @@ function buildTerrainLayer(skipTrain){   // skipTrain : sol 3D sans le dessin 2D
   for(let i=0;i<9;i++)for(let j=0;j<6;j++)rnd();
   const shadow = (x, y, w, h) => { g.fillStyle = 'rgba(0,0,0,.33)'; g.fillRect(x + 3, y + 4, w, h); };
   for(const t of G.terrain){
-    if(skipTrain && (t.k === 'embank' || t.k === 'slope' || t.k === 'bridge' || t.k === 'wagon' || t.k === 'battery')) continue;
+    if(skipTrain && !t.warbandBattery && (t.k === 'embank' || t.k === 'slope' || t.k === 'bridge' || t.k === 'wagon' || t.k === 'battery')) continue;
     const x = px(t.x), y = px(t.y), w = px(t.w), h = px(t.h), horiz = w >= h;
-    if(t.k === 'wall'){
+    if(t.k === 'battery' && t.warbandBattery){
+      g.fillStyle = '#343735'; g.strokeStyle = '#b89a5c'; g.lineWidth = 2;
+      g.beginPath(); g.arc(x+w/2, y+h/2, w/2, 0, Math.PI*2); g.fill(); g.stroke();
+      g.fillStyle = '#737a72'; g.fillRect(x+w*.35, y+h*.4, w*.65, h*.2);
+    } else if(t.k === 'wall'){
       shadow(x, y, w, h);
       const gr = g.createLinearGradient(x, y, horiz ? x : x + w, horiz ? y + h : y); gr.addColorStop(0, '#8c8a80'); gr.addColorStop(1, '#6a685f'); g.fillStyle = gr; g.fillRect(x, y, w, h);
       g.strokeStyle = 'rgba(30,28,24,.55)'; g.lineWidth = 1;

@@ -28,6 +28,9 @@ const strainMax = d => /^(Cradle )?Ravenous$/.test(d.n) ? 3 : 1;
       if(b && fb){ fb.lock = [...b.lock]; fb.allowCat = b.allowCat; fb.bk = b.bk; fb.fixed = Object.assign({}, b.fixed); }
     }
     if(GH_RX.test(k)){
+      (F.units || []).filter(d => d.n === 'Butcher Knight').forEach(d => {
+        if(!d.up.some(u => u.n === 'Knight of Twin Cleavers')) d.up.push({n:'Knight of Twin Cleavers', c:5, kws:['ignoreOffhandWeapon'], eqs:[], text:'Ignore Off-hand : les attaques avec la seconde arme ne subissent pas le malus de main faible.'});
+      });
       (F.units || []).forEach(d => {
         if(d.n === 'Cradle Ravenous') d.max = 3;   // Cradle of Filth : 0-3
         if(d.merc && d.n !== 'Cradle Ravenous') return;

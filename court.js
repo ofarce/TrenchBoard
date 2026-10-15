@@ -20,6 +20,16 @@ const COURT_EXTRA = [
     F.goetic.forEach(p => { if(p.cast && p.n === 'Greedy Hearts') p.n = 'Greedy Hearts (sort)'; });
     COURT_EXTRA.forEach(p => { if(!F.goetic.some(q => q.n === p.n)) F.goetic.push(Object.assign({}, p)); });
     F.units.forEach(u => { if(u.n === 'Wretched') { u.max = 99; u.maxByDemonic = true; } });
+    if(k === 'fc_courtofthesevenheadedserpent'){
+      // Coûts de la composition 1.1 fournie ; les anciennes lignes d'armurerie
+      // coexistent dans le compendium avec les nouvelles.
+      ownArm(F);
+      F.arm.melee = F.arm.melee.map(i => i.id === 'malebranche' ? Object.assign({}, i, {c:35}) : i.id === 'torture' ? Object.assign({}, i, {c:10}) : i);
+      F.arm.ranged = F.arm.ranged.map(i => i.id === 'x_fiendbound_gattling_gun' ? Object.assign({}, i, {c:25}) : i);
+      F.arm.gren = F.arm.gren.map(i => i.id === 'x_jaws_of_iron' ? Object.assign({}, i, {c:10}) : i);
+      const knight = F.units.find(d => d.n === 'Hell Knight');
+      if(knight && !knight.up.some(u => u.n === 'Corpse Candles')) knight.up.push({n:'Corpse Candles', c:5, kws:[], eqs:[], text:'Option de la composition 1.1 ; effet à appliquer manuellement.'});
+    }
   }
 })();
 const goeticFor = (fkey, def) => (FACTIONS[fkey].goetic || []).filter(p => p.apply.some(a => a === '*ELITE*' ? def.kw.includes('elite') : normName(def.n).startsWith(normName(a)) || normName(a).startsWith(normName(def.n))));

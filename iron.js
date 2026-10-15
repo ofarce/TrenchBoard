@@ -23,6 +23,14 @@ const isFidai = fid => /fidaiofalamut/.test(fid || ''), isHoW = fid => /houseofw
     }
     if(isDefenders(k)){
       ownArm(F);
+      // Entrée de déploiement : la batterie devient du terrain après sa pose.
+      const sapper = F.units.find(d => d.n === 'Sultanate Sapper');
+      if(sapper && !F.units.some(d => d.battery)) F.units.push(Object.assign({}, sapper, {
+        id:'Sultanate Grand Cannon', n:'Sultanate Grand Cannon', cost:60, min:0, max:2,
+        battery:true, move:0, base:50, fixed:{equip:[]}, up:[], kw:[], abil:new Set(), abilList:[],
+        lock:['ranged','melee','armour','shield','gren','equip'],
+        bk:'Batterie immobile : un servant à 1″ utilise son action de tir. Une fois par tour.'
+      }));
       const add = (cat, name, who) => (F.arm[cat] || []).filter(i => i.n === name).forEach(i => { i.only = [...new Set([...(i.only || []), ...who])]; });
       add('ranged', 'Alaybozan', ['Silahdar']);   // le Silahdar peut avoir un Alaybozan (Battlekit des Sappers)
       (F.arm.equip || []).filter(i => /^(Anqa Guard|Explosive Charges)$/.test(i.n)).forEach(i => { i.only = ['Silahdar']; });
@@ -81,10 +89,17 @@ async function ironRedirect(att, v, w){
 // ---------- Actions : School of Medicine ----------
 function ironSpecials(u){
   const o = [];
+  ironReadyBatteries(u).forEach(b => o.push({key:'ex:ir:battery:' + b.id, n:'Tirer avec le Grand Canon', tip:'Servant à 1″, immobile pendant cette activation. Une utilisation par canon et par tour.', used:false, coded:true}));
   if(u.school) o.push({key:'ex:ir:school', n:'School of Medicine', tip:'Jet de réussite +1D. Réussite : retire 2 marqueurs de sang ou 1 d’infection de l’Alchemist ou d’un ami à 1″, ou relève un ami à terre à 1″.', used:!!u.used['ex:ir:school'], coded:true});
   return o;
 }
 async function ironRun(u, key){
+  if(key.startsWith('ex:ir:battery:')){
+    const b = ironReadyBatteries(u).find(b => String(b.id) === key.split(':').pop());
+    if(!b) return;
+    G.mode = {type:'pick', hint:'Choisissez la cible du Grand Canon.', targets:ironBatteryTargets(u, b), cb:async t => { G.mode = null; await ironBatteryShoot(u, b, t); }};
+    return;
+  }
   if(key === 'ex:ir:school'){
     u.used[key] = true; note(u, 'School of Medicine');
     const res = await successRoll(u, {mod:1, label:'School of Medicine'}); if(res === 'fail') return;
@@ -163,4 +178,33 @@ async function ironTurnStart(){
       }
     }
   }
+}
+
+// Les batteries sont déployées avec la bande, puis deviennent du terrain de 50 mm.
+function ironDeployBatteries(){
+  G.ironBatteries = G.units.filter(u => u.def.battery).map(u => ({id:u.id, side:u.side, x:u.x, y:u.y, r:25/25.4, turn:-1}));
+  G.units = G.units.filter(u => !u.def.battery);
+  for(const b of G.ironBatteries) G.terrain.push({k:'battery', warbandBattery:true, x:b.x-b.r, y:b.y-b.r, w:2*b.r, h:2*b.r, block:true, nolos:true, hIn:.5});
+  if(G.ironBatteries.length){ G.terrain = G.terrain.slice(); for(const k in staticCache) delete staticCache[k]; G.layer = null; }
+}
+WEAPONS.ironbattery = Object.assign({}, WEAPONS.grandcannon, {battery:true});
+const ironBatteryTargets = (u, b) => foes(u).filter(t => edge(b, t) <= WEAPONS.grandcannon.range && hasLOS(b, t) && !isHidden(t));
+function ironReadyBatteries(u){
+  if(u.dead || u.down || u.used.move || u.used.dash || u.charged || u.used.shoot || u.hevShot) return [];
+  if(touching(u).length) return [];
+  return (G.ironBatteries || []).filter(b => b.side === u.side && b.turn !== G.turn && edge(u, b) <= 1 && !foes(u).some(t => edge(b, t) <= 1) && ironBatteryTargets(u, b).length);
+}
+async function ironBatteryShoot(u, b, t){
+  if(!ironReadyBatteries(u).includes(b) || !ironBatteryTargets(u, b).includes(t)) return;
+  b.turn = G.turn;
+  const origin = {x:u.x, y:u.y, r:u.r};
+  u.x = b.x; u.y = b.y; u.r = b.r;
+  try { await doShoot(u, 'ironbattery', t); }
+  finally { Object.assign(u, origin); }
+  // Le servant ne peut plus se déplacer après avoir utilisé la batterie.
+  u.hevShot = true;
+}
+async function ironAIBattery(u){
+  const b = ironReadyBatteries(u)[0];
+  if(b) await ironBatteryShoot(u, b, ironBatteryTargets(u, b).sort((a, c) => c.cost-a.cost)[0]);
 }

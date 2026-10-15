@@ -1,0 +1,103 @@
+<!doctype html><meta charset="utf-8"><title>Tests IA des scénarios</title><pre id="out">RUNNING</pre>
+<script src="../data.js"></script><script src="../weapons2.js"></script><script src="../factions.js"></script><script src="../compendium.js"></script><script src="../roster.js"></script><script src="../engine.js"></script><script src="../scenario.js"></script><script src="../actions.js"></script><script src="../court.js"></script><script src="../pilgrims.js"></script><script src="../extras.js"></script><script src="../hunger.js"></script><script src="../iron.js"></script><script src="../items.js"></script><script src="../items2.js"></script><script src="../train.js"></script><script src="../supply.js"></script><script src="../ai-tactics.js"></script>
+<script>
+const results=[];let serial=0,rolls=[];
+const assert=(v,msg)=>{if(!v)throw Error(msg);};
+window.refresh=()=>{};window.queueDeedBanner=()=>{};
+log=()=>{};fx=()=>{};
+animatePath=async(u,path)=>{if(path.length)[u.x,u.y]=path[path.length-1];};
+successRoll=async(u,o={})=>{rolls.push(o.label);return 'success';};
+function reset(id,size=36){
+  setBoardSize(size);serial=0;rolls=[];
+  SETUP[0]={fid:'fc_newantioch',ai:true,name:'A'};SETUP[1]={fid:'fc_newantioch',ai:true,name:'B'};
+  G={scn:{id},phase:'play',units:[],terrain:[],terrainPieces:[],objectives:[],caches:[],turn:1,maxTurns:id==='train'?5:4,zones:{0:'l',1:'r'},attacker:0,defender:1,players:[{},{}],hist:[],shots:[],deeds:{},vp:[0,0],fx:[],fast:true,act:{done:false,set:[],hits:{}}};
+  if(id==='train')trainSetup([]);
+}
+function model(x,y,side=0,equipment={},name='Yeoman',fid='fc_newantioch'){
+  SETUP[side].fid=fid;const e=Object.assign(newEntry(name),equipment),u=makeUnit(side,e,serial++,1);
+  Object.assign(u,{x,y,placed:true});G.units.push(u);return u;
+}
+const objective=(i,x,y)=>({i,cx:x,cy:y,x:x-2,y:y-2,w:4,h:4});
+async function test(name,run){await run();results.push('PASS '+name);out.textContent=results.join('\n');}
+(async()=>{try{
+ await test('Claim : conserver un objectif et refuser une poursuite inutile',async()=>{
+  reset('claim');const u=model(10,10,0,{melee1:'sword'}),enemy=model(17,10,1,{melee1:'sword'});G.objectives=[objective(0,10,10)];
+  assert(aiScenarioGoal(u).type==='hold','Le seul défenseur doit tenir');
+  assert(!aiScenarioChargeAllowed(u,enemy),'Ne doit pas poursuivre hors de la ruine');
+  await aiMove(u);assert(claimControl(G.objectives[0])===0,'Le mouvement a perdu le contrôle');
+ });
+ await test('Claim : répartir les unités et reproduire les priorités de contrôle',async()=>{
+  reset('claim');G.objectives=[objective(0,10,8),objective(1,10,28),objective(2,18,18)];
+  const a=model(5,17),b=model(5,18.5),c=model(5,20);
+  const goals=[a,b,c].map(aiScenarioGoal);assert(new Set(goals.map(g=>g.id)).size>=2,'Toute la bande vise le même objectif');
+  model(18,18,1);for(let i=0;i<6;i++){const p={x:15+i,y:18,r:a.r},old={x:a.x,y:a.y};const predicted=aiClaimControlAt(G.objectives[2],a,p);Object.assign(a,p);assert(predicted===claimControl(G.objectives[2]),'Simulation de contrôle incorrecte');Object.assign(a,old);}
+ });
+ await test('Chemins : contourner un obstacle même en s’éloignant à vol d’oiseau',async()=>{
+  reset('claim',12);const u=model(3,3);G.terrain=[{k:'wall',x:5,y:0,w:.5,h:9,block:true}];
+  const start=Math.hypot(8-u.x,3-u.y);await aiScenarioMove(u,false,{id:'detour',type:'claim',cx:8,cy:3,x:7,y:2,w:2,h:2});
+  assert(u.y>4,'Ne contourne pas le mur');assert(Math.hypot(8-u.x,3-u.y)>start,'Le test ne nécessite plus de détour');
+ });
+ await test('Supply : Move puis destruction pendant la même activation, sans Dash superflu',async()=>{
+  reset('supply');const u=model(4,10,0,{melee1:'club'});model(34,30,1);G.caches=[{x:10,y:10,r:CACHE_R,alive:true}];G.act.set=[u];
+  await aiUnit(u);assert(u.used.move&&u.used.fight&&!G.caches[0].alive,'Caisse non attaquée après déplacement');assert(!rolls.includes('Dash'),'Dash inutile avant l’interaction');
+ });
+ await test('Supply : respecter Heavy et protéger les caisses en défense',async()=>{
+  reset('supply');const a=model(8,10,0,{ranged:'mg'}),d=model(24,10,1,{ranged:'bolt'});G.caches=[{x:15,y:10,r:CACHE_R,alive:true}];
+  a.used.move=true;assert(!(await aiSupply(a)),'Tir Heavy après Move sans Strong');assert(G.caches[0].alive,'La caisse devrait rester intacte');
+  assert(!(await aiSupply(d)),'Le défenseur attaque ses propres caisses');
+  const chaff=model(2,30,0);chaff.noAtk=true;Object.assign(chaff,{x:14,y:10});assert(!(await aiSupply(chaff)),'Un modèle sans attaque détruit une caisse');Object.assign(chaff,{x:2,y:30});assert(aiScenarioTargetBonus(d,a)>aiScenarioTargetBonus(d,chaff),'Le défenseur ne priorise pas le destructeur de caisses');
+  a.kw.add('strong');assert(await aiSupply(a),'Strong doit autoriser le tir Heavy après Move');
+ });
+ await test('Supply : sélection tactique des six défenseurs et placement légal des marqueurs',async()=>{
+  reset('supply');for(let i=0;i<8;i++)model(30,2+i*3,1,{melee1:'knife'});const gun=model(30,30,1,{ranged:'mg'},'Mechanized Heavy Infantry');
+  supplyLimits();assert(!gun.reserve,'Le tireur lourd est resté en réserve à cause de l’ordre du roster');assert(alive(1).length===6,'Limite initiale incorrecte');
+  const reserve=G.units.find(u=>u.side===1&&u.reserve);G.caches=[{x:24,y:18,r:CACHE_R,alive:true}];
+  assert(autoReinforce(reserve)&&!reserve.reserve&&validReinf(reserve,reserve.x,reserve.y),'Renfort mal placé');
+  G.caches=[];for(let i=0;i<6;i++){const side=i%2?0:1,p=aiSupplyMarker(side);assert(p&&!validCache(p.x,p.y,side),'Placement illégal du marqueur '+i);G.caches.push({...p,alive:true});}
+ });
+ await test('Train : extraire tôt, détruire quand le délai est insuffisant',async()=>{
+  reset('train',48);const u=model(8,5);assert(aiTrainCrateChoice(u)==='carry','Extraction facile ignorée');
+  Object.assign(u,{x:24,y:24});G.turn=5;assert(aiTrainCrateChoice(u)==='destroy','Extraction impossible tentée au dernier tour');
+  u.carry={id:1};await trainEndActivation(u);assert(!u.carry&&G.train.destroyed[0]===1,'Le porteur garde une caisse impossible à extraire');
+ });
+ await test('Train : un porteur se déplace vers une sortie sans Dash ni tir',async()=>{
+  reset('train',48);const u=model(8,24);u.carry={id:2};G.act.set=[u];await aiTrain(u);
+  assert(u.x<8&&u.used.move,'Le porteur ne se dirige pas vers le bord');assert(!u.used.dash&&!u.used.shoot,'Action interdite du porteur');
+ });
+ await test('Train : accès au pont et absence de lecture des caisses cachées',async()=>{
+  reset('train',48);const map=trainTerrain();G.terrain=map.T;G.terrainPieces=map.pieces;trainSetup(map.wagons);G.train.wagons[0].crates=0;G.train.wagons[2].crates=0;
+  const u=model(16,24);u.up=false;const goal=aiScenarioGoal(u);assert(goal.type==='ramp','L’IA tente la porte centrale depuis le dessous du pont');assert(G.train.wagons[1].crates===null,'L’IA a révélé les caisses avant ouverture');
+ });
+ await test('Train : priorité au porteur ennemi et interactions après mouvement',async()=>{
+  reset('train',48);const u=model(4,5),a=model(20,5,1),b=model(20,20,1);a.carry={id:3};assert(aiScenarioTargetBonus(u,a)>aiScenarioTargetBonus(u,b),'Porteur ennemi ignoré');
+  G.train.loose=[{id:4,x:9,y:5}];G.act.set=[u];await aiUnit(u);assert(u.used.move&&u.used['ex:tr:open'],'L’IA n’interagit pas avec une caisse atteinte');
+ });
+ await test('Profils : toutes les factions et sous-factions, rôles selon l’équipement',async()=>{
+  reset('claim');for(const fid of FACTION_ORDER){const p=aiFactionProfile(fid);assert(['cover','assault','cohesion'].every(k=>Number.isFinite(p[k])&&p[k]>0),'Profil invalide : '+fid);}
+  const runner=model(3,3),gun=model(3,8,0,{ranged:'mg'},'Mechanized Heavy Infantry');assert(aiUnitRole(runner).runner>aiUnitRole(gun).runner,'Pas de distinction porteur / appui');
+  assert(aiFactionProfile('fc_cultoftheblackgrail_fv_thegreathunger').assault>aiFactionProfile('fc_cultoftheblackgrail_fv_dirgeofthegreathegemon').assault,'Variantes identiques');
+  G.scn.id='skirmish';assert(!aiScenarioActive(),'La nouvelle stratégie intervient en escarmouche');
+ });
+ await test('Matrice : déplacements légaux pour chaque faction dans les trois scénarios',async()=>{
+  const originalRandom=Math.random;let seed=4119,count=0;const began=performance.now();
+  Math.random=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
+  try {
+   for(const fid of FACTION_ORDER)for(const scenario of ['claim','supply','train']){
+    reset(scenario,scenario==='train'?48:36);
+    if(scenario==='claim')G.objectives=[objective(0,12,8),objective(1,18,18),objective(2,24,28)];
+    if(scenario==='supply')G.caches=[{x:20,y:8,r:CACHE_R,alive:true},{x:24,y:25,r:CACHE_R,alive:true}];
+    if(scenario==='train'){const m=trainTerrain();G.terrain=m.T;G.terrainPieces=m.pieces;trainSetup(m.wagons);}
+    const def=FACTIONS[fid].units.find(d=>!d.merc&&!d.battery);
+    const u=model(4,8,0,{},def.n,fid);model(BW-4,BH-8,1,{ranged:'bolt'});
+    const goal=aiScenarioGoal(u);assert(goal,'Mission absente : '+fid+'/'+scenario);
+    await aiMove(u);
+    assert(Number.isFinite(u.x)&&Number.isFinite(u.y)&&u.x>=u.r&&u.y>=u.r&&u.x<=BW-u.r&&u.y<=BH-u.r,'Position invalide : '+fid+'/'+scenario);
+    assert(!getStatic(u.r,u.fly,u.negDiff).blocked[cellIdx(u.x,u.y)],'Destination infranchissable : '+fid+'/'+scenario);
+    count++;
+   }
+  } finally {Math.random=originalRandom;}
+  results.push('Matrice : '+count+' déplacements vérifiés, '+Math.round(performance.now()-began)+' ms');
+ });
+ out.textContent=results.join('\n')+'\nALL PASS';
+}catch(e){out.textContent=results.join('\n')+'\nFAIL '+e.stack;}})();
+</script>
