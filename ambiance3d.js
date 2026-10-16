@@ -11,6 +11,7 @@ function ambienceInit(){
   R3.hemi = R3.scene.children.find(o => o.isHemisphereLight);
   let name = 'standard'; try { name = localStorage.getItem('tc_weather') || 'nuit'; } catch(e) {}
   setWeather(WEATHERS[name] ? name : 'standard', true);
+  if(typeof skyInit === 'function') skyInit();   // horizon (horizon3d.js)
 }
 function flash3d(x, y, z, color, peak, dur){
   const now = performance.now(); let slot = AM.lights.find(s => now - s.t0 > s.dur * 1000) || AM.lights.reduce((a, b) => a.t0 < b.t0 ? a : b);   // lumière libre, sinon la plus ancienne
@@ -106,8 +107,9 @@ function ambienceWeather(dt){
     if(now > AM.bolt.next){ AM.bolt.until = now + 140 + Math.random() * 120; AM.bolt.next = now + 5000 + Math.random() * 9000; setTimeout(() => { if(typeof SFX !== 'undefined') SFX.thunder(); }, 250 + Math.random() * 700); }
     if(now < AM.bolt.until) mul = 1 + 3.2 * (Math.sin(now / 22) * 0.5 + 0.6);
   }
+  AM.flash = mul > 1 ? Math.min(1, (mul - 1) / 3) : 0;
   const hi = T.hi * mul, si = T.si * mul; R3.hemi.intensity += (hi - R3.hemi.intensity) * Math.min(1, dt * (mul > 1 ? 30 : 1.6)); R3.sun.intensity += (si - R3.sun.intensity) * Math.min(1, dt * (mul > 1 ? 30 : 1.6));
-  if((AM.envT = (AM.envT || 0) + dt) > 0.15){ AM.envT = 0; ambienceEnvUpdate(R3.hemi.intensity / (mul > 1 ? mul : 1)); if(AM.groundMat){ const wr = (WEATHERS[AM.wxName] || {}).rain ? 0.62 : 1; AM.groundMat.roughness += (wr - AM.groundMat.roughness) * 0.2; } }
+  if((AM.envT = (AM.envT || 0) + dt) > 0.15){ AM.envT = 0; ambienceEnvUpdate(R3.hemi.intensity / (mul > 1 ? mul : 1)); { const wr = (WEATHERS[AM.wxName] || {}).rain ? 0.62 : 1; for(const gm of [AM.groundMat, ...(AM.groundMats || [])]) if(gm) gm.roughness += (wr - gm.roughness) * 0.2; } }
   R3.sun.color.lerp(T.sc, k); const before = R3.sun.position.clone(); R3.sun.position.lerp(T.sp, k); if(before.distanceTo(R3.sun.position) > 0.01) R3.renderer.shadowMap.needsUpdate = true;
   const rn = R3.rain; if(rn && rn.visible){ const p = rn.geometry.attributes.position, a = p.array, N = rn.userData.N; for(let i = 0; i < N; i++){ const j = i * 6, dy = rn.userData.v[i] * dt; a[j + 1] -= dy; a[j + 4] -= dy; a[j] -= dy * 0.08; a[j + 3] -= dy * 0.08; if(a[j + 1] < 0){ const x = Math.random() * (BW + 16) - 8, z = Math.random() * (BH + 16) - 8, y = 30 + Math.random() * 6; a[j] = x; a[j + 1] = y; a[j + 2] = z; a[j + 3] = x - 0.12; a[j + 4] = y + 1; a[j + 5] = z; } } p.needsUpdate = true; }
   const as = R3.ash; if(as && as.visible){ const p = as.geometry.attributes.position, a = p.array, N = as.userData.N, tt = now / 1000; for(let i = 0; i < N; i++){ const j = i * 3; a[j + 1] -= dt * (0.7 + 0.5 * Math.sin(as.userData.ph[i])); a[j] += Math.sin(tt * 0.7 + as.userData.ph[i]) * dt * 0.8; a[j + 2] += Math.cos(tt * 0.5 + as.userData.ph[i]) * dt * 0.6; if(a[j + 1] < 0){ a[j + 1] = 22; a[j] = Math.random() * (BW + 16) - 8; a[j + 2] = Math.random() * (BH + 16) - 8; } } p.needsUpdate = true; }
@@ -115,7 +117,7 @@ function ambienceWeather(dt){
 
 function ambienceFrame(){
   if(!R3 || !G) return; const now = performance.now(), dt = Math.min(0.1, (now - (AM.last || now)) / 1000); AM.last = now;
-  ambienceWeather(dt); ambienceShots(); ambienceLights(); ambienceOutlines();
+  ambienceWeather(dt); if(typeof skyFrame === 'function') skyFrame(dt); ambienceShots(); ambienceLights(); ambienceOutlines();
 }
 
 // ---------- Matériaux : sol de boue humide, flaques, métal brillant ----------

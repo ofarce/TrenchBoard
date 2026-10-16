@@ -667,7 +667,8 @@ function build3dWorld(){
   if(wet){ const rm = new THREE.CanvasTexture(wet.rough); rm.anisotropy = 8; groundMat.roughnessMap = rm; shineMat(groundMat, 0.9); AM.groundMat = groundMat; if(AM.wxTarget) ambienceEnvUpdate(R3.hemi.intensity); }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH).rotateX(-Math.PI/2), groundMat);
   ground.position.set(BW/2, 0, BH/2); ground.receiveShadow = true; w.add(ground);
-  const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI/2), mat3(0x1d1a14, 1)); outer.position.set(BW/2, -0.05, BH/2); outer.receiveShadow = true; w.add(outer);
+  if(typeof ambienceLandscape === 'function') ambienceLandscape(w);   // sol lointain, décors et horizon (horizon3d.js)
+  else { const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI/2), mat3(0x1d1a14, 1)); outer.position.set(BW/2, -0.05, BH/2); outer.receiveShadow = true; w.add(outer); }
   const rim = new THREE.Mesh(new THREE.BoxGeometry(BW + 1, 0.5, BH + 1), mat3(0x2a251c)); rim.position.set(BW/2, -0.27, BH/2); w.add(rim);
   let seed = 11; G.terrain.forEach(t => { seed = (seed*31 + Math.round(t.x*10) + Math.round(t.y*17)) | 0; }); const rnd = mulberry(seed), R = (a, b) => a + rnd()*(b - a);
   const add = (geo, m, x, y, z, cast = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; w.add(o); return o; };
