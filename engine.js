@@ -200,7 +200,24 @@ function rollTag(t, txt, cls, reset){
 }
 function fx(x, y, text, col = '#fff', o = {}){ G.fx.push(Object.assign({x, y, text, col, t:0}, o)); }
 function slashFx(att, tgt){ (G.slashes = G.slashes || []).push({x:tgt.x, y:tgt.y, r:tgt.r, ang:Math.atan2(tgt.y - att.y, tgt.x - att.x), t:0}); }
-function showDice(label, r, outcome, cls){ $('#dice').innerHTML = `<div class="dl">${label}</div><div>${diceHTML(r)} = <b>${r.total}</b></div><div class="${cls||''}">${outcome}</div>`; }
+// Dés 3D (cubes CSS) : chaque dé roule puis s'immobilise sur sa face ; les dés retenus sont clairs, les autres sombres
+const PIPS = {1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8]};
+const DIE_ROT = {1:[0,0], 2:[-90,0], 3:[0,-90], 4:[0,90], 5:[90,0], 6:[0,180]};   // rotation du cube qui amène la face v devant
+const DIE_FACES = [[1,'rotateY(0deg)'], [6,'rotateY(180deg)'], [3,'rotateY(90deg)'], [4,'rotateY(-90deg)'], [2,'rotateX(90deg)'], [5,'rotateX(-90deg)']];
+function dice3dHTML(r){
+  const kept = [...r.kept];
+  return '<div class="dice3d">' + r.dice.map((v, n) => {
+    const i = kept.indexOf(v), k = i >= 0; if(k) kept.splice(i, 1);
+    const [rx, ry] = DIE_ROT[v] || [0, 0];
+    const faces = DIE_FACES.map(([f, tr]) => '<i style="transform:' + tr + ' translateZ(var(--hd))">' + Array.from({length:9}, (_, c) => '<b' + (PIPS[f].includes(c) ? ' class="p"' : '') + '></b>').join('') + '</i>').join('');
+    const sx = (Math.random() < .5 ? -1 : 1) * (360 + Math.floor(Math.random() * 2) * 360), sy = (Math.random() < .5 ? -1 : 1) * (360 + Math.floor(Math.random() * 2) * 360);
+    return '<span class="die3 ' + (k ? 'k' : '') + '" style="--rx:' + rx + 'deg;--ry:' + ry + 'deg;--sx:' + sx + 'deg;--sy:' + sy + 'deg;animation-delay:' + (n * 70) + 'ms"><span class="cube" style="animation-delay:' + (n * 70) + 'ms">' + faces + '</span></span>';
+  }).join('') + '</div>';
+}
+function showDice(label, r, outcome, cls){
+  $('#dice').innerHTML = `<div class="dl">${label}</div>${dice3dHTML(r)}<div class="dtot">= <b>${r.total}</b></div><div class="dout ${cls||''}">${outcome}</div>`;
+  if(typeof SFX !== 'undefined' && SFX.dice) SFX.dice();
+}
 
 function ask(title, buttons, sub = ''){
   return new Promise(res => {
@@ -341,6 +358,7 @@ async function injuryRoll(att, t, w, o = {}){
     if(typeof exPostInjury === 'function') out = exPostInjury(t, out);
     showDice(`Blessure sur ${t.name} [${modStr(injD)} ${injM >= 0 ? '+' : ''}${injM}]`, r, {none:'Sans effet', minor:'Touche légère', down:'À TERRE', ooa:'HORS DE COMBAT'}[out], out);
     log(`↳ Blessure ${ulabel(t)} : ${diceHTML(r)} ${bloodbath ? '' : (injM ? (injM > 0 ? '+' : '')+injM : '')} = <b>${total}</b> → <b class="${out}">${out === 'none' ? '✘' : '✔'} ${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}</b>${notes.length ? ' <small>('+notes.join(', ')+')</small>' : ''}`);
+    if((out === 'minor' || out === 'down') && typeof SFX !== 'undefined' && Math.random() < (out === 'down' ? 0.85 : 0.5)) setTimeout(() => SFX.pain(voiceOf(t)), 140);   // cri de blessure
     if(o.melee && typeof SFX !== 'undefined'){ if(out === 'none') SFX.clang(); else SFX.flesh(t.kw.has('demonic') || !!(att && att.kw && att.kw.has('demonic'))); }   // acier contre acier / lame dans la chair
     rollTag(t, `🩸 Blessure ${diceTxt(r)}${bloodbath || !injM ? '' : (injM > 0 ? ' +' : ' ') + injM} = ${total} → ${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}`, out);
     { const lab = {none:['Sans effet', '#bbb'], minor:['Touche légère', '#ffd24a'], down:['À TERRE', '#ff9a3c'], ooa:['HORS DE COMBAT', '#ff4a4a']}[out]; fx(t.x, t.y - t.r - 1.1, `${total} · ${lab[0]}`, lab[1], {dy:-1.3, spd:0.006}); }
@@ -373,7 +391,7 @@ async function applyInjury(t, out, att){
     if(!wasDown && typeof courtOnDown === 'function' && await courtOnDown(t)){ log(`<small>${t.name} reste debout (Too Proud to Fall).</small>`); }
     else { t.down = true; t.fort = false; fx(t.x, t.y, 'À terre', '#fa4'); if(G.act && G.act.set.includes(t)) endAct(); }
   } else if(out === 'ooa'){
-    if(typeof SFX !== 'undefined'){ const dm = t.kw.has('demonic'); setTimeout(() => SFX.ooa(dm), 220); }
+    if(typeof SFX !== 'undefined'){ const dm = t.kw.has('demonic'); setTimeout(() => SFX.ooa(dm, voiceOf(t)), 220); }
     if(typeof itemsOnDeath === 'function') await itemsOnDeath(t);
     t.dead = true; if(typeof wretchedOOA === 'function') wretchedOOA(t); fx(t.x, t.y, '☠ HORS DE COMBAT', '#f44'); log(`<b class="ooa">☠ ${t.name} est hors de combat !</b>`);
     if(G.act && G.act.set.includes(t)) endAct();
@@ -486,6 +504,12 @@ function shotgunVariant(w){
   return null;
 }
 // Trait de tir. Black Grail : salve verte ; démons : salve rouge (plusieurs projectiles étalés) ; les autres gardent le trait unique
+// Voix d'un modèle (cris de blessure et de mort) : démons, morts-vivants du Graal, hérétiques, Sultanat, pèlerins, humains
+function voiceOf(u){
+  const fid = (SETUP[u.side] || {}).fid || '';
+  if(u.kw.has('demonic')) return 'demon'; if(u.kw.has('blackGrail')) return 'undead';
+  if(/hereticlegion|hereticnaval|fc_cf_/.test(fid)) return 'heretic'; if(/ironsultanate/.test(fid)) return 'sultan'; if(/trenchpilgrim|pilgrim/.test(fid)) return 'pilgrim'; return 'human';
+}
 function makeShot(a, b, w){   // une balle par attaque (les armes à plusieurs tirs enchaînent plusieurs attaques) ; gerbe de plombs pour les fusils à pompe
   const s = {ax:a.x, ay:a.y, bx:b.x, by:b.y, t:0}, kind = a.kw && a.kw.has('demonic') ? 'red' : (a.kw && a.kw.has('blackGrail') ? 'green' : null);
   if(kind) s.kind = kind;

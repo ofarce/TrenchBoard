@@ -149,6 +149,15 @@ const SFX = (() => {
       const dr = osc('sine', 62, t + 0.3, 0.9), gd = ctx.createGain(); env(gd, t + 0.3, 1, 0.01, 0.9); dr.frequency.exponentialRampToValueAtTime(20, t + 1.1); out(chain(dr, gd));   // chute abyssale
       const g2 = ctx.createGain(); env(g2, t + 0.3, 0.45, 0.004, 0.25); out(chain(noise(t + 0.3, 0.3), filt('lowpass', 700), g2));
     },
+    // dés qui roulent : une volée de petits claquements secs qui s'espacent
+    dice(){
+      const t = ctx.currentTime;
+      [0, 0.09, 0.19, 0.32, 0.48, 0.68].forEach((dt, k) => {
+        const g = ctx.createGain(); env(g, t + dt, 0.3 * (1 - k * 0.13), 0.004, 0.09);
+        out(chain(noise(t + dt, 0.1), filt('lowpass', 520 + Math.random() * 160, 0.7), g));   // choc amorti, sans claquement
+        const o = osc('sine', 110 + Math.random() * 40, t + dt, 0.08), go = ctx.createGain(); env(go, t + dt, 0.22, 0.004, 0.08); o.frequency.exponentialRampToValueAtTime(70, t + dt + 0.08); out(chain(o, go));   // « poum » sourd du tapis
+      });
+    },
     // cloche grave (début de tour) : partiels inharmoniques à longue résonance, frappe sourde
     bell(){
       const t = ctx.currentTime, f0 = 98;
@@ -222,19 +231,88 @@ const SFX = (() => {
   let ambOut = null; const out2 = n => n.connect(ambOut);
   const ambTick = () => { if(!amb || muted || document.hidden){ if(amb) amb.timer = setTimeout(ambTick, 2500); return; } try { if(Math.random() < .45) ambBoom(); if(Math.random() < .75) ambCrackle(); } catch(e) {} amb.timer = setTimeout(ambTick, 1800 + Math.random()*5200); };
   const ambient = (on, now) => {
-    if(!on){ if(amb){ clearTimeout(amb.timer); const fade = now ? 0 : 1.5; try { amb.gain.gain.cancelScheduledValues(ctx.currentTime); amb.gain.gain.setValueAtTime(amb.gain.gain.value, ctx.currentTime); amb.gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + Math.max(0.02, fade)); amb.srcs.forEach(s => s.stop(ctx.currentTime + Math.max(0.03, fade) + 0.05)); } catch(e) {} amb = null; } return; }
+    if(!on){ musicStop(now); weatherSound('none'); if(amb){ clearTimeout(amb.timer); const fade = now ? 0 : 1.5; try { amb.gain.gain.cancelScheduledValues(ctx.currentTime); amb.gain.gain.setValueAtTime(amb.gain.gain.value, ctx.currentTime); amb.gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + Math.max(0.02, fade)); amb.srcs.forEach(s => s.stop(ctx.currentTime + Math.max(0.03, fade) + 0.05)); } catch(e) {} amb = null; } return; }
     if(amb || muted || !ensure()) return;
     ambOut = ctx.createGain(); ambOut.gain.setValueAtTime(0.0001, ctx.currentTime); ambOut.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 4); ambOut.connect(master);
     const srcs = [], mk = (f, q, v, type) => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(0, Math.random()); const fl = filt(type, f, q), g = ctx.createGain(); g.gain.value = v; s.connect(fl); fl.connect(g); g.connect(ambOut); srcs.push(s); return g; };
     const rum = mk(90, 0.7, 0.45, 'lowpass');     // grondement lointain
     mk(380, 0.5, 0.035, 'bandpass');               // souffle
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.09; const lg = ctx.createGain(); lg.gain.value = 0.18; lfo.connect(lg); lg.connect(rum.gain); lfo.start(); srcs.push(lfo);
-    amb = {gain:ambOut, srcs, timer:setTimeout(ambTick, 1500)};
+    amb = {gain:ambOut, srcs, timer:setTimeout(ambTick, 1500)}; musicStart();
+  };
+  // ---- Voix : cris de blessure et de mort par faction (synthèse formantique : dent de scie + filtres de voyelle) ----
+  const VOICES = {
+    human:{loud:1.9, f0:150, v:[[800, 1], [1250, 0.7], [2650, 0.35]], rough:0.15},
+    sultan:{loud:1.8, f0:175, v:[[720, 1], [1150, 0.8], [2550, 0.4]], rough:0.2},
+    pilgrim:{loud:1.8, f0:135, v:[[600, 1], [1000, 0.8], [2450, 0.4]], rough:0.18},
+    heretic:{f0:115, v:[[650, 1], [980, 0.9], [2350, 0.5]], rough:0.65},
+    undead:{f0:78, v:[[420, 1], [750, 0.9], [2250, 0.3]], rough:0.4, moan:true},
+    demon:{f0:62, v:[[500, 1], [820, 0.9], [2100, 0.6]], rough:0.9},
+  };
+  const voice = (t0, vc, o) => {
+    const dur = o.dur, g = ctx.createGain(), f0 = vc.f0 * (o.pitch || 1) * (0.93 + Math.random() * 0.14); env(g, t0, o.gain, o.att || 0.03, dur);
+    const sw = osc('sawtooth', f0 * (o.from || 1), t0, dur); sw.frequency.linearRampToValueAtTime(f0 * (o.to || 0.7), t0 + dur);
+    const vib = ctx.createOscillator(); vib.frequency.value = vc.moan ? 4.2 : 6.5; const vg = ctx.createGain(); vg.gain.value = f0 * (vc.moan ? 0.05 : 0.025); vib.connect(vg); vg.connect(sw.frequency); vib.start(t0); vib.stop(t0 + dur + 0.05);   // vibrato
+    const mix = ctx.createGain(); mix.gain.value = 1; const bank = ctx.createGain(); bank.gain.value = 1;
+    vc.v.forEach(([fr, a]) => { const f = filt('bandpass', fr * (o.shift || 1), 9), ga = ctx.createGain(); ga.gain.value = a * 1.6; sw.connect(f); f.connect(ga); ga.connect(bank); });
+    const br = ctx.createGain(); br.gain.value = vc.rough * 0.9; chain(noise(t0, dur), filt('bandpass', 1800, 0.8), br).connect(bank);   // souffle / rugosité
+    bank.connect(mix); out(chain(mix, shaper(1 + vc.rough * 5), filt('lowpass', 4200), g));
+  };
+  Object.keys(VOICES).forEach(k => {
+    sounds['pain_' + k] = () => { const t = ctx.currentTime, vc = VOICES[k]; voice(t, vc, {dur:0.32 + Math.random() * 0.12, gain:0.55 * (vc.loud || 1), from:1.25, to:0.85, pitch:1}); };
+    sounds['death_' + k] = () => { const t = ctx.currentTime + 0.05, vc = VOICES[k]; voice(t, vc, {dur:0.95 + Math.random() * 0.25, gain:0.7 * (vc.loud || 1), att:0.06, from:1.3, to:0.45, shift:vc.moan ? 0.85 : 1}); if(!vc.moan) voice(t + 0.1, vc, {dur:0.6, gain:0.3, from:1.05, to:0.5, pitch:0.5}); };
+  });
+  let lastVoice = 0;
+  const speak = (kind, type) => { const n = Date.now(); if(n - lastVoice < 260) return; lastVoice = n; play(kind + '_' + (VOICES[type] ? type : 'human')); };
+
+  // ---- Tonnerre et pluie (ambiance météo) ----
+  sounds.thunder = () => {
+    const t = ctx.currentTime + 0.2 + Math.random() * 0.4, g = ctx.createGain(); env(g, t, 0.9, 0.08, 3.2); const f = filt('lowpass', 700); f.frequency.exponentialRampToValueAtTime(90, t + 3); out(chain(noise(t, 3.3), f, g));
+    const o = osc('sine', 48, t, 2.6), go = ctx.createGain(); env(go, t, 0.8, 0.1, 2.6); o.frequency.exponentialRampToValueAtTime(28, t + 2.4); out(chain(o, go));
+    const cr = ctx.createGain(); env(cr, t - 0.15, 0.7, 0.002, 0.25); out(chain(noise(t - 0.15, 0.3), filt('highpass', 1500), cr));   // craquement
+  };
+  let wx = null;
+  const weatherSound = kind => {
+    if(wx){ try { wx.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4); wx.srcs.forEach(x => x.stop(ctx.currentTime + 1.5)); } catch(e) {} wx = null; }
+    if(!kind || kind === 'none' || muted || !ensure()) return;
+    const gn = ctx.createGain(); gn.gain.value = 0.0001; gn.gain.setTargetAtTime(kind === 'rain' || kind === 'storm' ? (kind === 'storm' ? 0.26 : 0.17) : 0.05, ctx.currentTime, 1.2); gn.connect(master);
+    const s1 = ctx.createBufferSource(); s1.buffer = noiseBuf; s1.loop = true; s1.start(0, Math.random()); const f = filt(kind === 'ash' ? 'lowpass' : 'bandpass', kind === 'ash' ? 500 : 3400, 0.6); s1.connect(f); f.connect(gn);
+    wx = {gain:gn, srcs:[s1]};
+  };
+
+  // ---- Musique adaptative : nappe grave, tambours, cordes dissonantes qui montent avec la tension (pertes, avancée de la partie) ----
+  let mus = null, tension = 0.12, tensionTarget = 0.12, musicOff = false; try { musicOff = localStorage.getItem('tc_music_off') === '1'; } catch(e) {}
+  const CHORDS = [[55, 82.4, 110, 130.8], [43.65, 65.4, 87.3, 130.8], [36.7, 55, 73.4, 110], [41.2, 61.7, 82.4, 123.5]];   // La mineur, Fa, Ré mineur, Mi
+  const NOTES = [220, 261.6, 329.6, 392, 440, 523.3];
+  const musicOn = () => mus && !muted && !musicOff && !document.hidden;
+  const drumHit = (vol, big) => { const t = ctx.currentTime + 0.02, g = ctx.createGain(); env(g, t, vol, 0.004, big ? 0.7 : 0.45); const o = osc('sine', big ? 75 : 95, t, 0.6); o.frequency.exponentialRampToValueAtTime(34, t + 0.35); mus.out2(chain(o, g));
+    const gn = ctx.createGain(); env(gn, t, vol * 0.55, 0.003, 0.18); mus.out2(chain(noise(t, 0.2), filt('lowpass', 420), gn)); };
+  const musicStart = () => {
+    if(mus || muted || musicOff || !ensure()) return;
+    const mOut = ctx.createGain(); mOut.gain.setValueAtTime(0.0001, ctx.currentTime); mOut.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 5); mOut.connect(master);
+    const pad = ctx.createGain(); pad.gain.value = 0.4; const lp = filt('lowpass', 420, 1.2); lp.connect(pad); pad.connect(mOut);
+    const oscs = CHORDS[0].map((f, i) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = (i % 2 ? 5 : -5); const g = ctx.createGain(); g.gain.value = 0.18; o.connect(g); g.connect(lp); o.start(); return o; });
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07; const lg = ctx.createGain(); lg.gain.value = 180; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+    const str = ctx.createGain(); str.gain.value = 0; const sb = filt('bandpass', 1500, 1.4); sb.connect(str); str.connect(mOut);
+    const strOsc = [].map((f, i) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = i * 7; const g = ctx.createGain(); g.gain.value = 0.2; o.connect(g); g.connect(sb); o.start(); return o; });
+    const trem = {stop(){}};
+    mus = {out:mOut, pad, str, oscs, strOsc, lfo, trem, chord:0, out2:n => n.connect(mOut), timers:[]};
+    const every = (fn, ms) => { const tick = () => { if(!mus) return; try { fn(); } catch(e) {} mus.timers.push(setTimeout(tick, typeof ms === 'function' ? ms() : ms)); }; mus.timers.push(setTimeout(tick, typeof ms === 'function' ? ms() : ms)); };
+    every(() => { if(!musicOn()) return; mus.chord = (mus.chord + 1) % CHORDS.length; CHORDS[mus.chord].forEach((f, i) => mus.oscs[i].frequency.setTargetAtTime(f, ctx.currentTime, 2.5)); }, 14000);   // la nappe change d'accord
+    every(() => { if(!musicOn()) return; tension += (tensionTarget - tension) * 0.25; mus.pad.gain.setTargetAtTime(0.32 + 0.35 * tension, ctx.currentTime, 1); mus.str.gain.setTargetAtTime(Math.max(0, (tension - 0.45) * 0.55), ctx.currentTime, 1.2); mus.strOsc.forEach((o, i) => o.frequency.setTargetAtTime([440, 466.2, 329.6][i] * (1 + 0.03 * tension), ctx.currentTime, 2)); }, 500);
+    every(() => { if(!musicOn() || tension < 0.22) return; const v = 0.14 + 0.5 * tension; drumHit(v, tension > 0.55); if(tension > 0.4) setTimeout(() => { if(musicOn()) drumHit(v * 0.6, false); }, 210); }, () => 60000 / (46 + 96 * tension));   // le pouls des tambours accélère
+    every(() => { if(!musicOn() || tension > 0.55) return; const f = NOTES[Math.floor(Math.random() * NOTES.length)] / 2, t = ctx.currentTime, g = ctx.createGain(); env(g, t, 0.1 * (1 - tension), 0.02, 3); mus.out2(chain(osc('sine', f, t, 3), g)); }, () => 3500 + Math.random() * 3500);   // notes isolées quand c'est calme
+  };
+  const musicStop = now => {
+    if(!mus) return; const m = mus; mus = null; m.timers.forEach(clearTimeout);
+    try { m.out.gain.cancelScheduledValues(ctx.currentTime); m.out.gain.setValueAtTime(m.out.gain.value, ctx.currentTime); m.out.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + (now ? 0.02 : 2.5)); const end = ctx.currentTime + (now ? 0.1 : 2.7); [...m.oscs, ...m.strOsc, m.lfo, m.trem].forEach(o => o.stop(end)); } catch(e) {}
   };
   const play = name => { try { if(!ensure()) return; sounds[name](); } catch(e) { if(name !== '__noop') console.warn('SFX', name, e); } };
   const api = {
     play,
-    step: d => play(d ? 'stepD' : 'step'), end: () => play('end'), bell: () => play('bell'), gun: k => play(k === 'red' ? 'gunD' : k === 'green' ? 'gunG' : (k && SHOTGUNS[k]) ? 'sg_' + k : 'gun'), flesh: d => play(d ? 'fleshD' : 'flesh'), clang: () => play('clang'), whoosh: () => play('whoosh'), ooa: d => play(d ? 'ooaD' : 'ooa'), boom: () => play('boom'),
+    step: d => play(d ? 'stepD' : 'step'), end: () => play('end'), bell: () => play('bell'), dice: () => play('dice'), gun: k => play(k === 'red' ? 'gunD' : k === 'green' ? 'gunG' : (k && SHOTGUNS[k]) ? 'sg_' + k : 'gun'), flesh: d => play(d ? 'fleshD' : 'flesh'), clang: () => play('clang'), whoosh: () => play('whoosh'), ooa: (d, vt) => { play(d ? 'ooaD' : 'ooa'); if(!d && vt) setTimeout(() => speak('death', vt), 120); },   // cri de mort selon la faction
+    pain: (vt) => speak('pain', vt), thunder: () => play('thunder'), weather: weatherSound, tension: v => { tensionTarget = Math.max(0, Math.min(1, v)); },
+    music(on){ musicOff = !on; try { localStorage.setItem('tc_music_off', musicOff ? '1' : '0'); } catch(e) {} if(musicOff) musicStop(); else if(amb) musicStart(); return !musicOff; }, get musicOn(){ return !musicOff; }, boom: () => play('boom'),
     spell(){ const n = Date.now(); if(n - lastSpell < 700) return; lastSpell = n; play('spell'); },   // une seule incantation même si plusieurs fonctions s'enchaînent
     ambient,
     level(){ if(!analyser) return 0; const d = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((a, v) => a + v*v, 0)/d.length); },
@@ -250,6 +328,7 @@ const SFX = (() => {
 window.addEventListener('DOMContentLoaded', () => {
   const h = document.querySelector('header'); if(!h) return;
   const b = document.createElement('button'); b.id = 'sfxbtn'; b.title = 'Activer / couper les bruitages'; b.textContent = SFX.muted ? '🔇' : '🔊'; b.onclick = () => SFX.toggle();
+  const mb = document.createElement('button'); mb.id = 'musbtn'; mb.title = 'Activer / couper la musique d\'ambiance (adaptative)'; mb.textContent = SFX.musicOn ? '🎵' : '🎵̸'; mb.style.opacity = SFX.musicOn ? 1 : 0.45; mb.onclick = () => { const on = SFX.music(!SFX.musicOn); mb.style.opacity = on ? 1 : 0.45; }; (document.getElementById('fast') && document.getElementById('fast').parentElement ? document.getElementById('fast').parentElement : h).before(mb);
   const fast = document.getElementById('fast'); (fast && fast.parentElement ? fast.parentElement : h).before(b);
 });
 // Le navigateur exige un geste de l'utilisateur avant de lancer l'audio

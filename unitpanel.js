@@ -162,3 +162,10 @@ function drawPellets(s){
   });
   ctx.restore();
 }
+
+// Tension de la partie (0 à 1) pour la musique adaptative : proportion de pertes, avancée du scénario, bande ébranlée
+function warTension(){
+  if(!G || !G.units || !G.units.length || !G.maxTurns) return 0.12;
+  const dead = G.units.filter(x => x.dead).length / G.units.length, prog = Math.min(1, Math.max(0, (G.turn || 0) / G.maxTurns)), shaken = (G.players || []).some(p => p.shaken) ? 0.12 : 0;
+  return Math.min(1, 0.12 + 1.05 * dead + 0.25 * prog + shaken);
+}

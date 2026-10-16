@@ -13,7 +13,7 @@ function init3d(){
   const el = document.createElement('canvas'); el.id = 'cv3'; wrap.appendChild(el);
   const badges = document.createElement('div'); badges.id = 'badges'; wrap.appendChild(badges);
   const renderer = new THREE.WebGLRenderer({canvas:el, antialias:true});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));   // perf : au-delà, le coût du rendu et de l'anticrénelage explose sans gain visible renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.outputEncoding = THREE.sRGBEncoding;   // perf : au-delà de 1,5, le coût du rendu et de l'anticrénelage explose sans gain visible
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // perf : les ombres ne sont recalculées que lorsque la scène bouge (voir render3d)
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x15130f); scene.fog = new THREE.Fog(0x15130f, 75, 150);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
@@ -28,6 +28,7 @@ function init3d(){
   const hl = new THREE.Mesh(new THREE.TorusGeometry(1, 0.1, 8, 40).rotateX(Math.PI/2), new THREE.MeshBasicMaterial({color:0xffeb50})); hl.visible = false; scene.add(hl);
   R3 = {renderer, scene, camera, el, badges, tex, overlay, ring, hl, sun, world:null, worldKey:null, figs:new Map(), badgeEls:new Map(), fxEls:new Map(), cacheMeshes:[], objMeshes:[], proxies:[], ray:new THREE.Raycaster(), W:0, H:0,
         cam:{yaw:0, el:0.95, dist:46, tx:BW/2, tz:BH/2 + 1}, drag:null, needFit:true, userCam:false};
+  if(typeof ambienceInit === 'function') ambienceInit();   // lumières des tirs, contours, météo
   bind3d();
   setView(VIEW3D);
 }
@@ -647,7 +648,7 @@ function build3dWorld(){
       for(const material of (Array.isArray(node.material)?node.material:[node.material])){
         if(!material || shared.has(material) || disposed.has(material))continue;
         disposed.add(material);
-        for(const texture of [material.map,material.bumpMap])if(texture && !keptTextures.has(texture) && !disposed.has(texture)){disposed.add(texture);texture.dispose();}
+        for(const texture of [material.map,material.bumpMap,material.roughnessMap])if(texture && !keptTextures.has(texture) && !disposed.has(texture)){disposed.add(texture);texture.dispose();}
         material.dispose();
       }
     });
@@ -659,9 +660,12 @@ function build3dWorld(){
   // sol
   const gl3 = (G.scn && G.scn.id === 'train') ? buildTerrainLayer(true) : G.layer;   // Armoured Train : sol sans le dessin 2D du train (il masquait le dessous du pont)
   const gc = document.createElement('canvas'); gc.width = gl3.c.width; gc.height = gl3.c.height; const gg = gc.getContext('2d'); gg.fillStyle = '#4a4436'; gg.fillRect(0, 0, gc.width, gc.height); gg.drawImage(gl3.c, 0, 0);
+  const wet = typeof wetGround === 'function' ? wetGround(gc, battlefieldMat(cv.width,cv.height).relief, Math.round(BW*31+G.terrain.length*977)) : null;   // flaques, boue luisante, rayures
   const gt = new THREE.CanvasTexture(gc); gt.encoding = THREE.sRGBEncoding; gt.anisotropy = 8;
-  const groundBump=new THREE.CanvasTexture(battlefieldMat(cv.width,cv.height).relief);groundBump.anisotropy=8;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH).rotateX(-Math.PI/2), new THREE.MeshStandardMaterial({map:gt,bumpMap:groundBump,bumpScale:.055,roughness:.88,metalness:0}));
+  const groundBump=new THREE.CanvasTexture(wet ? wet.flat : battlefieldMat(cv.width,cv.height).relief);groundBump.anisotropy=8;
+  const groundMat = new THREE.MeshStandardMaterial({map:gt,bumpMap:groundBump,bumpScale:.055,roughness:wet ? 1 : .88,metalness:0});
+  if(wet){ const rm = new THREE.CanvasTexture(wet.rough); rm.anisotropy = 8; groundMat.roughnessMap = rm; shineMat(groundMat, 0.9); AM.groundMat = groundMat; if(AM.wxTarget) ambienceEnvUpdate(R3.hemi.intensity); }
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH).rotateX(-Math.PI/2), groundMat);
   ground.position.set(BW/2, 0, BH/2); ground.receiveShadow = true; w.add(ground);
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI/2), mat3(0x1d1a14, 1)); outer.position.set(BW/2, -0.05, BH/2); outer.receiveShadow = true; w.add(outer);
   const rim = new THREE.Mesh(new THREE.BoxGeometry(BW + 1, 0.5, BH + 1), mat3(0x2a251c)); rim.position.set(BW/2, -0.27, BH/2); w.add(rim);
@@ -726,7 +730,8 @@ function build3dWorld(){
     } else if(t.k === 'wire'){
       const len = horiz ? t.w : t.h, width = horiz ? t.h : t.w, posts = Math.max(2, Math.round(len/1.7)+1);
       const rust = new THREE.MeshStandardMaterial({color:0x736052,roughness:.85,metalness:.45});
-      const steel = new THREE.LineBasicMaterial({color:0xb5ac97});
+      const wireMat = typeof shineMat === 'function' ? shineMat(new THREE.MeshStandardMaterial({color:0xb9b2a2,roughness:.28,metalness:.95}), 1.6) : rust;   // fil d'acier brillant
+      const steel = new THREE.LineBasicMaterial({color:0xe6e0d0});
       const point = (along, height, across) => new THREE.Vector3(horiz ? t.x+along : t.x+t.w/2+across, height, horiz ? t.y+t.h/2+across : t.y+along);
       for(let i=0;i<posts;i++){
         const c=.12+i/(posts-1)*(len-.24), p=point(c,.52,0);
@@ -745,7 +750,7 @@ function build3dWorld(){
           }
         }
         const geo=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),steps,.016,5,false);
-        const wire=new THREE.Mesh(geo,rust);wire.castShadow=true;wire.receiveShadow=true;w.add(wire);
+        const wire=new THREE.Mesh(geo,wireMat);wire.castShadow=true;wire.receiveShadow=true;w.add(wire);
       }
       const barbGeo=new THREE.BufferGeometry();barbGeo.setAttribute('position',new THREE.Float32BufferAttribute(barbs,3));
       w.add(new THREE.LineSegments(barbGeo,steel));
@@ -1208,6 +1213,7 @@ function render3d(){
   if(usig !== R3.usig || R3.shadowWorld !== R3.world || fno % 40 === 0){ R3.usig = usig; R3.shadowWorld = R3.world; renderer.shadowMap.needsUpdate = true; }
   const osig = [G.phase, G.turn, G.cur && G.cur.id, G.mode && G.mode.type, G.mode && G.mode.targets ? G.mode.targets.length : 0, G.reachCells ? G.reachCells.length : 0, G.losUnit && G.losUnit.id, G.hover ? (G.hover.x * 4 | 0) + ',' + (G.hover.y * 4 | 0) : '', G.hoverKey, G.hl, G.markerPlace ? 1 : 0, G.terrainPlacement ? 1 : 0, G.terrainMoving ? 1 : 0, G.terrainSelected, (G.caches || []).map(c => c.alive ? 1 : 0).join(''), (G.rollTags || []).length, G.deploy && G.deploy.queue ? G.deploy.queue.length : 0, G.waitSelect ? 1 : 0, (G.objectives || []).map(o => claimControl(o)).join(''), R3.worldKey === G.terrain ? 1 : 0, usig].join('|');
   if(osig !== R3.osig || (G.shots && G.shots.length) || (G.lobs && G.lobs.length) || G.blastFx || fno % 20 === 0){ R3.osig = osig; R3.tex.needsUpdate = true; }
+  if(typeof ambienceFrame === 'function') ambienceFrame();
   renderer.render(scene, camera);
   // badges (portraits) et textes flottants
   const v = new THREE.Vector3(), place = (x, y, z) => { v.set(x, y, z).project(camera); return {sx:(v.x*0.5 + 0.5)*W, sy:(-v.y*0.5 + 0.5)*Hh, z:v.z}; };

@@ -617,10 +617,11 @@ async function aiRun(set){
 async function turnBanner(){
   const b = $('#banner'); if(!b) return;
   const sc = G.scn.id !== 'skirmish' ? [G.vp[0] + ' VP', G.vp[1] + ' VP'] : [casualtyValue(0) + ' d.', casualtyValue(1) + ' d.'];
-  b.innerHTML = `<h1>Tour ${G.turn}</h1><div style="color:${OWNER_COL[0]}">${SETUP[0].name} — <b>${sc[0]}</b></div><div style="color:${OWNER_COL[1]}">${SETUP[1].name} — <b>${sc[1]}</b></div>`;
-  b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+  const fin = G.turn === G.maxTurns ? 'Dernier tour' : 'Tour ' + G.turn + ' / ' + G.maxTurns;
+  b.innerHTML = `<h1>Tour ${G.turn}</h1><div class="tsub"><span style="color:${OWNER_COL[0]}">${SETUP[0].name} <b>${sc[0]}</b></span> &nbsp;—&nbsp; <span style="color:${OWNER_COL[1]}">${SETUP[1].name} <b>${sc[1]}</b></span></div><div class="tstamp">${fin}</div>`;
+  b.className = 'turn'; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
   if(typeof SFX !== 'undefined') SFX.bell();   // cloche grave au début de chaque tour
-  await sleep(G.fast ? 50 : 2300); b.classList.add('hidden');
+  await sleep(G.fast ? 50 : 2300); b.classList.add('hidden'); b.classList.remove('turn');
 }
 
 const canRetreat = u => (typeof exCanRetreat !== 'function' || exCanRetreat(u)) && (typeof pilCanRetreat !== 'function' || pilCanRetreat(u)) && !engagedWith(u).some(e => e.def.abilList.some(a => /Barbed Embrace/i.test(a[0])));

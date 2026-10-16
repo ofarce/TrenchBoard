@@ -490,7 +490,7 @@ async function beginDeployment(){
   await playGame();
 }
 async function startGame(){
-  if(typeof SFX !== 'undefined') SFX.ambient(true);   // fond sonore de guerre lointaine
+  if(typeof SFX !== 'undefined'){ SFX.ambient(true); if(typeof weatherSoundRefresh === 'function') weatherSoundRefresh(); }   // fond sonore de guerre lointaine (+ pluie / cendres de l'ambiance choisie)
   const roles = pickRoles();
   if(roles.tie && SCN_CFG.id === 'supply' && SCN_CFG.att === 'auto'){   // Supply Raid : à effectif égal, jet d'opposition et le vainqueur choisit son rôle
     let ra, rb; do { ra = d6(); rb = d6(); } while(ra === rb);
@@ -563,7 +563,7 @@ function refresh(){
   const ps = [0, 1].map(s => `<span style="color:${OWNER_COL[s]}">${SETUP[s].name}</span> : ${alive(s).length}/${G.units.filter(u => u.side === s).length} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`).join(' &nbsp;|&nbsp; ');
   st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`}`;
   $('#panel').innerHTML = panelHTML();
-  G.hoverAura = null; G.hoverWeapon = null; if(typeof hideTip === 'function') hideTip();   // le survol n'a plus de sens une fois le panneau reconstruit
+  G.hoverAura = null; G.hoverWeapon = null; if(typeof SFX !== 'undefined' && typeof warTension === 'function') SFX.tension(warTension()); if(typeof hideTip === 'function') hideTip();   // le survol n'a plus de sens une fois le panneau reconstruit
   const deeds=$('#deeds');if(deeds){const open=!!deeds.querySelector('details:not(.vpd)[open]'),vpOpen=!!deeds.querySelector('details.vpd[open]');deeds.innerHTML=scenarioVPHTML(vpOpen)+claimDeedsHTML(open);}
   renderHist();
 }
