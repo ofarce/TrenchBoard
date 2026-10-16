@@ -61,6 +61,43 @@ aside>div{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padd
 #log hr{border:0;border-top:1px solid var(--gold);margin:4px 0}
 .hint{color:var(--gold);margin-bottom:6px}
 .actions{display:flex;flex-wrap:wrap;gap:4px}.actions hr{width:100%;border:0;border-top:1px solid var(--bd);margin:2px 0}
+
+.hidden-help{display:none}#acthelpbox{padding:4px 8px}#acthelp{margin-top:6px}
+details.vpd{margin-bottom:6px;font-size:12px}details.vpd summary{cursor:pointer}.vprules{margin:4px 0 2px;padding-left:18px;color:var(--mut)}.vprules li b{color:var(--tx);font-weight:500}
+#tiplayer{position:fixed;z-index:1000;display:none;background:#221f18;border:1px solid var(--gold);border-radius:6px;padding:7px 9px;font-size:12px;line-height:1.45;color:var(--tx);box-shadow:0 4px 14px #000a;pointer-events:none}#tiplayer b{color:var(--gold);font-weight:500;display:block;margin-bottom:2px}
+/* Fiche de figurine : actions de mouvement et spéciales au-dessus, armes cliquables, objets et capacités avec auras au survol */
+.actp{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padding:7px 8px;margin-bottom:6px}
+.lab{font-size:10.5px;letter-spacing:.06em;color:var(--mut);margin:0 0 5px;display:flex;justify-content:space-between;align-items:center}
+.mvg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.mvb{padding:5px 2px;text-align:center;white-space:nowrap;font-size:12px}
+.mvb b{display:block;font-size:16px;font-weight:400;line-height:1.1}
+button.mvb:disabled,button.wpb:disabled{filter:grayscale(1);opacity:.45}
+button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;border-color:var(--gold)}
+.spg{display:flex;gap:5px;flex-wrap:wrap}
+.fin{display:flex;gap:5px;margin-top:6px}.fin button{flex:1}
+.fiche{background:#1b1812;border:1px solid var(--bd);border-left:4px solid;border-radius:6px;padding:8px 9px;margin-bottom:6px}
+.fch{display:flex;gap:8px;align-items:flex-start}.fnm{font-weight:500;font-size:14px;line-height:1.2}.fnm small{color:var(--mut);font-weight:400;font-size:11px}
+.fst{font-size:12px;margin-top:2px}.fch .cimg{float:none;width:44px;height:44px;margin:0;flex:none}
+.mk{margin:5px 0 2px}.kwp{font-size:10.5px;padding:0 5px;border-radius:4px;border:1px solid var(--bd);color:var(--mut);display:inline-block;margin:2px 3px 0 0}
+.fsec{font-size:10.5px;letter-spacing:.06em;color:var(--mut);margin:9px 0 4px}
+.wp{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:7px;align-items:center;border:1px solid var(--bd);border-radius:7px;padding:6px 7px;margin-bottom:5px;background:#221f18}
+.wic{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:15px;background:rgba(224,85,69,.16)}
+.wn{font-size:12.5px;font-weight:500}.wd{font-size:11px;color:var(--mut);line-height:1.35;margin-top:1px}
+.chip{font-size:10.5px;padding:0 6px;border-radius:99px;border:1px solid var(--bd);color:var(--mut);white-space:nowrap;font-weight:400;display:inline-block}
+.chip.g{border-color:var(--grn);color:var(--grn)}.chip.a{border-color:var(--gold);color:var(--gold)}.chip.r{border-color:var(--red);color:var(--red)}
+.go{font-size:11.5px;padding:2px 9px;border-radius:99px;border:1px solid var(--bd);color:var(--mut);white-space:nowrap}
+.wp.on{cursor:pointer;border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 8px rgba(217,180,74,.35);background:#2a2415}
+.wp.on .go{background:var(--gold);color:#0e0c08;border-color:var(--gold);font-weight:500}
+.wp.on.mel{border-color:#4aa3e8;box-shadow:0 0 0 1px #4aa3e8,0 0 8px rgba(74,163,232,.35);background:#16222c}.wp.on.mel .go{background:#4aa3e8;border-color:#4aa3e8}
+.wp.on:hover{filter:brightness(1.15)}.wp.sel{outline:2px solid #fff}
+.wp.off{filter:grayscale(1);opacity:.5}
+.irow{display:grid;grid-template-columns:24px minmax(0,1fr);gap:7px;padding:5px 0;border-top:1px solid #2f2a1f;font-size:12px}
+.fsec+.irow{border-top:none}
+.iic{width:24px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:13px;background:rgba(217,180,74,.16);color:var(--gold)}
+.iic.p{background:rgba(63,180,200,.16);color:var(--cy)}.iic.a{background:#2a261c;color:var(--mut)}
+.it{display:flex;justify-content:space-between;gap:6px;font-weight:500;align-items:center;flex-wrap:wrap}.id{font-size:11px;color:var(--mut);line-height:1.4}
+.irow[onmouseover]{cursor:help}.irow[onmouseover]:hover{background:rgba(217,180,74,.07)}
+.fcap summary{font-size:11.5px;color:var(--mut);margin-top:8px;cursor:pointer}
 .card{border-left:4px solid;padding:4px 8px;background:#1b1812;margin-bottom:6px}
 .ch{display:flex;justify-content:space-between}.stats{color:var(--tx)}.sm{color:var(--mut);font-size:12px}.cimg{float:right;width:64px;height:64px;object-fit:cover;border-radius:6px;margin-left:6px;border:1px solid var(--bd)}.pv{background:#2a1c1a;border:1px solid #7a2a24;border-radius:4px;padding:4px 8px;margin-bottom:6px;font-size:12.5px}.pv ul{margin:2px 0;padding-left:16px}.dice-final{color:var(--gold)}.vp{font-size:16px}
 .tag{background:#3a3425;border-radius:3px;padding:0 5px;margin-right:4px;font-size:12px}.tag.dn{background:#7a4a1a}.tag.bl{background:#6a2020}.tag.bs{background:#6a5a18}
@@ -124,6 +161,7 @@ aside>div{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padd
     <div id="deeds"></div>
     <div id="panel"></div>
     <div id="dice"></div>
+    <div id="acthelpbox"><button id="acttoggle" class="mini" onclick="toggleActHelp()" title="Déplier ou replier la description des actions">▸ Description des actions</button><div id="acthelp" class="hidden-help"></div></div>
     <div id="hover"></div>
     <div id="histbox"><h4>Dernières activations <small>(survolez une ligne pour repérer le pion)</small></h4><div id="hist"></div></div>
     <div id="log"></div>
@@ -163,6 +201,7 @@ aside>div{background:var(--pn);border:1px solid var(--bd);border-radius:6px;padd
 <script src="favorites.js"></script>
 <script src="ai-tactics.js"></script>
 <script src="ui.js"></script>
+<script src="unitpanel.js"></script>
 <script src="view3d.js"></script>
 <script src="train3d.js"></script>
 <script src="sfx.js"></script>

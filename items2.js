@@ -233,7 +233,7 @@ async function itemsRocketPush(att, tgt){
 async function itemsVomitAt(u, px, py){
   const dx = px - u.x, dy = py - u.y, len = Math.hypot(dx, dy) || 1, L = Math.min(8, len), ex = u.x + dx/len*L, ey = u.y + dy/len*L;
   const touched = alive().filter(m => { if(m === u) return false; const t = clamp(((m.x - u.x)*(ex - u.x) + (m.y - u.y)*(ey - u.y))/(L*L), 0, 1); return Math.hypot(m.x - (u.x + (ex - u.x)*t), m.y - (u.y + (ey - u.y)*t)) <= m.r; });
-  G.shots.push({ax:u.x, ay:u.y, bx:ex, by:ey, t:0}); await sleep(G.fast ? 0 : 400);
+  G.shots.push({ax:u.x, ay:u.y, bx:ex, by:ey, t:0, line:true}); await sleep(G.fast ? 0 : 400);
   let bonus = 0; if((u.inf || 0) >= 2){ const go = isAI(u.side) ? true : await ask('Vile Ferment', [{label:'Retirer 2 infections (+1 modificateur de blessure)', value:1}, {label:'Non', value:0}], 'Torrent of Bile : renforcer le jet de bile.'); if(go){ u.inf -= 2; bonus = 1; } }
   log(`<b>Torrent of Bile :</b> ${ulabel(u)} vomit sur ${touched.length} modèle(s)${bonus ? ' (Vile Ferment +1)' : ''}.`);
   for(const m of touched){ if(m.dead) continue; await injuryRoll(u, m, {n:'Vomitus', t:'r', kw:[], injD:0, injM:bonus}, {}); }

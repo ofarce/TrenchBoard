@@ -7,7 +7,7 @@ const SFX = (() => {
   try { muted = localStorage.getItem('tc_mute') === '1'; } catch(e) {}
 
   const ensure = () => {
-    if(muted) return null;
+    if(muted || document.hidden) return null;   // aucun son quand l'onglet est masqué
     if(!ctx){
       const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return null;
       ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination); analyser = ctx.createAnalyser(); analyser.fftSize = 512; master.connect(analyser);
@@ -55,7 +55,7 @@ const SFX = (() => {
     gunG(){
       const t = ctx.currentTime, g = ctx.createGain(); env(g, t, 0.9, 0.003, 0.5);
       const f = filt('bandpass', 3200, 1.5); f.frequency.exponentialRampToValueAtTime(700, t + 0.5); out(chain(noise(t, 0.55), f, g));      // jet acide qui siffle
-      for(let i = 0; i < 9; i++){ const t0 = t + i * 0.045 + Math.random() * 0.02, gz = ctx.createGain(); env(gz, t0, 0.55, 0.001, 0.07); out(chain(noise(t0, 0.08), filt('bandpass', 2400 + Math.random() * 2600, 3), gz));   // grésillement
+      for(let i = 0; i < 2; i++){ const t0 = t + i * 0.045 + Math.random() * 0.02, gz = ctx.createGain(); env(gz, t0, 0.55, 0.001, 0.07); out(chain(noise(t0, 0.08), filt('bandpass', 2400 + Math.random() * 2600, 3), gz));   // grésillement
         const o = osc('sawtooth', 700 + Math.random() * 500, t0, 0.07), g2 = ctx.createGain(); env(g2, t0, 0.18, 0.001, 0.06); o.frequency.exponentialRampToValueAtTime(180, t0 + 0.06); out(chain(o, g2)); }
       const gb = ctx.createGain(); env(gb, t, 0.9, 0.004, 0.35); out(chain(noise(t, 0.4), filt('lowpass', 500), gb));                          // détonation sourde
       const od = osc('sine', 120, t, 0.3), gd = ctx.createGain(); env(gd, t, 0.8, 0.004, 0.3); od.frequency.exponentialRampToValueAtTime(40, t + 0.28); out(chain(od, gd));
@@ -220,7 +220,7 @@ const SFX = (() => {
   const ambCrackle = () => { const n = 3 + Math.floor(Math.random()*10); let t = ctx.currentTime + 0.05;
     for(let i = 0; i < n; i++){ t += 0.05 + Math.random()*0.22; const g = ctx.createGain(); env(g, t, 0.015 + Math.random()*0.03, 0.002, 0.18); out2(chain(noise(t, 0.2), filt('bandpass', 900 + Math.random()*500, 0.7), filt('lowpass', 1600), g)); } };
   let ambOut = null; const out2 = n => n.connect(ambOut);
-  const ambTick = () => { if(!amb || muted) return; try { if(Math.random() < .45) ambBoom(); if(Math.random() < .75) ambCrackle(); } catch(e) {} amb.timer = setTimeout(ambTick, 1800 + Math.random()*5200); };
+  const ambTick = () => { if(!amb || muted || document.hidden){ if(amb) amb.timer = setTimeout(ambTick, 2500); return; } try { if(Math.random() < .45) ambBoom(); if(Math.random() < .75) ambCrackle(); } catch(e) {} amb.timer = setTimeout(ambTick, 1800 + Math.random()*5200); };
   const ambient = (on, now) => {
     if(!on){ if(amb){ clearTimeout(amb.timer); const fade = now ? 0 : 1.5; try { amb.gain.gain.cancelScheduledValues(ctx.currentTime); amb.gain.gain.setValueAtTime(amb.gain.gain.value, ctx.currentTime); amb.gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + Math.max(0.02, fade)); amb.srcs.forEach(s => s.stop(ctx.currentTime + Math.max(0.03, fade) + 0.05)); } catch(e) {} amb = null; } return; }
     if(amb || muted || !ensure()) return;
@@ -242,6 +242,7 @@ const SFX = (() => {
     toggle(){ muted = !muted; try { localStorage.setItem('tc_mute', muted ? '1' : '0'); } catch(e) {} const b = document.getElementById('sfxbtn'); if(b) b.textContent = muted ? '🔇' : '🔊'; if(master) master.gain.cancelScheduledValues(0), master.gain.setValueAtTime(muted ? 0 : 0.55, ctx.currentTime);   // coupure franche : plus aucun son, queues comprises
     if(muted) ambient(false, true); else { play('clang'); if(typeof G !== 'undefined' && G && G.phase && G.phase !== 'over') ambient(true); } return muted; },
   };
+  document.addEventListener('visibilitychange', () => { if(!ctx) return; if(document.hidden) ctx.suspend(); else if(!muted) ctx.resume(); });   // onglet masqué : le moteur audio est suspendu (fond sonore compris)
   return api;
 })();
 

@@ -239,11 +239,15 @@ function terrainPlacementError(p, ignoreId = null){
   if(existing.some(q => Math.hypot(Math.max(0,p.x-q.x-q.w,q.x-p.x-p.w),Math.max(0,p.y-q.y-q.h,q.y-p.y-p.h))<3)) return 'Gardez au moins 3″ entre les éléments.';
   return '';
 }
-function claimControl(o){   // modèles sur la ruine, sinon sur / à 1" de la ruine
+// Décompte pour l'objectif o : modèles posés sur la ruine (centre dans la ruine) et modèles sur ou à 1" de la ruine, par camp
+function claimCounts(o){
   const on = s => alive(s).filter(u => inRect(u.x, u.y, o)).length, near = s => alive(s).filter(u => inRect(u.x, u.y, {x:o.x - 1 - u.r, y:o.y - 1 - u.r, w:o.w + 2 + 2*u.r, h:o.h + 2 + 2*u.r})).length;
-  const a = on(0), b = on(1);
+  return {on:[on(0), on(1)], near:[near(0), near(1)]};
+}
+function claimControl(o){   // règle : plus de modèles amis sur, dans ou à 1" de la ruine que d'ennemis ; mais un camp seul sur la ruine la contrôle
+  const c = claimCounts(o), a = c.on[0], b = c.on[1];
   if(a && !b) return 0; if(b && !a) return 1;
-  const na = near(0), nb = near(1); return na > nb ? 0 : nb > na ? 1 : -1;
+  const na = c.near[0], nb = c.near[1]; return na > nb ? 0 : nb > na ? 1 : -1;
 }
 function scenarioTrenches(defSide, zones){
   const top = zones[defSide] === 't', y = top ? 8.5 : BH - 8.5 - 1.8;

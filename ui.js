@@ -553,16 +553,6 @@ function scenarioEvents(){
 }
 
 // ---------- Cartes d'unité ----------
-function unitCard(u){
-  const wl = ids => ids.map(id => WEAPONS[id].n + (WEAPONS[id].range ? ` ${WEAPONS[id].range}''` : '')).join(', ') || '—';
-  const kws = [...u.kw].filter(k => !['antioch','heretic'].includes(k)).map(k => ({elite:'Élite', leader:'Chef', tough:'Résistant', strong:'Fort', fear:'Peur', negateFear:'Anti-peur', infiltrator:'Infiltrateur', fireteam:'Fireteam', artificial:'Artificiel'}[k] || k));
-  return `<div class="card" style="border-color:${OWNER_COL[u.side]}">
-    ${u.def.img ? `<img class="cimg" src="${IMG_BASE}${u.def.img}" alt="">` : ''}<div class="ch"><b style="color:${OWNER_COL[u.side]}">${u.name}</b> <small>${u.cost} d.</small></div>
-    <div class="stats">Mvt ${unitMove(u)}'' · Tir ${modStr(u.rD)} · Mêlée ${modStr(u.mD)} · Armure ${armTotal(u)}</div>
-    <div class="mk">${u.down ? '<span class="tag dn">À TERRE</span>' : ''}${u.blood ? `<span class="tag bl">🩸 ${u.blood}</span>` : ''}${u.bless ? `<span class="tag bs">✨ ${u.bless}</span>` : ''}${u.inf ? `<span class="tag" style="background:#4a6b1f">🦠 ${u.inf}</span>` : ''}${u.sin ? `<span class="tag" style="background:#4a2a7a">☠ Péché ${u.sin}</span>` : ''}${u.fort ? '<span class="tag">Retranché</span>' : ''}${u.hidden ? '<span class="tag">Caché</span>' : ''}${u.sac ? '<span class="tag">Sacrement : ' + ({guided:'+1D tir', wrath:'Blast 2 + Éclats', word:'+1 dé blessure'}[u.sac.k]) + '</span>' : ''}${u.aim ? `<span class="tag">Visée +${u.aim}D</span>` : ''}</div>
-    <div class="sm">${u.powers && u.powers.size ? '<b>Pouvoirs goétiques</b> : ' + [...u.powers].map(p => `<span title="${(typeof powerText === 'function' ? powerText(p) : '').replace(/"/g, '&quot;')}">${displayPower(p)}</span>`).join(', ') + '<br>' : ''}${u.items && u.items.some(i => EQ_INFO[i]) ? '<b>Objets</b> : ' + u.items.filter(i => EQ_INFO[i]).map(i => `<span title="${(EQ_INFO[i].abs.map(a => a.n + ' : ' + a.desc).join(' — ') || EQ_INFO[i].desc).replace(/"/g, '&quot;')}">${i}</span>`).join(', ') + '<br>' : ''}Distance : ${wl(u.ranged)} | Grenades : ${wl(u.gren)}<br>Mêlée : ${wl(u.melee)}<br>${kws.join(', ')}${u.def.txt ? '<br><i>' + u.def.txt + '</i>' : ''}</div></div>`;
-}
-
 // ---------- Panneau ----------
 function refresh(){
   if(!G) return;
@@ -573,7 +563,8 @@ function refresh(){
   const ps = [0, 1].map(s => `<span style="color:${OWNER_COL[s]}">${SETUP[s].name}</span> : ${alive(s).length}/${G.units.filter(u => u.side === s).length} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`).join(' &nbsp;|&nbsp; ');
   st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`}`;
   $('#panel').innerHTML = panelHTML();
-  const deeds=$('#deeds');if(deeds){const open=!!deeds.querySelector('details[open]');deeds.innerHTML=claimDeedsHTML(open);}
+  G.hoverAura = null; G.hoverWeapon = null; if(typeof hideTip === 'function') hideTip();   // le survol n'a plus de sens une fois le panneau reconstruit
+  const deeds=$('#deeds');if(deeds){const open=!!deeds.querySelector('details:not(.vpd)[open]'),vpOpen=!!deeds.querySelector('details.vpd[open]');deeds.innerHTML=scenarioVPHTML(vpOpen)+claimDeedsHTML(open);}
   renderHist();
 }
 function renderHist(){
@@ -592,23 +583,20 @@ function panelHTML(){
   if(isAI(u.side)) return `<div class="hint">L'IA active ${u.name}…</div>${unitCard(u)}`;
   if(G.cmdLock) return `${unitCard(u)}<div class="hint">${modeHint()}</div>${G.cmdCancel ? '<div class="actions"><button class="end" onclick="cmdFinish()">Terminer les commandes</button></div>' : ''}`;   // Hegemon's Will en cours : seules les actions de la séquence sont proposées
   const m = G.mode, eng = touching(u), carryOK = js => !u.carry || /UI\.mode\('(move|retreat)'\)|UI\.end|cancelActivation|toggleLOS/.test(js), btn = (cls, label, js, dis, tip) => `<button class="${cls}" ${dis || !carryOK(js) ? 'disabled' : ''} onclick="${js}" title="${tip || ''}">${label}</button>`;
-  let b = '';
-  b += btn((m && m.type === 'move' ? 'on ' : '') + 'exA', 'Déplacer', "UI.mode('move')", (u.used.move && !(u.moveLeft >= 0.5)) || eng.length || u.hevShot, eng.length ? 'Au contact : Retraite ou Combat' : (u.moveLeft >= 0.5 ? `Il reste ${u.moveLeft.toFixed(1)}'' de mouvement` : ''));
-  b += btn(m && m.type === 'dashmove' ? 'on' : '', 'Dash', 'UI.dash()', (u.used.dash && !(u.dashLeft >= 0.5)) || u.hevShot, u.dashLeft >= 0.5 ? `Il reste ${u.dashLeft.toFixed(1)}'' de Dash` : 'Jet risqué puis déplacement supplémentaire');
-  b += btn((m && m.type === 'charge' ? 'on ' : '') + 'exA exB', 'Charger', "UI.mode('charge')", !canCharge(u) || !chargeCandidates(u).length);
-  b += btn((m && m.type === 'retreat' ? 'on ' : '') + 'exA', 'Retraite', "UI.mode('retreat')", !eng.length || u.used.move || !canRetreat(u), 'Les ennemis au contact vous frappent avant que vous bougiez');
-  b += btn((m && m.type === 'fight' ? 'on ' : '') + 'exB', 'Combattre', "UI.mode('fight')", (!eng.length && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)) || u.used.fight || u.shotNonAssault || u.noAtk);
-  b += btn(G.losUnit === u ? 'on' : '', 'Ligne de vue', 'toggleLOS(G.cur);refresh()', false, 'Affiche la ligne de vue du modèle (touche L sur un pion)');
-  b += '<hr>';
-  allWeapons(u).forEach(wid => { const w = WEAPONS[wid], why = rangedState(u, wid);
-    b += btn((m && m.type === 'shoot' && m.wid === wid ? 'on ' : '') + (w.kw.includes('assault') ? '' : 'exB'), `${w.t === 'g' ? 'Lancer' : 'Tirer'} : ${w.n} (${w.range}'')`, `UI.shoot('${wid}')`, !!why, why); });
+  // Colonne de droite : MOUVEMENT puis SPÉCIAL au-dessus de la fiche ; Combat et Tir se lancent en cliquant l'arme dans la fiche
+  const mv = (cls, ico, label, js, dis, tip) => `<button class="mvb ${cls}" ${dis || !carryOK(js) ? 'disabled' : ''} onclick="${js}" title="${tip || ''}"><b>${ico}</b>${label}</button>`;
+  let b = `<div class="lab"><span>MOUVEMENT</span><button class="mini${G.losUnit === u ? ' on' : ''}" onclick="toggleLOS(G.cur);refresh()" title="Affiche la ligne de vue du modèle (touche L sur un pion)">👁 Ligne de vue</button></div><div class="mvg">`;
+  b += mv((m && m.type === 'move' ? 'on ' : '') + 'exA', '🥾', 'Déplacer', "UI.mode('move')", (u.used.move && !(u.moveLeft >= 0.5)) || eng.length || u.hevShot, eng.length ? 'Au contact : Retraite ou Combat' : (u.moveLeft >= 0.5 ? `Il reste ${u.moveLeft.toFixed(1)}'' de mouvement` : ''));
+  b += mv(m && m.type === 'dashmove' ? 'on' : '', '⚡', 'Dash', 'UI.dash()', (u.used.dash && !(u.dashLeft >= 0.5)) || u.hevShot, u.dashLeft >= 0.5 ? `Il reste ${u.dashLeft.toFixed(1)}'' de Dash` : 'Jet risqué puis déplacement supplémentaire');
+  b += mv((m && m.type === 'charge' ? 'on ' : '') + 'exA exB', '➤', 'Charger', "UI.mode('charge')", !canCharge(u) || !chargeCandidates(u).length);
+  b += mv((m && m.type === 'retreat' ? 'on ' : '') + 'exA', '↩', 'Retraite', "UI.mode('retreat')", !eng.length || u.used.move || !canRetreat(u), 'Les ennemis au contact vous frappent avant que vous bougiez');
+  b += '</div>';
   const sp = specialsFor(u);
-  if(sp.length) b += '<hr>' + sp.map(x => `<button class="${(m && m.type === x.key ? 'on ' : '') + (x.coded ? '' : 'man')}" ${x.used || (u.carry && !/^ex:tr:/.test(x.key)) ? 'disabled' : ''} onclick="UI.special('${x.key.replace(/'/g, "\\'")}')" onmouseover="UI.tip('${x.key.replace(/'/g, "\\'")}')" onmouseout="UI.tipOut()">${x.n}${x.coded ? '' : ' ✎'}</button>`).join('');
-  b += `<hr>${btn('end', 'Terminer l\'activation', 'UI.end()', false)}${canCancel() ? btn('', 'Annuler la sélection', 'cancelActivation()', false, 'Disponible tant que le modèle n\'a rien fait (ou cliquez de nouveau sur le pion)') : ''}`;
-  const legend = `<div class="exleg">Actions mutuellement exclusives : <i style="background:#e8892b"></i>Déplacer / Charger / Retraite (une seule) <i style="background:#4aa3e8"></i>Charger / Combattre / Tir sans Assault (une seule)</div>`;
-  b += legend;
+  if(sp.length) b += '<div class="lab" style="margin-top:7px"><span>SPÉCIAL</span><span>' + sp.length + '</span></div><div class="spg">' + sp.map(x => `<button class="${(m && m.type === x.key ? 'on ' : '') + (x.coded ? '' : 'man')}" ${x.used || (u.carry && !/^ex:tr:/.test(x.key)) ? 'disabled' : ''} onclick="UI.special('${x.key.replace(/'/g, "\\'")}')" onmouseover="UI.tip('${x.key.replace(/'/g, "\\'")}', this)" onmouseout="UI.tipOut()">${x.n}${x.coded ? '' : ' ✎'}</button>`).join('') + '</div>';
+  const fin = `<div class="fin">${btn('end', 'Terminer l\'activation', 'UI.end()', false)}${canCancel() ? btn('', 'Annuler la sélection', 'cancelActivation()', false, 'Disponible tant que le modèle n\'a rien fait (ou cliquez de nouveau sur le pion)') : ''}</div>`;
+  const legend = `<div class="exleg">Exclusives : <i style="background:#e8892b"></i>Déplacer / Charger / Retraite <i style="background:#4aa3e8"></i>Charger / Combat / Tir sans Assault · armes en gris : indisponibles</div>`;
   const set = G.act.set.length > 1 ? `<div class="hint">Fireteam : cliquez sur l'un des deux modèles pour changer de sélection.</div>` : '';
-  return `${set}${unitCard(u)}<div class="hint">${modeHint()}</div><div class="actions">${b}</div>`;
+  return `${set}<div class="hint">${modeHint()}</div><div class="actp">${b}</div>${unitCard(u, true)}${fin}${legend}`;
 }
 function modeHint(){
   const m = G.mode; if(!m) return 'Choisissez une action.';
@@ -653,14 +641,20 @@ const UI = {
     });
   },
   end(){ if(G.busy) return; endAct(); },
-  tip(key){ const x = specialsFor(G.cur).find(y => y.key === key); if(x) $('#hover').innerHTML = `<div class="pv"><b>${x.n}</b><div>${x.tip}</div></div>`; G._hh = null; G.hoverKey = key; },
-  tipOut(){ G.hoverKey = null; updateHover(); },
+  tip(key, el){ const x = specialsFor(G.cur).find(y => y.key === key); if(x){ $('#acthelp').innerHTML = `<div class="pv"><b>${x.n}</b><div>${x.tip}</div></div>`; if(el && typeof showTip === 'function') showTip(el, `<b>${x.n}</b><div>${x.tip}</div>`); } G._ah = null; G.hoverKey = key; },
+  tipOut(){ G.hoverKey = null; if(typeof hideTip === 'function') hideTip(); updateHover(); },
   async run(fn){ G.busy = true; try{ await fn(); } finally { G.busy = false; if(G.act && !G.act.done) refresh(); else refresh(); } },
 };
 function unitAt(x, y, side){
   let best = null, bd = Infinity;
   for(const u of alive()){ if(side !== undefined && u.side !== side) continue; const d = Math.hypot(x-u.x, y-u.y); if(d <= u.r+0.35 && d < bd){ best = u; bd = d; } }
   return best;
+}
+// Clic droit : annule l'action en cours puis désélectionne le modèle (s'il n'a encore rien fait)
+function boardRightClick(){
+  if(!G || !G.act || G.busy || G.cmdLock || isAI(G.act.unit.side)) return;
+  G.mode = null; G.reachCells = []; G.losUnit = null; G.hoverWeapon = null;
+  if(canCancel()) cancelActivation(); else refresh();
 }
 function toggleLOS(u){ G.losUnit = G.losUnit === u ? null : u; }
 // Orientation visuelle indépendante des actions et de la sélection de cible.
@@ -769,40 +763,6 @@ function trainTrack2d(g, x, y, w, h){
   for(let yy = y + 0.25*k; yy < y + h; yy += 0.95*k){ g.fillStyle = '#3a2c1d'; g.fillRect(cx - 2.6*k, yy, 5.2*k, 0.46*k); }
   [-1, 1].forEach(sg => { const rx = cx + sg*1.7*k; g.fillStyle = '#2b2d31'; g.fillRect(rx - .19*k, y, .38*k, h); g.fillStyle = '#8b8e95'; g.fillRect(rx - .05*k, y, .1*k, h); });
 }
-// Fusil à pompe / tromblon : flamme à la bouche, nuage de fumée et gerbe de plombs qui s'écarte en cône avant l'impact
-function drawPellets(s){
-  const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, big = s.sv === 'punt' ? 1.5 : s.sv === 'blunder' ? 1.25 : 1;
-  const mx = s.ax + ux * 0.9, my = s.ay + uy * 0.9;
-  ctx.save(); ctx.lineCap = 'round';
-  if(s.t < 0.14){ const k = 1 - s.t / 0.14, r = px(0.9 + k * 0.9) * big; const g = ctx.createRadialGradient(px(mx), px(my), 0, px(mx), px(my), r); g.addColorStop(0, `rgba(255,250,210,${k})`); g.addColorStop(0.35, `rgba(255,190,70,${0.8 * k})`); g.addColorStop(1, 'rgba(255,120,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px(mx), px(my), r, 0, 7); ctx.fill(); }   // flamme
-  if(s.t < 1.1){ const k = s.t / 1.1; ctx.fillStyle = `rgba(170,165,155,${0.4 * (1 - k)})`; ctx.beginPath(); ctx.arc(px(mx + ux * k * 2), px(my + uy * k * 2), px((0.5 + k * 1.6) * big), 0, 7); ctx.fill(); }   // fumée qui dérive
-  s.pellets.forEach(p => {
-    const k = s.t - p.d; if(k <= 0) return; const q = Math.min(1, k / (0.2 / p.v)), fade = Math.max(0, 1 - Math.max(0, k - 0.2 / p.v) / 0.4); if(fade <= 0) return;
-    const pa = p.a * Math.min(1, 5 / L), ca = Math.cos(pa), sa = Math.sin(pa), vx = ux * ca - uy * sa, vy = ux * sa + uy * ca, D = L * q, D0 = L * Math.max(0, q - 0.12);
-    const x1 = s.ax + vx * D, y1 = s.ay + vy * D, x0 = s.ax + vx * D0, y0 = s.ay + vy * D0;
-    ctx.strokeStyle = `rgba(255,215,140,${0.85 * fade})`; ctx.lineWidth = Math.max(1, p.r * 0.7); ctx.beginPath(); ctx.moveTo(px(x0), px(y0)); ctx.lineTo(px(x1), px(y1)); ctx.stroke();
-    ctx.fillStyle = `rgba(255,245,210,${fade})`; ctx.beginPath(); ctx.arc(px(x1), px(y1), p.r, 0, 7); ctx.fill();
-    if(q >= 1){ ctx.fillStyle = `rgba(255,190,90,${0.6 * fade})`; ctx.beginPath(); ctx.arc(px(x1), px(y1), 2 + (1 - fade) * 7, 0, 7); ctx.fill(); }   // éclat à l'impact
-  });
-  ctx.restore();
-}
-// Salve (Black Grail : verte, démons : rouge) : une rafale de projectiles décalés dans le temps, qui s'écartent légèrement avant l'impact
-function drawSalvo(s){
-  const c = s.kind === 'green' ? [90, 255, 130] : [255, 55, 40], rgb = a => `rgba(${c[0]},${c[1]},${c[2]},${a})`, core = a => `rgba(${Math.min(255, c[0] + 130)},${Math.min(255, c[1] + 130)},${Math.min(255, c[2] + 130)},${a})`;
-  const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, TR = 0.4;
-  const at = (b, q) => { const o = b.off * (0.12 + 0.88 * q); return [s.ax + dx * q + nx * o, s.ay + dy * q + ny * o]; };
-  ctx.save(); ctx.lineCap = 'round'; ctx.shadowColor = rgb(1); ctx.shadowBlur = 12;
-  s.salvo.forEach(b => {
-    const k = s.t - b.d; if(k <= 0) return; const p = Math.min(1, k / TR), fade = Math.max(0, 1 - Math.max(0, k - TR) / 0.55);
-    if(p < 1 || fade > 0){
-      const [x1, y1] = at(b, p), [x0, y0] = at(b, Math.max(0, p - 0.2)); const g = ctx.createLinearGradient(px(x0), px(y0), px(x1), px(y1)); g.addColorStop(0, rgb(0)); g.addColorStop(1, rgb(p < 1 ? 0.95 : 0.95 * fade));
-      ctx.strokeStyle = g; ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(px(x0), px(y0)); ctx.lineTo(px(x1), px(y1)); ctx.stroke();
-      if(p < 1){ ctx.fillStyle = core(0.95); ctx.beginPath(); ctx.arc(px(x1), px(y1), b.w * 0.9, 0, 7); ctx.fill(); }
-    }
-    if(k > TR && fade > 0){ const [ex, ey] = at(b, 1), r = 4 + (k - TR) * 26; ctx.fillStyle = rgb(0.45 * fade); ctx.beginPath(); ctx.arc(px(ex), px(ey), r, 0, 7); ctx.fill(); ctx.strokeStyle = core(0.8 * fade); ctx.lineWidth = 1.5; ctx.stroke(); }   // éclaboussure à l'impact
-  });
-  ctx.restore();
-}
 function draw(){
   const V3 = typeof VIEW3D !== 'undefined' && VIEW3D && !!R3;   // en 3D, ce canvas ne sert que de surcouche transparente posée sur le sol
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
@@ -813,7 +773,7 @@ function draw(){
   if(G.markerPlace && typeof drawMarkerZones === 'function') drawMarkerZones();
   (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(255,200,60,.2)'; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
     if(G.cur && G.mode && (G.mode.type === 'fight' || G.mode.type === 'shoot') && cacheTargets(G.cur, G.mode.type === 'fight' ? 'melee' : 'ranged').includes(c)){ ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(c.x), px(c.y), s + 6, 0, 7); ctx.stroke(); } });
-  (G.objectives || []).forEach(o => { const c = claimControl(o), col = c < 0 ? '#e8d27a' : OWNER_COL[c]; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col + '22'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.fillRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.strokeRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.setLineDash([]); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px(o.cx - 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx + 0.6), px(o.cy + 0.6)); ctx.moveTo(px(o.cx + 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx - 0.6), px(o.cy + 0.6)); ctx.stroke(); ctx.restore(); });
+  (G.objectives || []).forEach(o => { const c = claimControl(o), col = c < 0 ? '#e8d27a' : OWNER_COL[c]; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col + '22'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.fillRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.strokeRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.setLineDash([]); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px(o.cx - 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx + 0.6), px(o.cy + 0.6)); ctx.moveTo(px(o.cx + 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx - 0.6), px(o.cy + 0.6)); ctx.stroke(); const cc = claimCounts(o); ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; [0, 1].forEach(sd => { ctx.fillStyle = OWNER_COL[sd]; ctx.fillText(cc.on[sd] + ' sur · ' + cc.near[sd] + ' près', px(o.cx), px(o.cy) + px(1.7) + sd * 15); }); ctx.restore(); });   // décompte des deux camps : sur la ruine / sur ou à 1″
   if(G.reachCells.length){ ctx.fillStyle = G.mode && G.mode.type === 'retreat' ? 'rgba(240,180,60,.28)' : 'rgba(90,220,130,.28)'; G.reachCells.forEach(k => { const [cx, cy] = cellXY(k); ctx.fillRect(px(cx-CS/2), px(cy-CS/2), px(CS), px(CS)); }); }
   if(G.phase==='terrain'){
     const selected=G.terrainSelected===null?null:G.terrainPieces[G.terrainSelected];
@@ -824,6 +784,13 @@ function draw(){
       ctx.save();ctx.fillStyle=error?'rgba(255,70,60,.25)':'rgba(100,230,150,.25)';ctx.strokeStyle=error?'#ff5544':'#7dff9b';ctx.lineWidth=2;ctx.setLineDash([5,3]);
       ctx.fillRect(px(p.x),px(p.y),px(p.w),px(p.h));ctx.strokeRect(px(p.x),px(p.y),px(p.w),px(p.h));ctx.restore();
     }
+  }
+  if(G.hoverAura){   // survol d'un objet ou d'une capacité à aura : cercle de portée autour du porteur
+    const au = G.hoverAura, ao = G.units.find(x => x.id === au.uid);
+    if(ao && !ao.dead && ao.placed){ const R = px(au.r + ao.r); ctx.save(); ctx.fillStyle = 'rgba(217,180,74,.13)'; ctx.strokeStyle = 'rgba(240,205,100,.95)'; ctx.lineWidth = 2.5; ctx.setLineDash([9, 6]); ctx.beginPath(); ctx.arc(px(ao.x), px(ao.y), R, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText((au.label ? au.label + ' · ' : '') + au.r + '″', px(ao.x), px(ao.y) - R - 6);
+      ctx.restore();
+      alive().filter(f => f !== ao && edge(ao, f) <= au.r).forEach(f => { ctx.strokeStyle = f.side === ao.side ? 'rgba(120,230,150,.9)' : 'rgba(255,120,100,.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(f.x), px(f.y), px(f.r + 0.4), 0, 7); ctx.stroke(); }); }   // modèles inclus : vert pour les alliés, rouge pour les ennemis
   }
   if(G.hoverKey === 'ex:cmd' && G.cur && !G.mode && !isAI(G.cur.side) && typeof cmdCandidates === 'function'){   // survol de Hegemon's Will : zone de 18'' et Bereaved candidats
     const hu = G.cur; ctx.save(); ctx.fillStyle = 'rgba(120,210,255,.08)'; ctx.strokeStyle = 'rgba(120,210,255,.7)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(px(hu.x), px(hu.y), px(18 + hu.r), 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
@@ -842,6 +809,16 @@ function draw(){
   // lien Fireteam
   alive().forEach(u => { if(u.ft){ const p = alive(u.side).find(f => f.ft === u.ft && f.id > u.id); if(p){ ctx.strokeStyle = OWNER_COL[u.side] + '88'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(px(u.x), px(u.y)); ctx.lineTo(px(p.x), px(p.y)); ctx.stroke(); ctx.setLineDash([]); } } });
   G.units.filter(u => u.dead && u.placed).forEach(u => { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(px(u.x), px(u.y), px(u.r*0.8), 0, 7); ctx.fill(); ctx.fillStyle = '#999'; ctx.font = `${px(0.9)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('✝', px(u.x), px(u.y)+px(0.3)); });
+  if(G.hoverWeapon){   // survol d'une arme de tir (même indisponible) : sa portée et ce que le modèle voit dedans
+    const hw = G.hoverWeapon, HL = G.units.find(x => x.id === hw.uid), hwp = WEAPONS[hw.wid];
+    if(HL && !HL.dead && HL.placed && hwp && hwp.range){
+      const poly = losPolygon(HL, hwp.range); ctx.save(); ctx.beginPath(); poly.forEach((p, i) => i ? ctx.lineTo(px(p[0]), px(p[1])) : ctx.moveTo(px(p[0]), px(p[1]))); ctx.closePath(); ctx.fillStyle = 'rgba(120,200,255,.14)'; ctx.fill(); ctx.strokeStyle = 'rgba(120,200,255,.55)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = 'rgba(150,215,255,.9)'; ctx.lineWidth = 2; ctx.setLineDash([9, 6]); ctx.beginPath(); ctx.arc(px(HL.x), px(HL.y), px(hwp.range + HL.r), 0, 7); ctx.stroke(); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px(HL.x), px(HL.y), px(hwp.range / 2 + HL.r), 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#cfeaff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText(hwp.n + ' · portée ' + hwp.range + '″', px(HL.x), px(HL.y) - px(hwp.range + HL.r) - 6); ctx.restore();
+      alive().forEach(o => { if(o === HL || edge(HL, o) > hwp.range) return; const seen = hasLOS(HL, o) && !isHidden(o);
+        ctx.strokeStyle = seen ? (o.side === HL.side ? '#7dff9b' : '#ff6a5a') : '#888'; ctx.lineWidth = seen ? 3 : 1.2; ctx.setLineDash(seen ? [] : [3, 3]); ctx.beginPath(); ctx.arc(px(o.x), px(o.y), px(o.r * 1.2) + 4, 0, 7); ctx.stroke(); ctx.setLineDash([]); });
+    }
+  }
   if(G.losUnit && !G.losUnit.dead){
     const L = G.losUnit, range = m && m.type === 'shoot' && L === cu ? WEAPONS[m.wid].range : undefined, poly = losPolygon(L, range);
     ctx.beginPath(); poly.forEach((p, i) => i ? ctx.lineTo(px(p[0]), px(p[1])) : ctx.moveTo(px(p[0]), px(p[1]))); ctx.closePath();
@@ -851,8 +828,7 @@ function draw(){
   if(!V3 && typeof drawTrain === 'function') drawTrain();   // en 3D, portes, canon et caisses sont des modèles : pas de dessin au sol
   if(!V3) alive().filter(u => u.placed).forEach(drawUnit);
   G.shots = G.shots.filter(s => (s.t += 0.02) < 1.5);
-  G.shots.forEach(s => { if(s.salvo){ drawSalvo(s); return; } if(s.pellets){ drawPellets(s); return; } const a = Math.max(0, 1 - s.t/1.5); ctx.strokeStyle = `rgba(255,40,30,${a})`; ctx.lineWidth = 3; ctx.shadowColor = '#f00'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.moveTo(px(s.ax), px(s.ay)); ctx.lineTo(px(s.bx), px(s.by)); ctx.stroke(); ctx.shadowBlur = 0;
-    ctx.fillStyle = `rgba(255,80,60,${a})`; ctx.beginPath(); ctx.arc(px(s.bx), px(s.by), 6, 0, 7); ctx.fill(); });
+  G.shots.forEach(s => { if(s.pellets) drawPellets(s); else drawBullet(s); });   // une balle par attaque ; gerbe de plombs pour les fusils à pompe
   if(G.deploy && G.deploy.queue.length && G.hover){ const u = G.deploy.queue[0]; const ok = validPlace(u, G.hover.x, G.hover.y);
     ctx.globalAlpha = .6; ctx.fillStyle = ok ? OWNER_COL[u.side] : '#f33'; ctx.beginPath(); ctx.arc(px(G.hover.x), px(G.hover.y), px(u.r), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
   if(G.blastFx){ const b = G.blastFx; b.t += 0.03; if(b.t > 1) G.blastFx = null; else { const g = Math.min(1, 0.3 + b.t*2.4), a = 1 - b.t; ctx.fillStyle = `rgba(255,140,40,${0.55*a})`; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r*g), 0, 7); ctx.fill(); ctx.fillStyle = `rgba(255,240,170,${0.9*a})`; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r*g*0.45), 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(255,90,20,${a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r*g), 0, 7); ctx.stroke(); } }
@@ -1182,14 +1158,15 @@ function evtPos(e){ const r = cv.getBoundingClientRect(); return {x:(e.clientX -
 
 function updateHover(){
   const u = unitAt(G.hover.x, G.hover.y), m = G.mode, cu = G.cur;
-  let h = '';
+  let h = '', ah = '';
   if(u && m && cu && G.act && !isAI(cu.side) && m.targets && m.targets.includes(u)){
-    if(m.type === 'shoot') h = attackPreview(cu, u, m.wid, {});
-    else if(m.type === 'fight') h = attackPreview(cu, u, cu.melee[0], {melee:true}) + (cu.melee[1] ? '<small>2e arme : -1D (main faible)</small>' : '');
-    else if(m.type === 'charge') h = `<div class="pv">Charge sur <b>${u.name}</b> : distance ${edge(cu, u).toFixed(1)}'' (portée 12'').</div>`;
+    if(m.type === 'shoot') ah = attackPreview(cu, u, m.wid, {});
+    else if(m.type === 'fight') ah = attackPreview(cu, u, cu.melee[0], {melee:true}) + (cu.melee[1] ? '<small>2e arme : -1D (main faible)</small>' : '');
+    else if(m.type === 'charge') ah = `<div class="pv">Charge sur <b>${u.name}</b> : distance ${edge(cu, u).toFixed(1)}'' (portée 12'').</div>`;
   }
-  if(u) h += unitCard(u);
+  if(u) h = unitCard(u);
   if(h !== G._hh){ $('#hover').innerHTML = h; G._hh = h; }
+  if(ah !== G._ah){ $('#acthelp').innerHTML = ah; G._ah = ah; }
 }
 function showHelp(){
   $('#modal').classList.remove('hidden');
@@ -1213,7 +1190,7 @@ window.addEventListener('DOMContentLoaded', () => {
   cv = $('#cv'); ctx = cv.getContext('2d'); cv.width = BW*SC; cv.height = BH*SC;
   builderEvents(); pickEvents(); scenarioEvents(); renderPick(); frame();
   cv.addEventListener('click', e => { const p = evtPos(e); boardClick(p.x, p.y); });
-  cv.addEventListener('contextmenu', e => { e.preventDefault(); if(G && G.act && !G.busy && G.mode){ G.mode = null; G.reachCells = []; refresh(); } });
+  cv.addEventListener('contextmenu', e => { e.preventDefault(); boardRightClick(); });
   cv.addEventListener('mousemove', e => { if(!G) return; G.hover = evtPos(e); updateHover(); });
   $('#hist').addEventListener('mouseover', e => { const r = e.target.closest('.hrow'); G && (G.hl = r ? +r.dataset.uid : null); });
   $('#hist').addEventListener('mouseleave', () => { if(G) G.hl = null; });
