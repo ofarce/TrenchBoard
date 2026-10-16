@@ -280,7 +280,7 @@ async function runActivation(u){
   if(isAI(u.side) && typeof focusCamera === 'function') focusCamera(u);   // l'adversaire joue : la caméra le suit
   log(`<hr>▶ Activation de ${ulabel(u)}${set.length > 1 ? ' + ' + ulabel(set[1]) + ' (Fireteam)' : ''}`);
   if(typeof hatefulTarget === 'function'){ for(const x of set){ const ht = hatefulTarget(x); if(ht){ log(`${ulabel(x)} est <b>Hateful</b> : il doit charger ${ulabel(ht)}.`); await doCharge(x, ht); const e = touching(x); if(e.length && !x.used.fight && !x.shotNonAssault && !x.dead) await doFight(x, e[0]); } } }
-  if(isAI(u.side)){ await sleep(G.fast ? 0 : 350); await aiRun(set); }
+  if(isAI(u.side)){ await sleep(G.fast ? 0 : 1000); await aiRun(set); }   // une seconde de pause : la caméra se cale et on voit qui va jouer
   else await new Promise(res => { G.act.resolve = res; refresh(); });
   if(G.act.cancelled){
     set.forEach(x => { x.down = x.snap.down; x.blood = x.snap.blood; x.inf = x.snap.inf; x.standing = false; x.used = {}; if(x.sac) x.sac.started = false; });
