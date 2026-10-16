@@ -27,14 +27,27 @@ function init3d(){
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 8, 40).rotateX(Math.PI/2), new THREE.MeshBasicMaterial({color:0xffffff})); ring.visible = false; scene.add(ring);
   const hl = new THREE.Mesh(new THREE.TorusGeometry(1, 0.1, 8, 40).rotateX(Math.PI/2), new THREE.MeshBasicMaterial({color:0xffeb50})); hl.visible = false; scene.add(hl);
   R3 = {renderer, scene, camera, el, badges, tex, overlay, ring, hl, sun, world:null, worldKey:null, figs:new Map(), badgeEls:new Map(), fxEls:new Map(), cacheMeshes:[], objMeshes:[], proxies:[], ray:new THREE.Raycaster(), W:0, H:0,
-        cam:{yaw:0, el:0.95, dist:46, tx:BW/2, tz:BH/2 + 1}, drag:null};
+        cam:{yaw:0, el:0.95, dist:46, tx:BW/2, tz:BH/2 + 1}, drag:null, needFit:true, userCam:false};
   bind3d();
   setView(VIEW3D);
 }
 // Plateau de taille variable (Armoured Train : 48" × 48")
+// Cadre toute la table dans la vue : on éloigne la caméra jusqu'à ce que les quatre coins du plateau (rebord compris) tiennent à l'écran
+function fit3dCamera(){
+  if(!R3) return; const c = R3.cam, cm = R3.camera, W = R3.W || R3.el.clientWidth, H = R3.H || R3.el.clientHeight; if(!W || !H) return;
+  cm.aspect = W / H; cm.updateProjectionMatrix(); c.tx = BW / 2; c.tz = BH / 2; const v = new THREE.Vector3(), pts = [[-0.7, -0.7], [BW + 0.7, -0.7], [-0.7, BH + 0.7], [BW + 0.7, BH + 0.7]];
+  const place = d => { cm.position.set(c.tx + d * Math.sin(c.yaw) * Math.cos(c.el), d * Math.sin(c.el), c.tz + d * Math.cos(c.yaw) * Math.cos(c.el)); cm.lookAt(c.tx, 0, c.tz); cm.updateMatrixWorld(); };
+  const ext = () => { let mx = 0, ylo = 9, yhi = -9; pts.forEach(([x, z]) => { v.set(x, 0, z).project(cm); mx = Math.max(mx, Math.abs(v.x)); ylo = Math.min(ylo, v.y); yhi = Math.max(yhi, v.y); }); return {mx, ylo, yhi}; };
+  const search = () => { for(let d = 14; d <= 140; d += 0.25){ place(d); const e = ext(); if(e.mx <= 0.97 && e.ylo >= -0.97 && e.yhi <= 0.97) return d; } return 95; };
+  let d = search();
+  for(let i = 0; i < 4; i++){   // recentre verticalement la table puis resserre la caméra
+    place(d); const e = ext(), mid = (e.ylo + e.yhi) / 2; c.tz -= mid * BH * 0.5; d = search();
+  }
+  c.dist = d; place(d);
+}
 function resize3dBoard(){
   if(!R3) return; R3.overlay.geometry.dispose(); R3.overlay.geometry = new THREE.PlaneGeometry(BW, BH).rotateX(-Math.PI/2); R3.overlay.position.set(BW/2, 0.04, BH/2);
-  R3.cam.tx = BW/2; R3.cam.tz = BH/2 + 1; R3.cam.dist = BW*1.28; R3.camGoal = null;
+  R3.cam.tx = BW/2; R3.cam.tz = BH/2 + 1; R3.cam.dist = BW*1.28; R3.camGoal = null; R3.needFit = true; R3.userCam = false;
   const s = R3.sun, k = BW*0.85; if(s){ s.target.position.set(BW/2, 0, BH/2); s.position.set(BW/2 - 26, 30, BH/2 - 14); const c = s.shadow.camera; c.left = -k; c.right = k; c.top = k; c.bottom = -k; c.updateProjectionMatrix(); }
   R3.worldKey = null;
 }
@@ -76,15 +89,15 @@ function bind3d(){
     if(d && (e.buttons & 3)){
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if(!d.moved && Math.hypot(dx, dy) < 5) return; d.moved = true; d.x = e.clientX; d.y = e.clientY;
-      if(d.b === 0){ cam.yaw -= dx*0.006; cam.el = Math.max(0.28, Math.min(1.45, cam.el + dy*0.005)); }
+      R3.userCam = true; if(d.b === 0){ cam.yaw -= dx*0.006; cam.el = Math.max(0.28, Math.min(1.45, cam.el + dy*0.005)); }
       else { R3.camGoal = null; const k = cam.dist*0.0016, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.tx = Math.max(0, Math.min(BW, cam.tx + (-dx*c - dy*s)*k)); cam.tz = Math.max(0, Math.min(BH, cam.tz + (dx*s - dy*c)*k)); }
       return;
     }
     if(!G) return; const p = pick(e); if(p){ G.hover = p; updateHover(); }
   });
   el.addEventListener('contextmenu', e => e.preventDefault());
-  el.addEventListener('wheel', e => { e.preventDefault(); R3.camGoal = null; cam.dist = Math.max(16, Math.min(95, cam.dist*Math.exp(e.deltaY*0.0012))); }, {passive:false});
-  el.addEventListener('dblclick', () => { cam.yaw = 0; cam.el = 0.95; cam.dist = BW*1.28; cam.tx = BW/2; cam.tz = BH/2 + 1; });
+  el.addEventListener('wheel', e => { e.preventDefault(); R3.camGoal = null; R3.userCam = true; cam.dist = Math.max(16, Math.min(95, cam.dist*Math.exp(e.deltaY*0.0012))); }, {passive:false});
+  el.addEventListener('dblclick', () => { cam.yaw = 0; cam.el = 0.95; R3.userCam = false; R3.needFit = true; R3.camGoal = null; });   // double-clic : recadre toute la table
 }
 
 // ---------- Monde ----------
@@ -1155,7 +1168,8 @@ function render3d(){
   const { renderer, camera, scene } = R3, el = R3.el;
   // taille
   const W = el.clientWidth, Hh = el.clientHeight; if(!W || !Hh) return;
-  if(W !== R3.W || Hh !== R3.H){ R3.W = W; R3.H = Hh; renderer.setSize(W, Hh, false); camera.aspect = W/Hh; camera.updateProjectionMatrix(); }
+  if(W !== R3.W || Hh !== R3.H){ R3.W = W; R3.H = Hh; renderer.setSize(W, Hh, false); camera.aspect = W/Hh; camera.updateProjectionMatrix(); if(!R3.userCam) R3.needFit = true; }   // fenêtre redimensionnée : recadrage tant que l'utilisateur n'a pas touché la caméra
+  if(R3.needFit){ R3.needFit = false; fit3dCamera(); }
   if(R3.worldKey !== G.terrain) build3dWorld();
   sync3dProps();
   // caméra

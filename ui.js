@@ -497,7 +497,7 @@ async function startGame(){
     const w = ra > rb ? 0 : 1; let att = isAI(w) ? (Math.random() < .5 ? w : 1 - w) : (await ask('Supply Raid : attaquant ou défenseur ?', [{label:'Attaquant', value:w}, {label:'Défenseur', value:1 - w}], `Effectifs égaux : jet d'opposition ${ra} – ${rb}, ${SETUP[w].name} choisit son rôle.`));
     roles.attacker = att; roles.defender = 1 - att;
   }
-  newGame(roles);
+  newGame(roles); if(typeof R3 !== 'undefined' && R3){ R3.needFit = true; R3.userCam = false; }   // nouvelle partie : la caméra cadre toute la table
   G.phase = 'terrain';
   $('#scn').classList.add('hidden'); $('#game').classList.remove('hidden'); $('#restartBtn').style.display = '';   // bouton « Recommencer » visible pendant la partie
   $('#log').innerHTML = ''; log('<b>La guerre commence.</b> Scénario : ' + SCENARIOS[G.scn.id].name + ' — ' + (LAYOUTS[G.scn.layout] || LAYOUTS.nml).name + '.');
