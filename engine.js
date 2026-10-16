@@ -357,11 +357,12 @@ async function injuryRoll(att, t, w, o = {}){
     if(typeof pilPostInjury === 'function') out = await pilPostInjury(t, out);
     if(typeof exPostInjury === 'function') out = exPostInjury(t, out);
     showDice(`Blessure sur ${t.name} [${modStr(injD)} ${injM >= 0 ? '+' : ''}${injM}]`, r, {none:'Sans effet', minor:'Touche légère', down:'À TERRE', ooa:'HORS DE COMBAT'}[out], out);
+    if(!G.fast) await sleep(1000);   // les dés de blessure roulent avant que le résultat ne s'applique
     log(`↳ Blessure ${ulabel(t)} : ${diceHTML(r)} ${bloodbath ? '' : (injM ? (injM > 0 ? '+' : '')+injM : '')} = <b>${total}</b> → <b class="${out}">${out === 'none' ? '✘' : '✔'} ${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}</b>${notes.length ? ' <small>('+notes.join(', ')+')</small>' : ''}`);
     if((out === 'minor' || out === 'down') && typeof SFX !== 'undefined' && Math.random() < (out === 'down' ? 0.85 : 0.5)) setTimeout(() => SFX.pain(voiceOf(t)), 140);   // cri de blessure
     if(o.melee && typeof SFX !== 'undefined'){ if(out === 'none') SFX.clang(); else SFX.flesh(t.kw.has('demonic') || !!(att && att.kw && att.kw.has('demonic'))); }   // acier contre acier / lame dans la chair
     rollTag(t, `🩸 Blessure ${diceTxt(r)}${bloodbath || !injM ? '' : (injM > 0 ? ' +' : ' ') + injM} = ${total} → ${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}`, out);
-    { const lab = {none:['Sans effet', '#bbb'], minor:['Touche légère', '#ffd24a'], down:['À TERRE', '#ff9a3c'], ooa:['HORS DE COMBAT', '#ff4a4a']}[out]; fx(t.x, t.y - t.r - 1.1, `${total} · ${lab[0]}`, lab[1], {dy:-1.3, spd:0.006}); }
+    { const lab = {none:['Sans effet', '#bbb'], minor:['Touche légère', '#ffd24a'], down:['À TERRE', '#ff9a3c'], ooa:['HORS DE COMBAT', '#ff4a4a']}[out]; if(out !== 'ooa') fx(t.x, t.y - t.r - 1.1, `${total} · ${lab[0]}`, lab[1], {dy:-1.3, spd:0.006}); }
     const b0 = bTot(t), wasDead=t.dead;
     G.infPlace = !!(w.kw.includes('infection') || (o.melee && att.infMelee));
     try { await applyInjury(t, out, att); } finally { G.infPlace = false; }
@@ -534,17 +535,18 @@ async function resolveAttack(att, tgt, wid, o = {}){
     const prof = attackProfile(att, tgt, wid, o), mod = prof.mod, notes = prof.notes;
     let res;
     if(!melee && typeof focusBoth === 'function'){ focusBoth(att, tgt); await sleep(G.fast ? 0 : 700); }   // avant le tir : un seul cadrage qui montre le tireur et la cible
+    const verb = melee ? 'attaque' : (w.t === 'g' ? 'lance' : 'tire sur');
+    log(`${ulabel(att)} ${verb} ${ulabel(tgt)} — ${w.n} <small>(${notes.join(', ')})</small>`);
+    if(w.kw.includes('flamethrower')){ res = 'success'; log('<small>Lance-flammes : touche automatiquement.</small>'); }
+    else { G.lastRollInfo = null; res = await successRoll(att, {mod, risky:w.kw.includes('risky') || (melee && tgt.anqa), attack:true, melee, label:`Attaque (${w.n})`, noBlood:att.abil.has('absFaith') && !melee, noEnd:!(G.act && G.act.set.includes(att))}); }
+    if(!G.fast && !w.kw.includes('flamethrower')) await sleep(1000);   // d'abord les dés : on les laisse rouler et s'arrêter
+    { const li = G.lastRollInfo; rollTag(tgt, li ? `🎯 Toucher ${diceTxt(li.r)} = ${li.r.total} → ${res === 'fail' ? '✘' : '✔'} ${li.txt}` : '🎯 Touche automatique', res === 'fail' ? 'fail' : res, true); }
     const shotKind = att.kw.has('demonic') ? 'red' : att.kw.has('blackGrail') ? 'green' : shotgunVariant(w); let shotHeard = false;
     if(!melee && !w.blast){ G.shots.push(makeShot(att, tgt, w)); if(shotKind && w.t !== 'g' && typeof SFX !== 'undefined'){ SFX.gun(shotKind); shotHeard = true; }   // salve / gerbe : le bruit part avec les projectiles
       await sleep(G.fast ? 0 : (shotgunVariant(w) ? 450 : 350)); }
     else if(!melee){ await sleep(G.fast ? 0 : 150); }
     else { slashFx(att, tgt); await sleep(G.fast ? 0 : 300); }
     if(typeof SFX !== 'undefined'){ if(!melee && w.t === 'g') SFX.whoosh(); else if(!melee && !shotHeard) SFX.gun(shotKind); }
-    const verb = melee ? 'attaque' : (w.t === 'g' ? 'lance' : 'tire sur');
-    log(`${ulabel(att)} ${verb} ${ulabel(tgt)} — ${w.n} <small>(${notes.join(', ')})</small>`);
-    if(w.kw.includes('flamethrower')){ res = 'success'; log('<small>Lance-flammes : touche automatiquement.</small>'); }
-    else { G.lastRollInfo = null; res = await successRoll(att, {mod, risky:w.kw.includes('risky') || (melee && tgt.anqa), attack:true, melee, label:`Attaque (${w.n})`, noBlood:att.abil.has('absFaith') && !melee, noEnd:!(G.act && G.act.set.includes(att))}); }
-    { const li = G.lastRollInfo; rollTag(tgt, li ? `🎯 Toucher ${diceTxt(li.r)} = ${li.r.total} → ${res === 'fail' ? '✘' : '✔'} ${li.txt}` : '🎯 Touche automatique', res === 'fail' ? 'fail' : res, true); }
     if(tgt.cruel && !tgt.acted && G.turn === 1) await giveBlood(att, tgt, 1);   // Cruel Helmet : Gruesome Weight
     if(w.n === 'Jaws of Iron' && res !== 'fail') att.jawsTarget = tgt.id;       // Snap Shut
     const target = {x:tgt.x, y:tgt.y};
