@@ -12,6 +12,8 @@ function ambienceInit(){
   let name = 'standard'; try { name = localStorage.getItem('tc_weather') || 'nuit'; } catch(e) {}
   setWeather(WEATHERS[name] ? name : 'standard', true);
   if(typeof skyInit === 'function') skyInit();   // horizon (horizon3d.js)
+  if(typeof fxInit === 'function') fxInit();   // post-traitement (postfx3d.js)
+  if(typeof smokeInit === 'function') smokeInit();   // fumées (smoke3d.js)
 }
 function flash3d(x, y, z, color, peak, dur){
   const now = performance.now(); let slot = AM.lights.find(s => now - s.t0 > s.dur * 1000) || AM.lights.reduce((a, b) => a.t0 < b.t0 ? a : b);   // lumière libre, sinon la plus ancienne
@@ -22,11 +24,12 @@ const SHOT_LIGHT = {red:0xff5030, green:0x5dff8a};
 function ambienceShots(){
   for(const s of G.shots){
     const col = SHOT_LIGHT[s.kind] || 0xffc060, dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1, shotgun = !!s.pellets;
-    if(!s.lit){ s.lit = true; flash3d(s.ax + dx / L * 0.9, elevAt(s.ax, s.ay) + 1.3, s.ay + dy / L * 0.9, col, shotgun ? 12 : 8, shotgun ? 0.18 : 0.12); }   // flamme à la bouche
+    if(!s.lit){ s.lit = true; flash3d(s.ax + dx / L * 0.9, elevAt(s.ax, s.ay) + 1.3, s.ay + dy / L * 0.9, col, shotgun ? 12 : 8, shotgun ? 0.18 : 0.12); if(typeof smokeEmit === 'function') smokeEmit(s.ax + dx / L * 0.9, elevAt(s.ax, s.ay) + 1.2, s.ay + dy / L * 0.9, {life:3.6, s0:0.35, s1:1.7, alpha:0.3, rise:0.35, spread:0.15, vel:0.35}, shotgun ? 5 : 2); }   // fumée de poudre   // flamme à la bouche
     const arrive = shotgun ? 0.3 : 0.2;
-    if(!s.hit && s.t >= arrive && !s.line){ s.hit = true; flash3d(s.bx, elevAt(s.bx, s.by) + 1, s.by, col, shotgun ? 5 : 3.5, 0.16); }   // éclat à l'impact
+    if(!s.hit && s.t >= arrive && !s.line){ s.hit = true; flash3d(s.bx, elevAt(s.bx, s.by) + 1, s.by, col, shotgun ? 5 : 3.5, 0.16); if(typeof smokeEmit === 'function') smokeEmit(s.bx, elevAt(s.bx, s.by) + 0.5, s.by, {life:2.6, s0:0.3, s1:1.5, alpha:0.28, rise:0.45, spread:0.2, vel:0.5}, shotgun ? 4 : 3); }   // poussière d'impact   // éclat à l'impact
   }
-  const b = G.blastFx; if(b && !b.lit){ b.lit = true; flash3d(b.x, elevAt(b.x, b.y) + 1.4, b.y, 0xff8c32, 22, 0.6); }   // explosion
+  for(const f of G.fx || []){ if(!f.smk && typeof f.text === 'string' && f.text.charAt(0) === '☠'){ f.smk = true; if(typeof smokeEmit === 'function') smokeEmit(f.x, 0.6, f.y, {life:6.5, s0:0.4, s1:1.6, alpha:0.26, rise:0.8, spread:0.3, vel:0.2}, 9); } }   // volute là où une figurine tombe
+  const b = G.blastFx; if(b && !b.lit){ b.lit = true; flash3d(b.x, elevAt(b.x, b.y) + 1.4, b.y, 0xff8c32, 22, 0.6); if(typeof smokeEmit === 'function'){ smokeEmit(b.x, 0.5, b.y, {life:11, s0:1.2, s1:6 + (b.r || 2), alpha:0.55, rise:0.5, spread:(b.r || 2) * 0.4, vel:0.9, warm:0.7}, 24); smokeEmit(b.x, 0.3, b.y, {life:5, s0:0.8, s1:3.5, alpha:0.4, rise:0.3, spread:(b.r || 2) * 0.6, vel:1.4}, 10); } }   // nuage d'explosion qui s'attarde   // explosion
 }
 function ambienceLights(){
   const now = performance.now();
@@ -41,8 +44,8 @@ function figureOutline(g){
   g.userData.inner.traverse(o => {
     if(!o.isMesh || !o.geometry || !o.geometry.attributes.normal || o.userData.isOutline) return;
     const sc = new THREE.Vector3(); o.getWorldScale(sc); const k = Math.max(1e-4, (sc.x + sc.y + sc.z) / 3);
-    const mat = new THREE.ShaderMaterial({uniforms:{c:{value:col}, th:{value:0.011 / k}}, side:THREE.BackSide,
-      vertexShader:'uniform float th; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normalize(normal) * th, 1.0); }', fragmentShader:'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.0); }'});
+    const mat = new THREE.ShaderMaterial({uniforms:{c:{value:col}, th:{value:0.011 / k}, lin:AM.lin}, side:THREE.BackSide,
+      vertexShader:'uniform float th; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normalize(normal) * th, 1.0); }', fragmentShader:'uniform vec3 c; uniform float lin; void main(){ gl_FragColor = vec4(mix(c, pow(c, vec3(2.2)), lin), 1.0); }'});
     const m = new THREE.Mesh(o.geometry, mat); m.userData.isOutline = true; m.visible = false; m.castShadow = false; m.receiveShadow = false; o.add(m); meshes.push(m);
   });
   return g.userData.outline = {col, meshes};
@@ -117,7 +120,7 @@ function ambienceWeather(dt){
 
 function ambienceFrame(){
   if(!R3 || !G) return; const now = performance.now(), dt = Math.min(0.1, (now - (AM.last || now)) / 1000); AM.last = now;
-  ambienceWeather(dt); if(typeof skyFrame === 'function') skyFrame(dt); ambienceShots(); ambienceLights(); ambienceOutlines();
+  ambienceWeather(dt); if(typeof skyFrame === 'function') skyFrame(dt); if(typeof smokeFrame === 'function') smokeFrame(dt); ambienceShots(); ambienceLights(); ambienceOutlines();
 }
 
 // ---------- Matériaux : sol de boue humide, flaques, métal brillant ----------

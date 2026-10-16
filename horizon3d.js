@@ -87,7 +87,7 @@ const SKYS = {   // couleur du zénith, nuages, lueur des incendies, étoiles, i
 };
 const SKY_VS = 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * .9999; }';
 const SKY_FS = [
-  'varying vec3 vD; uniform vec3 uTop, uHor, uSunDir, uSunCol; uniform float uCloud, uStars, uFire, uSunI, uFlash, uT; uniform vec4 uFires[6];',
+  'varying vec3 vD; uniform vec3 uTop, uHor, uSunDir, uSunCol; uniform float uCloud, uStars, uFire, uSunI, uFlash, uT, uLin; uniform vec4 uFires[6];',
   'float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
   'float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }',
   'float fbm(vec2 p){ float a = .5, s = 0.; for(int i = 0; i < 5; i++){ s += a * nz(p); p *= 2.03; a *= .5; } return s; }',
@@ -105,7 +105,7 @@ const SKY_FS = [
   '  for(int i = 0; i < 6; i++){ float da = az - uFires[i].x; da = atan(sin(da), cos(da)); float fl = .72 + .28 * sin(uT * (3. + float(i)) + float(i) * 2.3) * sin(uT * 1.7 + float(i)); fg += uFires[i].y * fl * exp(-da * da / uFires[i].z) * exp(-max(h, 0.) * uFires[i].w); }',
   '  col += vec3(1., .42, .1) * fg * uFire * (.35 + .65 * (1. - uSunI * .6));',
   '  col += vec3(.55, .65, 1.) * uFlash * (dens * 1.6 + .25) * smoothstep(-.1, .2, h);',
-  '  gl_FragColor = vec4(col, 1.);',
+  '  gl_FragColor = vec4(mix(col, pow(max(col, vec3(0.)), vec3(2.2)), uLin), 1.);',
   '}'
 ].join('\n');
 
@@ -131,7 +131,7 @@ function skyInit(){
   const rnd = mulberry(555);
   AM.fires = [0.35, 1.5, 2.55, 3.6, 4.5, 5.5].map(a => ({az:a + (rnd() - .5) * .3, s:.7 + rnd() * .5, w:.012 + rnd() * .012, fall:10 + rnd() * 14}));
   const sk = SKYS[AM.wxName] || SKYS.standard; AM.sky = {top:new THREE.Color(sk.top), cloud:sk.cloud, fire:sk.fire, stars:sk.stars, sunI:sk.sunI};
-  const u = {uTop:{value:new THREE.Color(sk.top)}, uHor:{value:new THREE.Color()}, uSunDir:{value:new THREE.Vector3(0, 1, 0)}, uSunCol:{value:new THREE.Color(1, 1, 1)}, uCloud:{value:sk.cloud}, uStars:{value:sk.stars}, uFire:{value:sk.fire}, uSunI:{value:sk.sunI}, uFlash:{value:0}, uT:{value:0}, uFires:{value:AM.fires.map(f => new THREE.Vector4(f.az, f.s, f.w, f.fall))}};
+  const u = {uTop:{value:new THREE.Color(sk.top)}, uHor:{value:new THREE.Color()}, uSunDir:{value:new THREE.Vector3(0, 1, 0)}, uSunCol:{value:new THREE.Color(1, 1, 1)}, uCloud:{value:sk.cloud}, uStars:{value:sk.stars}, uFire:{value:sk.fire}, uSunI:{value:sk.sunI}, uFlash:{value:0}, uT:{value:0}, uLin:AM.lin, uFires:{value:AM.fires.map(f => new THREE.Vector4(f.az, f.s, f.w, f.fall))}};
   const dome = new THREE.Mesh(new THREE.SphereGeometry(350, 32, 20), new THREE.ShaderMaterial({uniforms:u, vertexShader:SKY_VS, fragmentShader:SKY_FS, side:THREE.BackSide, depthWrite:false, fog:false}));
   dome.renderOrder = -20; dome.frustumCulled = false; R3.scene.add(dome); AM.dome = dome; AM.skyU = u;
   const tex = new THREE.CanvasTexture(ringTexture()); tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 4;
