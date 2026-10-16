@@ -69,7 +69,7 @@ function bind3d(){
   window.addEventListener('mouseup', e => {
     const d = R3.drag; R3.drag = null; if(!d || e.target !== el) return;
     if(!d.moved && d.b === 0 && G){ const p = pick(e); if(p) boardClick(p.x, p.y); }
-    if(!d.moved && d.b === 2 && G && G.act && !G.busy && G.mode){ G.mode = null; G.reachCells = []; refresh(); }
+    if(!d.moved && d.b === 2 && G) boardRightClick();   // clic droit : annule l'action puis désélectionne le modèle
   });
   el.addEventListener('mousemove', e => {
     const d = R3.drag;
@@ -903,7 +903,7 @@ Object.assign(MODEL3D, {
   'Lazarist Communicant of the Flock':G3(['communicant'], 'communicant'),
   'Communicant Anti-Tank Hunter':G3(['cath'], 'communicant'),
   'Grail Thrall':G3(['thrall_1', 'thrall_2', 'thrall_3', 'thrall_4'], 'thrall'),
-  'Fly Thrall':G3(['thrall_1', 'thrall_2', 'thrall_3', 'thrall_4'], 'thrall'),
+  'Fly Thrall':G3(['flythrall_1', 'flythrall_2', 'flythrall_3'], 'thrall'),
   'Castigator':G3(['castigator'], 'pilgrim'),
   'Lazarist Castigator':G3(['castigator'], 'pilgrim'),
   'Trench Pilgrim':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4'], 'pilgrim'),
@@ -911,6 +911,7 @@ Object.assign(MODEL3D, {
   'War Prophet':G3(['warprophet'], 'pilgrim'),
   'Observer':G3(['observer'], 'observer'),
   'Mamluk Faris':G3(['mamluk'], 'sultan'),
+  'Fāris':G3(['faris'], 'sultan'),
   'Sipahi Automaton Cavalry':G3(['mamluk'], 'sultan'),
   'Mendelist Ammo Monk':G3(['monk'], 'monk'),
   'Sin Eater':G3(['sineater'], 'sineater'),
@@ -933,6 +934,7 @@ Object.assign(MODEL3D, {
   'Herald of Beelzebub':G3(['herald'], 'hound'),
   'Hunter of the Left-Hand Path':G3(['hunter'], 'hell'),
   'Pit Locust':G3(['locust'], 'wretched'),
+  'Takwin Homunculus':G3(['homunculus'], 'alchemist'),
   'Death Commando':G3(['deathcommando'], 'commando'),
   'Jabirean Alchemist':G3(['alchemist'], 'alchemist'),
 });
@@ -955,7 +957,7 @@ Object.assign(MODEL3D, {
   'Abyssal Commando':MODEL3D['Death Commando'],
   'Dessicated Husk':MODEL3D['Corpse Guard'],
   'Ravenous':MODEL3D['Grail Thrall'], 'Cradle Ravenous':MODEL3D['Grail Thrall'],
-  'Fly Bereaved':MODEL3D['Bereaved'],
+  'Fly Bereaved':MODEL3D['Fly Thrall'],
   'Leper Knight':MODEL3D['Lazarist Castigator'],
   'Silahdar':MODEL3D['Yüzbaşı Captain'],
   'Heretic Captain':MODEL3D['Heretic Priest'],
@@ -972,9 +974,31 @@ const MODEL3D_RB = {
   'Combat Medic':G3(['rb_medic'], 'rbred'),
   'Crimson Communicant':G3(['crimson'], 'rbred'),
 };
-const modelKey = u => { const base = u.def.n.replace(/\s*\(.*\)\s*$/, ''), rb = /redbrigade/.test((SETUP[u.side] || {}).fid || ''); const spec = (rb && (MODEL3D_RB[u.def.n] || MODEL3D_RB[base])) || MODEL3D[u.def.n] || MODEL3D[base]; return spec ? {key:spec.keys[u.id % spec.keys.length], spec} : null; };
+// Kits Highlanders : réservés aux bandes Kingdom of Alba et Eire Rangers (mêmes noms d'unités que New Antioch, autres figurines)
+const MODEL3D_HL = {
+  'Eire Lieutenant':G3(['hl_lieutenant'], 'highland'), 'Highland Lieutenant':G3(['hl_lieutenant'], 'highland'),
+  'Trench Cleric':G3(['hl_cleric'], 'highland'), 'Eire Warrior Priest':G3(['hl_cleric'], 'highland'),
+  'Sniper Priest':G3(['hl_sniper'], 'highland'),
+  'Yeoman':G3(['hl_yeoman_1', 'hl_yeoman_2', 'hl_yeoman_3', 'hl_yeoman_4', 'hl_yeoman_5'], 'highland'), 'Survivor Yeoman':G3(['hl_yeoman_1', 'hl_yeoman_2', 'hl_yeoman_3', 'hl_yeoman_4', 'hl_yeoman_5'], 'highland'),
+  'Shocktrooper':G3(['hl_shock_1', 'hl_shock_2', 'hl_shock_3'], 'highland'), 'Highland Shocktrooper':G3(['hl_shock_1', 'hl_shock_2', 'hl_shock_3'], 'highland'),
+  'Combat Engineer':G3(['hl_engineer'], 'highland'),
+  'Mechanized Heavy Infantry':G3(['hl_heavy_1', 'hl_heavy_2', 'hl_heavy_3', 'hl_heavy_4'], 'highland'), 'Highland Mechanized Infantry':G3(['hl_heavy_1', 'hl_heavy_2', 'hl_heavy_3', 'hl_heavy_4'], 'highland'),
+};
+// Kits The Great Hunger : réservés à la variante The Great Hunger du Cult of the Black Grail
+const MODEL3D_GH = {
+  'Gregori Gula':G3(['gh_gula_1', 'gh_gula_2'], 'grail'),
+  'Matagot Hag':G3(['gh_matagot'], 'grail'),
+  'Great Maw':G3(['gh_maw_1', 'gh_maw_2'], 'grail'),
+  'Butcher Knight':G3(['gh_butcher_1', 'gh_butcher_2', 'gh_butcher_3', 'gh_butcher_4', 'gh_butcher_5'], 'grail'),
+  'Dessicated Husk':G3(['gh_husk_1', 'gh_husk_2', 'gh_husk_3', 'gh_husk_4'], 'grail'),
+  'Hounds of the Black Grail':G3(['gh_hound_1', 'gh_hound_2'], 'hound'),
+  'Ravenous':G3(['gh_thrall_1', 'gh_thrall_2', 'gh_thrall_3', 'gh_thrall_4', 'gh_thrall_5', 'gh_thrall_6', 'gh_thrall_7', 'gh_thrall_8', 'gh_thrall_9'], 'thrall'),
+  'Cradle Ravenous':G3(['gh_thrall_1', 'gh_thrall_2', 'gh_thrall_3', 'gh_thrall_4', 'gh_thrall_5', 'gh_thrall_6', 'gh_thrall_7', 'gh_thrall_8', 'gh_thrall_9'], 'thrall'),
+};
+const modelKey = u => { const base = u.def.n.replace(/\s*\(.*\)\s*$/, ''), fid_ = (SETUP[u.side] || {}).fid || '', rb = /redbrigade/.test(fid_), hl = /kingdomofalba|eirerangers/.test(fid_), gh = /thegreathunger/.test(fid_); const spec = (gh && (MODEL3D_GH[u.def.n] || MODEL3D_GH[base])) || (hl && (MODEL3D_HL[u.def.n] || MODEL3D_HL[base])) || (rb && (MODEL3D_RB[u.def.n] || MODEL3D_RB[base])) || MODEL3D[u.def.n] || MODEL3D[base]; return spec ? {key:spec.keys[u.id % spec.keys.length], spec} : null; };
 // Palettes des figurines de la Cour (peinture par zone : pieds, tissu bas, armure, tête, cornes, armes éloignées du corps)
 const PAL = {
+  highland:{foot:0x2b2a22, horn:0xc9bfa0, metal:0x8b9096, skin:0xc8a58a, cloth:0x3d5a3a, cloth2:0x7a2a2a, armor:0x5a5e4c},
   sorcerer:{foot:0x2a1f2a, horn:0xd2c6aa, metal:0xb4b8c0, skin:0xb8a2ad, cloth:0x5a1f44, cloth2:0x7e2c40, armor:0x3b2a45},
   yoke:{foot:0x2a2420, horn:0xcfc4a6, metal:0x8d9399, skin:0x8f7766, cloth:0x4a3a30, cloth2:0x6a5040, armor:0x5a4a44},
   wretched:{foot:0x3a3028, horn:0xcfc4a6, metal:0x7d8288, skin:0xc3ad94, cloth:0x7a6850, cloth2:0x5d4c3a, armor:0x6e5e4a},
