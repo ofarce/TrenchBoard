@@ -563,6 +563,7 @@ function refresh(){
   const ps = [0, 1].map(s => `<span style="color:${OWNER_COL[s]}">${SETUP[s].name}</span> : ${alive(s).length}/${G.units.filter(u => u.side === s).length} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`).join(' &nbsp;|&nbsp; ');
   st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`}`;
   $('#panel').innerHTML = panelHTML();
+  deployBarRender();
   G.hoverAura = null; G.hoverWeapon = null; if(typeof SFX !== 'undefined' && typeof warTension === 'function') SFX.tension(warTension()); if(typeof hideTip === 'function') hideTip();   // le survol n'a plus de sens une fois le panneau reconstruit
   const deeds=$('#deeds');if(deeds){const open=!!deeds.querySelector('details:not(.vpd)[open]'),vpOpen=!!deeds.querySelector('details.vpd[open]');deeds.innerHTML=scenarioVPHTML(vpOpen)+claimDeedsHTML(open);}
   renderHist();
@@ -575,7 +576,7 @@ function panelHTML(){
   if(G.phase === 'terrain') return terrainSetupHTML();
   if(G.phase === 'deploy' && G.deploy){
     const u = G.deploy.queue[0];
-    return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau. ${u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement (6\'\').'}</p>` : ''}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
+    return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau (clic droit : la reposer). ${u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement (6\'\').'}</p>` : '<p>Aucune figurine en main : cliquez un portrait dans la galerie, en bas de l\'écran.</p>'}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
   }
   if(G.waitSelect) return `<div class="hint">${G.hint}</div><small>Activations alternées. ${ready(G.waitSelect.side).length} modèle(s) restant(s).</small>`;
   if(!G.act) return G.phase === 'play' ? `<div class="hint">Tour de l'adversaire…</div>` : '';
@@ -652,9 +653,29 @@ function unitAt(x, y, side){
 }
 // Clic droit : annule l'action en cours puis désélectionne le modèle (s'il n'a encore rien fait)
 function boardRightClick(){
+  if(G && G.phase === 'deploy' && G.deploy && deployCancelHand()) return;   // clic droit pendant le déploiement : la figurine en main est reposée
   if(!G || !G.act || G.busy || G.cmdLock || isAI(G.act.unit.side)) return;
   G.mode = null; G.reachCells = []; G.losUnit = null; G.hoverWeapon = null;
   if(canCancel()) cancelActivation(); else refresh();
+}
+// Galerie de déploiement : portraits des figurines restant à poser ; un clic prend la figurine en main, un clic droit la repose
+function deployPick(id){
+  const D = G && G.deploy; if(!D) return; const v = D.rest.find(x => x.id === id); if(!v) return;
+  if(D.queue.length) D.rest.unshift(D.queue[0]);
+  D.rest.splice(D.rest.indexOf(v), 1); D.queue = [v]; refresh();
+}
+function deployCancelHand(){
+  const D = G.deploy; if(!D || !D.queue.length) return false;
+  D.rest.unshift(D.queue[0]); D.queue = []; refresh(); return true;
+}
+function deployBarRender(){
+  let bar = document.getElementById('deployBar');
+  const D = G && G.phase === 'deploy' && G.deploy && !G.markerPlace ? G.deploy : null;
+  if(!D){ if(bar) bar.style.display = 'none'; return; }
+  if(!bar){ bar = document.createElement('div'); bar.id = 'deployBar'; document.body.append(bar); bar.addEventListener('contextmenu', e => { e.preventDefault(); deployCancelHand(); }); }
+  const hand = D.queue[0], list = [...D.queue, ...D.rest].sort((a, b) => G.units.indexOf(a) - G.units.indexOf(b));
+  bar.style.display = 'flex';
+  bar.innerHTML = `<span class="dbl">À déployer<br><small>${list.length}</small></span>` + list.map(u => `<button class="dport${u === hand ? ' hand' : ''}" style="--oc:${OWNER_COL[u.side]}" ${u === hand ? '' : `onclick="deployPick(${u.id})"`} title="${esc(u.name)} — ${u.cost || 0} d.${u === hand ? ' (en main)' : ''}"><i>${esc(u.name)}</i><span class="dimg">${u.def.img ? `<img src="${IMG_BASE}${u.def.img}" alt="" onerror="this.style.visibility='hidden'">` : ''}</span></button>`).join('');
 }
 function toggleLOS(u){ G.losUnit = G.losUnit === u ? null : u; }
 // Orientation visuelle indépendante des actions et de la sélection de cible.
@@ -819,8 +840,10 @@ function draw(){
         ctx.strokeStyle = seen ? (o.side === HL.side ? '#7dff9b' : '#ff6a5a') : '#888'; ctx.lineWidth = seen ? 3 : 1.2; ctx.setLineDash(seen ? [] : [3, 3]); ctx.beginPath(); ctx.arc(px(o.x), px(o.y), px(o.r * 1.2) + 4, 0, 7); ctx.stroke(); ctx.setLineDash([]); });
     }
   }
-  if(G.losUnit && !G.losUnit.dead){
-    const L = G.losUnit, range = m && m.type === 'shoot' && L === cu ? WEAPONS[m.wid].range : undefined, poly = losPolygon(L, range);
+  let LOSU = G.losUnit;   // pendant le déploiement : ligne de vue de la figurine qu'on place, sous le curseur (elle disparaît une fois posée)
+  if(G.phase === 'deploy' && G.deploy && G.deploy.queue.length && G.hover && !G.deploy.queue[0].placed) LOSU = Object.assign({}, G.deploy.queue[0], {x:G.hover.x, y:G.hover.y});
+  if(LOSU && !LOSU.dead){
+    const L = LOSU, range = m && m.type === 'shoot' && L === cu ? WEAPONS[m.wid].range : undefined, poly = losPolygon(L, range);
     ctx.beginPath(); poly.forEach((p, i) => i ? ctx.lineTo(px(p[0]), px(p[1])) : ctx.moveTo(px(p[0]), px(p[1]))); ctx.closePath();
     ctx.fillStyle = 'rgba(255,255,160,.13)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,160,.5)'; ctx.lineWidth = 1; ctx.stroke();
     alive().forEach(o => { if(o === L) return; const v = hasLOS(L, o) && (range === undefined || edge(L, o) <= range); ctx.strokeStyle = v ? '#7dff9b' : '#777'; ctx.lineWidth = v ? 2.5 : 1; ctx.setLineDash(v ? [] : [3, 3]); ctx.beginPath(); ctx.arc(px(o.x), px(o.y), px(o.r*1.2)+4, 0, 7); ctx.stroke(); ctx.setLineDash([]); });
@@ -830,7 +853,9 @@ function draw(){
   G.shots = G.shots.filter(s => (s.t += 0.02) < 1.5);
   G.shots.forEach(s => { if(s.pellets) drawPellets(s); else drawBullet(s); });   // une balle par attaque ; gerbe de plombs pour les fusils à pompe
   if(G.deploy && G.deploy.queue.length && G.hover){ const u = G.deploy.queue[0]; const ok = validPlace(u, G.hover.x, G.hover.y);
-    ctx.globalAlpha = .6; ctx.fillStyle = ok ? OWNER_COL[u.side] : '#f33'; ctx.beginPath(); ctx.arc(px(G.hover.x), px(G.hover.y), px(u.r), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    if(!V3){ ctx.globalAlpha = .6; ctx.fillStyle = ok ? OWNER_COL[u.side] : '#f33'; ctx.beginPath(); ctx.arc(px(G.hover.x), px(G.hover.y), px(u.r), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    else if(!ok){ ctx.strokeStyle = '#f33'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(px(G.hover.x), px(G.hover.y), px(u.r), 0, 7); ctx.stroke(); ctx.setLineDash([]); }   // en 3D la figurine elle-même suit le curseur ; seul un liseré rouge signale une position invalide
+  }
   if(G.blastFx){ const b = G.blastFx; b.t += 0.03; if(b.t > 1) G.blastFx = null; else { const g = Math.min(1, 0.3 + b.t*2.4), a = 1 - b.t; ctx.fillStyle = `rgba(255,140,40,${0.55*a})`; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r*g), 0, 7); ctx.fill(); ctx.fillStyle = `rgba(255,240,170,${0.9*a})`; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r*g*0.45), 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(255,90,20,${a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px(b.x), px(b.y), px(b.r*g), 0, 7); ctx.stroke(); } }
   G.slashes = (G.slashes || []).filter(s => (s.t += 0.035) < 1);
   G.slashes.forEach(s => { const k = s.t, R = s.r + 0.9; ctx.save(); ctx.translate(px(s.x), px(s.y)); ctx.rotate(s.ang + Math.PI/2); ctx.lineCap = 'round'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 8;
@@ -917,7 +942,7 @@ function buildTerrainLayer(skipTrain){   // skipTrain : sol 3D sans le dessin 2D
   for(let i=0;i<9;i++)for(let j=0;j<6;j++)rnd();
   const shadow = (x, y, w, h) => { g.fillStyle = 'rgba(0,0,0,.33)'; g.fillRect(x + 3, y + 4, w, h); };
   for(const t of G.terrain){
-    if(skipTrain && !t.warbandBattery && (t.k === 'embank' || t.k === 'slope' || t.k === 'bridge' || t.k === 'wagon' || t.k === 'battery')) continue;
+    if(skipTrain && !t.warbandBattery && (t.k === 'embank' || t.k === 'slope' || t.k === 'bridge' || t.k === 'wagon' || t.k === 'battery' || t.k === 'wire')) continue;
     const x = px(t.x), y = px(t.y), w = px(t.w), h = px(t.h), horiz = w >= h;
     if(t.k === 'battery' && t.warbandBattery){
       g.fillStyle = '#343735'; g.strokeStyle = '#b89a5c'; g.lineWidth = 2;

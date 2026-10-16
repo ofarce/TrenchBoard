@@ -658,7 +658,7 @@ function build3dWorld(){
   if(!G.layer || G.layer.w !== cv.width || G.layer.src !== G.terrain){ G.layer = buildTerrainLayer(); G.layer.src = G.terrain; }
   const w = new THREE.Group(); R3.world = w; R3.worldKey = G.terrain; R3.cacheMeshes = []; R3.objMeshes = []; R3.trainDoors = [];
   // sol
-  const gl3 = (G.scn && G.scn.id === 'train') ? buildTerrainLayer(true) : G.layer;   // Armoured Train : sol sans le dessin 2D du train (il masquait le dessous du pont)
+  const gl3 = buildTerrainLayer(true);   // Armoured Train : sol sans le dessin 2D du train (il masquait le dessous du pont)
   const gc = document.createElement('canvas'); gc.width = gl3.c.width; gc.height = gl3.c.height; const gg = gc.getContext('2d'); gg.fillStyle = '#4a4436'; gg.fillRect(0, 0, gc.width, gc.height); gg.drawImage(gl3.c, 0, 0);
   const wet = typeof wetGround === 'function' ? wetGround(gc, battlefieldMat(cv.width,cv.height).relief, Math.round(BW*31+G.terrain.length*977)) : null;   // flaques, boue luisante, rayures
   const gt = new THREE.CanvasTexture(gc); gt.encoding = THREE.sRGBEncoding; gt.anisotropy = 8;
@@ -1185,19 +1185,21 @@ function render3d(){
   camera.position.set(c.tx + c.dist*Math.sin(c.yaw)*Math.cos(c.el), c.dist*Math.sin(c.el), c.tz + c.dist*Math.cos(c.yaw)*Math.cos(c.el)); camera.lookAt(c.tx, 0, c.tz);
   // figurines
   const seen = new Set(); R3.proxies = [];
+  const gD = G.deploy, gu = (G.phase === 'deploy' && gD && gD.queue.length && G.hover && !gD.queue[0].placed) ? gD.queue[0] : null;   // figurine en cours de déploiement : elle suit le curseur
   for(const u of G.units){
-    const live = !u.dead && !u.reserve && !u.escaped && u.placed;
+    const live = u === gu || (!u.dead && !u.reserve && !u.escaped && u.placed);
     const mk = live ? modelKey(u) : null; if(mk) loadModel3d(mk.key, mk.spec);
     let g = R3.figs.get(u.id);
     if(!live){ if(g) g.visible = false; continue; }
     if(!g || Math.abs(g.userData.r - u.r) > 1e-6 || (!g.userData.model && mk && MODELS[mk.key] && MODELS[mk.key].state === 'ready')){ if(g) scene.remove(g); g = makeFigure(u); R3.figs.set(u.id, g); scene.add(g); }
     seen.add(u.id); g.visible = true;
-    const lift = ((u.fly && !g.userData.model) ? 1.2 : 0) + elevOf(u); g.position.set(u.x, lift, u.y);
+    const ux = u === gu ? G.hover.x : u.x, uy = u === gu ? G.hover.y : u.y;
+    const lift = ((u.fly && !g.userData.model) ? 1.2 : 0) + (u === gu ? 0 : elevOf(u)); g.position.set(ux, lift, uy);
     if(Number.isFinite(u.facing)) g.rotation.y=u.facing;
-    else { let tgt = null, bd = Infinity; for(const e of G.units){ if(e.side === u.side || e.dead || e.reserve || e.escaped) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if(d < bd){ bd = d; tgt = e; } }   // ennemi le plus proche (sans allouer de tableau)
-      if(tgt) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(tgt.x - u.x, tgt.y - u.y), 0.2); }
+    else { let tgt = null, bd = Infinity; for(const e of G.units){ if(e.side === u.side || e.dead || e.reserve || e.escaped) continue; const d = Math.hypot(e.x - ux, e.y - uy); if(d < bd){ bd = d; tgt = e; } }   // ennemi le plus proche (sans allouer de tableau)
+      if(tgt) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(tgt.x - ux, tgt.y - uy), 0.2); }
     const inner = g.userData.inner; inner.rotation.z += ((u.down ? 1.45 : 0) - inner.rotation.z)*0.25; inner.position.y += ((u.down ? u.r*0.55 : 0) - inner.position.y)*0.25;
-    g.userData.proxy.userData.at = {x:u.x, y:u.y}; R3.proxies.push(g.userData.proxy);
+    g.userData.proxy.userData.at = {x:ux, y:uy}; if(u !== gu) R3.proxies.push(g.userData.proxy);
   }
   R3.cacheMeshes.forEach(m => { if(m.g.visible) R3.proxies.push(m.proxy); });
   for(const [id, g] of R3.figs) if(!seen.has(id)) g.visible = false;

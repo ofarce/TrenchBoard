@@ -109,6 +109,16 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
 .tag{background:#3a3425;border-radius:3px;padding:0 5px;margin-right:4px;font-size:12px}.tag.dn{background:#7a4a1a}.tag.bl{background:#6a2020}.tag.bs{background:#6a5a18}
 .die{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border:1px solid #666;border-radius:4px;margin-right:3px;background:#2a2620;color:#777;font-weight:700}
 .die.k{background:#eee;color:#111;border-color:#fff}
+#deployBar{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:15;display:none;align-items:center;gap:8px;max-width:calc(100vw - 24px);overflow-x:auto;padding:8px 12px;background:rgba(18,15,10,.92);border:1px solid var(--gold);border-radius:12px;box-shadow:0 4px 18px #000b}
+#deployBar .dbl{color:var(--gold);font-size:12px;line-height:1.2;text-align:center;white-space:nowrap}
+.dport{flex:0 0 auto;width:78px;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;opacity:.85;transition:transform .12s,opacity .12s}
+.dport:hover{opacity:1;transform:translateY(-4px)}
+.dport i{font:11px/1.15 sans-serif;font-style:normal;color:#eee;text-align:center;height:25px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;width:100%}
+.dimg{position:relative;width:58px;height:58px;border-radius:50%;border:3px solid var(--oc);background:#222;overflow:hidden}
+.dimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.dport.hand{opacity:1;transform:translateY(-6px);cursor:default}
+.dport.hand i{color:var(--gold);font-weight:700}
+.dport.hand .dimg{box-shadow:0 0 0 3px var(--gold),0 0 14px 2px rgba(240,190,70,.8)}
 #dice{min-height:84px}.dl{color:var(--mut);font-size:12px}
 .dice3d{display:flex;flex-wrap:wrap;gap:10px;margin:8px 4px 4px;perspective:420px}.dtot{font-size:15px}.dout{font-weight:700}
 .die3{--hd:14px;display:inline-block;width:28px;height:28px;position:relative;animation:dieHop .9s cubic-bezier(.3,.6,.5,1) both}

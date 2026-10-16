@@ -481,7 +481,7 @@ function deployClick(x, y){
   if(G.reinforce) x=sideEdgeX(u.side,u.r);
   if(!validPlace(u, x, y)){ G.hint = "Position invalide (le socle doit rester hors des décors et dans sa zone de déploiement ; règle d'Infiltrateur : hors vue, à plus de 8 pouces des ennemis et, pour l'attaquant, à 12 pouces max de sa zone)"; refresh(); return; }
   if(G.reinforce){ x = sideEdgeX(u.side, u.r); u.reserve = false; }
-  u.x = x; u.y = y; u.placed = true; D.queue.shift(); refresh(); D.done();
+  u.x = x; u.y = y; u.placed = true; G.losUnit = null; D.queue.shift(); refresh(); D.done();
 }
 function deployAuto(){ const D = G.deploy; if(!D) return; D.queue.forEach(autoPlace); D.rest.splice(0).forEach(autoPlace); D.queue = []; refresh(); D.done(); }
 
