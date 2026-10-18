@@ -29,12 +29,12 @@ function showNextDeedBanner(){
   },5000);
 }
 function claimDeedsHTML(open=false){
-  const sup=G.scn.id==='supply',trn=G.scn.id==='train',T=G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:trn?TRAIN_DEEDS:null,done=(k,s)=>sup?supplyDeedCompleted(k,s):trn?trainDeedCompleted(k,s):claimDeedCompleted(k,s);
+  const sup=G.scn.id==='supply',trn=G.scn.id==='train',T=G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:trn?TRAIN_DEEDS:G.scn.id==='trench'?TRENCH_DEEDS:G.scn.id==='breathe'?BREATHE_DEEDS:null,done=(k,s)=>G.scn.id==='breathe'?breatheDeedCompleted(k,s):G.scn.id==='trench'?!!G.deeds[`trench:${s}:${k}`]:sup?supplyDeedCompleted(k,s):trn?trainDeedCompleted(k,s):claimDeedCompleted(k,s);
   if(!T || G.phase==='terrain')return '';
   const keys=Object.keys(T),counts=[0,1].map(side=>keys.filter(key=>done(key,side)).length);
-  return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts[0]} / ${counts[1]} VP</summary><p><small>+1 VP immédiatement, une fois par Haut Fait et par bande. Hold Your Ground est réservé à la première bande qui le réalise.</small></p>${keys.map(key=>{
+  return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts[0]} / ${counts[1]} VP</summary><p><small>${['trench','breathe'].includes(G.scn.id)?'+1 VP en fin de partie':'+1 VP immédiatement'}, une fois par Haut Fait et par bande. ${G.scn.id==='breathe'?'':'Hold Your Ground est réservé à la première bande qui le réalise.'}</small></p>${keys.map(key=>{
     const d=T[key],states=[0,1].map(side=>`<span style="color:${OWNER_COL[side]}">${deedText(SETUP[side].name)} : ${done(key,side)?'✓ +1 VP':'—'}</span>`).join(' · ');
-    const manual=d.manual?`<p>Déclaration manuelle : les hauteurs et chutes ne sont pas simulées.</p>${[0,1].map(side=>`<button onclick="recordClaimFall(${side})" ${G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted(key,side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:'';
+    const manual=G.scn.id==='breathe' && key==='deep'?`<p>Pour les déplacements résolus manuellement :</p>${[0,1].map(side=>`<button onclick="breatheDeclareDeep(${side})" ${G.phase!=='play' || G.busy || breatheDeedCompleted('deep',side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:d.manual?`<p>Déclaration manuelle : les hauteurs et chutes ne sont pas simulées.</p>${[0,1].map(side=>`<button onclick="recordClaimFall(${side})" ${G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted(key,side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:'';
     return `<div class="deed-row" data-deed="${key}"><b>${d.name}</b><p>${d.description}</p><div class="deed-states">${states}</div>${manual}</div>`;
   }).join('')}</details>`;
 }
@@ -178,7 +178,7 @@ function sideHTML(s){
 function rowHTML(s, i, e){
   const S = SETUP[s], fkey = S.fid, F = FACTIONS[fkey], def = unitDef(fkey, e.t);
   if(!def) return '';
-  const f = def.fixed || {}, lock = def.lock || [], A = F.arm;
+  const f = def.fixed || {}, lock = def.lock || [], A = F.arm,replaceArmour=typeof prideCanReplaceArmour==='function'&&prideCanReplaceArmour(fkey,def);
   const sel = (cat, cur, field, none, locked) => {
     const o = [opt('', none, cur || '')], seen = new Set();
     (A[cat] || []).forEach(it => { if(seen.has(it.id)) return; seen.add(it.id); if(!itemAllowed(it, def, cat, fkey, e.ups)) return;
@@ -204,7 +204,7 @@ function rowHTML(s, i, e){
       ${sel('melee', f.melee || e.melee1, 'melee1', f.melee0 ? '(Pelle)' : '— mains nues —', !!f.melee || meleeLocked)}
       ${!f.melee && !meleeLocked ? sel('melee', e.melee2, 'melee2', '— 2e arme de mêlée —', false) : ''}
       ${!f.melee && !meleeLocked && /^Desecrated Saint/.test(def.n) ? sel('melee', e.melee3, 'melee3', '— 3e arme de mêlée —', false) : ''}
-      ${sel('armour', f.armour ? '' : e.armour, 'armour', f.armour ? `(intégrée : ${(ARMOURS[f.armour] || {n:f.armour}).n})` : '— sans armure —', !!f.armour || lock.includes('armour'))}
+      ${sel('armour', f.armour && !replaceArmour ? '' : e.armour, 'armour', f.armour ? `(intégrée : ${(ARMOURS[f.armour] || {n:f.armour}).n})` : '— sans armure —', !replaceArmour && (!!f.armour || lock.includes('armour')))}
       ${sel('shield', e.shield === 'none' ? '' : e.shield, 'shield', '— sans bouclier —', lock.includes('shield'))}
       ${sel('gren', f.gren || e.gren, 'gren', '— sans grenade —', !!f.gren || lock.includes('gren'))}
       ${eqSel} ${ups} ${ft}
@@ -256,7 +256,7 @@ function factionGroups(){
   return groups.sort((a, b) => FACTIONS[a].name.localeCompare(FACTIONS[b].name));
 }
 // Factions vérifiées et déboguées (✅) ; les autres sont en cours (🚧)
-const VERIFIED = new Set(['fc_newantioch_fv_papalstatesinterventionforce', 'fc_hereticlegion_fv_knightsofavarice', 'fc_cf_processionofthesacredaffliction', 'fc_courtofthesevenheadedserpent_fv_fleshdivanoflust']);
+const VERIFIED = new Set(['fc_cultoftheblackgrail_fv_dirgeofthegreathegemon', 'fc_newantioch_fv_papalstatesinterventionforce', 'fc_hereticlegion_fv_knightsofavarice', 'fc_cf_processionofthesacredaffliction', 'fc_courtofthesevenheadedserpent_fv_fleshdivanoflust']);
 const fmark = k => VERIFIED.has(k) ? '✅ ' : '🚧 ';
 const subsOf = g => FACTION_ORDER.filter(k => FACTIONS[k].parent === g);
 function pickRostersLoaded(){return SETUP.every(S=>['import','favorite'].includes(S.rosterSource) && S.roster.length);}
@@ -318,15 +318,16 @@ function backToPick(){$('#setup').classList.add('hidden');$('#pick').classList.r
 // ---------- Lancement ----------
 function newGame(roles){
   closeRotationControls();
-  setBoardSize(SCN_CFG.id === 'train' ? TRAIN_SIZE : 36);   // Armoured Train : plateau de 48" × 48"
+  setBoardSize(['train','breathe'].includes(SCN_CFG.id) ? 48 : 36);   // Armoured Train : plateau de 48" × 48"
   for(const k in staticCache) delete staticCache[k];
   G = {units:[], terrain:[], turn:0, players:[{shaken:false, since:0}, {shaken:false, since:0}], fx:[], act:null, mode:null, reach:null, reachCells:[], hover:null,
        fast:$('#fast').checked, ignoreTerrainSpacing:false, phase:'deploy', cur:null, busy:false, forced:null, init:0, hint:''};
   G.attacker = roles.attacker; G.defender = roles.defender;
   G.scn = {id:SCN_CFG.id, layout:SCN_CFG.layout};
   const claim = SCN_CFG.id === 'claim' || SCN_CFG.id === 'train', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';   // claim : infiltrateurs interdits (Claim No Man's Land, Armoured Train)
-  const dz = SCN_CFG.zone === 'top' ? A : SCN_CFG.zone === 'bottom' ? B : (Math.random() < .5 ? A : B); G.zones = {[G.defender]:dz, [G.attacker]:dz === A ? B : A};
-  G.vp = [0, 0]; G.deeds = {}; G.maxTurns = (G.scn.id === 'trench' || G.scn.id === 'train') ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;
+  const selectedZone=roles.defenderZone || SCN_CFG.zone;
+  const dz = selectedZone === 'top' ? A : selectedZone === 'bottom' ? B : (Math.random() < .5 ? A : B); G.zones = {[G.defender]:dz, [G.attacker]:dz === A ? B : A};
+  G.vp = [0, 0]; G.deeds = {}; G.maxTurns = G.scn.id==='breathe'?6:(G.scn.id === 'trench' || G.scn.id === 'train') ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;
   resetDeedBanners();
   generateGameTerrain();
   let id = 0;
@@ -334,7 +335,8 @@ function newGame(roles){
     const S = SETUP[s]; const tot = {}, seen = {}; S.roster.forEach(e => tot[e.t] = (tot[e.t]||0) + 1);
     S.roster.forEach(e => { seen[e.t] = (seen[e.t]||0) + 1; const u = makeUnit(s, e, id++, tot[e.t] > 1 ? seen[e.t] : 1); if(claim){ u.kw.delete('infiltrator'); u.flanking = false; } G.units.push(u); });
   });
-  if(typeof itemsSpawnDogs === 'function') itemsSpawnDogs();   // Trench Dog Ownership
+  if(typeof itemsSpawnDogs === 'function') itemsSpawnDogs();
+  if(G.scn.id==='breathe')for(const u of G.units)u.demoCharge=u.side===G.attacker && u.kw.has('elite') || (u.items||[]).some(i=>/Demo Charges?/i.test(i));   // Trench Dog Ownership
 }
 function generateGameTerrain(){
   for(const k in staticCache) delete staticCache[k];
@@ -348,6 +350,9 @@ function generateGameTerrain(){
     {id:'neoclassical',name:'Néoclassique (XVIIIe–XIXe siècle)'}
   ]);
   if(G.scn.id==='train'){const m=trainTerrain();G.objectives=[];G.terrain=m.T;G.terrainPieces=m.pieces;trainSetup(m.wagons);}
+  else if(G.scn.id==='breathe'){const m=breatheTerrain();G.objectives=[];G.scn.layout='nml';G.terrain=m.T;G.terrainPieces=m.pieces;}
+  else if(G.scn.id==='trench'){G.objectives=[];G.scn.layout='nml';G.terrain=genTerrain(scenarioTrenches(G.defender,G.zones),'nml');trenchSetupMines();}
+  else if(G.scn.layout==='trenchlines'){const m=trenchLinesMap(G.scn.id==='claim'?claimObjectives():[]);G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.layout==='decimated'){const m=decimatedRuinsMap(G.scn.id==='claim'?claimObjectives():[],['l','r'].includes(G.zones[G.defender]));G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.id === 'claim'){ const m = claimRandomMap(); G.scn.layout = 'claimrandom'; G.objectives = m.objs; G.terrain = m.T; G.deco = m.deco; G.terrainPieces = m.pieces; }
   else if(G.scn.id === 'supply'){ G.objectives = []; G.terrain = genTerrain([], G.scn.layout === 'claimmap' || G.scn.layout === 'claimrandom' ? 'nml' : G.scn.layout, true); }
@@ -358,7 +363,7 @@ function generateGameTerrain(){
     for(const [id,parts] of groups){
       const x=Math.min(...parts.map(t=>t.x)),y=Math.min(...parts.map(t=>t.y));
       const kind=parts.some(t=>t.k==='wall')?'corner':({low:'linear',wire:'dangerous',crater:'difficult',rubble:'difficult',landmark:'landmark',trench:'trench'}[parts[0].k]);
-      G.terrainPieces[id]={x,y,w:Math.max(...parts.map(t=>t.x+t.w))-x,h:Math.max(...parts.map(t=>t.y+t.h))-y,kind,variant:parts[0].style || (kind==='difficult'?parts[0].k:undefined),turn:0};
+      G.terrainPieces[id]={x,y,w:Math.max(...parts.map(t=>t.x+t.w))-x,h:Math.max(...parts.map(t=>t.y+t.h))-y,kind,trenchConnector:!!parts[0].trenchConnector,variant:parts[0].style || (kind==='difficult'?parts[0].k:undefined),turn:0};
     }
   }
   // L'époque est commune au champ de bataille, tandis que chaque ruine reçoit
@@ -371,7 +376,7 @@ function generateGameTerrain(){
     p.buildingFace=pick(['x','z']);
   }
   const originalCount=G.terrainPieces.length;
-  G.terrainPieces=deploymentTerrainPieces(G.terrainPieces,[zoneOf(0),zoneOf(1)],G.scn.layout!=='decimated');
+  G.terrainPieces=(G.scn.layout==='trenchlines'||['trench','breathe'].includes(G.scn.id))?G.terrainPieces:deploymentTerrainPieces(G.terrainPieces,[zoneOf(0),zoneOf(1)],G.scn.layout!=='decimated');
   G.terrain.push(...G.terrainPieces.slice(originalCount).flatMap((p,i)=>terrainPieceParts(p,originalCount+i)));
 }
 function regenerateTerrain(){
@@ -385,7 +390,7 @@ function toggleTerrainSpacing(enabled){
 }
 function selectTerrainPlacement(key){
   if(!G || G.phase !== 'terrain') return;
-  G.terrainPlacement = TERRAIN_PALETTE[key] && (G.scn.layout!=='decimated' || DECIMATED_KINDS.includes(TERRAIN_PALETTE[key].kind)) ? {key,turn:0} : null;
+  G.terrainPlacement = TERRAIN_PALETTE[key] && terrainPaletteAllows(TERRAIN_PALETTE[key]) ? {key,turn:0} : null;
   G.terrainSelected = null; G.terrainMoving = false;
   G.terrainNotice = ''; refresh();
 }
@@ -402,17 +407,19 @@ function placeTerrain(x,y){
   if(p.kind==='building'){p.buildingType=pick(['house','apartment','church','warehouse','market']);p.buildingFace=pick(['x','z']);}
   G.terrainPieces.push(p); G.manualTerrain.push(pieceId);
   G.terrain = [...G.terrain, ...terrainPieceParts(p,pieceId)];
+  if(typeof reconnectGameTrenches==='function')reconnectGameTrenches();
   for(const k in staticCache) delete staticCache[k];
   G.layer = null; G.terrainNotice = 'Élément placé. Cliquez pour en ajouter un autre.'; refresh();
 }
 function terrainChanged(){
+  if(typeof reconnectGameTrenches==='function')reconnectGameTrenches();
   for(const k in staticCache) delete staticCache[k];
   G.terrain = G.terrain.slice(); G.layer=null; refresh();
 }
 function terrainPieceLabel(p){
   const buildingNames={house:'Maison',apartment:'Immeuble',church:'Église',warehouse:'Petit entrepôt',market:'Marché'};
   if(p.kind==='building'&&p.buildingType)return `${buildingNames[p.buildingType]||'Bâtiment'} en ruine`;
-  return p.name || (p.kind==='landmark' ? {statue:'Statue',shrine:'Sanctuaire',altar:'Autel'}[p.variant] : p.variant==='crater' ? `Cratère (${p.w}″)` : {building:'Bâtiment en ruine',corner:'Angle en ruine',linear:'Terrain linéaire',dangerous:'Barbelés',difficult:'Décombres',trench:'Tranchée'}[p.kind]) || 'Décor';
+  return p.name || (p.kind==='landmark' ? {statue:'Statue',shrine:'Sanctuaire',altar:'Autel'}[p.variant] : p.variant==='crater' ? `Cratère (${p.w}″)` : {building:'Bâtiment en ruine',corner:'Angle en ruine',linear:'Terrain linéaire',dangerous:'Barbelés',difficult:'Décombres',trench:'Tranchée',bunker:'Bunker intact'}[p.kind]) || 'Décor';
 }
 function selectTerrainAt(x,y){
   G.terrainSelected = G.terrainPieces.findIndex(p=>p.kind!=='train' && x>=p.x && x<=p.x+p.w && y>=p.y && y<=p.y+p.h);   // le train est fixe
@@ -453,6 +460,9 @@ function rotateSelectedTerrain(){
   G.terrainMoving=false;G.terrainNotice='Décor tourné.';terrainChanged();
 }
 function removeTerrainPiece(id){
+  if(G.scn.layout==='trenchlines'){const error=trenchLinesError(G.terrainPieces.filter((p,i)=>i!==id));if(error){G.terrainNotice=error;refresh();return;}}
+  if(G.terrainPieces[id]?.trenchConnector){G.terrainNotice='Les boyaux sont raccordés automatiquement aux sections.';refresh();return;}
+  if(G.scn.id==='breathe' && (G.terrainPieces[id]?.requiredTrench || G.terrainPieces[id]?.bunkerSite)){G.terrainNotice='Cet élément fait partie de la disposition initiale.';refresh();return;}
   if(G.scn.layout==='decimated'){const error=decimatedTerrainError(G.terrainPieces.filter((p,i)=>i!==id));if(error){G.terrainNotice=error;refresh();return;}}
   G.terrainPieces.splice(id,1);
   G.terrain=G.terrain.filter(t=>t.pieceId!==id).map(t=>t.pieceId>id?{...t,pieceId:t.pieceId-1}:t);
@@ -471,36 +481,47 @@ function terrainSetupHTML(){
   const choice = G.terrainPlacement, selected=G.terrainSelected===null ? null : G.terrainPieces[G.terrainSelected];
   return `<div class="hint">Vérifiez le terrain avant de déployer vos bandes.${G.architectureStyle ? `<br>Style commun des ruines : <b>${G.architectureStyle.name}</b>` : ''}</div>
     <div class="btns"><button onclick="regenerateTerrain()">Régénérer le terrain</button><button onclick="beginDeployment()">Commencer le déploiement</button></div>
+    ${['trench','breathe'].includes(G.scn.id)?`<p>${G.scn.id==='breathe'?'Disposition de repli : carte officielle absente. Les tranchées et bunkers initiaux sont fixes ; mines et tranchées supplémentaires sont modifiables.<br>':''}Défenseur : ajustez les tranchées et les mines avant le déploiement. Les quatre leurres seront choisis en secret.</p><div>${(G.trenchMines||[]).map(m=>`<label>Mine ${m.id} : X <input type="number" min="0.25" max="${BW-.25}" step="0.5" value="${m.x}" onchange="trenchMoveMine(${m.id},'x',this.value)" style="width:60px"> Y <input type="number" min="${G.scn.id==='breathe'?.25:trenchMineArea().y}" max="${G.scn.id==='breathe'?BH-.25:trenchMineArea().y+6}" step="0.5" value="${m.y}" onchange="trenchMoveMine(${m.id},'y',this.value)" style="width:60px"></label>`).join('<br>')}</div>`:''}
     <p>Cliquez sur un décor pour le modifier.</p>
     ${selected ? `<div class="card"><b>${terrainPieceLabel(selected)}</b><div class="btns"><button onclick="startMovingTerrain()">Déplacer</button><button onclick="rotateSelectedTerrain()">Tourner de ${selected.kind==='dangerous'?'180':'90'}°</button><button onclick="deleteSelectedTerrain()">Supprimer</button><button onclick="cancelTerrainEdit()">${G.terrainMoving?'Annuler le déplacement':'Désélectionner'}</button></div></div>` : ''}
-    <p>Ajouter un élément : choisissez son type puis cliquez sur le plateau. ${G.ignoreTerrainSpacing ? 'Espacement libre, sans chevauchement.' : 'Espace minimum : 3″.'}</p>
-    <label class="ck"><input type="checkbox" id="ignoreTerrainSpacing" ${G.ignoreTerrainSpacing ? 'checked' : ''} onchange="toggleTerrainSpacing(this.checked)"> Ignorer l’espacement de 3″ pour les ajouts et modifications manuels (sans chevauchement)</label>
-    <select aria-label="Élément de terrain" onchange="selectTerrainPlacement(this.value)"><option value="">— Choisir un élément —</option>${Object.entries(TERRAIN_PALETTE).filter(([key,p])=>G.scn.layout!=='decimated' || DECIMATED_KINDS.includes(p.kind)).map(([key,p]) => `<option value="${key}" ${choice && choice.key===key ? 'selected' : ''}>${p.name}</option>`).join('')}</select>
+    ${G.scn.layout==='trenchlines'?`<p>Trench Lines : tranchées connectées d’un bord à l’autre ; autres décors à <b>1″ des tranchées</b> et <b>3″ entre eux</b>. Au moins deux de chaque autre type ; les pièces de plus de 8″ comptent double.${G.terrainSetter!==undefined?'<br>Responsable du terrain : '+SETUP[G.terrainSetter].name:''}</p>`:''}
+    <p>Ajouter un élément : choisissez son type puis cliquez sur le plateau. ${G.scn.layout==='trenchlines'?'Raccordement obligatoire des tranchées ; distances 1″ / 3″ pour les autres décors.':G.ignoreTerrainSpacing ? 'Espacement libre, sans chevauchement.' : 'Espace minimum : 3″.'}</p>
+    ${G.scn.layout!=='trenchlines'?`<label class="ck"><input type="checkbox" id="ignoreTerrainSpacing" ${G.ignoreTerrainSpacing ? 'checked' : ''} onchange="toggleTerrainSpacing(this.checked)"> Ignorer l’espacement de 3″ pour les ajouts et modifications manuels (sans chevauchement)</label>`:''}
+    <select aria-label="Élément de terrain" onchange="selectTerrainPlacement(this.value)"><option value="">— Choisir un élément —</option>${Object.entries(TERRAIN_PALETTE).filter(([key,p])=>terrainPaletteAllows(p)).map(([key,p]) => `<option value="${key}" ${choice && choice.key===key ? 'selected' : ''}>${p.name}</option>`).join('')}</select>
     <div class="btns"><button onclick="rotateTerrainPlacement()" ${!choice || choice.key==='wire' ? 'disabled' : ''}>Tourner de 90°</button><button onclick="selectTerrainPlacement('')" ${!choice ? 'disabled' : ''}>Terminer le placement</button><button onclick="undoTerrainPlacement()" ${!G.manualTerrain.length ? 'disabled' : ''}>Annuler le dernier ajout</button></div>
     ${choice && choice.key==='wire' ? '<p>Les barbelés restent parallèles aux zones de déploiement.</p>' : ''}
     <p role="status">${G.terrainNotice || (choice ? 'Aperçu vert : placement autorisé. Rouge : emplacement invalide.' : '')}</p>`;
 }
 async function beginDeployment(){
   if(!G || G.phase !== 'terrain') return;
+  if(G.scn.layout==='trenchlines'){const error=trenchLinesError(G.terrainPieces,{minimum:true,complete:true});if(error){G.terrainNotice=error;refresh();return;}}
   if(G.scn.layout==='decimated'){const error=decimatedTerrainError(G.terrainPieces,true);if(error){G.terrainNotice=error;refresh();return;}}
   G.terrainPlacement = null; G.terrainSelected=null;G.terrainMoving=false;
+  if(G.scn.id==='breathe'){const error=breatheMineError();if(error){G.terrainNotice=error;refresh();return;}await trenchChooseDuds();}
+  if(G.scn.id==='trench'){if(trenchSections().filter(t=>Math.max(t.w,t.h)>=8).length<3){G.terrainNotice='Le défenseur doit conserver au moins trois tranchées de 8″.';refresh();return;}await trenchChooseDuds();}
   G.phase = 'deploy';
   log('Terrain validé. Déployez vos bandes.');
   refresh();
   await playGame();
 }
 async function startGame(){
+  if(!SCN_LIST.includes(SCN_CFG.id)){toScenario();return;}
   if(typeof SFX !== 'undefined'){ SFX.ambient(true); if(typeof weatherSoundRefresh === 'function') weatherSoundRefresh(); }   // fond sonore de guerre lointaine (+ pluie / cendres de l'ambiance choisie)
   const roles = pickRoles();
-  if(roles.tie && SCN_CFG.id === 'supply' && SCN_CFG.att === 'auto'){   // Supply Raid : à effectif égal, jet d'opposition et le vainqueur choisit son rôle
+  if((roles.tie && ['supply','breathe'].includes(SCN_CFG.id) || SCN_CFG.id==='trench') && (SCN_CFG.id==='breathe' || SCN_CFG.att === 'auto')){   // Supply Raid : à effectif égal, jet d'opposition et le vainqueur choisit son rôle
     let ra, rb; do { ra = d6(); rb = d6(); } while(ra === rb);
-    const w = ra > rb ? 0 : 1; let att = isAI(w) ? (Math.random() < .5 ? w : 1 - w) : (await ask('Supply Raid : attaquant ou défenseur ?', [{label:'Attaquant', value:w}, {label:'Défenseur', value:1 - w}], `Effectifs égaux : jet d'opposition ${ra} – ${rb}, ${SETUP[w].name} choisit son rôle.`));
+    const w = ra > rb ? 0 : 1; let att = isAI(w) ? (Math.random() < .5 ? w : 1 - w) : (await ask(SCENARIOS[SCN_CFG.id].name+' : attaquant ou défenseur ?', [{label:'Attaquant', value:w}, {label:'Défenseur', value:1 - w}], `Jet d'opposition ${ra} – ${rb}, ${SETUP[w].name} choisit son rôle.`));
     roles.attacker = att; roles.defender = 1 - att;
   }
+  if(SCN_CFG.id==='trench' && defenderCost(roles)>BUDGET/2){await ask('Budget du défenseur dépassé',[{label:'Revenir aux bandes',value:0}],`${SETUP[roles.defender].name} doit être limité à ${BUDGET/2} ducats. Choisissez explicitement les rôles puis réduisez cette bande.`);SCN_CFG.att=String(roles.attacker);backToRosters();return;}
+  if(SCN_CFG.id==='breathe' && SCN_CFG.zone==='rand'){let a,b;do{a=d6();b=d6();}while(a===b);const winner=a>b?0:1,zone=isAI(winner)?pick(['top','bottom']):await ask('Choisir la zone de déploiement',[{label:'En haut',value:'top'},{label:'En bas',value:'bottom'}],`${SETUP[winner].name} remporte le jet ${a}–${b} et choisit sa zone.`);roles.defenderZone=winner===roles.defender?zone:(zone==='top'?'bottom':'top');}
   newGame(roles); if(typeof R3 !== 'undefined' && R3){ R3.needFit = true; R3.userCam = false; }   // nouvelle partie : la caméra cadre toute la table
   G.phase = 'terrain';
+  if(G.scn.id==='breathe'||G.scn.layout==='trenchlines'){let a,b;do{a=d6();b=d6();}while(a===b);G.terrainSetter=a>b?0:1;}
   $('#scn').classList.add('hidden'); $('#game').classList.remove('hidden'); $('#restartBtn').style.display = '';   // bouton « Recommencer » visible pendant la partie
   $('#log').innerHTML = ''; log('<b>La guerre commence.</b> Scénario : ' + SCENARIOS[G.scn.id].name + ' — ' + (LAYOUTS[G.scn.layout] || LAYOUTS.nml).name + '.');
+  if(G.scn.layout==='trenchlines')log(`Jet de terrain : ${SETUP[G.terrainSetter].name} aménage le réseau Trench Lines, puis les autres décors.`);
+  if(G.scn.id==='breathe')log(`Jet de terrain : ${SETUP[G.terrainSetter].name} aménage le No Man’s Land ; le défenseur place ensuite ses fortifications et ses mines.`);
   refresh();
 }
 
@@ -522,32 +543,35 @@ window.addEventListener('load', async () => {   // reprise après « Recommencer
 function toScenario(){ $('#setup').classList.add('hidden'); $('#scn').classList.remove('hidden'); renderScenario(); window.scrollTo(0, 0); }
 function backToRosters(){ $('#scn').classList.add('hidden'); $('#setup').classList.remove('hidden'); }
 function renderScenario(){
+  if(!SCN_LIST.includes(SCN_CFG.id)){SCN_CFG.id='claim';SCN_CFG.layout='claimrandom';}
+  if(!scenarioLayouts(SCN_CFG.id).includes(SCN_CFG.layout))SCN_CFG.layout=SCN_CFG.id==='claim'?'claimrandom':'nml';
   const c = SCN_CFG, trench = c.id === 'trench', roles = pickRoles_preview();
   const sc = SCN_LIST.map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
-  const lay = Object.keys(LAYOUTS).filter(k => c.id === 'train' ? k === 'nml' : c.id === 'claim' ? (k === 'claimrandom' || k === 'decimated') : c.id === 'supply' ? (k === 'nml' || k === 'decimated') : !LAYOUTS[k].claimOnly).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
-  const dc = validate(roles.defender).total, half = BUDGET / 2, over = trench && c.half && dc > half;
+  const lay = scenarioLayouts(c.id).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
+  const dc = validate(roles.defender).total, half = BUDGET / 2, over = trench && dc > half;
   $('#scnbody').innerHTML = `<div class="scol"><h3>Scénario</h3>${sc}</div>
     <div class="scol"><h3>Disposition du terrain</h3>${lay}</div>
     <div class="scol"><h3>Options</h3>
       <div class="plab">Bandes</div><div class="sumline" style="color:${OWNER_COL[0]}">${SETUP[0].name} — ${FACTIONS[SETUP[0].fid].name} (${validate(0).total} d., ${SETUP[0].roster.length} modèles)</div><div class="sumline" style="color:${OWNER_COL[1]}">${SETUP[1].name} — ${FACTIONS[SETUP[1].fid].name} (${validate(1).total} d., ${SETUP[1].roster.length} modèles)</div>
-      ${trench ? `<div class="plab">Attaquant</div><select id="oatt"><option value="auto" ${c.att === 'auto' ? 'selected' : ''}>Automatique (bande la plus nombreuse)</option><option value="0" ${c.att === '0' ? 'selected' : ''}>${SETUP[0].name}</option><option value="1" ${c.att === '1' ? 'selected' : ''}>${SETUP[1].name}</option></select>
-      <label class="ck"><input type="checkbox" id="ohalf" ${c.half ? 'checked' : ''}> Appliquer la règle « le défenseur divise son budget par deux » (${half} d.)</label>
-      <div class="${over ? 'bad' : 'okm'}" style="font-size:12px">Défenseur actuel : ${SETUP[roles.defender].name} — ${dc} d. ${c.half ? (over ? '→ trop cher pour la règle' : '→ conforme') : '(règle non appliquée)'}</div>` : ''}
+      ${c.id==='breathe'?'<p>Attaquant : bande la plus nombreuse ; en cas d’égalité, jet d’opposition et choix du vainqueur. Budget identique pour les deux camps.</p>':''}
+      ${trench ? `<div class="plab">Attaquant</div><select id="oatt"><option value="auto" ${c.att === 'auto' ? 'selected' : ''}>Jet d’opposition (partie isolée)</option><option value="0" ${c.att === '0' ? 'selected' : ''}>${SETUP[0].name}</option><option value="1" ${c.att === '1' ? 'selected' : ''}>${SETUP[1].name}</option></select>
+      <p>Budget du défenseur obligatoire : ${half} d. (moitié du budget).</p>
+      <div class="${over ? 'bad' : 'okm'}" style="font-size:12px">Défenseur actuel : ${SETUP[roles.defender].name} — ${dc} d. ${over ? '→ réduisez cette bande' : '→ conforme'}</div>` : ''}
       <div class="plab">${c.id === 'claim' || c.id === 'supply' || c.id === 'train' ? 'Zone de déploiement de ' + SETUP[roles.defender].name + (c.id === 'supply' ? ' (défenseur)' : '') : 'Zone du défenseur / premier joueur'}</div><select id="ozone"><option value="rand" ${c.zone === 'rand' ? 'selected' : ''}>Aléatoire</option><option value="top" ${c.zone === 'top' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À gauche' : 'En haut'}</option><option value="bottom" ${c.zone === 'bottom' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À droite' : 'En bas'}</option></select>
       ${c.id === 'supply' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : autorisés · L\'attaquant (bande la plus nombreuse) déploie en premier ; le défenseur place la 1re caisse.</div>' : ''}
       ${c.id === 'train' ? '<div class="okm" style="font-size:12px">Durée : 5 tours · Plateau 48″ × 48″ · Infiltrateurs : interdits · Le plus gros effectif déploie en premier.</div>' : ''}
       ${c.id === 'claim' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : interdits (déploiement normal) · Le plus gros effectif déploie en premier.</div>' : ''}
     </div>`;
   $('#scnStart').disabled = over;
-  $('#scnStart').title = over ? 'Décochez la règle ou réduisez la bande du défenseur' : '';
+  $('#scnStart').title = over ? 'Réduisez la bande du défenseur' : '';
 }
 function pickRoles_preview(){ const a = SETUP[0].roster.length, b = SETUP[1].roster.length; let att = SCN_CFG.att === '0' ? 0 : SCN_CFG.att === '1' ? 1 : (a >= b ? 0 : 1); return {attacker:att, defender:1 - att}; }
 function scenarioEvents(){
   $('#scnbody').addEventListener('change', e => {
     const t = e.target;
-    if(t.name === 'scn'){ SCN_CFG.id = t.value; SCN_CFG.layout = SCN_CFG.layout==='decimated' ? 'decimated' : t.value === 'claim' ? 'claimrandom' : ((SCN_CFG.layout === 'claimmap' || SCN_CFG.layout === 'claimrandom') ? 'nml' : SCN_CFG.layout); } else if(t.name === 'lay') SCN_CFG.layout = t.value; else if(t.id === 'oatt') SCN_CFG.att = t.value; else if(t.id === 'ohalf') SCN_CFG.half = t.checked; else if(t.id === 'ozone') SCN_CFG.zone = t.value;
-    if(SCN_CFG.id === 'train') SCN_CFG.layout = 'nml';
-    if(SCN_CFG.id === 'supply' && !['nml', 'decimated'].includes(SCN_CFG.layout)) SCN_CFG.layout = 'nml';   // Supply Raid : No Man's Land ou Decimated Ruins
+    if(t.name === 'scn'){ SCN_CFG.id = t.value; SCN_CFG.layout=scenarioLayouts(t.value).includes(SCN_CFG.layout)?SCN_CFG.layout:(t.value==='claim'?'claimrandom':'nml'); } else if(t.name === 'lay') SCN_CFG.layout = t.value; else if(t.id === 'oatt') SCN_CFG.att = t.value; else if(t.id === 'ohalf') SCN_CFG.half = t.checked; else if(t.id === 'ozone') SCN_CFG.zone = t.value;
+    if(['train','trench','breathe'].includes(SCN_CFG.id)) SCN_CFG.layout = 'nml';
+    if(SCN_CFG.id === 'supply' && !['nml', 'decimated','trenchlines'].includes(SCN_CFG.layout)) SCN_CFG.layout = 'nml';   // Supply Raid : No Man's Land ou Decimated Ruins
     renderScenario();
   });
 }
@@ -556,6 +580,7 @@ function scenarioEvents(){
 // ---------- Panneau ----------
 function refresh(){
   if(!G) return;
+  if(typeof prideCheckLaurels==='function' && G.phase==='play')for(const u of G.act?.set||[])prideCheckLaurels(u);
   if(G.rotationUnit && (G.rotationUnit.dead || !G.units.includes(G.rotationUnit)))closeRotationControls();
   if(G.scn && G.scn.id === 'supply' && G.phase !== 'deploy' && G.phase !== 'terrain') G.vp = supplyVP();
   if(G.scn && G.scn.id === 'train' && G.train && G.phase !== 'terrain') G.vp = trainVP();
@@ -565,7 +590,7 @@ function refresh(){
   $('#panel').innerHTML = panelHTML();
   deployBarRender();
   G.hoverAura = null; G.hoverWeapon = null; if(typeof SFX !== 'undefined' && typeof warTension === 'function') SFX.tension(warTension()); if(typeof hideTip === 'function') hideTip();   // le survol n'a plus de sens une fois le panneau reconstruit
-  const deeds=$('#deeds');if(deeds){const open=!!deeds.querySelector('details:not(.vpd)[open]'),vpOpen=!!deeds.querySelector('details.vpd[open]');deeds.innerHTML=scenarioVPHTML(vpOpen)+claimDeedsHTML(open);}
+  const deeds=$('#deeds');if(deeds){const open=!!deeds.querySelector('details:not(.vpd)[open]'),vpOpen=!!deeds.querySelector('details.vpd[open]');deeds.innerHTML=scenarioVPHTML(vpOpen)+claimDeedsHTML(open)+(typeof breatheRemoteHTML==='function'?breatheRemoteHTML():'');}
   renderHist();
 }
 function renderHist(){
@@ -573,10 +598,11 @@ function renderHist(){
   el.innerHTML = G.hist.slice(0, 14).map(h => `<div class="hrow" data-uid="${h.uid}"><span class="ht">T${h.turn}</span> <b style="color:${OWNER_COL[h.side]}">${h.name}</b> <small>${h.notes.length ? h.notes.join(' · ') : (G.act && G.hist[0] === h ? 'en cours…' : 'sans action')}</small></div>`).join('');
 }
 function panelHTML(){
+  if(G.prideMoveChoice)return `<div class="hint">${G.hint}</div>`;
   if(G.phase === 'terrain') return terrainSetupHTML();
   if(G.phase === 'deploy' && G.deploy){
     const u = G.deploy.queue[0];
-    return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau (clic droit : la reposer). ${u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement (6\'\').'}</p>` : '<p>Aucune figurine en main : cliquez un portrait dans la galerie, en bas de l\'écran.</p>'}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
+    return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau (clic droit : la reposer). ${u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement ('+(G.scn.id==='breathe'?12:6)+'″).'}</p>` : '<p>Aucune figurine en main : cliquez un portrait dans la galerie, en bas de l\'écran.</p>'}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
   }
   if(G.waitSelect) return `<div class="hint">${G.hint}</div><small>Activations alternées. ${ready(G.waitSelect.side).length} modèle(s) restant(s).</small>`;
   if(!G.act) return G.phase === 'play' ? `<div class="hint">Tour de l'adversaire…</div>` : '';
@@ -602,7 +628,7 @@ function panelHTML(){
 function modeHint(){
   const m = G.mode; if(!m) return 'Choisissez une action.';
   return {move:'Cliquez sur une case verte pour vous déplacer.', dashmove:'Dash réussi : cliquez sur une case verte.', retreat:'Cliquez sur une case verte (à plus de 1\'\' des ennemis).',
-    sacrament:'Cliquez sur l\'allié à 1\'\' qui reçoit le sacrement.', spell:'Cliquez sur la cible du sort.', gaze:'Cliquez sur l\'ennemi visé (24\'\', en vue).', vengeful:'Cliquez sur l\'ennemi visé (18\'\', en vue).', portal:'Cliquez sur l\'emplacement de redéploiement (6\'\' max).', charge:'Cliquez sur l\'ennemi à charger (portée 12\'\').', shoot:(m.targets && !m.targets.length) ? 'Aucune cible en vue dans la portée de cette arme (' + WEAPONS[m.wid].range + "''). Rapprochez-vous ou choisissez une autre arme." : 'Cliquez sur la cible (portée et ligne de vue requises).', fight:'Cliquez sur l\'ennemi au contact.',
+    sacrament:'Cliquez sur l\'allié à 1\'\' qui reçoit le sacrement.', spell:'Cliquez sur la cible du sort.', gaze:'Cliquez sur l\'ennemi visé (24\'\', en vue).', vengeful:'Cliquez sur l\'ennemi visé (18\'\', en vue).', portal:'Cliquez sur l\'emplacement de redéploiement (6\'\' max).', charge:'Cliquez sur l\'ennemi à charger (portée 12\'\').', shoot:(m.targets && !m.targets.length && !m.clouds?.length) ? 'Aucune cible en vue dans la portée de cette arme (' + WEAPONS[m.wid].range + "''). Rapprochez-vous ou choisissez une autre arme." : 'Cliquez sur la cible (portée et ligne de vue requises).', fight:'Cliquez sur l\'ennemi au contact.',
     god:'Cliquez sur un allié à 6\'\' (ou le modèle lui-même).', treat:'Cliquez sur un allié à 1\'\' (ou le modèle lui-même).', puppet1:'Cliquez sur le modèle à manipuler (12\'\', en vue).',
     puppet2:'Cliquez pour indiquer la direction du déplacement (D6\'\').', holdFire:'Cliquez sur l\'ennemi qui devra être activé ensuite.', pick:m.hint || '', cmdmove:m.hint || ''}[m.type] || '';
 }
@@ -621,11 +647,12 @@ const UI = {
     if(type === 'fight'){ G.mode.targets = touching(u); if(G.mode.targets.length === 1 && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)){ this.run(async () => { await doFight(u, G.mode.targets[0]); G.mode = null; }); return; } }
     refresh();
   },
-  shoot(wid){ if(G.busy) return; const u = G.cur; G.losUnit = u; G.reachCells = []; G.mode = {type:'shoot', wid, targets:validShootTargets(u, wid)}; if(!G.mode.targets.length) log('<small>Aucune cible en vue et à portée.</small>'); refresh(); },
+  shoot(wid){ if(G.busy) return; const u = G.cur; G.losUnit = u; G.reachCells = []; G.mode = {type:'shoot', wid, targets:validShootTargets(u, wid)}; if(G.scn.id==='breathe')G.mode.clouds=breatheCloudTargets(u,wid); if(!G.mode.targets.length && !G.mode.clouds?.length) log('<small>Aucune cible en vue et à portée.</small>'); refresh(); },
   async dash(){ if(G.busy) return; const u = G.cur; await this.run(async () => { if(u.used.dash && u.dashLeft >= 0.5){ G.mode = {type:'dashmove'}; setReach(u, 'move', 'dash'); return; } if(await doDashRoll(u)){ G.mode = {type:'dashmove'}; setReach(u, 'move', 'dash'); } }); },
   async special(key){
     if(G.busy) return; const u = G.cur; G.reachCells = [];
     await this.run(async () => {
+      if(key.startsWith('breathe:'))return breatheSpecial(u,key);
       if(key.startsWith('cast:')) return castSpell(u, key.slice(5));
       if(key === 'gaze'){ u.used.gaze = true; G.mode = {type:'gaze', targets:foes(u).filter(t => edge(u, t) <= 24 && hasLOS(u, t) && !isHidden(t))}; return; }
       if(key === 'vengeful'){ u.used.vengeful = true; G.mode = {type:'vengeful', targets:foes(u).filter(t => edge(u, t) <= 18 && hasLOS(u, t) && !isHidden(t))}; return; }
@@ -644,7 +671,7 @@ const UI = {
   end(){ if(G.busy) return; endAct(); },
   tip(key, el){ const x = specialsFor(G.cur).find(y => y.key === key); if(x){ $('#acthelp').innerHTML = `<div class="pv"><b>${x.n}</b><div>${x.tip}</div></div>`; if(el && typeof showTip === 'function') showTip(el, `<b>${x.n}</b><div>${x.tip}</div>`); } G._ah = null; G.hoverKey = key; },
   tipOut(){ G.hoverKey = null; if(typeof hideTip === 'function') hideTip(); updateHover(); },
-  async run(fn){ G.busy = true; try{ await fn(); } finally { G.busy = false; if(G.act && !G.act.done) refresh(); else refresh(); } },
+  async run(fn){ G.busy = true; try{ await fn(); if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation(); } finally { G.busy = false; if(G.act && !G.act.done) refresh(); else refresh(); } },
 };
 function unitAt(x, y, side){
   let best = null, bd = Infinity;
@@ -699,6 +726,7 @@ function rotateSelected(degrees){
   u.facing=angle+degrees*Math.PI/180;
 }
 async function boardClick(x, y){
+  if(G?.prideMoveChoice){pridePetalsClick(x,y);return;}
   if(!G || G.busy) return;
   if(G.rotatingUnit){
     const u=G.rotatingUnit;
@@ -717,6 +745,7 @@ async function boardClick(x, y){
   const u = G.cur, m = G.mode;
   if(!m){ const p = unitAt(x, y); if(p && G.act.set.includes(p) && canCancel()){ cancelActivation(); return; } if(p && G.act.set.includes(p)){ G.cur = p; refresh(); } if(p) toggleLOS(p); return; }
   const t = unitAt(x, y), ok = t && m.targets && m.targets.includes(t);
+  if(m.type==='shoot' && G.scn.id==='breathe'){const c=breatheCloudTargets(u,m.wid).find(c=>Math.hypot(x-c.x,y-c.y)<=.65);if(c){await UI.run(async()=>{G.mode=null;await breatheAttackCloud(u,m.wid,c);});return;}}
   if(!t && (m.type === 'fight' || m.type === 'shoot') && typeof cacheAt === 'function'){ const c = cacheAt(x, y); if(c && cacheTargets(u, m.type === 'fight' ? 'melee' : 'ranged').includes(c)){ await UI.run(async () => { G.mode = null; await doCacheAttack(u, m.type === 'fight' ? u.melee[0] : (u.ranged.find(id => WEAPONS[id].kw.includes('heavy') && id === m.wid) || m.wid), c, m.type === 'fight'); }); return; } }
   if(!t && m.type === 'spell' && typeof cacheAt === 'function'){ const c = cacheAt(x, y); if(c && m.targets.includes(c)){ await UI.run(async () => { G.mode = null; await CAST[m.key].run(u, m.c, c); }); return; } }   // Burning Inferno sur une caisse de ravitaillement
   await UI.run(async () => {
@@ -791,6 +820,9 @@ function draw(){
   ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
   if(!V3) for(let i = 0; i <= BW; i += 6){ ctx.beginPath(); ctx.moveTo(px(i), 0); ctx.lineTo(px(i), cv.height); ctx.moveTo(0, px(i)); ctx.lineTo(cv.width, px(i)); ctx.stroke(); }
   if(G.phase === 'deploy' || G.phase === 'terrain'){ [0, 1].forEach(s => { const z = zoneOf(s); ctx.fillStyle = OWNER_COL[s] + '22'; ctx.fillRect(px(z.x0), px(z.y0), px(z.x1 - z.x0), px(z.y1 - z.y0)); }); }
+  for(const m of G.trenchMines||[]){if(m.removed)continue;ctx.save();ctx.fillStyle=m.revealed?'#aaa':'#ffce63';ctx.beginPath();ctx.arc(px(m.x),px(m.y),px(.25),0,7);ctx.fill();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(String(m.id),px(m.x),px(m.y)-10);ctx.restore();}
+  if(typeof breatheDraw==='function')breatheDraw();
+  if(typeof pridePetalsDraw==='function')pridePetalsDraw();
   if(G.markerPlace && typeof drawMarkerZones === 'function') drawMarkerZones();
   (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(255,200,60,.2)'; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
     if(G.cur && G.mode && (G.mode.type === 'fight' || G.mode.type === 'shoot') && cacheTargets(G.cur, G.mode.type === 'fight' ? 'melee' : 'ranged').includes(c)){ ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(c.x), px(c.y), s + 6, 0, 7); ctx.stroke(); } });
@@ -1135,11 +1167,10 @@ function buildTerrainLayer(skipTrain){   // skipTrain : sol 3D sans le dessin 2D
       shadow(x, y, w, h); g.fillStyle = '#3b3f45'; g.fillRect(x, y, w, h); g.strokeStyle = '#1b1d20'; g.lineWidth = 3; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
       g.fillStyle = '#4c5158'; for(let i = 6; i < h - 6; i += 22) g.fillRect(x + 5, y + i, w - 10, 16);
       g.fillStyle = '#8a8f96'; for(let i = 4; i < h; i += 14){ g.fillRect(x + 3, y + i, 2, 2); g.fillRect(x + w - 5, y + i, 2, 2); }
-    } else if(t.k === 'trench'){
-      g.fillStyle = '#211c15'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(95,72,40,.8)'; g.lineWidth = 1; for(let i = 0; i < w; i += 7){ g.beginPath(); g.moveTo(x + i, y + 2); g.lineTo(x + i, y + h - 2); g.stroke(); }
-      g.strokeStyle = '#5a4c36'; g.lineWidth = 3; g.strokeRect(x, y, w, h);
+    } else if(t.k === 'trench'){ /* rendu du réseau après les décors */
     }
   }
+  if(typeof drawTrenchNetwork2d==='function' && !skipTrain){drawTrenchNetwork2d(g);if(typeof drawIntactBunkers2d==='function')drawIntactBunkers2d(g);}
   // --- décors (sans effet de jeu) : croix, arbres morts, tonneaux, débris
   const items = (G.deco || []).slice();
   for(let i = 0, tries = 0; i < (G.scn && G.scn.id === 'claim' ? 0 : 16) && tries < 200; tries++){ const d = {k:['cross', 'cross', 'tree', 'barrel', 'debris', 'debris'][(rnd() * 6) | 0], x:R(1, BW - 1), y:R(1, BH - 1)}; if(G.terrain.some(t => d.x > t.x - 1 && d.x < t.x + t.w + 1 && d.y > t.y - 1 && d.y < t.y + t.h + 1) || (G.objectives || []).some(o => d.x > o.x - 1 && d.x < o.x + o.w + 1 && d.y > o.y - 1 && d.y < o.y + o.h + 1)) continue; items.push(d); i++; }

@@ -41,6 +41,7 @@ function segRect(ax, ay, bx, by, t, inf = 0){
 function rectsOverlap(a, b, m = 0){ return a.x < b.x+b.w+m && a.x+a.w+m > b.x && a.y < b.y+b.h+m && a.y+a.h+m > b.y; }
 
 const LAYOUTS = {
+  trenchlines:{name:'Trench Lines',txt:'Réseau de tranchées continu entre deux bords opposés. Au moins 2 angles en ruine, 2 terrains dangereux, 2 terrains difficiles et 2 monuments ; les pièces de plus de 8″ comptent double. Autres décors à 1″ des tranchées et 3″ les uns des autres.'},
   decimated:{name:'Ruines dévastées',txt:'Au moins 6 bâtiments en ruine et 2 pièces de chacun des autres types : angles en ruine, terrains difficiles, terrains dangereux et monuments. Ruines placées en premier, à 3–9″ d’une ruine déjà posée ; autres décors espacés de 3″.'},
   claimrandom:{name:'No Man’s Land aléatoire', txt:'16 pièces placées en priorité entre les zones de déploiement, plus 2 à 3 petits décors dans chaque zone : ruines, terrains difficiles et dangereux, murets et monuments. Espacement minimum de 3″. Barbelés parallèles aux zones de déploiement.', claimOnly:true},
   claimmap:{name:'Carte du scénario (fidèle à l\'illustration)', ruins:0, low:0, wire:0, crater:0, txt:'Reproduit la carte du compendium : maisons en ruine, cimetière, lignes de sacs de sable.', claimOnly:true},
@@ -101,20 +102,39 @@ function getStatic(r, fly, nod){
 }
 
 // ================= GÉOMÉTRIE : LDV, COUVERT =================
-function hasLOS(a, b){
-  const pts = [[b.x, b.y]]; const r = b.r*0.85;
-  [[1,0],[-1,0],[0,1],[0,-1]].forEach(d => pts.push([b.x+d[0]*r, b.y+d[1]*r]));
+// Centre et contour de la figurine : une seule ligne libre permet de la voir,
+// mais toutes doivent être libres pour qu’elle soit entièrement visible.
+function modelSightPoints(b){
+  const points=[[b.x,b.y]],r=(b.r||0)*.85;
+  for(let i=0;i<8;i++){const angle=i*Math.PI/4;points.push([b.x+Math.cos(angle)*r,b.y+Math.sin(angle)*r]);}
+  return points;
+}
+function testModelSight(a,b,entire=false){
+  const pts=modelSightPoints(b);
   const walls = G.terrain.filter(t => t.block && !t.nolos), wagons = G.terrain.filter(t => t.k === 'wagon'), embs = G.terrain.filter(t => t.k === 'embank');   // wagons et remblais : franchissables, mais ils masquent la vue depuis le sol (pas depuis le dessus)
   const onTop = (q, w) => q.x >= w.x && q.x <= w.x + w.w && q.y >= w.y && q.y <= w.y + w.h;
   const trn = G.scn && G.scn.id === 'train' && typeof trainLevel === 'function', lv = q => (trn && q.side !== undefined) ? trainLevel(q) : true, ua = lv(a), ub = lv(b), onRoof = q => (q.side === undefined || lv(q)) && wagons.some(w => onTop(q, w));   // depuis un toit de wagon, on voit par-dessus les autres wagons
-  return pts.some(p => !walls.some(w => segRect(a.x, a.y, p[0], p[1], w)) && !(!onRoof(a) && !onRoof(b) && wagons.some(w => !(w.wid === 1 && !(ua && ub)) && segRect(a.x, a.y, p[0], p[1], w))) && !embs.some(e => !onTop(a, e) && !onTop(b, e) && segRect(a.x, a.y, p[0], p[1], e)));   // wagon central : sur le pont, il ne masque pas la vue de dessous
+  const visible=p => !walls.some(w => segRect(a.x, a.y, p[0], p[1], w)) && !(!onRoof(a) && !onRoof(b) && wagons.some(w => !(w.wid === 1 && !(ua && ub)) && segRect(a.x, a.y, p[0], p[1], w))) && !embs.some(e => !onTop(a, e) && !onTop(b, e) && segRect(a.x, a.y, p[0], p[1], e));   // wagon central : sur le pont, il ne masque pas la vue de dessous
+  return entire?pts.every(visible):pts.some(visible);
 }
+function hasLOS(a,b){return testModelSight(a,b);}
+function hasFullLOS(a,b){return testModelSight(a,b,true);}
+// Les cratères suivent leur contour visible, et non les coins de leur emprise carrée.
+const inCrater = (u,c) => ((u.x-c.x-c.w/2)/(c.w/2))**2 + ((u.y-c.y-c.h/2)/(c.h/2))**2 <= 1;
 function inCover(a, t){
   if(t.fort) return true;
+  if(!hasFullLOS(a,t))return true;
+  const points=modelSightPoints(t);
+  const trenches=G.terrain.filter(o=>o.k==='trench' && o.cover);
+  // Les sections et leurs boyaux constituent le même réseau de couvert.
+  if(trenches.some(o=>inRect(t.x,t.y,o)) && !trenches.some(o=>inRect(a.x,a.y,o)))return true;
   for(const o of G.terrain){
-    if(!o.cover) continue;
-    if(o.k === 'trench'){ if(inRect(t.x, t.y, o)) return true; continue; }
-    if(rectDist(t.x, t.y, o) <= t.r + 0.3 && segRect(a.x, a.y, t.x, t.y, o, 0.35) && !inRect(a.x, a.y, o)) return true;
+    if(!o.cover || o.k==='trench') continue;
+    if(o.k==='crater'){
+      if(inCrater(t,o) && !inCrater(a,o))return true;
+      continue;
+    }
+    if(!inRect(a.x,a.y,o) && points.some(p=>segRect(a.x,a.y,p[0],p[1],o)))return true;
   }
   return false;
 }
@@ -177,7 +197,7 @@ async function animatePath(u, path){
   for(let i = 1; i < path.length; i++){
     const [ax, ay] = path[i-1], [bx, by] = path[i]; const steps = 3;
     sinceStep += Math.hypot(bx - ax, by - ay); if(sinceStep >= 0.9){ sinceStep = 0; if(typeof SFX !== 'undefined') SFX.step(u.kw && u.kw.has('demonic')); }
-    for(let s = 1; s <= steps; s++){ u.x = ax + (bx-ax)*s/steps; u.y = ay + (by-ay)*s/steps; await sleep(G.fast ? 2 : 9); }
+    for(let s = 1; s <= steps; s++){ u.x = ax + (bx-ax)*s/steps; u.y = ay + (by-ay)*s/steps; if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation(); await trenchMineStep(u,i===path.length-1 && s===steps); if(typeof breatheMineStep==='function')await breatheMineStep(u,i===path.length-1 && s===steps); if(u.dead || u.down)return; await sleep(G.fast ? 2 : 9); }
   }
 }
 
@@ -268,8 +288,10 @@ async function successRoll(u, o = {}){
     const use = isAI(u.side) ? true : await ask('Piece of Silver', [{label:`Utiliser un dé de chance (${u.silver} restant${u.silver > 1 ? 's' : ''})`, value:1}, {label:'Non', value:0}], 'Luck of the Devil : un des dés du jet est remplacé par un 6.');
     if(use){ const lo = Math.min(...r.kept), ki = r.kept.indexOf(lo); r.kept[ki] = 6; const di = r.dice.indexOf(lo); if(di >= 0) r.dice[di] = 6; r.total = r.kept.reduce((a, b) => a + b, 0); G.lastRoll = r.total; u.silver--; log(`<small>Piece of Silver : un dé devient un 6 (${u.silver} restant${u.silver > 1 ? 's' : ''}).</small>`); }
   }
-  let res = r.total >= 12 ? 'crit' : r.total >= 7 ? 'success' : 'fail', fell = false;
+  const criticalThreshold=typeof prideCriticalThreshold==='function'?prideCriticalThreshold(u,o):12;
+  let res = r.total >= criticalThreshold ? 'crit' : r.total >= 7 ? 'success' : 'fail', fell = false;
   if(res === 'fail' && typeof pilReroll === 'function'){ showDice(`${u.name} — ${o.label || 'Jet de réussite'} [${modStr(mod)}]`, r, 'Échec', 'fail'); const rr = await pilReroll(u, mod, o, r, res); if(rr){ r = rr.r; res = rr.res; G.lastRoll = r.total; fell = !!rr.fell; } }
+  if(res==='success' && r.total>=criticalThreshold)res='crit';
   const txt = res === 'crit' ? 'RÉUSSITE CRITIQUE' : res === 'success' ? 'Réussite' : 'Échec';
   showDice(`${u.name} — ${o.label || 'Jet de réussite'}${risky ? ' (risqué)' : ''} [${modStr(mod)}]`, r, txt, res);
   G.lastRollInfo = {r, res, txt, mod};
@@ -363,7 +385,7 @@ async function injuryRoll(att, t, w, o = {}){
     if(o.melee && typeof SFX !== 'undefined'){ if(out === 'none') SFX.clang(); else SFX.flesh(t.kw.has('demonic') || !!(att && att.kw && att.kw.has('demonic'))); }   // acier contre acier / lame dans la chair
     rollTag(t, `🩸 Blessure ${diceTxt(r)}${bloodbath || !injM ? '' : (injM > 0 ? ' +' : ' ') + injM} = ${total} → ${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}`, out);
     { const lab = {none:['Sans effet', '#bbb'], minor:['Touche légère', '#ffd24a'], down:['À TERRE', '#ff9a3c'], ooa:['HORS DE COMBAT', '#ff4a4a']}[out]; if(out !== 'ooa') fx(t.x, t.y - t.r - 1.1, `${total} · ${lab[0]}`, lab[1], {dy:-1.3, spd:0.006}); }
-    const b0 = bTot(t), wasDead=t.dead;
+    const b0 = bTot(t),bloodBefore=t.blood, wasDead=t.dead;
     G.infPlace = !!(w.kw.includes('infection') || (o.melee && att.infMelee));
     try { await applyInjury(t, out, att); } finally { G.infPlace = false; }
     if(typeof itemsAfterWeaponInjury === 'function') await itemsAfterWeaponInjury(att, t, w);
@@ -373,15 +395,15 @@ async function injuryRoll(att, t, w, o = {}){
     if(!wasDead && t.dead && att.side !== t.side){ noteKill(att, t, w, o); if(typeof courtOnKill === 'function') courtOnKill(att, t); }
     if(typeof pilAfterInjury === 'function') await pilAfterInjury(att, t, placed, out, w, o);
     if(typeof exAfterInjury === 'function') await exAfterInjury(att, t, placed, out, w, o);
-    if(typeof courtAfterBlood === 'function') await courtAfterBlood(att, t, placed, out, w, o);
     // Feu / Gaz / Éclats : +1 marqueur de sang même sans effet
     if(!t.dead){
       for(const k of ['fire','gas','shrapnel']){
         if(w.kw.includes(k) && (!t.neg.has(k) || (k === 'fire' && att.alchFire && w.t === 'r'))){ await giveBlood(att, t, 1); log(`<small>${k === 'fire' ? 'Feu' : k === 'gas' ? 'Gaz' : 'Éclats'} : +1 marqueur de sang sur ${t.name}</small>`); break; }
       }
     }
+    if(typeof courtAfterBlood==='function')await courtAfterBlood(att,t,Math.max(0,bTot(t)-b0),out,w,{...o,bloodPlaced:Math.max(0,t.blood-bloodBefore)});
     return out;
-  } finally {game.attackContext=previousAttack;}
+  } finally {game.attackContext=previousAttack;if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation();}
 }
 async function applyInjury(t, out, att){
   if((out === 'down' || out === 'ooa' || out === 'minorDown') && t.carry && typeof trainDrop === 'function') trainDrop(t);   // Armoured Train : le porteur lâche sa caisse
@@ -405,6 +427,7 @@ function attackMods(att, tgt, w, melee){
   const m = []; let v = 0;
   const add = (n, s) => { v += n; m.push(`${s} ${n > 0 ? '+' : ''}${n}D`); };
   if(w.dice) add(w.dice, 'arme');
+  if(!melee && w.n==='Lightbringer Rifle' && !tgt.down && typeof prideHeight==='function' && prideHeight(tgt)-prideHeight(att)>=2)add(3,'Pride Comes Before the Fall');
   if(tgt.mirage) add(-1, 'Mirage of Time');
   if(tgt.gloriousLight) add(-1, 'Glorious Light');
   if(att.queenBones || alive(att.side).some(f => f.queenBones && edge(f, att) <= 1)){ if((tgt.cost || 0) >= weregild()) add(1, 'Queen’s Bones'); }
@@ -465,7 +488,7 @@ function dist2(net, keep3 = false){
   }
   for(const t in tot) tot[t] /= n; return _pc[key] = tot;
 }
-function probSuccess(net){ const d = dist2(net); let f = 0, s = 0, c = 0; for(const t in d){ if(t >= 12) c += d[t]; else if(t >= 7) s += d[t]; else f += d[t]; } return {fail:f, success:s, crit:c}; }
+function probSuccess(net,criticalThreshold=12){ const d = dist2(net); let f = 0, s = 0, c = 0; for(const t in d){ if(t >= criticalThreshold) c += d[t]; else if(t >= 7) s += d[t]; else f += d[t]; } return {fail:f, success:s, crit:c}; }
 function probInjury(net, mod, keep3){ const d = dist2(net, keep3); let n = 0, dn = 0, o = 0; for(const t in d){ const r = +t + mod; if(r >= 9) o += d[t]; else if(r >= 7) dn += d[t]; else n += d[t]; } return {low:n, down:dn, ooa:o}; }
 // Texte d'aperçu pour le survol d'une cible
 function attackPreview(att, tgt, wid, o = {}){
@@ -478,7 +501,7 @@ function attackPreview(att, tgt, wid, o = {}){
   const risky = (prof.risky || pen.risky) && !noRiskyEnd(att);
   if(prof.auto) h += '<div>Réussite automatique (lance-flammes).</div>';
   else {
-    const p = probSuccess(net), cnt = 2 + Math.abs(clamp(net, -4, 4));
+    const p = probSuccess(net,typeof prideCriticalThreshold==='function'?prideCriticalThreshold(att,{attack:true}):12), cnt = 2 + Math.abs(clamp(net, -4, 4));
     h += `<div class="dice-final">Dés lancés : <b>${cnt}</b> (garde les 2 ${net >= 0 ? 'meilleurs' : 'plus faibles'}) — net <b>${modStr(net)}</b>${risky ? ' <span class="fail">risqué</span>' : ''}</div>`;
     h += `<div>Réussite <b>${Math.round((p.success + p.crit)*100)}%</b> · Critique ${Math.round(p.crit*100)}%${risky ? ` · fin d'activation si échec ${Math.round(p.fail*100)}%` : ''}</div>`;
   }
@@ -549,11 +572,12 @@ async function resolveAttack(att, tgt, wid, o = {}){
     if(typeof SFX !== 'undefined'){ if(!melee && w.t === 'g') SFX.whoosh(); else if(!melee && !shotHeard) SFX.gun(shotKind); }
     if(tgt.cruel && !tgt.acted && G.turn === 1) await giveBlood(att, tgt, 1);   // Cruel Helmet : Gruesome Weight
     if(w.n === 'Jaws of Iron' && res !== 'fail') att.jawsTarget = tgt.id;       // Snap Shut
-    const target = {x:tgt.x, y:tgt.y};
-    if(res === 'fail'){
+    const target = {x:tgt.x, y:tgt.y},petalsSeen=new Set();let petalsMiss=false;
+    if(w.blast && !melee && res!=='fail' && typeof pridePetals==='function'){const move=await pridePetals(tgt,petalsSeen);if(move==='moved'){target.x=tgt.x;target.y=tgt.y;}if(move==='impossible'){petalsMiss=true;res='fail';}}
+    if(res === 'fail' && !petalsMiss){
       if(w.blast && w.kw.includes('scatter')){
         const dist = Math.max(1, 7 - (G.lastRoll || 4)); const a = Math.random()*Math.PI*2;
-        target.x = clamp(tgt.x + Math.cos(a)*dist, 0, BW); target.y = clamp(tgt.y + Math.sin(a)*dist, 0, BH);
+        target.x = clamp(target.x + Math.cos(a)*dist, 0, BW); target.y = clamp(target.y + Math.sin(a)*dist, 0, BH);
         log(`<small>Dispersion de ${dist}'' !</small>`);
       } else { if(w.blast) await lobBlast(att, tgt); if(melee && typeof SFX !== 'undefined') SFX.whoosh(); fx(tgt.x, tgt.y, 'Raté', '#aaa'); return 'miss'; }
     }
@@ -571,11 +595,14 @@ async function resolveAttack(att, tgt, wid, o = {}){
       const inBlast = alive().filter(u => u !== att && Math.hypot(u.x-target.x, u.y-target.y) - u.r <= w.blast && (u === tgt || hasLOS(ghost, u)));
       const enemiesHit = inBlast.filter(u => u.side !== att.side);
       const friendsHit = inBlast.filter(u => u.side === att.side && enemiesHit.some(e => edge(e, u) <= 1));
-      victims = [...new Set([tgt, ...enemiesHit, ...friendsHit])];
+      victims = [...new Set([...(res!=='fail'?[tgt]:[]), ...enemiesHit, ...friendsHit])];
+      if(petalsMiss)victims=victims.filter(v=>v!==tgt);
     }
+    if(w.blast && typeof breatheBlastAt==='function')await breatheBlastAt(att,target,w.blast);
     const bm = (typeof courtPreAttack === 'function') ? await courtPreAttack(att) : 0;
     for(const v of victims){
       if(v.dead) continue;
+      if(w.blast && !melee && !petalsSeen.has(v.id) && typeof pridePetals==='function'){const move=await pridePetals(v,petalsSeen);if(move==='impossible' || move==='moved' && Math.hypot(v.x-target.x,v.y-target.y)-v.r>w.blast)continue;}
       if(w.chain){   // Tormentor Chain : pas de blessure, 2 marqueurs de sang puis la cible est tirée de 12'' vers l'attaquant
         await giveBlood(att, v, 2); if(v.noForce){ log(`<small>${v.name} ne peut pas être déplacé de force (Cloak of the Morningstar).</small>`); continue; } const ang = Math.atan2(att.y - v.y, att.x - v.x), st0 = getStatic(v.r);
         for(let s2 = 0.25; s2 <= 12; s2 += 0.25){ const nx = v.x + Math.cos(ang)*0.25, ny = v.y + Math.sin(ang)*0.25; if(Math.hypot(nx - att.x, ny - att.y) < att.r + v.r + 0.05 || st0.blocked[cellIdx(nx, ny)] || alive().some(o => o !== v && o !== att && Math.hypot(nx - o.x, ny - o.y) < v.r + o.r)) break; v.x = nx; v.y = ny; }
@@ -592,7 +619,7 @@ async function resolveAttack(att, tgt, wid, o = {}){
     if(w.n === 'Rocket-Propelled Grenade' && typeof itemsRocketPush === 'function') await itemsRocketPush(att, tgt);
     if(w.battery && typeof trainPush === 'function') await trainPush(att, tgt);   // Gun Battery : Unstoppable Object
     return 'hit';
-  } finally {game.attackContext=previousAttack;}
+  } finally {game.attackContext=previousAttack;if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation();}
 }
 // Concentrated Attack : touche d'un coéquipier déjà blessé par le partenaire → Bloodbath à 3 marqueurs
 function fireteamBB(att, tgt){

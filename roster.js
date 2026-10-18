@@ -12,6 +12,7 @@ const mercsOf = fkey => FACTIONS[fkey].units.filter(u => u.merc);
 function newEntry(t){ return {t, ranged:'', ranged2:'', melee1:'', melee2:'', melee3:'', armour:'', shield:'', gren:'', eq:[], ups:[], gp:[], ft:'', leg:''}; }
 
 function itemAllowed(it, def, cat, fkey, ups = []){
+  if(typeof prideAllowsItem==='function'){const allowed=prideAllowsItem(it,def,cat,fkey);if(allowed!==null)return allowed;}
   if(it.rc && !/^(Executor|Plague Knight)$/.test(def.n)) return false;   // armes d'autres armureries : réservées au Knight of the Rotten Cross
   const isElite = def.kw.includes('elite');
   if(/expeditionaryforc/.test(fkey || '') && ups.includes('Chewa') && ['shotel', 'anfarro warriors crown'].includes(it.id)) return true;
@@ -43,7 +44,7 @@ function upgradeEffects(def, ups){
 function eff(fkey, e){
   const def = unitDef(fkey, e.t), f = def.fixed || {}, up = upgradeEffects(def, e.ups || []);
   const equip = new Set([...(f.equip || []), ...(e.eq || [])]);
-  return {def, ranged:f.ranged || e.ranged, melee1:f.melee || e.melee1 || f.melee0 || '', melee2:(/warpilgimageofsaintmethodius/.test(fkey) && /^Anchorite Shrine/.test(def.n) && e.ranged ? '' : f.melee2 || e.melee2), armour:up.armour || f.armour || e.armour || 'none',
+  return {def, ranged:f.ranged || e.ranged, melee1:f.melee || e.melee1 || f.melee0 || '', melee2:(/warpilgimageofsaintmethodius/.test(fkey) && /^Anchorite Shrine/.test(def.n) && e.ranged ? '' : f.melee2 || e.melee2), armour:(typeof prideCloakChoice==='function'&&prideCloakChoice(fkey,def,e)?e.armour:up.armour || f.armour || e.armour || 'none'),
           shield:f.shield || e.shield || 'none', gren:f.gren || e.gren, equip, kw:up.kw};
 }
 // Ces armes sont portées comme alternatives, sans attaque de main faible.
@@ -83,7 +84,7 @@ function validate(side){
     chk('melee', e.melee3, false);
     chk('ranged', e.ranged, !!f.ranged || def.lock.includes('ranged')); chk('ranged', e.ranged2, !!f.ranged || def.lock.includes('ranged'));
     if(e.ranged2 && !(WEAPONS[x.ranged] && WEAPONS[x.ranged].hands === 1 && WEAPONS[e.ranged2] && WEAPONS[e.ranged2].hands === 1)) errs.push(`${def.n} : 2 armes à distance = deux armes à 1 main`); chk('melee', e.melee1, !!f.melee || def.lock.includes('melee')); chk('melee', e.melee2, false);
-    chk('gren', e.gren, !!f.gren || def.lock.includes('gren')); chk('armour', e.armour && e.armour !== 'none' ? e.armour : '', !!f.armour || def.lock.includes('armour') || (e.ups || []).includes('Machine Armour'));
+    chk('gren', e.gren, !!f.gren || def.lock.includes('gren')); chk('armour', e.armour && e.armour !== 'none' ? e.armour : '', (typeof prideCloakChoice==='function'&&prideCloakChoice(S.fid,def,e))?false:!!f.armour || def.lock.includes('armour') || (e.ups || []).includes('Machine Armour'));
     chk('shield', e.shield && e.shield !== 'none' ? e.shield : '', def.lock.includes('shield')); (e.eq || []).forEach(id => chk('equip', id, def.lock.includes('equip')));
     if(def.lock.includes('equip') && (e.eq || []).length) errs.push(`${def.n} : aucun équipement possible`);
     (e.ups || []).forEach(n => { const u = def.up.find(u => u.n === n); if(u && u.lim && !(n === 'Swiss Guard' && def.n === 'Lieutenant')){ ulim[n] = (ulim[n] || 0) + 1; if(ulim[n] > u.lim) errs.push(`${n} : limite ${u.lim}`); } });
@@ -98,7 +99,7 @@ function validate(side){
     if(e.ft) (counts['ft' + e.ft] = (counts['ft' + e.ft] || 0) + 1);
   });
   const demonic = S.roster.filter(e => { const d = unitDef(S.fid, e.t); return d && d.kw.includes('demonic'); }).length;
-  buildable(S.fid).forEach(d => { const c = counts[d.id] || 0; const mx = d.maxByDemonic ? demonic : d.max; if(c < d.min) errs.push(`${d.n} : minimum ${d.min}`); if(c > mx) errs.push(`${d.n} : maximum ${mx}${d.maxByDemonic ? ' (pas plus que de modèles Démoniaques)' : ''}`); });
+  buildable(S.fid).forEach(d => { const c = counts[d.id] || 0; const mx = d.maxByDemonic ? Math.max(0,demonic-(S.fid==='fc_courtofthesevenheadedserpent_fv_cathedraofpride'?1:0)) : d.max; if(c < d.min) errs.push(`${d.n} : minimum ${d.min}`); if(c > mx) errs.push(`${d.n} : maximum ${mx}${d.maxByDemonic ? ' (pas plus que de modèles Démoniaques)' : ''}`); });
   const gpCount = {}; S.roster.forEach(e => { const d = unitDef(S.fid, e.t); if(!d) return; const extra = (e.eq || []).some(id => /koraktor/.test(id)) ? 1 : 0; const n = (e.gp || []).length;
     if(n > (d.gmax || 0) + extra) errs.push(`${d.n} : ${n} pouvoirs goétiques (max ${(d.gmax || 0) + extra})`);
     (e.gp || []).forEach(g => { const p = (FACTIONS[S.fid].goetic || []).find(q => q.n === g); if(!p){ errs.push(`${d.n} : pouvoir « ${g} » indisponible`); return; } if(!goeticFor(S.fid, d).some(q => q.n === g) && !extra) errs.push(`${d.n} : « ${g} » non autorisé`); gpCount[g] = (gpCount[g] || 0) + 1; if(p.lim && gpCount[g] > p.lim) errs.push(`${g} : limite ${p.lim}`); }); });
@@ -109,6 +110,7 @@ function validate(side){
   if(typeof hungerValidate === 'function') hungerValidate(S, errs);
   if(typeof ironValidate === 'function') ironValidate(S, errs);
   if(typeof itemsValidate === 'function') itemsValidate(S, errs);
+  if(typeof prideValidate==='function')prideValidate(S,errs);
   if(elite > 6) errs.push('Maximum 6 Élites');
   ['A', 'B', 'C'].forEach(k => { const c = counts['ft' + k]; if(c && c !== 2) errs.push(`Fireteam ${k} : doit contenir exactement 2 modèles`); });
   const legion = S.roster.filter(e => e.leg).length, troopers = S.roster.filter(e => /Trooper$/.test(e.t)).length;
@@ -151,8 +153,9 @@ function makeUnit(side, e, id, nameCount){
   if(typeof pilMakeUnit === 'function') pilMakeUnit(u, e);
   if(typeof exMakeUnit === 'function') exMakeUnit(u, e);
   if(hasP(u, 'Body of Gold')){ u.kw.add('golem'); u.kw.delete('tough'); }
-  if(def.arm !== 0 && x.armour !== 'machine') u.aMod = 0;      // armure déjà incluse dans le profil
-  else if(x.armour === 'machine') u.arm = 0;
+  if(def.arm !== 0 && x.armour !== 'machine' && !ARMOURS[x.armour]?.replacesInnate) u.aMod = 0;      // armure déjà incluse dans le profil
+  else if(x.armour === 'machine' || ARMOURS[x.armour]?.replacesInnate) u.arm = 0;
+  if(typeof prideMakeUnit==='function')prideMakeUnit(u);
   return u;
 }
 
@@ -456,6 +459,7 @@ function autoRoster(fkey){
       if(entryCost(fkey, e) < 80) roster.splice(i, 1); }
   }
   if(isPapal(fkey) && roster.length) roster[0].eq = [...(roster[0].eq || []), CRUCIFIX_ID];   // Supreme Blessing
+  if(fkey==='fc_courtofthesevenheadedserpent_fv_cathedraofpride'){const bearer=roster.find(e=>unitDef(fkey,e.t).kw.includes('elite'));if(bearer)bearer.eq.push('troop flag');}
   while(roster.length > 3 && validate_(fkey, roster).errs.length){ roster.pop(); }
   return roster;
 }

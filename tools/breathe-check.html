@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8"><title>Don't Breathe — tests</title><pre id="out">RUNNING</pre>
+<script>window.onerror=(m)=>document.getElementById('out').textContent='FAIL '+m;</script>
+<script src="../data.js"></script><script src="../weapons2.js"></script><script src="../factions.js"></script><script src="../compendium.js"></script><script src="../roster.js"></script><script src="../engine.js"></script><script src="../scenario.js"></script><script src="../actions.js"></script><script src="../court.js"></script><script src="../pilgrims.js"></script><script src="../extras.js"></script><script src="../hunger.js"></script><script src="../iron.js"></script><script src="../items.js"></script><script src="../items2.js"></script><script src="../pride.js"></script><script src="../train.js"></script><script src="../supply.js"></script><script src="../breathe.js"></script><script src="../ai-tactics.js"></script>
+<script>
+(async()=>{
+ let seed=4812;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const results=[],check=(v,m)=>{if(!v)throw Error(m);results.push(m);};
+ log=()=>{};fx=()=>{};refresh=()=>{};queueDeedBanner=()=>{};note=()=>{};
+ const realInjury=injuryRoll,realBlood=giveBlood;
+ function unit(side,x,y,extra={}){return {id:Math.random(),side,x,y,r:.5,placed:true,dead:false,down:false,blood:0,used:{},kw:new Set(),neg:new Set(),items:[],ranged:[],melee:['sword'],abil:new Set(),arm:0,aMod:0,sMod:0,def:{n:'Test'},name:'Test',...extra};}
+ function reset(top=true){
+   setBoardSize(48);G={scn:{id:'breathe',layout:'nml'},zones:{0:top?'b':'t',1:top?'t':'b'},attacker:0,defender:1,phase:'play',units:[],vp:[0,0],deeds:{},turn:1,fast:true,act:null,fx:[],players:[{},{}]};
+   const m=breatheTerrain();G.terrain=m.T;G.terrainPieces=m.pieces;trenchSecrets.set(G,new Set([1,2,3,4]));
+ }
+ try{
+  reset();check(BW===48 && G.bunkers.length===4 && trenchSections().length===6,'48″, 4 bunkers, 6 trenches');
+  check(trenchSections().every(t=>Math.max(t.w,t.h)>=8),'required trenches are 8″');
+  check(!breatheMineError(),'12 valid mines');
+  const mines=G.trenchMines.map(m=>({...m}));for(let i=0;i<5;i++){mines[i].x=2+i;mines[i].y=2;}
+  check(!!breatheMineError(mines),'at least 8 mines in gas area');
+  check(terrainPlacementError({kind:'difficult',x:20,y:2,w:2,h:2}).includes('zone'),'no ordinary deployment terrain');
+  check(breatheTerrainError({kind:'trench',x:18,y:2,w:8,h:1.8})==='','additional defensive trench allowed');
+  reset(false);check(!breatheMineError() && G.bunkers.every(b=>b.y>24),'mirrored battlefield');reset();
+  const a=unit(0,4,1.5),d=unit(1,22,1.5);G.units=[a,d];breatheScoreTurn();
+  check(G.vp[0]===3 && G.vp[1]===2,'exclusive trench VP');breatheScoreTurn();check(G.vp[0]===3,'turn score idempotent');
+  G.terrain.push({sec:true,k:'trench',x:15,y:20,w:7,h:2});d.x=17;d.y=21;a.x=18;a.y=21;G.turn=2;breatheScoreTurn();check(G.vp[0]===5 && G.vp[1]===2,'7″ trench scores only attacker');
+  reset();const b=G.bunkers[0],p=breatheBunkerRect(b);a.x=p.x+p.w/2;a.y=p.y+2;G.units=[a];
+  check(breatheControl(b)===0,'bunker control uses full terrain');G.gasClouds=[{id:1,x:b.x,y:b.y}];breatheScoreTurn();G.turn++;breatheScoreTurn();check(breatheDeedCompleted('lungs',0),'Iron Lungs two consecutive turns');
+  breatheAward('combustive',0);const before=G.vp[0];breatheFinalize();check(G.vp[0]===before+6,'final bunker and deeds VP');breatheFinalize();check(G.vp[0]===before+6,'final score once');
+  reset();let hits=[];injuryRoll=async(src,u,w)=>{hits.push(w);};giveBlood=async(src,u,n)=>{u.blood+=n;return n;};
+  const m=G.trenchMines[4],u=unit(0,m.x,m.y);G.units=[u];await breatheMineStep(u,true);
+  check(hits.length===1 && hits[0].kw.includes('shrapnel') && G.gasClouds.length===1 && u.blood===1,'live mine injury and gas creation');
+  await breatheActivationStart(u);check(u.blood===2,'gas blood on activation');
+  const dud=G.trenchMines[0];G.trenchMines=[dud];u.x=dud.x;u.y=dud.y;await breatheMineStep(u,true);check(hits.length===1 && dud.revealed,'dud has no effect');
+  G.trenchMines=[{id:9,x:35,y:20}];u.x=35;u.y=20;u.fly=true;await breatheMineStep(u,false);check(hits.length===1,'flyover safe');await breatheMineStep(u,true);check(hits.length===2,'flying final contact triggers');
+  reset();hits=[];const shooter=unit(0,3,24),e1=unit(1,23,24),e2=unit(1,24,25);G.units=[shooter,e1,e2];G.gasClouds=[{id:1,x:24,y:24,r:.25}];
+  injuryRoll=async(src,u,w)=>{hits.push(w);u.dead=true;};await breatheBlastAt(shooter,{x:25,y:24},2);
+  check(hits.length===2 && hits.every(w=>w.injD===2 && w.kw.includes('fire')),'blast ignites cloud: +2D Fire injuries');
+  check(breatheDeedCompleted('burning',0) && breatheDeedCompleted('combustive',0),'Burning Sight and Combustive');
+  await breatheBlastAt(shooter,{x:24,y:24},3);check(hits.length===2,'cloud explodes once');
+  reset();G.terrain=[];for(const k in staticCache)delete staticCache[k];G.trenchMines=[];injuryRoll=async()=>{};const victim=unit(1,25,24);G.units=[victim];G.gasClouds=[{id:1,x:24,y:24}];await breatheExplodeCloud(G.gasClouds[0],unit(0,5,24));check(victim.x>=26 && victim.y===24,'D3 radial push');
+  reset();const bomber=unit(0,6,12,{demoCharge:true});G.units=[bomber];const bunker=G.bunkers[0];await breatheSpecial(bomber,'breathe:place');check(!bomber.demoCharge && bunker.chargeOwner===bomber.id,'elite charge planted');
+  G.turn=3;bomber.used={};bomber.x=20;await breatheSpecial(bomber,'breathe:detonate');check(bunker.destroyed && bunker.destroyedTurn===3,'delayed detonation');breatheScoreTurn();check(G.vp[0]===2,'destroyed bunker +2 VP this turn');
+  reset();const deadOwner=unit(0,6,12,{demoCharge:true});G.units=[deadOwner];await breatheSpecial(deadOwner,'breathe:place');deadOwner.dead=true;await breatheSpecial(deadOwner,'breathe:detonate');check(!G.bunkers[0].destroyed,'dead owner cannot detonate');
+  reset();const r=unit(0,5,47.5,{reserve:true}),enemy=unit(1,5,38);G.units=[r,enemy];check(validReinf(r,5,47.5),'reinforcement touching own edge');check(!validReinf(r,5,47),'reinforcement must touch edge');enemy.y=40;check(!validReinf(r,5,47.5),'reinforcement more than 8″ from enemy');
+  reset();const inf=unit(0,6,16.5,{kw:new Set(['infiltrator'])});G.units=[inf];hasLOS=()=>false;check(!validPlace(inf,6,16.5),'attacking infiltrator outside 8″ of bunker');check(validPlace(inf,6,47),'infiltrator can deploy normally');
+  reset();G.units=Array.from({length:20},(_,i)=>unit(i%2,1,1));supplyLimits();check(G.units.filter(u=>u.side===1&&!u.reserve).length===6 && G.units.filter(u=>u.side===0&&!u.reserve).length>=7 && G.units.filter(u=>u.side===0&&!u.reserve).length<=9,'initial deployment 6 vs 6+D3');
+  reset();hits=[];const friend=unit(0,25,24),enemyNear=unit(1,24,25);G.units=[friend,enemyNear];G.gasClouds=[{id:1,x:24,y:24}];injuryRoll=async(src,u,w)=>{hits.push(u.id);};await breatheExplodeCloud(G.gasClouds[0],unit(0,2,24));check(hits.includes(friend.id)&&hits.includes(enemyNear.id),'gas explosion hits both sides');
+  reset();const rage=unit(0,24,24),target=unit(1,25,24);G.gasClouds=[{id:1,x:24,y:24}];breatheOnKill(rage,target,{melee:true});check(breatheDeedCompleted('rage',0),'Poisonous Rage');
+  reset();G.terrain=[];for(const k in staticCache)delete staticCache[k];G.trenchMines=[];const survivor=unit(1,25,24),blocker=unit(1,26.1,24);G.units=[survivor,blocker];await breathePush(survivor,{x:24,y:24},3,null);check(survivor.x<25.2,'push stops at another model');
+  reset();const remote=unit(0,6,12,{demoCharge:true});G.units=[remote];await breatheSpecial(remote,'breathe:place');G.act={unit:unit(1,30,30),set:[],done:false};G.busy=true;G.breatheDetonationPending=G.bunkers[0].id;await breatheFlushDetonation();check(G.bunkers[0].destroyed,'detonation during another activation');
+  reset();const first=unit(0,6,12,{demoCharge:true}),second=unit(0,6,12,{demoCharge:true});G.units=[first,second];await breatheSpecial(first,'breathe:place');await breatheSpecial(second,'breathe:place');second.dead=true;await breatheSpecial(first,'breathe:detonate');check(G.bunkers[0].destroyed,'multiple charges retain each owner’s detonator');
+  reset();const reserved=unit(0,1,1,{reserve:true});G.units=[reserved,unit(1,24,24)];check(sideDead(0),'immediate defeat with no models on battlefield');
+  const savedRandom=Math.random;
+  deployment=async()=>{};ironDeployBatteries=()=>{};courtGameStart=async()=>{};pilGameStart=async()=>{};exGameStart=async()=>{};itemsPostDeploy=async()=>{};turnBanner=async()=>{};pilTurnStart=async()=>{};hungerTurnStart=async()=>{};ironTurnStart=async()=>{};initiativePhase=async()=>{};activationPhase=async()=>{};moralePhase=async()=>-1;endGame=async()=>{};
+  reset();G.maxTurns=6;G.units=[unit(0,24,36),unit(1,24,4)];Math.random=()=>0;await playGame();check(G.turn===5,'game ends at turn 5 on D6 1–2');
+  reset();G.maxTurns=6;G.units=[unit(0,24,36),unit(1,24,4)];Math.random=()=>.9;await playGame();check(G.turn===7 && G.breatheScoredTurns[6],'game reaches end of turn 6 on D6 3+');Math.random=savedRandom;
+  document.getElementById('out').textContent='PASS '+results.length+' checks\n'+results.join('\n');
+ }catch(e){document.getElementById('out').textContent='FAIL '+e.stack+'\nPassed:\n'+results.join('\n');}
+})();
+</script>

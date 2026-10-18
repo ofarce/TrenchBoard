@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#171812;color:#e2d1aa;font:16px sans-serif}h2{position:absolute;margin:24px;font-size:22px}p{position:absolute;top:52px;margin:24px;color:#a69a7c}canvas{display:block}#out{position:absolute;bottom:10px;left:24px}</style><h2>Réseau de tranchées — vue 3D</h2><p>Boyaux de communication • caillebotis • parois étayées • parapets en sacs de sable</p><div id="out"></div>
+<script src="../libs/three.min.js"></script><script src="../engine.js"></script><script src="../scenario.js"></script><script src="../trenches3d.js"></script><script>
+const mat3=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+G={terrain:scenarioTrenches(1,{1:'t'}),scn:{id:'trench'}};
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(1100,850);renderer.setPixelRatio(1);renderer.outputEncoding=THREE.sRGBEncoding;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.append(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x171812);scene.add(new THREE.HemisphereLight(0xffefce,0x302b20,1));
+const sun=new THREE.DirectionalLight(0xffe9bb,1.7);sun.position.set(6,20,15);sun.target.position.set(18,0,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-26,right:26,top:22,bottom:-22,near:1,far:60});sun.shadow.bias=-.0002;scene.add(sun,sun.target);
+const add=(geo,m,x,y,z)=>{const mesh=new THREE.Mesh(geo,m);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;};
+const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.fillStyle='#66543a';g.fillRect(0,0,512,512);let seed=7;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};for(let i=0;i<22000;i++){g.fillStyle=random()<.5?'#9b87631d':'#21170c25';g.fillRect(random()*512,random()*512,1+random()*3,1+random()*3);}
+const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;add(trenchSurfaceGeometry(),new THREE.MeshStandardMaterial({map:tex,roughness:1}),0,0,0);buildTrenchNetwork3d(add);
+const camera=new THREE.PerspectiveCamera(39,1100/850,.1,150);camera.position.set(29,20,32);camera.lookAt(18,-.1,10.4);renderer.render(scene,camera);document.getElementById('out').textContent='Profondeur : 0,95″ — réseau continu, jonctions ouvertes';
+</script>

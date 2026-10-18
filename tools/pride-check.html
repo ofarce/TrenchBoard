@@ -1,0 +1,67 @@
+<!doctype html><meta charset="utf-8"><title>High Cathedra of Pride — audit</title><pre id="out">RUNNING</pre>
+<script>window.onerror=(m)=>document.getElementById('out').textContent='FAIL '+m;</script>
+<script src="../data.js"></script><script src="../weapons2.js"></script><script src="../factions.js"></script><script src="../compendium.js"></script><script src="../roster.js"></script><script src="../engine.js"></script><script src="../scenario.js"></script><script src="../actions.js"></script><script src="../court.js"></script><script src="../pilgrims.js"></script><script src="../extras.js"></script><script src="../hunger.js"></script><script src="../iron.js"></script><script src="../items.js"></script><script src="../items2.js"></script><script src="../pride.js"></script><script src="../train.js"></script><script src="../supply.js"></script><script src="../breathe.js"></script><script src="../ai-tactics.js"></script>
+<script src="../trenches3d.js"></script>
+<script>
+(async()=>{
+const checks=[],check=(v,m)=>{if(!v)throw Error(m);checks.push(m);document.getElementById('out').textContent='RUNNING '+checks.length+' '+m;},savedInjury=injuryRoll,savedGiveBlood=giveBlood,savedAttack=resolveAttack,savedRoll=roll2;
+log=()=>{};fx=()=>{};refresh=()=>{};showDice=()=>{};rollTag=()=>{};focusBoth=async()=>{};lobBlast=async()=>{};slashFx=()=>{};
+ask=async(t,options)=>options[0].value;
+let serial=0;
+function reset(){
+ setBoardSize(36);for(const k in staticCache)delete staticCache[k];
+ SETUP[0]={fid:PRIDE_FID,ai:true,name:'Pride',roster:[],budget:700};SETUP[1]={fid:'fc_newantioch',ai:true,name:'Enemy',roster:[],budget:700};
+ G={scn:{id:'skirmish'},turn:1,phase:'play',terrain:[],terrainPieces:[],units:[],players:[{},{}],fx:[],shots:[],hist:[],vp:[0,0],deeds:{},fast:true,act:{done:false,set:[],hits:{}}};
+}
+function unit(name='Praetor',side=0,kit={},point={x:10,y:10}){
+ const entry=Object.assign(newEntry(name),kit),u=makeUnit(side,entry,serial++,1);Object.assign(u,point,{placed:true});G.units.push(u);return u;
+}
+try{
+ reset();const F=FACTIONS[PRIDE_FID];
+ check(['Praetor','Sorcerer','Hunter of the Left-Hand Path','Desecrated Saint of Pride'].every(n=>unitDef(PRIDE_FID,n).max===1),'recruitment: 0–1 nobles, Hunter and Saint');
+ check(unitDef(PRIDE_FID,'Hell Knight').max===3&&unitDef(PRIDE_FID,'Pit Locust').max===3,'recruitment: 0–3 Hell Knights and Pit Locusts');
+ let roster=[Object.assign(newEntry('Praetor'),{eq:['troop flag']}),Object.assign(newEntry('Yoke Fiend'),{melee1:'club'}),Object.assign(newEntry('Wretched'),{melee1:'knife'})];SETUP[0].roster=roster;
+ check(!validate(0).errs.length,'legal pride roster validates');
+ roster.push(Object.assign(newEntry('Wretched'),{melee1:'knife'}));check(validate(0).errs.some(e=>/maximum/.test(e)),'Wretched must be strictly outnumbered by Demonic models');roster.pop();
+ roster[0].eq=[];check(validate(0).errs.some(e=>/Troop Flag/.test(e)),'Troop Flag mandatory');roster[0].eq=['troop flag'];
+ check(validate_(PRIDE_FID,presetRoster(PRIDE_FID)).errs.length===0,'default roster includes compulsory standard and remains legal');
+ const sorc=unitDef(PRIDE_FID,'Sorcerer'),knight=unitDef(PRIDE_FID,'Hell Knight'),saint=unitDef(PRIDE_FID,'Desecrated Saint of Pride'),wretched=unitDef(PRIDE_FID,'Wretched');
+ const item=(cat,n)=>F.arm[cat].find(i=>i.n===n);
+ check(!itemAllowed(item('ranged','Lightbringer Rifle'),sorc,'ranged',PRIDE_FID)&&!itemAllowed(item('gren','Gas Grenades'),sorc,'gren',PRIDE_FID),'Sorcerer cannot purchase guns or grenades');
+ check(itemAllowed(item('melee','Torture Instrument'),knight,'melee',PRIDE_FID)&&!itemAllowed(item('melee','Torture Instrument'),wretched,'melee',PRIDE_FID),'Torture Instrument restricted by Demonic keyword');
+ check(itemAllowed(item('equip','Glorious Light'),knight,'equip',PRIDE_FID)&&itemAllowed(item('equip','Glorious Light'),saint,'equip',PRIDE_FID)&&!itemAllowed(item('equip','Glorious Light'),sorc,'equip',PRIDE_FID),'Glorious Light model restrictions');
+ check(itemAllowed(item('equip','Petals of Blood Roses'),wretched,'equip',PRIDE_FID)&&!itemAllowed(item('equip','Petals of Blood Roses'),knight,'equip',PRIDE_FID),'Petals restricted to Wretched');
+ const expected={ranged:[['Arquebus',8,0],['Fiendbound Gattling Gun',20,3],['Lightbringer Rifle',40,1],['Ophidian Rifle',25,3],['Tormentor Chain',3,2]],melee:[['Torture Instrument',10,0],['Iron Maiden Flail',4,2],['Malebranche Sword',35,1]],equip:[['Glorious Light',20,2],['Petals of Blood Roses',5,2],['Troop Flag',10,1],['Laurels of the Supreme',3,1]],armour:[['Cloak of the Morningstar',3,1]]};
+ check(Object.entries(expected).every(([cat,rows])=>rows.every(([n,c,lim])=>{const it=item(cat,n);return it&&it.c===c&&it.lim===lim;})),'variant armoury costs and limits');
+ reset();const cloak=unit('Hell Knight',0,{armour:'xa_cloak_of_the_morningstar'}),saintCloak=unit('Desecrated Saint of Pride',0,{armour:'xa_cloak_of_the_morningstar'});
+ check(cloak.armourId==='xa_cloak_of_the_morningstar'&&armTotal(cloak)===-3&&cloak.noForce,'cloak replaces fixed Hell Knight armour and grants −3 / forced move immunity');
+ check(armTotal(saintCloak)===-3,'cloak replaces Saint innate armour without stacking or discarding modifier');
+ SETUP[0].roster=[Object.assign(newEntry('Praetor'),{eq:['troop flag'],armour:'xa_cloak_of_the_morningstar'}),Object.assign(newEntry('Hell Knight'),{armour:'xa_cloak_of_the_morningstar'}),newEntry('Yoke Fiend')];
+ check(validate(0).errs.some(e=>/Cloak.*limite/.test(e)),'cloak limit also applies when replacing locked armour');
+ reset();const yoke=unit('Yoke Fiend'),muzzled=unit('Yoke Fiend',0,{eq:['restraining muzzle']});
+ check(yoke.kw.has('negateFear')&&!canRetreat(yoke),'unmuzzled Yoke Fiend: Negate Fear and Prideful');check(!muzzled.prideful&&canRetreat(muzzled),'muzzle disables Prideful');
+ reset();let noble=unit();const slave=unit('Wretched',0,{}, {x:14,y:10});G.act.set=[noble];await courtActivationStart(noble);check(noble.sin===3,'Superior and Non Pavebo stack in open terrain');
+ reset();noble=unit();SETUP[1].fid=PRIDE_FID;unit('Wretched',1,{}, {x:14,y:10});G.act.set=[noble];await courtActivationStart(noble);check(noble.sin===3,'Superior accepts enemy Wretched');
+ reset();noble=unit();unit('Wretched',0,{}, {x:14,y:10});G.terrain=[{k:'wall',x:12,y:0,w:.5,h:36,block:true,cover:true}];G.act.set=[noble];await courtActivationStart(noble);check(noble.sin===2,'Superior requires Wretched line of sight');
+ reset();noble=unit();G.terrain=[{k:'crater',x:8,y:8,w:4,h:4,diff:true,cover:true}];await courtActivationStart(noble);check(noble.sin===0,'Non Pavebo does not trigger in difficult terrain');
+ reset();noble=unit();G.terrain=[{k:'low',x:8,y:11.3,w:4,h:.6,cover:true,height:.8}];await courtActivationStart(noble);check(noble.sin===2,'Non Pavebo requires contact, not merely proximity');
+ reset();noble=unit();G.terrain=[{k:'low',x:8,y:10.9,w:4,h:.6,cover:true,height:.3}];await courtActivationStart(noble);check(noble.sin===2,'Non Pavebo uses real height, not footprint dimension');
+ reset();noble=unit();G.terrain=[{k:'low',x:8,y:10.5,w:4,h:.6,cover:true,height:.8}];await courtActivationStart(noble);check(noble.sin===0,'Non Pavebo blocked by qualifying cover in contact');
+ reset();const attacker=unit('Yoke Fiend'),flag=unit('Praetor',0,{eq:['troop flag']});check(prideCriticalThreshold(attacker,{attack:true})===11&&prideCriticalThreshold(attacker,{})===12,'Proud Standard lowers attacks only to 11');flag.down=true;check(prideCriticalThreshold(attacker,{attack:true})===12,'Down standard bearer gives no critical bonus');flag.down=false;
+ roll2=()=>({total:11,dice:[5,6],kept:[5,6]});check(await successRoll(attacker,{attack:true})==='crit','actual attack roll 11 is critical');check(await successRoll(attacker,{})==='success','non-attack roll 11 is normal success');roll2=savedRoll;
+ check(Math.abs(probSuccess(0,11).crit-3/36)<1e-8,'critical chance preview uses threshold 11');
+ reset();const retreating=unit('Yoke Fiend',0,{eq:['restraining muzzle']}),enemyA=unit('Yeoman',1,{}, {x:20,y:10}),enemyB=unit('Yeoman',1,{}, {x:21,y:10});SETUP[1].ai=false;ask=async()=>enemyB;await prideBurningShame(retreating);check(enemyA.bless===0&&enemyB.bless===1,'Burning Shame lets opponent choose recipient');SETUP[1].ai=true;ask=async(t,options)=>options[0].value;
+ reset();const oppressive=unit('Desecrated Saint of Pride'),near=unit('Yeoman',1,{}, {x:15,y:10}),far=unit('Yeoman',1,{}, {x:30,y:10});await courtActivationEnd(oppressive);check(near.blood===1&&far.blood===0,'Oppressive Brilliance places blood on nearby enemies');
+ reset();const defiant=unit('Hell Knight',0,{gp:['Proud Defiance']});defiant.down=true;check(moraleSkipped(0),'Proud Defiance works while Down but on battlefield');defiant.dead=true;check(!moraleSkipped(0),'dead Proud Defiance model does not prevent morale');
+ reset();const proud=unit('Praetor',0,{gp:['Too Proud to Fall']}),bank=unit('Yoke Fiend');bank.sin=2;proud.sin=0;await applyInjury(proud,'ooa',unit('Yeoman',1));check(proud.toughUsed&&!proud.down&&!proud.dead&&proud.blood===1,'Too Proud to Fall retains blood and consumed Tough while ignoring Down');check(bank.sin===0,'Too Proud to Fall costs 2 markers');
+ reset();noble=unit();let target=unit('Yeoman',1,{}, {x:20,y:10});target.r=40/25.4/2;target.down=true;injuryRoll=async()=>{};const originalX=target.x;await CAST['light of samael'].run(noble,{},target);check(target.x>originalX&&target.down,'Light of Samael pushes 40mm survivors even Down');
+ target.x=20;target.noForce=true;await CAST['light of samael'].run(noble,{},target);check(target.x===20,'Light of Samael respects Cloak forced-move immunity');target.noForce=false;target.r=50/25.4/2;await CAST['light of samael'].run(noble,{},target);check(target.x===20,'Light of Samael does not push 50mm bases');injuryRoll=savedInjury;
+ reset();const rose=unit('Wretched',0,{eq:['petals of blood roses']},{x:11,y:10}),protectedModel=unit('Yoke Fiend');const origin={x:protectedModel.x,y:protectedModel.y};await pridePetals(protectedModel,new Set());check(Math.abs(Math.hypot(protectedModel.x-origin.x,protectedModel.y-origin.y)-Math.round(Math.hypot(protectedModel.x-origin.x,protectedModel.y-origin.y)))<1e-7,'Petals moves protected Demonic model exactly D6');check(!pridePetalsPoint(protectedModel,{x:1,y:1,r:.5},6,-10,1),'Petals endpoint must stay on battlefield');
+ reset();const rifleman=unit('Hell Knight',0,{ranged:'x_lightbringer_rifle'}),high=unit('Yeoman',1,{}, {x:20,y:10});high.elevation=2;check(attackMods(rifleman,high,WEAPONS.x_lightbringer_rifle,false).m.some(m=>/Pride Comes Before/.test(m)),'Lightbringer +3 dice against standing target at least 2″ above');high.down=true;check(!attackMods(rifleman,high,WEAPONS.x_lightbringer_rifle,false).m.some(m=>/Pride Comes Before/.test(m)),'Lightbringer elevation bonus requires standing target');
+ reset();const laureate=unit('Praetor',0,{eq:['laurels of the supreme']}),low=unit('Yeoman',1,{}, {x:14,y:10});laureate.elevation=2;G.act.set=[laureate];prideCheckLaurels(laureate);prideCheckLaurels(laureate);check(laureate.bless===1&&laureate.neg.has('shrapnel'),'Laurels: one blessing per activation, Negate Shrapnel');
+ reset();const glow=unit('Hell Knight',0,{eq:['glorious light']}),shooter=unit('Yeoman',1);check(attackMods(shooter,glow,WEAPONS.bolt,false).m.some(m=>/Glorious Light/.test(m)),'Glorious Light attack penalty');
+ reset();const wound=unit('Praetor',0,{gp:['Wounded Pride']}),inferior=unit('Yeoman',1);roll2=()=>({total:1,dice:[1,1],kept:[1,1]});await injuryRoll(inferior,wound,{n:'Shrapnel test',t:'r',kw:['shrapnel']},{});check(wound.blood===1&&inferior.blood===1,'Wounded Pride includes the extra Shrapnel blood on No Effect');roll2=savedRoll;
+ document.getElementById('out').textContent='PASS '+checks.length+' checks\n'+checks.join('\n');
+}catch(e){document.getElementById('out').textContent='FAIL '+e.stack+'\nPassed:\n'+checks.join('\n');}
+})();
+</script>

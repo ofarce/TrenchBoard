@@ -34,6 +34,7 @@ async function execMove(u, path){
   const di = path.findIndex(p => st.danger[cellIdx(p[0], p[1])]);
   if(di > 0){
     await animatePath(u, path.slice(0, di+1));
+    if(u.dead || u.down)return;
     log(`${ulabel(u)} entre dans des barbelés…`);
     const res = await successRoll(u, {risky:true, label:'Barbelés', noEnd:true});
     if(res === 'fail'){ await giveBlood(u, u, 1); u.down = true; fx(u.x, u.y, 'Empêtré !', '#fa4'); endAct(); return; }
@@ -44,6 +45,7 @@ async function execMove(u, path){
 async function doMoveTo(u, k, R, mode){
   u.hidden = false;
   const budget = moveBudget(u, mode);
+  if(mode==='retreat' && !canRetreat(u))return false;
   if(!cellOK(u, R, k, budget, mode === 'retreat' ? 'retreat' : 'move')) return false;
   const travelled = R.dist[k];
   const path = pathTo(R, k);
@@ -51,7 +53,6 @@ async function doMoveTo(u, k, R, mode){
     note(u, 'Retraite'); u.retreatedFrom = engagedWith(u).map(e => e.id);
     if(typeof hungerOnRetreat === 'function') await hungerOnRetreat(u);
     let skipHits = false; if(typeof offerSpell === 'function' && hasP(u, 'Shadow Walker')) skipHits = !!await offerSpell(u, 'Shadow Walker', 'les ennemis ne peuvent pas frapper pendant sa retraite.');
-    if(typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'cathedraofpride'){ const o = alive(1 - u.side)[0]; if(o){ o.bless++; log(`<small>Burning Shame : ${o.name} reçoit une bénédiction.</small>`); } }
     if(typeof itemsOnRetreat === 'function' && !(await itemsOnRetreat(u))) return false;   // Takwin Anqā Bird
     const adj = (skipHits || u.grandAnchorite) ? [] : engagedWith(u).filter(e => !e.down);   // Grand Anchorite : pas d'attaque de mêlée sur sa retraite
     for(const e of adj){
@@ -65,7 +66,10 @@ async function doMoveTo(u, k, R, mode){
   note(u, mode === 'dash' ? 'Dash' : 'Déplacement');
   if(mode === 'move'){ u.used.move = true; u.moveLeft = Math.max(0, budget - travelled); }
   if(mode === 'dash'){ u.used.dash = true; u.dashLeft = Math.max(0, budget - travelled); }
+  const beforeMove={x:u.x,y:u.y};
   await execMove(u, path);
+  if(mode==='retreat' && Math.hypot(u.x-beforeMove.x,u.y-beforeMove.y)>.001 && typeof prideBurningShame==='function')await prideBurningShame(u);
+  if(typeof prideCheckLaurels==='function')prideCheckLaurels(u);
   if(mode !== 'dash' || u.dashLeft < 0.5) u.slowDash = false;
   return true;
 }
@@ -133,7 +137,7 @@ async function doCharge(u, t){
   await execMove(u, path);
   ok=ok && !u.dead && !u.down && chargeTargets.every(e=>!e.dead && edge(u,e)<=1.000001);
   if(ok && typeof itemsAfterCharge === 'function') await itemsAfterCharge(u);
-  if(ok){log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);}
+  if(ok){u.trenchChargeTargets=chargeTargets.filter(inTrench).map(e=>e.id);log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);}
   return ok;
 }
 // Après une charge réussie, on enchaîne directement sur l'action Combattre si elle est possible
@@ -217,6 +221,7 @@ function specialsFor(u){
   (u.items || []).forEach(it => { const info = EQ_INFO[it]; if(!info) return; info.abs.filter(x => x.kind === 'A' && !(typeof PIL_PASSIVE_EQ !== 'undefined' && PIL_PASSIVE_EQ.has(it))).forEach(x => { const key = 'man:eq:' + it + ':' + x.n; out.push({key, n:it + ' — ' + x.n, tip:x.desc, used:!!u.used[key], coded:/Break Vessel/i.test(x.n)}); }); });
   if(typeof pilSpecials === 'function') out.push(...pilSpecials(u));
   if(typeof exSpecials === 'function') out.push(...exSpecials(u));
+  if(typeof breatheSpecials==='function')out.push(...breatheSpecials(u));
   actionAbilities(u.def).forEach(a => { if(a.code && SPECIALS[a.code]) return; if(typeof PIL_CODED !== 'undefined' && PIL_CODED.has(normName(a.n))) return; if(u.powers && u.powers.has(pn(a.n))) return; if(!/ACTION/.test(a.desc)) return; const key = 'man:' + a.n; out.push({key, n:a.n, tip:a.desc, used:!!u.used[key], coded:false}); });
   return out;
 }
@@ -234,12 +239,13 @@ async function applyTreat(u, t){
 async function applyPuppet(u, t, px, py){
   if(t.noForce){ log(`<small>${t.name} ne peut pas être déplacé de force.</small>`); return; }
   const dist = Math.min(d6(), Math.hypot(px-t.x, py-t.y)); const a = Math.atan2(py-t.y, px-t.x);
-  const st = getStatic(t.r); let x = t.x, y = t.y;
+  const st = getStatic(t.r),origin={x:t.x,y:t.y}; let x = t.x, y = t.y;
   for(let s = 0.25; s <= dist; s += 0.25){
-    const nx = t.x + Math.cos(a)*s, ny = t.y + Math.sin(a)*s;
-    if(st.blocked[cellIdx(nx, ny)] || alive().some(o => o !== t && Math.hypot(nx-o.x, ny-o.y) < t.r+o.r)) break; x = nx; y = ny;
+    const nx = origin.x + Math.cos(a)*s, ny = origin.y + Math.sin(a)*s;
+    if(st.blocked[cellIdx(nx, ny)] || alive().some(o => o !== t && Math.hypot(nx-o.x, ny-o.y) < t.r+o.r)) break; x = nx; y = ny; if(G.scn.id==='breathe'){t.x=x;t.y=y;await breatheMineStep(t,false,u);if(t.dead||t.down)return;}
   }
   log(`${ulabel(u)} manipule ${ulabel(t)} sur ${dist.toFixed(1)}''.`); t.x = x; t.y = y;
+  if(typeof breatheMineStep==='function')await breatheMineStep(t,true,u);
 }
 async function applySacrament(u, t, k){ t.sac = {k, started:false}; log(`${ulabel(u)} bénit les munitions de ${ulabel(t)} (${{guided:'Guided Path +1D', wrath:'His Wrath : Blast 2 + Éclats', word:'His Word : +1 dé de blessure'}[k]}).`); fx(t.x, t.y, 'Sacrement', '#ffd'); }
 // Action « manuelle » : le moteur lance le jet décrit (risqué ou non) ; l'effet est ensuite à appliquer par les joueurs
@@ -267,12 +273,13 @@ async function runActivation(u){
   if(typeof pilFollowers === 'function') await pilFollowers(u, set);
   G.act = {unit:u, set, beganDown:new Set(set.filter(x=>x.down).map(x=>x.id)), done:false, hits:{}, resolve:null, cancelled:false};
   G.hist = G.hist || []; G.hist.unshift({turn:G.turn, side:u.side, uid:u.id, name:u.name, notes:[]}); if(G.hist.length > 40) G.hist.pop();
-  set.forEach(x => { x.snap = {down:x.down, blood:x.blood, inf:x.inf || 0}; x.used = {}; x.charged = false; x.fought = false; x.aim = 0; x.shotNonAssault = false; x.hevShot = false; x.standing = false; x.moveLeft = null; x.dashLeft = null; x.windBonus = 0; x.jawsTarget = null; x.frenzy = false; x.meleeSeq = undefined; x.shroudUsed = false;
+  set.forEach(x => { x.snap = {down:x.down, blood:x.blood, inf:x.inf || 0}; x.used = {}; x.charged = false; x.retreatedFrom = []; x.trenchChargeTargets = []; x.fought = false; x.aim = 0; x.shotNonAssault = false; x.hevShot = false; x.standing = false; x.moveLeft = null; x.dashLeft = null; x.windBonus = 0; x.jawsTarget = null; x.frenzy = false; x.meleeSeq = undefined; x.shroudUsed = false;
     const rgv = Math.max(x.regen || 0, (x.jawed && touching(x).length) ? 3 : 0);   // Jawed Bascinet : Regenerate 3 au contact
     if(rgv && x.blood){ const rg = Math.min(x.blood, rgv); x.blood -= rg; log(`${ulabel(x)} régénère ${rg} marqueur(s) de sang.`); if(typeof pilRegen === 'function') pilRegen(x, rg); }
     if(x.sac) x.sac.started = true;
     if(x.down && typeof standBlocked === 'function' && standBlocked(x)) log(`<small>Standard of Mammon : ${x.name} ne peut pas se relever.</small>`);
     else if(x.down){ x.down = false; x.standing = true; log(`${ulabel(x)} se relève (mouvement divisé par 2).`); } });
+  if(typeof breatheActivationStart==='function')for(const x of set)await breatheActivationStart(x);
   if(typeof courtActivationStart === 'function') for(const x of set) await courtActivationStart(x);
   if(typeof pilActivationStart === 'function') for(const x of set) await pilActivationStart(x);
   if(typeof exActivationStart === 'function') for(const x of set) await exActivationStart(x);
@@ -292,7 +299,7 @@ async function runActivation(u){
   set.forEach(x => { x.acted = true; x.aim = 0; if(x.sac && x.sac.started) delete x.sac; });
   G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh();   // modèle désélectionné : plus de ligne de vue
 }
-const canCancel = () => !!(G.act && !G.act.done && !isAI(G.act.unit.side) && G.act.set.every(x => !Object.keys(x.used).length && !x.charged && !x.fought));
+const canCancel = () => !!(G && G.act && !G.act.done && !isAI(G.act.unit.side) && G.act.set.every(x => !Object.keys(x.used).length && !x.charged && !x.fought));
 function cancelActivation(){ if(!canCancel() || G.busy) return; G.act.cancelled = true; G.mode = null; G.reachCells = []; endAct(); }
 
 function ready(s){ return alive(s).filter(u => !u.acted); }
@@ -314,7 +321,7 @@ async function activationPhase(){
     if(ready(1-cur).length) cur = 1 - cur;
   }
 }
-const sideDead = s => alive(s).length === 0 && !(typeof supplyAlive === 'function' && supplyAlive(s));
+const sideDead = s => alive(s).length === 0 && !(G.scn.id!=='breathe' && typeof supplyAlive === 'function' && supplyAlive(s));
 
 async function initiativePhase(){
   const a = alive(0).length, b = alive(1).length; let first;
@@ -374,6 +381,8 @@ async function moralePhase(){
 }
 async function endGame(loser, reason){
   if(typeof SFX !== 'undefined'){ SFX.ambient(false); SFX.end(); }   // petit son de fin de partie
+  trenchFinalizeDeeds();
+  if(typeof breatheFinalize==='function')breatheFinalize();
   G.phase = 'over'; let msg;
   if(G.scn.id === 'supply' && (G.caches || []).filter(c => c.alive).length >= 4) completeSupplyDeed('save', G.defender);   // Save the Supplies
   if(loser >= 0) msg = `${SETUP[1-loser].name} remporte la partie ! (${reason})`;
@@ -395,7 +404,7 @@ async function playGame(){
     log(`<h3>— Tour ${G.turn} —</h3>`);
     alive().forEach(u => u.acted = false); refresh();
     await turnBanner();
-    if(G.scn.id === 'supply') await supplyReinforce();
+    if(['supply','breathe'].includes(G.scn.id)) await supplyReinforce();
     if(typeof pilTurnStart === 'function') await pilTurnStart();
     if(typeof hungerTurnStart === 'function') await hungerTurnStart();
     if(typeof ironTurnStart === 'function') await ironTurnStart();
@@ -404,8 +413,8 @@ async function playGame(){
     for(const s of [0, 1]) if(sideDead(s)) return endGame(s, 'plus aucun modèle sur le champ de bataille');
     const flee = await moralePhase(); if(flee >= 0) return endGame(flee, 'la bande a fui');
     scoreTurn(); refresh();
-    if(G.scn.id === 'trench' && G.turn === 4){
-      const r = d6(); log(`Fin du tour 4 : l'attaquant (${SETUP[G.attacker].name}) lance un D6 = <b>${r}</b> → ${r <= 2 ? 'la partie se termine' : 'la partie continue jusqu2019au tour 5'}`);
+    if(G.scn.id === 'trench' && G.turn === 4 || G.scn.id==='breathe' && G.turn===5){
+      const r = d6(); log(`Fin du tour ${G.turn} : l'attaquant (${SETUP[G.attacker].name}) lance un D6 = <b>${r}</b> → ${r <= 2 ? 'la partie se termine' : 'la partie continue jusqu’au tour '+G.maxTurns}`);
       if(r <= 2) break;
     }
   }
@@ -413,10 +422,11 @@ async function playGame(){
 }
 
 // ================= DÉPLOIEMENT =================
-const zoneOf = s => { const z = G.zones[s]; return z === 'l' ? {x0:0, x1:6, y0:0, y1:BH} : z === 'r' ? {x0:BW-6, x1:BW, y0:0, y1:BH} : z === 'b' ? {x0:0, x1:BW, y0:BH-6, y1:BH} : {x0:0, x1:BW, y0:0, y1:6}; };
+const zoneOf = s => { const z = G.zones[s]; if(G.scn.id==='breathe')return z==='t'?{x0:0,x1:BW,y0:0,y1:12}:{x0:0,x1:BW,y0:BH-12,y1:BH}; return z === 'l' ? {x0:0, x1:6, y0:0, y1:BH} : z === 'r' ? {x0:BW-6, x1:BW, y0:0, y1:BH} : z === 'b' ? {x0:0, x1:BW, y0:BH-6, y1:BH} : {x0:0, x1:BW, y0:0, y1:6}; };
 function deploymentTerrainClear(u,x,y){
   const pieces=[...(G.terrainPieces || []),...G.terrain.filter(t=>t.pieceId===undefined)];
   return pieces.every(t=>{
+    if(t.k==='trench' || t.kind==='trench' || G.scn.id==='breathe' && t.kind==='bunker')return true;
     if(t.k==='crater' || t.kind==='difficult' && t.variant==='crater')return Math.hypot(x-t.x-t.w/2,y-t.y-t.h/2)>=Math.min(t.w,t.h)/2+u.r+.05;
     return rectDist(x,y,t)>=u.r+.05;
   });
@@ -428,13 +438,16 @@ function validPlace(u, x, y){
   if(x < u.r || x > BW-u.r || y < u.r || y > BH-u.r) return false;
   if(getStatic(u.r).blocked[cellIdx(x, y)]) return false;
   if(G.units.some(o => o !== u && o.placed && Math.hypot(x-o.x, y-o.y) < u.r+o.r+0.1)) return false;
-  if(u.kw.has('infiltrator')){
+  if(G.scn.id==='trench' && u.side===G.attacker){const z=zoneOf(u.side);if(Math.hypot(Math.max(z.x0-x+u.r,0,x+u.r-z.x1),Math.max(z.y0-y+u.r,0,y+u.r-z.y1))>12)return false;}
+  const zNormal=zoneOf(u.side), normal=x-u.r>=zNormal.x0 && x+u.r<=zNormal.x1 && y-u.r>=zNormal.y0 && y+u.r<=zNormal.y1;
+  if(G.scn.id==='breathe' && !normal && (u.kw.has('infiltrator') || u.flanking) && u.side===G.attacker && G.bunkers.some(b=>!b.destroyed && Math.hypot(x-b.x,y-b.y)-u.r<8))return false;
+  if(u.kw.has('infiltrator') && !normal){
     const ghost = {x, y, r:u.r};
     const en = G.units.filter(o => o.side !== u.side && o.placed);
     { const z0 = zoneOf(u.side), inOwn = !(y < z0.y0 || y > z0.y1 || x < z0.x0 || x > z0.x1); if(!inOwn && en.some(e => e.binoc && !e.dead && Math.hypot(x-e.x, y-e.y)-u.r-e.r <= 16)) return false; }   // Binoculars : Survey the Land
     if(en.some(e => Math.hypot(x-e.x, y-e.y)-u.r-e.r < 8 || (!u.hallucinogen && hasLOS(e, ghost)))) return false;   // Hallucinogen Disguise : seule la distance de 8'' compte
     if(!u.hallucinogen && G.scn.id === 'trench' && u.side === G.attacker){ const z = zoneOf(u.side); if(y < z.y0 - 12 || y > z.y1 + 12) return false; }
-  } else { const z = zoneOf(u.side); const inZone = !(y < z.y0 || y > z.y1 || x < z.x0 || x > z.x1);
+  } else { const z = zoneOf(u.side); const inZone = normal;
     if(!inZone && !(u.flanking && flankEdgeOK(u, x, y))) return false; }   // Vanguard : zone normale ou contact d'un bord à plus de 8'' des ennemis
   return true;
 }
@@ -458,6 +471,7 @@ async function deployment(){
   if(typeof ironPreDeploy === 'function') await ironPreDeploy();
   if(typeof itemsPreDeploy === 'function') await itemsPreDeploy();
   if(G.scn.id === 'supply'){ await supplySetup(); supplyLimits(); }
+  if(G.scn.id==='breathe')supplyLimits();
   // Déploiement alterné modèle par modèle, l'attaquant en premier (Infiltrateurs ensuite)
   const dphase = u => u.kw.has('infiltrator') ? 2 : u.flanking ? 1 : 0;   // 0 : normaux, 1 : Flanking (Vanguard), 2 : Infiltrators
   for(const ph of [0, 1, 2]){
@@ -478,9 +492,9 @@ function deployClick(x, y){
   if(G.markerPlace){ supplyClick(x, y); return; }
   const D = G.deploy; if(!D || !D.queue.length) return;
   const u = D.queue[0];
-  if(G.reinforce) x=sideEdgeX(u.side,u.r);
+  if(G.reinforce){const p=reinforcementEdgePoint(u,x,y);x=p.x;y=p.y;}
   if(!validPlace(u, x, y)){ G.hint = "Position invalide (le socle doit rester hors des décors et dans sa zone de déploiement ; règle d'Infiltrateur : hors vue, à plus de 8 pouces des ennemis et, pour l'attaquant, à 12 pouces max de sa zone)"; refresh(); return; }
-  if(G.reinforce){ x = sideEdgeX(u.side, u.r); u.reserve = false; }
+  if(G.reinforce)u.reserve=false;
   u.x = x; u.y = y; u.placed = true; G.losUnit = null; D.queue.shift(); refresh(); D.done();
 }
 function deployAuto(){ const D = G.deploy; if(!D) return; D.queue.forEach(autoPlace); D.rest.splice(0).forEach(autoPlace); D.queue = []; refresh(); D.done(); }
@@ -526,7 +540,7 @@ async function aiMove(u, dash){
   const melee = wantsMelee(u); const maxR = Math.max(0, ...u.ranged.map(w => WEAPONS[w].range));
   let bestK = -1, bs = -Infinity;
   // Claim No Man's Land : viser l'objectif le plus proche non contrôlé
-  const tobj = (typeof supplyGoal === 'function' && supplyGoal(u)) || (typeof trainGoal === 'function' && u.id % 2 === 0 && trainGoal(u)) || (G.objectives || []).filter(o => claimControl(o) !== u.side).sort((p, q) => Math.hypot(p.cx - u.x, p.cy - u.y) - Math.hypot(q.cx - u.x, q.cy - u.y))[0];
+  const tobj = (typeof breatheGoal==='function' && G.scn.id==='breathe' && breatheGoal(u)) || (typeof supplyGoal === 'function' && supplyGoal(u)) || (typeof trainGoal === 'function' && u.id % 2 === 0 && trainGoal(u)) || (G.objectives || []).filter(o => claimControl(o) !== u.side).sort((p, q) => Math.hypot(p.cx - u.x, p.cy - u.y) - Math.hypot(q.cx - u.x, q.cy - u.y))[0];
   for(let k = 0; k < GN*GN; k++){ if((k%GN)%2 || ((k/GN)|0)%2) continue;
     if(!(R.dist[k] <= mv) || !cellOK(u, R, k, mv, 'move')) continue;
     const [cx, cy] = cellXY(k); const g = {x:cx, y:cy, r:u.r};
@@ -554,6 +568,7 @@ function aiChargeTarget(u){
   return best && best.t;
 }
 async function aiUnit(u){
+  if(typeof aiBreathe==='function')await aiBreathe(u);if(u.dead || u.down || G.act?.done)return;
   const en = foes(u); if(!en.length || u.dead) return;
   if(typeof aiTrain === 'function'){ const tr = await aiTrain(u); if(tr === 'done' || G.act.done || u.dead) return; }
   if(typeof aiSupply === 'function' && await aiSupply(u)){ if(G.act.done || u.dead) return; }
@@ -575,6 +590,7 @@ async function aiUnit(u){
     const t = foes(u).filter(e => edge(u, e) <= 12 && hasLOS(u, e))[0];
     if(t && await specialRoll(u, 'puppet')){ const f = pick(friends(u).concat([u])); await applyPuppet(u, t, f.x, f.y > t.y ? t.y + 5 : t.y - 5 ); } if(G.act.done) return;
   }
+  if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation();if(u.dead || u.down || G.act?.done)return;
   const eng = touching(u);
   if(eng.length){
     if(u.down) return;
@@ -603,6 +619,7 @@ async function aiUnit(u){
     const near = Math.min(...en.map(e => edge(u, e)));
     if(typeof aiScenarioActive === 'function' && aiScenarioActive() ? aiScenarioDashNeeded(u) : near > 18 || (wantsMelee(u) && near > 14)){ if(await doDashRoll(u)) await aiMove(u, true); if(G.act.done) return; }
   }
+  if(typeof aiBreathe==='function')await aiBreathe(u);if(u.dead || u.down || G.act?.done)return;
   // Les interactions deviennent disponibles après Move/Dash, pendant la même activation.
   if(typeof aiTrain === 'function'){ const tr=await aiTrain(u); if(tr==='done'||G.act.done||u.dead)return; }
   if(typeof aiSupply === 'function'){await aiSupply(u);if(G.act.done||u.dead)return;}
@@ -624,4 +641,4 @@ async function turnBanner(){
   await sleep(G.fast ? 50 : 2300); b.classList.add('hidden'); b.classList.remove('turn');
 }
 
-const canRetreat = u => (typeof exCanRetreat !== 'function' || exCanRetreat(u)) && (typeof pilCanRetreat !== 'function' || pilCanRetreat(u)) && !engagedWith(u).some(e => e.def.abilList.some(a => /Barbed Embrace/i.test(a[0])));
+const canRetreat = u => !u.prideful && (typeof exCanRetreat !== 'function' || exCanRetreat(u)) && (typeof pilCanRetreat !== 'function' || pilCanRetreat(u)) && !engagedWith(u).some(e => e.def.abilList.some(a => /Barbed Embrace/i.test(a[0])));

@@ -5,18 +5,19 @@ const SCN = {name:'Trench Warfare', trenchMin:6};
 
 const SCN_CFG = {id:'claim', layout:'claimrandom', att:'auto', half:false, zone:'rand'};
 const SCENARIOS_ALL = {
+  breathe:{name:"Don't Breathe",turns:'5–6 tours',txt:'Plateau 48″ × 48″. Six tranchées, quatre bunkers, douze mines à gaz (quatre leurres). Déploiement 6 défenseurs / 6+D3 attaquants, renforts D3 par tour. Nuages explosifs, charges de démolition des Élites attaquantes. Score des tranchées chaque tour, +2 VP par bunker détruit ; en fin de partie +4 VP par bunker contrôlé et +1 VP par Haut Fait.'},
   supply:{name:'Supply Raid', turns:'4 tours', txt:'Scénario du compendium : 6 caisses de ravitaillement à détruire (attaquant) ou protéger (défenseur). Déploiement limité à 6 modèles (6+D3 pour l\'attaquant), le reste arrive en renforts à chaque tour. Fin de partie : attaquant 1 VP par caisse détruite, défenseur 2 VP par caisse intacte, 1 VP par ennemi hors de combat. Glorious Deeds (+1 VP chacun) : Daring Raid, Rampage, Hold Your Ground, Stop Them!, Save the Supplies. Anciennement non gérées pour l\'instant.'},
   train:{name:'Armoured Train', turns:'5 tours', txt:'Scénario du compendium : un train blindé déraillé (plateau 48″×48″, remblais, pont, 3 wagons). Déverrouillez les wagons, portez, détruisez ou pillez les caisses de ravitaillement ; 3 VP par caisse emportée hors du plateau, 2 par caisse détruite, 1 par caisse pillée, +1 par Haut Fait. Une batterie (Grand Cannon) trône sur le wagon central. Infiltrateurs interdits.'},
   claim:{name:"Claim No Man's Land", turns:'4 tours', txt:'Scénario du compendium : 5 objectifs (ruines) sur un terrain de 36"×36", zones de déploiement de 6" sur les côtés gauche et droit. 2 VP par objectif contrôlé à chaque fin de tour. Infiltrateurs interdits. Victoire immédiate si l\'adversaire n\'a plus de modèles ou fuit. Hauts Faits : +1 VP dès leur accomplissement.'},
   trench:{name:'Trench Warfare', turns:'4-5 tours', txt:'Scénario officiel du compendium. Trois tranchées de 8"+ devant le défenseur ; l\'attaquant (bande la plus nombreuse) doit les prendre. Points de victoire à chaque fin de tour (tranchées) + Glorious Deeds ; infiltrateurs autorisés. Fin aléatoire après le tour 4.'},
   skirmish:{name:'Escarmouche libre', turns:'6 tours', txt:'Sans objectif : victoire immédiate si la bande adverse est anéantie ou s\'enfuit, sinon la bande qui a mis hors de combat le plus de ducats ennemis gagne au bout de 6 tours.'},
 };
-const SCENARIOS = {train:SCENARIOS_ALL.train, supply:SCENARIOS_ALL.supply, claim:SCENARIOS_ALL.claim, skirmish:SCENARIOS_ALL.skirmish, trench:SCENARIOS_ALL.trench};   // trench conservé pour le code, non proposé
-const SCN_LIST = ['claim', 'supply', 'train', 'skirmish'];
+const SCENARIOS = {breathe:SCENARIOS_ALL.breathe, train:SCENARIOS_ALL.train, supply:SCENARIOS_ALL.supply, claim:SCENARIOS_ALL.claim, skirmish:SCENARIOS_ALL.skirmish, trench:SCENARIOS_ALL.trench};
+const SCN_LIST = ['claim', 'supply', 'train', 'breathe', 'skirmish']; // Trench Warfare désactivé.
 function pickRoles(){
   const size = s => SETUP[s].roster.filter(e => !unitDef(SETUP[s].fid, e.t).battery).length;
   const a = size(0), b = size(1); let att;
-  if(SCN_CFG.att === '0' || SCN_CFG.att === '1') att = +SCN_CFG.att;
+  if(SCN_CFG.id!=='breathe' && (SCN_CFG.att === '0' || SCN_CFG.att === '1')) att = +SCN_CFG.att;
   else if(a !== b) att = a > b ? 0 : 1; else att = Math.random() < .5 ? 0 : 1;
   return {attacker:att, defender:1-att, tie:a === b};
 }
@@ -199,12 +200,23 @@ function terrainPieceParts(p, pieceId){
     if(kind === 'building') add('wall', {x:flipX ? x+w-.5 : x, y:y+h*.3, w:.5, h:h*.4}, {block:true, cover:true});
     add('rubble', {x:x+.6, y:y+.6, w:w-1.2, h:h-1.2}, {diff:true, cover:true});
   } else {
+    if(kind==='bunker'){
+      // Casemate intacte : accès côté tranchée, trois façades de béton fermées.
+      const entryTop=p.entrySide!=='b',entryY=entryTop?y:y+h-.4,frontY=entryTop?y+h-.4:y;
+      add('wall',{x,y:frontY,w,h:.4},{block:true,cover:true});
+      for(const xx of [x,x+w-.4])add('wall',{x:xx,y,w:.4,h},{block:true,cover:true});
+      add('wall',{x,y:entryY,w:(w-2)/2,h:.4},{block:true,cover:true});
+      add('wall',{x:x+(w+2)/2,y:entryY,w:(w-2)/2,h:.4},{block:true,cover:true});
+      add('bunkerFloor',{x,y,w,h},{cover:true});return T;
+    }
+    if(kind==='trench'){add('trench',{x,y,w,h},{cover:true,sec:!p.trenchConnector,trenchConnector:!!p.trenchConnector,bunkerInterior:!!p.bunkerInterior,bunkerAccess:!!p.bunkerAccess});return T;}
     const k = {difficult:p.variant, dangerous:'wire', linear:'low', landmark:'landmark'}[kind];
     add(k, {x, y, w, h}, {cover:kind !== 'dangerous', diff:kind === 'difficult', danger:kind === 'dangerous', block:kind === 'landmark'});
   }
   return T;
 }
 const TERRAIN_PALETTE = {
+  trench:{name:'Tranchée (8″)',kind:'trench',w:8,h:1.8},
   building:{name:'Bâtiment en ruine',kind:'building',w:5,h:5},
   corner:{name:'Angle en ruine',kind:'corner',w:4,h:4},
   rubble:{name:'Décombres',kind:'difficult',variant:'rubble',w:3,h:3},
@@ -229,7 +241,11 @@ function terrainPlacementPiece(x, y){
 }
 function terrainPlacementError(p, ignoreId = null){
   if(!p) return 'Choisissez un élément.';
+  if(G.scn.layout==='trenchlines')return trenchLinesError([...(G.terrainPieces||[]).filter((q,i)=>i!==ignoreId),p]);
+  if(p.trenchConnector)return 'Les boyaux sont raccordés automatiquement aux sections.';
   if(p.x<0 || p.y<0 || p.x+p.w>BW || p.y+p.h>BH) return 'L’élément doit rester entièrement sur le plateau.';
+  if(G.scn.id==='breathe'){const error=breatheTerrainError(p,ignoreId);if(error)return error;}
+  if(G.scn.id==='trench' && [zoneOf(0),zoneOf(1)].some(z=>rectsOverlap(p,{x:z.x0,y:z.y0,w:z.x1-z.x0,h:z.y1-z.y0})))return 'Les zones de déploiement doivent rester sans terrain.';
   const existing = [...(G.terrainPieces || []).filter((q,i)=>i!==ignoreId), ...G.terrain.filter(t => t.pieceId === undefined)];
   if(G.scn.layout==='decimated'){const error=decimatedTerrainError([...existing,p]);if(error)return error;}
   if(G.ignoreTerrainSpacing){
@@ -249,12 +265,34 @@ function claimControl(o){   // règle : plus de modèles amis sur, dans ou à 1"
   if(a && !b) return 0; if(b && !a) return 1;
   const na = c.near[0], nb = c.near[1]; return na > nb ? 0 : nb > na ? 1 : -1;
 }
-function scenarioTrenches(defSide, zones){
-  const top = zones[defSide] === 't', y = top ? 8.5 : BH - 8.5 - 1.8;
-  return [[2, 9], [13.5, 9.5], [25.5, 8.5]].map(([x, w]) => ({k:'trench', x, y, w, h:1.8, cover:true, sec:true}));
+// Relier les sections par un arbre de boyaux, sans créer de nouveaux objectifs.
+function trenchConnections(sections,width=1.35){
+  if(sections.length<2)return [];
+  const reached=new Set([0]),out=[];
+  const segment=(a,b)=>{if(Math.hypot(a.x-b.x,a.y-b.y)<.01)return;out.push({k:'trench',kind:'trench',x:Math.min(a.x,b.x)-width/2,y:Math.min(a.y,b.y)-width/2,w:Math.abs(a.x-b.x)+width,h:Math.abs(a.y-b.y)+width,cover:true,sec:false,trenchConnector:true});};
+  while(reached.size<sections.length){
+    let best=null;
+    for(const i of reached)for(let j=0;j<sections.length;j++)if(!reached.has(j)){const distance=terrainGap(sections[i],sections[j]);if(!best || distance<best.distance)best={i,j,distance};}
+    const a=sections[best.i],b=sections[best.j],pa={x:a.x+a.w/2,y:a.y+a.h/2},pb={x:b.x+b.w/2,y:b.y+b.h/2};
+    if(Math.abs(pa.y-pb.y)<.01){
+      // Les traverses protègent les longues lignes des tirs en enfilade.
+      const rows=sections.map(t=>t.y+t.h/2),mid=(Math.min(...rows)+Math.max(...rows))/2;
+      const rear=pa.y+(Math.abs(Math.max(...rows)-Math.min(...rows))>.1?(pa.y<=mid?2.8:-2.8):2.8);
+      const left=pa.x<pb.x?a:b,right=pa.x<pb.x?b:a;
+      const p={x:left.x+left.w-.85,y:pa.y},q={x:right.x+.85,y:pb.y};
+      segment(p,{x:p.x,y:rear});segment({x:p.x,y:rear},{x:q.x,y:rear});segment({x:q.x,y:rear},q);
+    }else {segment(pa,{x:pa.x,y:pb.y});segment({x:pa.x,y:pb.y},pb);}
+    reached.add(best.j);
+  }
+  return out;
 }
-const trenchSections = () => G.terrain.filter(t => t.sec);
-const inTrench = u => trenchSections().some(t => inRect(u.x, u.y, t));
+function scenarioTrenches(defSide,zones){
+  const top=zones[defSide]==='t',y=top?8.5:BH-8.5-1.8;
+  const sections=[[2,9],[13.5,9.5],[25.5,8.5]].map(([x,w])=>({k:'trench',x,y,w,h:1.8,cover:true,sec:true}));
+  return [...sections,...trenchConnections(sections)];
+}
+const trenchSections=()=>G.terrain.filter(t=>t.sec);
+const inTrench=u=>G.terrain.some(t=>t.k==='trench' && inRect(u.x,u.y,t));
 
 const CLAIM_DEEDS = {
   sniper:{name:'Sniper',description:'Mettre hors de combat un ennemi Élite avec une attaque à distance soumise aux modificateurs de longue portée et de couvert.'},
@@ -289,10 +327,12 @@ function award(key, side, text){
   if(G.scn.id==='claim'){return completeClaimDeed(key,side);}
   if(G.scn.id==='train'){return completeTrainDeed(key,side);}
   if(G.scn.id==='supply'){return completeSupplyDeed(key,side);}
-  if(G.scn.id !== 'trench' || G.deeds[key]) return; G.deeds[key] = {side, text}; G.vp[side] += 1;
-  log(`<b class="crit">★ Glorious Deed — ${text}</b> : +1 VP pour ${SETUP[side].name}`); fx(BW/2, BH/2, '★ ' + text, '#ffe14a');
+  if(G.scn.id !== 'trench' || G.phase !== 'play' || G.deeds[`trench:${side}:${key}`] || key==='hold' && G.deeds.trenchHold !== undefined) return;
+  G.deeds[`trench:${side}:${key}`] = {side, text}; if(key==='hold') G.deeds.trenchHold=side;
+  log(`<b class="crit">★ Glorious Deed — ${text}</b> : +1 VP en fin de partie pour ${SETUP[side].name}`); fx(BW/2, BH/2, '★ ' + text, '#ffe14a');
 }
 function noteKill(att, t, w, o){
+  if(G.scn.id==='breathe'){if(G.phase==='play')breatheOnKill(att,t,o);return;}
   if(G.scn.id==='train'){ if(typeof trainOnKill === 'function') trainOnKill(att, t, w); return; }
   if(G.scn.id==='supply'){ if(G.phase==='play' && att.side!==t.side && att.side===G.defender && inDefenderZone(t)) completeSupplyDeed('stop', att.side); return; }
   if(G.scn.id==='claim'){
@@ -306,12 +346,14 @@ function noteKill(att, t, w, o){
     if(G.act && G.act.set.includes(att) && G.act.beganDown && G.act.beganDown.has(att.id))completeClaimDeed('resist',att.side);
     return;
   }
-  if(!o.melee && o.long) award('good', att.side, 'Good Hunting');
-  if(o.melee && att.charged && inTrench(t)) award('trench', att.side, 'Into the Trenches');
+  if(G.scn.id!=='trench' || G.phase!=='play' || att.side===t.side)return;
+  if(!o.melee && ['r','g'].includes(w.t) && o.long) award('good', att.side, 'Good Hunting');
+  if(o.melee && att.trenchChargeTargets?.includes(t.id) && inTrench(t)) award('trench', att.side, 'Into the Trenches');
   if(att.retreatedFrom && att.retreatedFrom.includes(t.id)) award('head', att.side, 'Headshot');
 }
 const casualtyValue = s => G.units.filter(u => u.side === 1 - s && u.dead && !u.freed).reduce((t, u) => t + u.cost, 0);
 function scoreTurn(){
+  if(G.scn.id==='breathe'){breatheScoreTurn();return;}
   if(G.scn.id === 'train'){ trainScoreTurn(); return; }
   if(G.scn.id === 'supply'){ G.vp = supplyVP(); log(`<b>Points de victoire (projection) — ${SETUP[0].name} ${G.vp[0]} : ${G.vp[1]} ${SETUP[1].name}</b> <small>(caisses détruites : ${(G.caches || []).filter(c => !c.alive).length}/6)</small>`); return; }
   if(G.scn.id === 'claim'){
@@ -321,10 +363,68 @@ function scoreTurn(){
   if(G.scn.id !== 'trench') return;
   const A = G.attacker, D = G.defender;
   trenchSections().forEach((t, i) => {
-    if(t.w < SCN.trenchMin) return;
+    if(Math.max(t.w,t.h) < SCN.trenchMin) return;
     const inA = alive(A).some(u => inRect(u.x, u.y, t)), inD = alive(D).some(u => inRect(u.x, u.y, t));
     if(inD){ const p = inA ? 1 : 2; G.vp[D] += p; log(`Tranchée ${i+1} : défenseur +${p} VP${inA ? '' : ' (aucun attaquant)'}`); }
     if(inA){ const p = inD ? 2 : 3; G.vp[A] += p; log(`Tranchée ${i+1} : attaquant +${p} VP${inD ? '' : ' (aucun défenseur)'}`); }
   });
   log(`<b>Points de victoire — ${SETUP[0].name} ${G.vp[0]} : ${G.vp[1]} ${SETUP[1].name}</b>`);
 }
+
+// Mines secrètes : seuls les marqueurs et leur numéro sont publics.
+const trenchSecrets = new WeakMap();
+function trenchMineArea(){
+  // Bande devant les lignes existantes ; carte fournie sans illustration.
+  return {x:1,y:G.zones[G.defender]==='t'?11:BH-17,w:BW-2,h:6};
+}
+function trenchSetupMines(){
+  const a=trenchMineArea();
+  G.trenchMines=Array.from({length:12},(_,i)=>({id:i+1,x:a.x+(i%6+.5)*a.w/6,y:a.y+(Math.floor(i/6)+.5)*a.h/2,removed:false,revealed:false}));
+}
+async function trenchChooseDuds(){
+  const duds=new Set();
+  while(duds.size<4){
+    const choices=G.trenchMines.filter(m=>!duds.has(m.id)).map(m=>({label:`Mine ${m.id}`,value:m.id}));
+    const id=isAI(G.defender)?pick(choices).value:await ask(`Défenseur : leurre secret ${duds.size+1}/4`,choices,'L’attaquant doit détourner le regard. Les quatre leurres restent secrets jusqu’au déclenchement.');
+    duds.add(id);
+  }
+  trenchSecrets.set(G,duds);
+}
+async function trenchMineStep(u,final){
+  if(G.scn.id!=='trench' || G.phase!=='play' || u.dead || u.neg?.has('mined'))return;
+  for(const m of G.trenchMines || []){
+    if(m.removed || m.revealed || u.fly && !final || Math.hypot(u.x-m.x,u.y-m.y)>u.r+(u.fly?.25:3))continue;
+    m.revealed=true;
+    if(trenchSecrets.get(G)?.has(m.id)){log(`Mine ${m.id} : leurre révélé.`);refresh();continue;}
+    m.removed=true;log(`<b>Slaughter Mine ${m.id} : explosion !</b>`);fx(m.x,m.y,'💥','#fa4');
+    // Une mine blesse uniquement le modèle déclencheur, avec Éclats.
+    await injuryRoll(u,u,{n:'Slaughter Mine',t:'effect',kw:['shrapnel']});
+    if(!u.dead){u.trenchMineSurvived=(u.trenchMineSurvived||0)+1;if(u.trenchMineSurvived>=2)award('survive',u.side,'Survive to Tell the Tale');}
+    refresh();if(u.dead || u.down)return;
+  }
+}
+function trenchFinalizeDeeds(){
+  if(G.scn.id!=='trench' || G.trenchDeedsScored)return;
+  G.trenchDeedsScored=true;
+  for(const [key,deed] of Object.entries(G.deeds))if(key.startsWith('trench:'))G.vp[deed.side]++;
+}
+
+function trenchMoveMine(id,axis,value){
+  if(!['trench','breathe'].includes(G.scn.id) || G.phase!=='terrain')return;
+  if(G.scn.id==='breathe'){
+    const m=G.trenchMines.find(m=>m.id===id),v=Number(value);if(!m || !Number.isFinite(v))return;
+    const mines=G.trenchMines.map(n=>n===m?{...n,[axis]:v}:n),error=breatheMineError(mines);
+    if(error)G.terrainNotice=error;else {m[axis]=v;G.terrainNotice='Mine déplacée.';}refresh();return;
+  }
+  const a=trenchMineArea(),m=G.trenchMines.find(m=>m.id===id),v=Number(value);
+  if(m && Number.isFinite(v) && v>=a[axis] && v<=a[axis]+(axis==='x'?a.w:a.h))m[axis]=v;
+  refresh();
+}
+
+const TRENCH_DEEDS = {
+  survive:{name:'Survive to Tell the Tale',description:'Un modèle survit à deux jets de blessure de mines.'},
+  trench:{name:'Into the Trenches',description:'Charger avec succès un ennemi dans une tranchée, puis le mettre hors de combat en mêlée.'},
+  head:{name:'Headshot',description:'Mettre hors de combat un ennemi dont le modèle a battu en retraite pendant cette activation.'},
+  good:{name:'Good Hunting',description:'Mettre hors de combat un ennemi avec un tir soumis au modificateur de longue portée.'},
+  hold:{name:'Hold Your Ground',description:'Être la première bande à réussir un test de moral.'}
+};

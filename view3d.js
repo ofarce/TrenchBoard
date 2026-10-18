@@ -52,7 +52,7 @@ function resize3dBoard(){
   const s = R3.sun, k = BW*0.85; if(s){ s.target.position.set(BW/2, 0, BH/2); s.position.set(BW/2 - 26, 30, BH/2 - 14); const c = s.shadow.camera; c.left = -k; c.right = k; c.top = k; c.bottom = -k; c.updateProjectionMatrix(); }
   R3.worldKey = null;
 }
-const elevOf = u => typeof trainElev === 'function' ? trainElev(u.x, u.y, typeof trainLevel === 'function' ? trainLevel(u) : false) : 0;   // hauteur du sol sous la figurine (toit de wagon, remblai…)
+const elevOf = u => (typeof trainElev==='function'?trainElev(u.x,u.y,typeof trainLevel==='function'?trainLevel(u):false):0)+(typeof trenchElevation==='function'?trenchElevation(u.x,u.y):0);   // hauteur du sol sous la figurine (toit de wagon, remblai…)
 function setView(on){
   VIEW3D = on && typeof THREE !== 'undefined'; try { localStorage.setItem('tc_view3d', VIEW3D ? '1' : '0'); } catch(e){}
   if(VIEW3D && !R3) init3d();
@@ -74,6 +74,7 @@ function bind3d(){
     }
     const hit = R3.ray.intersectObjects(R3.proxies, false)[0];
     if(hit && hit.object.userData.at) return {x:hit.object.userData.at.x, y:hit.object.userData.at.y};
+    if(G && typeof trenchElevation==='function'){const q=new THREE.Vector3();if(R3.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),TRENCH_DEPTH-.12),q) && trenchElevation(q.x,q.z)<0)return {x:q.x,y:q.z};}
     if(typeof trainPickElev === 'function'){ const q = trainPickElev(R3.ray.ray); if(q) return q; }   // toits de wagons, remblais, pont
     const pt = new THREE.Vector3(); if(!R3.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) return null;
     return {x:Math.max(0, Math.min(BW, pt.x)), y:Math.max(0, Math.min(BH, pt.z))};
@@ -665,11 +666,12 @@ function build3dWorld(){
   const groundBump=new THREE.CanvasTexture(wet ? wet.flat : battlefieldMat(cv.width,cv.height).relief);groundBump.anisotropy=8;
   const groundMat = new THREE.MeshStandardMaterial({map:gt,bumpMap:groundBump,bumpScale:.055,roughness:wet ? 1 : .88,metalness:0});
   if(wet){ const rm = new THREE.CanvasTexture(wet.rough); rm.anisotropy = 8; groundMat.roughnessMap = rm; shineMat(groundMat, 0.9); AM.groundMat = groundMat; if(AM.wxTarget) ambienceEnvUpdate(R3.hemi.intensity); }
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH).rotateX(-Math.PI/2), groundMat);
-  ground.position.set(BW/2, 0, BH/2); ground.receiveShadow = true; w.add(ground);
+  const hasTrenches=G.terrain.some(t=>t.k==='trench');
+  const ground = new THREE.Mesh(hasTrenches?trenchSurfaceGeometry():new THREE.PlaneGeometry(BW,BH).rotateX(-Math.PI/2),groundMat);
+  ground.position.set(hasTrenches?0:BW/2,0,hasTrenches?0:BH/2); ground.receiveShadow = true; w.add(ground);
   if(typeof ambienceLandscape === 'function') ambienceLandscape(w);   // sol lointain, décors et horizon (horizon3d.js)
-  else { const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI/2), mat3(0x1d1a14, 1)); outer.position.set(BW/2, -0.05, BH/2); outer.receiveShadow = true; w.add(outer); }
-  const rim = new THREE.Mesh(new THREE.BoxGeometry(BW + 1, 0.5, BH + 1), mat3(0x2a251c)); rim.position.set(BW/2, -0.27, BH/2); w.add(rim);
+  else { const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI/2), mat3(0x1d1a14, 1)); outer.position.set(BW/2,hasTrenches?-1.25:-.05,BH/2); outer.receiveShadow = true; w.add(outer); }
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(BW + 1, 0.5, BH + 1), mat3(0x2a251c)); rim.position.set(BW/2,hasTrenches?-1.3:-.27,BH/2); w.add(rim);
   let seed = 11; G.terrain.forEach(t => { seed = (seed*31 + Math.round(t.x*10) + Math.round(t.y*17)) | 0; }); const rnd = mulberry(seed), R = (a, b) => a + rnd()*(b - a);
   const add = (geo, m, x, y, z, cast = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; w.add(o); return o; };
   const wallMats = ruinWallMaterials3();
@@ -684,6 +686,7 @@ function build3dWorld(){
       barrel.rotation.z=-Math.PI/2;
     } else if(t.k === 'wall'){
       const piece = G.terrainPieces && G.terrainPieces[t.pieceId], isCorner = piece && piece.kind === 'corner';
+      if(piece?.kind==='bunker')continue;
       if(piece && piece.kind==='building'){ruinedBuildingWall3(t,piece,add);}else{
       const len = horiz ? t.w : t.h, n = Math.max(1, Math.round(len/1.15)), seg = len/n;
       const other = isCorner && G.terrain.find(o => o !== t && o.pieceId === t.pieceId && o.k === 'wall');
@@ -812,12 +815,15 @@ function build3dWorld(){
     } else if(t.k === 'bridge'){ trainBridge(add, t);
     } else if(t.k === 'wagon'){ trainWagon(add, t);
     } else if(t.k === 'trench'){
-      add(new THREE.BoxGeometry(t.w, 0.25, 0.3), mat3(0x4a3d2a), t.x + t.w/2, 0.12, t.y); add(new THREE.BoxGeometry(t.w, 0.25, 0.3), mat3(0x4a3d2a), t.x + t.w/2, 0.12, t.y + t.h);
+      // Les parois sont construites autour de l'union complète, pour ouvrir les jonctions.
     }
     const periodPiece=G.terrainPieces && G.terrainPieces[t.pieceId];
     if(t.k==='wall' && periodPiece && ['building','corner'].includes(periodPiece.kind))prewarFacadeDetails3(t,periodPiece,w.children.slice(firstTerrainMesh),add);
     for(const mesh of w.children.slice(firstTerrainMesh))mesh.userData.terrainPieceId=t.pieceId;
   }
+  if(hasTrenches)buildTrenchNetwork3d(add);
+  R3.bunkerRoofs=[];
+  for(const [id,piece] of (G.terrainPieces||[]).entries())if(piece?.kind==='bunker'){const start=w.children.length,roofs=buildIntactBunker3d(piece,add);for(const mesh of w.children.slice(start))mesh.userData.terrainPieceId=id;R3.bunkerRoofs.push({piece,roofs});}
   if(typeof isTrain === 'function' && isTrain() && G.train) trainBattery(add);   // Gun Battery : Grand Cannon sur le wagon central
   for(const piece of (G.terrainPieces||[])){
     if(!piece || piece.kind!=='building')continue;
@@ -1178,6 +1184,7 @@ function render3d(){
   if(R3.needFit){ R3.needFit = false; fit3dCamera(); }
   if(R3.worldKey !== G.terrain) build3dWorld();
   sync3dProps();
+  for(const {piece,roofs} of R3.bunkerRoofs||[]){const occupied=alive().some(u=>u.placed && inRect(u.x,u.y,piece));for(const roof of roofs)roof.visible=!occupied;}
   // caméra
   const c = R3.cam;
   if(R3.camGoal){ const g = R3.camGoal; c.tx += (g.tx - c.tx)*0.1; c.tz += (g.tz - c.tz)*0.1; let done = Math.hypot(g.tx - c.tx, g.tz - c.tz) < 0.05;
@@ -1195,7 +1202,7 @@ function render3d(){
     if(!g || Math.abs(g.userData.r - u.r) > 1e-6 || (!g.userData.model && mk && MODELS[mk.key] && MODELS[mk.key].state === 'ready')){ if(g) scene.remove(g); g = makeFigure(u); R3.figs.set(u.id, g); scene.add(g); }
     seen.add(u.id); g.visible = true;
     const ux = u === gu ? G.hover.x : u.x, uy = u === gu ? G.hover.y : u.y;
-    const lift = ((u.fly && !g.userData.model) ? 1.2 : 0) + (u === gu ? 0 : elevOf(u)); g.position.set(ux, lift, uy);
+    const lift = ((u.fly && !g.userData.model) ? 1.2 : 0) + (u===gu?trenchElevation(ux,uy):elevOf(u)); g.position.set(ux, lift, uy);
     if(Number.isFinite(u.facing)) g.rotation.y=u.facing;
     else { let tgt = null, bd = Infinity; for(const e of G.units){ if(e.side === u.side || e.dead || e.reserve || e.escaped) continue; const d = Math.hypot(e.x - ux, e.y - uy); if(d < bd){ bd = d; tgt = e; } }   // ennemi le plus proche (sans allouer de tableau)
       if(tgt) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(tgt.x - ux, tgt.y - uy), 0.2); }
@@ -1208,7 +1215,7 @@ function render3d(){
   const cu = G.act && G.cur && !G.cur.dead ? G.cur : null;
   R3.ring.visible = !!cu; if(cu){ R3.ring.position.set(cu.x, 0.08 + elevOf(cu), cu.y); R3.ring.scale.setScalar(cu.r*1.5); }
   const hu = G.hl != null ? G.units.find(u => u.id === G.hl && !u.dead) : null;
-  R3.hl.visible = !!hu; if(hu){ const k = 0.5 + 0.5*Math.sin(Date.now()/160); R3.hl.position.set(hu.x, 0.1, hu.y); R3.hl.scale.setScalar(hu.r*(1.9 + k*0.5)); }
+  R3.hl.visible = !!hu; if(hu){ const k = 0.5 + 0.5*Math.sin(Date.now()/160); R3.hl.position.set(hu.x,.1+elevOf(hu),hu.y); R3.hl.scale.setScalar(hu.r*(1.9 + k*0.5)); }
   // perf : on ne renvoie à la carte graphique ni la texture de surcouche (canvas 2D, plusieurs Mo) ni la carte d'ombres que si quelque chose a changé (+ filet de sécurité périodique)
   const fno = R3.frameNo = (R3.frameNo || 0) + 1; let usig = '';
   for(const u of G.units){ const g = R3.figs.get(u.id); usig += g && g.visible ? u.id + ':' + g.position.x.toFixed(2) + ',' + g.position.y.toFixed(2) + ',' + g.position.z.toFixed(2) + ',' + g.rotation.y.toFixed(2) + ',' + g.userData.inner.rotation.z.toFixed(2) + ';' : '-'; }

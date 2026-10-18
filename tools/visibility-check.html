@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Visibilité et couvert</title><pre id="out">RUNNING</pre><script src="../engine.js"></script><script>
+try{
+ const results=[],check=(v,m)=>{if(!v)throw Error(m);results.push(m);},a={x:2,y:10,r:.5},b={x:20,y:10,r:1};
+ G={scn:{id:'skirmish'},terrain:[]};
+ check(hasLOS(a,b)&&hasFullLOS(a,b)&&!inCover(a,b),'entirely visible: no cover');
+ G.terrain=[{k:'wall',x:10,y:10.15,w:.5,h:3,block:true,cover:true}];
+ check(hasLOS(a,b)&&!hasFullLOS(a,b)&&inCover(a,b),'partially hidden silhouette grants cover despite clear centre and distant wall');
+ G.terrain=[{k:'wall',x:10,y:7,w:.5,h:6,block:true,cover:true}];
+ check(!hasLOS(a,b),'fully hidden: no legal line of sight');
+ G.terrain=[{k:'wall',x:10,y:14,w:.5,h:2,block:true,cover:true}];
+ check(hasFullLOS(a,b)&&!inCover(a,b),'obstacle outside silhouette does not grant cover');
+ G.terrain=[{k:'low',x:10,y:10.15,w:.5,h:3,cover:true}];
+ check(hasLOS(a,b)&&inCover(a,b),'partial low cover counts without hiding centre');
+ G.terrain=[{k:'trench',x:18,y:9,w:4,h:2,cover:true}];
+ check(inCover(a,b),'trench cover preserved');
+ check(!inCover({x:19,y:10,r:.5},b),'same trench does not grant automatic cover');
+ G.terrain=[{k:'crater',x:18,y:8,w:4,h:4,cover:true}];
+ check(inCover(a,b),'crater cover preserved');
+ check(!inCover({x:19,y:10,r:.5},b),'same crater does not grant automatic cover');
+ document.getElementById('out').textContent='PASS '+results.length+' checks\n'+results.join('\n');
+}catch(e){document.getElementById('out').textContent='FAIL '+e.stack;}
+</script>

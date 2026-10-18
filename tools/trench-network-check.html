@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>Trench network checks</title><pre id="out">RUNNING</pre>
+<script src="../libs/three.min.js"></script><script src="../engine.js"></script><script src="../scenario.js"></script><script src="../actions.js"></script><script src="../supply.js"></script><script src="../breathe.js"></script><script src="../trenches3d.js"></script>
+<script>
+const mat3=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+try{
+const results=[],check=(v,m)=>{if(!v)throw Error(m);results.push(m);};
+function connected(rects){const seen=new Set([rects[0]]);let change=true;while(change){change=false;for(const r of rects)if(!seen.has(r)&&[...seen].some(q=>rectsOverlap(r,q,.001))){seen.add(r);change=true;}}return seen.size===rects.length;}
+for(const top of [true,false])for(const id of ['trench','breathe']){
+ setBoardSize(id==='breathe'?48:36);G={scn:{id},zones:{0:top?'b':'t',1:top?'t':'b'},defender:1,attacker:0,terrain:[],units:[]};
+ if(id==='breathe'){const m=breatheTerrain();G.terrain=m.T;G.terrainPieces=m.pieces;}else G.terrain=scenarioTrenches(1,G.zones);
+ const t=trenchTopology();check(connected(t.rects),id+' connected '+(top?'top':'bottom'));
+ check(trenchSections().length===(id==='breathe'?6:3),id+' objective count preserved');
+ check(t.rects.filter(r=>r.trenchConnector).every(r=>!r.sec && r.cover),id+' connectors are cover, not objectives');
+ const inside=(x,y)=>t.rects.some(r=>inRect(x,y,r));
+ check(t.boundary.every(e=>{const a=(e.a+e.b)/2;return e.axis==='x'?inside(a,e.fixed-e.normal*.001)&&!inside(a,e.fixed+e.normal*.001):inside(e.fixed-e.normal*.001,a)&&!inside(e.fixed+e.normal*.001,a);}),id+' boundaries have no internal walls');
+ const solid=trenchSurfaceGeometry(),floor=trenchSurfaceGeometry(true,-TRENCH_DEPTH);
+ const area=g=>{const p=g.attributes.position;let sum=0;for(let i=0;i<p.count;i+=3)sum+=Math.abs((p.getX(i+1)-p.getX(i))*(p.getZ(i+2)-p.getZ(i))-(p.getX(i+2)-p.getX(i))*(p.getZ(i+1)-p.getZ(i)))/2;return sum;};
+ check(Math.abs(area(solid)+area(floor)-BW*BH)<.001,id+' ground has real excavation');
+ const group=new THREE.Group(),add=(geo,m,x,y,z)=>{const mesh=new THREE.Mesh(geo,m);mesh.position.set(x,y,z);group.add(mesh);return mesh;};buildTrenchNetwork3d(add);
+ check(['trench-duckboard','trench-sandbag','trench-upright'].every(name=>group.children.some(o=>o.userData.trenchParts?.includes(name))),id+' full 3D details');
+ check(floor.attributes.position.getY(0)<-.9,id+' floor is below ground');
+ check(group.children.every(o=>[o.position.x,o.position.y,o.position.z].every(Number.isFinite)),id+' finite geometry');
+ if(id==='breathe'){
+   const laneY=top?7.9:BH-7.9,st=getStatic(.45);
+   check(Array.from({length:87},(_,i)=>2.5+i*.5).every(x=>!st.blocked[cellIdx(x,laneY)]),'main trench remains unobstructed');
+   check(G.bunkers.every(b=>{const p=breatheBunkerRect(b);return G.terrain.some(t=>t.bunkerInterior && rectsOverlap(t,p));}),'bunkers form sunken rooms in the trench network');
+   for(const b of G.bunkers){
+     const u={side:0,x:b.x,y:laneY,r:.45},reach=reachOf(u,10,'move');
+     check(Number.isFinite(reach.dist[cellIdx(b.x,b.y)]),'bunker door reachable from trench');
+     const group=new THREE.Group(),add=(geo,m,x,y,z)=>{const mesh=new THREE.Mesh(geo,m);mesh.position.set(x,y,z);group.add(mesh);return mesh;};
+     const roofs=buildIntactBunker3d(breatheBunkerRect(b),add);
+     check(!group.children.some(m=>/gable|ridge|window/.test(m.name)), 'casemate has no domestic roof or windows');
+     check(roofs.find(m=>m.name==='intact-bunker-roof').geometry.parameters.height>=.4,'thick flat protective concrete slab');
+     check(roofs.length>0 && group.children.some(m=>m.name==='intact-bunker-lintel') && group.children.some(m=>m.name==='intact-bunker-embrasure'),'WWI casemate has concrete slab and narrow embrasures');
+     check(group.children.filter(m=>m.name==='intact-bunker-wall').every(m=>m.geometry.parameters.height>0 && m.geometry.parameters.height<=1.65),'intact concrete wall geometry stays within low silhouette');
+   }
+   const before=G.bunkers.map(b=>({id:b.id,rect:{...breatheBunkerRect(b)}}));
+   G.manualTerrain=[];G.terrainSelected=null;reconnectGameTrenches();
+   check(connected(trenchTopology().rects),'editor reconnects sections');
+   check(G.bunkers.every((b,i)=>breatheBunkerRect(b).x===before[i].rect.x && b.id===before[i].id),'editor preserves bunker references');
+   const count=G.terrain.filter(t=>t.trenchConnector).length;reconnectGameTrenches();
+   check(G.terrain.filter(t=>t.trenchConnector).length===count,'editor connectors do not accumulate');
+ }
+
+}
+document.getElementById('out').textContent='PASS '+results.length+' checks\n'+results.join('\n');
+}catch(e){document.getElementById('out').textContent='FAIL '+e.stack;}
+</script>

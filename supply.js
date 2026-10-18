@@ -135,7 +135,7 @@ function supplyVP(){
 // ---------- Déploiement limité et renforts ----------
 function supplyLimits(){
   const lim = {[G.defender]:6, [G.attacker]:6 + d3()};
-  log(`<b>Supply Raid :</b> le défenseur déploie 6 modèles maximum, l'attaquant ${lim[G.attacker]} (6 + D3) ; les autres arrivent en renforts.`);
+  log(`<b>${G.scn.id==='breathe'?"Don't Breathe":'Supply Raid'} :</b> le défenseur déploie 6 modèles maximum, l'attaquant ${lim[G.attacker]} (6 + D3) ; les autres arrivent en renforts.`);
   [0, 1].forEach(s => { const units=G.units.filter(u=>u.side===s);
     if(isAI(s)&&typeof aiForcePriority==='function')units.sort((a,b)=>aiForcePriority(b)-aiForcePriority(a));
     units.forEach((u,i)=>{if(i>=lim[s])u.reserve=true;});
@@ -145,13 +145,20 @@ const sideEdgeX = (s, r) => G.zones[s] === 'l' ? r + 0.3 : BW - r - 0.3;   // co
 function validReinf(u, x, y){
   if(!deploymentTerrainClear(u,x,y))return false;
   if(x < u.r || x > BW - u.r || y < u.r || y > BH - u.r) return false;
-  if(getStatic(u.r).blocked[cellIdx(x, y)]) return false;
+  if(G.scn.id==='breathe' ? G.terrain.some(t=>t.block && rectDist(x,y,t)<u.r) : getStatic(u.r).blocked[cellIdx(x, y)]) return false;
   if(G.units.some(o => o !== u && o.placed && !o.reserve && !o.dead && Math.hypot(x - o.x, y - o.y) < u.r + o.r + 0.1)) return false;
+  if(G.scn.id==='breathe'){const z=zoneOf(u.side);return x-u.r>=z.x0 && x+u.r<=z.x1 && y-u.r>=z.y0 && y+u.r<=z.y1 && Math.min(x-u.r,BW-x-u.r,y-u.r,BH-y-u.r)<.001 && !foes(u).some(e=>edge({x,y,r:u.r},e)<=8);}
   const left = G.zones[u.side] === 'l', touch = left ? (x - u.r <= 0.6) : (BW - x - u.r <= 0.6);
   if(!touch) return false;
   return !foes(u).some(e => Math.hypot(x - e.x, y - e.y) - u.r - e.r <= 8);
 }
+function reinforcementEdgePoint(u,x,y){
+  if(G.scn.id!=='breathe')return {x:sideEdgeX(u.side,u.r),y};
+  const z=zoneOf(u.side),points=[{x:u.r,y:clamp(y,z.y0+u.r,z.y1-u.r)},{x:BW-u.r,y:clamp(y,z.y0+u.r,z.y1-u.r)},{x:clamp(x,u.r,BW-u.r),y:G.zones[u.side]==='t'?u.r:BH-u.r}];
+  return points.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+}
 function autoReinforce(u){
+  if(G.scn.id==='breathe'){for(let i=0;i<1000;i++){const p=reinforcementEdgePoint(u,rnd(0,BW),rnd(0,BH));if(validReinf(u,p.x,p.y)){Object.assign(u,p,{placed:true,reserve:false});return true;}}return false;}
   if(typeof aiReinforcementPlacement==='function' && aiReinforcementPlacement(u))return true;
   for(let i = 0; i < 800; i++){ const y = rnd(u.r, BH - u.r), x = sideEdgeX(u.side, u.r); if(validReinf(u, x, y)){ u.x = x; u.y = y; u.placed = true; u.reserve = false; return true; } }
   return false;   // pas de place : reste en réserve ce tour
@@ -167,6 +174,7 @@ async function supplyReinforce(){
     const u = res[cur].shift(); left[cur]--;
     if(isAI(cur)){ if(!autoReinforce(u)){ log(`<small>${u.name} : aucune place pour entrer en jeu.</small>`); } else log(`${ulabel(u)} arrive en renfort.`); }
     else {
+      if(G.scn.id==='breathe' && !breatheCanReinforce(u)){log(`${u.name} : aucun emplacement légal pour les renforts.`);cur=1-cur;continue;}
       G.reinforce = true; G.phase = 'deploy'; G.deploy = {side:cur, queue:[u], rest:[]}; G.hint = `Renfort — ${SETUP[cur].name} : placez ${u.name} contre le bord de votre zone, à plus de 8'' des ennemis`; refresh();
       await new Promise(r => { G.deploy.done = r; }); G.deploy = null; G.reinforce = false; G.phase = 'play'; refresh();
     }
@@ -174,3 +182,10 @@ async function supplyReinforce(){
   }
 }
 const supplyAlive = s => G.units.some(u => u.side === s && u.reserve && !u.dead);
+
+function breatheCanReinforce(u){
+  const z=zoneOf(u.side),ys=G.zones[u.side]==='t'?u.r:BH-u.r;
+  for(let x=u.r;x<=BW-u.r;x+=.25)if(validReinf(u,x,ys))return true;
+  for(let y=z.y0+u.r;y<=z.y1-u.r;y+=.25)if(validReinf(u,u.r,y)||validReinf(u,BW-u.r,y))return true;
+  return false;
+}

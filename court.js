@@ -171,7 +171,7 @@ async function courtAfterBlood(att, t, placed, out, w, o){
   if(placed > 0){
     if(o.melee && hasP(t, 'Belly of the Beast')) await giveBlood(t, att, 1);
     if(o.melee && hasP(att, 'Eater of the Flesh') && !isDemonic(t) && !isBG(t)) att.blood = Math.max(0, att.blood - placed);
-    if(hasP(t, 'Wounded Pride') && !att.kw.has('elite')) await giveBlood(t, att, placed);
+    if(hasP(t, 'Wounded Pride') && !att.kw.has('elite') && ['r','g','m'].includes(w.t) && (o.bloodPlaced??placed)>0) await giveBlood(t, att, o.bloodPlaced??placed);
   }
   const sv = isCourt(att.side) ? courtVar(att.side) : '';
   if(sv === 'ironcuruleofwrath' && isDemonic(att) && w.kw.includes('fire') && att.side !== t.side) gainSin(att, 1, 'Exterminans Omnium');
@@ -185,7 +185,7 @@ async function courtAfterBlood(att, t, placed, out, w, o){
 async function courtActivationStart(u){
   if(!isCourt(u.side)) return;
   const v = courtVar(u.side);
-  if(v === 'cathedraofpride' && u.kw.has('elite')){ const cover = G.terrain.some(t => t.cover && rectDist(u.x, u.y, t) <= u.r + 0.3 && (t.h >= 0.5)); if(!cover) gainSin(u, 2, 'Non Pavebo'); }
+  if(typeof prideActivationStart==='function')prideActivationStart(u);
   u.cast = {}; u._omnia = false;
 }
 // Obligation de charger (Hateful) : renvoie la cible ou null
@@ -225,7 +225,7 @@ const CAST = {
   'dispassionate gaze':{target:'enemyLOS12', async run(u, c, tgt){ await giveBlood(u, tgt, tgt.acted ? 2 : 1); }},
   'raining blood':{target:'none', async run(u, c){ const n = c.sin; const cand = foes(u).filter(e => edge(u, e) <= 18).sort((a, b) => b.cost - a.cost).slice(0, n); for(const e of cand) await giveBlood(u, e, 1); log(`Raining Blood : ${cand.length} ennemi(s) touché(s).`); }},
   'coveted position':{target:'anyLOS12', async run(u, c, tgt){ const a = {x:u.x, y:u.y}; u.x = tgt.x; u.y = tgt.y; tgt.x = a.x; tgt.y = a.y; log(`${u.name} échange sa place avec ${tgt.name}.`); }},
-  'light of samael':{target:'enemyLOS24', async run(u, c, tgt){ await injuryRoll(u, tgt, {n:'Light of Samael', kw:[], injD:0}, {}); if(!tgt.dead && tgt.r <= 32/25.4/2 + 0.01){ const a = Math.atan2(tgt.y - u.y, tgt.x - u.x), d = d6(); const st = getStatic(tgt.r); for(let s = 0.25; s <= d; s += 0.25){ const nx = tgt.x + Math.cos(a)*0.25, ny = tgt.y + Math.sin(a)*0.25; if(st.blocked[cellIdx(nx, ny)] || alive().some(o => o !== tgt && Math.hypot(nx - o.x, ny - o.y) < tgt.r + o.r)) break; tgt.x = nx; tgt.y = ny; } log(`${tgt.name} est repoussé de ${d}''.`); } }},
+  'light of samael':{target:'enemyLOS24', async run(u,c,tgt){await injuryRoll(u,tgt,{n:'Light of Samael',kw:[],injD:0},{});if(!tgt.dead && tgt.r<=40/25.4/2+.001 && typeof prideForcedAway==='function')await prideForcedAway(tgt,u,d6());}},
   'charm of acedia':{target:'none', async run(u){ u.autoSuccess = true; log(`${u.name} : le prochain jet de réussite de cette activation est automatiquement réussi.`); }},
 };
 function bestShotFor(u){ let best = null; for(const wid of u.ranged){ for(const t of validShootTargets(u, wid)){ const s = shotScore(u, wid, t); if(!best || s > best.s) best = {s, wid, t}; } } return best; }

@@ -41,10 +41,10 @@ function outerCanvases(){
 // Ajoute au monde 3D (groupe w) le sol lointain et les décors à bas coût (instances) qui se noient dans le brouillard
 function ambienceLandscape(w){
   const cc = outerCanvases(), cx = BW / 2, cz = BH / 2;
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color:0x383225, roughness:1, metalness:0})); base.position.set(cx, -0.06, cz); w.add(base);
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color:0x383225, roughness:1, metalness:0})); base.position.set(cx,G.terrain.some(t=>t.k==='trench')?-1.31:-.06,cz); w.add(base);
   const map = new THREE.CanvasTexture(cc.c); map.encoding = THREE.sRGBEncoding; map.anisotropy = 8; const bump = new THREE.CanvasTexture(cc.c), rm = new THREE.CanvasTexture(cc.rc);
   const mat = new THREE.MeshStandardMaterial({map, bumpMap:bump, bumpScale:.4, roughnessMap:rm, roughness:1, metalness:0, transparent:true}); shineMat(mat, 0.8);
-  const land = new THREE.Mesh(new THREE.PlaneGeometry(OUT_SIZE, OUT_SIZE).rotateX(-Math.PI / 2), mat); land.position.set(cx, -0.04, cz); land.renderOrder = -1; w.add(land);
+  const land = new THREE.Mesh(new THREE.PlaneGeometry(OUT_SIZE, OUT_SIZE).rotateX(-Math.PI / 2), mat); land.position.set(cx,G.terrain.some(t=>t.k==='trench')?-1.29:-.04,cz); land.renderOrder = -1; w.add(land);
   (AM.groundMats = AM.groundMats || new Set()).clear(); AM.groundMats.add(mat);
   const random = mulberry(30011), R = (a, b) => a + random() * (b - a);
   const outside = (min, max) => { for(let i = 0; i < 80; i++){ const a = R(0, Math.PI * 2), d = R(min, max), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if(x < -7 || x > BW + 7 || z < -7 || z > BH + 7) return {x, z, a}; } return {x:cx + max, z:cz, a:0}; };

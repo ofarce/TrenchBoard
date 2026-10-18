@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Trench Warfare checks</title><pre id="out">RUNNING</pre><script src="../data.js"></script><script src="../weapons2.js"></script><script src="../factions.js"></script><script src="../compendium.js"></script><script src="../roster.js"></script><script src="../engine.js"></script><script src="../scenario.js"></script><script src="../actions.js"></script><script>
+(async()=>{try{
+log=()=>{};fx=()=>{};refresh=()=>{};let inj=0;
+G={scn:{id:'trench'},phase:'play',turn:1,attacker:0,defender:1,zones:{0:'b',1:'t'},terrain:scenarioTrenches(1,{1:'t'}),units:[],vp:[0,0],deeds:{}};
+
+const check=(v,m)=>{if(!v)throw Error(m);};
+check(!SCN_LIST.includes('trench'),'scenario disabled');
+const a={id:1,side:0,x:4,y:9,r:.5,dead:false,placed:true},d={id:2,side:1,x:15,y:9,r:.5,dead:false,placed:true};G.units=[a,d];
+scoreTurn();check(G.vp[0]===3 && G.vp[1]===2,'trench scoring');
+award('good',0,'Good Hunting');award('good',1,'Good Hunting');award('good',0,'Good Hunting');award('hold',1,'Hold');award('hold',0,'Hold');
+trenchFinalizeDeeds();trenchFinalizeDeeds();check(G.vp[0]===4 && G.vp[1]===4,'per side deeds and exclusive morale, final once');
+trenchSetupMines();check(G.trenchMines.length===12,'12 mines');trenchSecrets.set(G,new Set([1,2,3,4]));
+injuryRoll=async()=>{inj++;};a.x=G.trenchMines[4].x;a.y=G.trenchMines[4].y;await trenchMineStep(a,true);check(inj>0,'live mines injure');
+G.trenchMines=[{id:1,x:5,y:5}];a.x=5;a.y=5;const before=inj;await trenchMineStep(a,true);check(inj===before && G.trenchMines[0].revealed,'dud harmless');
+G.trenchMines=[{id:8,x:5,y:5}];a.fly=true;await trenchMineStep(a,false);check(inj===before,'fly over harmless');await trenchMineStep(a,true);check(inj===before+1,'fly contact triggers');
+document.getElementById('out').textContent='PASS: trench scoring, deeds, mines, duds, flying';
+}catch(e){document.getElementById('out').textContent='FAIL '+e.stack;}})();</script>
