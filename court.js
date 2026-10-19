@@ -330,7 +330,7 @@ async function aiCourt(u){
 (function(){
   for(const k of FACTION_ORDER){ if(!COURT_RX.test(k)) continue;
     FACTIONS[k].units.forEach(d => {
-      if(d.n === 'Pit Locust'){ d.lock = d.lock.filter(x => x !== 'equip'); d.allowCat = {equip:new Set(['crown of hellfire'])}; }
+      if(d.n === 'Pit Locust'){ d.lock = d.lock.filter(x => x !== 'equip'); if(!d.lock.includes('ranged')) d.lock.push('ranged'); d.allowCat = {equip:new Set(['crown of hellfire'])}; }
       if(d.n === 'Wretched') d.maxItemCost = 10;
       if(d.n === 'Yoke Fiend') d.maxCostCat = {ranged:30};
     });

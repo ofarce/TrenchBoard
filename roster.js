@@ -44,7 +44,7 @@ function upgradeEffects(def, ups){
 function eff(fkey, e){
   const def = unitDef(fkey, e.t), f = def.fixed || {}, up = upgradeEffects(def, e.ups || []);
   const equip = new Set([...(f.equip || []), ...(e.eq || [])]);
-  return {def, ranged:f.ranged || e.ranged, melee1:f.melee || e.melee1 || f.melee0 || '', melee2:(/warpilgimageofsaintmethodius/.test(fkey) && /^Anchorite Shrine/.test(def.n) && e.ranged ? '' : f.melee2 || e.melee2), armour:(typeof prideCloakChoice==='function'&&prideCloakChoice(fkey,def,e)?e.armour:up.armour || f.armour || e.armour || 'none'),
+  return {def, ranged:f.ranged || (def.lock && def.lock.includes('ranged') ? '' : e.ranged), melee1:f.melee || e.melee1 || f.melee0 || '', melee2:(/warpilgimageofsaintmethodius/.test(fkey) && /^Anchorite Shrine/.test(def.n) && e.ranged ? '' : f.melee2 || e.melee2), armour:(typeof prideCloakChoice==='function'&&prideCloakChoice(fkey,def,e)?e.armour:up.armour || f.armour || e.armour || 'none'),
           shield:f.shield || e.shield || 'none', gren:f.gren || e.gren, equip, kw:up.kw};
 }
 // Ces armes sont portées comme alternatives, sans attaque de main faible.
@@ -95,7 +95,6 @@ function validate(side){
     if(sh && w1 && w1.hands === 2 && !(w1.kw || []).includes('shieldCombo') && !strong) errs.push(`${def.n} : bouclier impossible avec ${w1.n}`);
     if(sh && w2 && !alternativeMelee(x)) errs.push(`${def.n} : bouclier + 2 armes de mêlée impossible`);
     if(!strong){ const heavy = [x.ranged, x.melee1, x.melee2, x.gren].filter(id => id && WEAPONS[id] && (WEAPONS[id].kw || []).includes('heavy')).length; if(heavy > 1) errs.push(`${def.n} : un seul objet Lourd`); }
-    if(def.n === 'Wretched' && /court/.test(S.fid)){ if(!x.ranged && !x.melee1) errs.push('Wretched : au moins 1 arme'); }
     if(e.ft) (counts['ft' + e.ft] = (counts['ft' + e.ft] || 0) + 1);
   });
   const demonic = S.roster.filter(e => { const d = unitDef(S.fid, e.t); return d && d.kw.includes('demonic'); }).length;
