@@ -50,9 +50,6 @@ const LAYOUTS = {
   claimrandom:{name:'No Man’s Land aléatoire', txt:'16 pièces placées en priorité entre les zones de déploiement, plus 2 à 3 petits décors dans chaque zone : ruines, terrains difficiles et dangereux, murets et monuments. Espacement minimum de 3″. Barbelés parallèles aux zones de déploiement.', claimOnly:true},
   claimmap:{name:'Carte du scénario (fidèle à l\'illustration)', ruins:0, low:0, wire:0, crater:0, txt:'Reproduit la carte du compendium : maisons en ruine, cimetière, lignes de sacs de sable.', claimOnly:true},
   nml:{name:'No Man\'s Land (mixte)', ruins:4, low:7, wire:3, crater:4, txt:'Ruines, murets, barbelés et cratères répartis au hasard.'},
-  ruins:{name:'Ruines urbaines', ruins:8, low:5, wire:1, crater:2, txt:'Beaucoup de ruines : lignes de vue courtes, combats rapprochés.'},
-  open:{name:'Terrain dégagé', ruins:1, low:3, wire:0, crater:2, txt:'Très peu de couvert : les armes à distance dominent.'},
-  wire:{name:'Champ de barbelés', ruins:3, low:4, wire:7, crater:5, txt:'Barbelés et cratères : déplacements pénalisés.'},
 };
 const tr = r => Object.assign({}, r, {x:r.y, y:r.x, w:r.h, h:r.w});   // transposition (zones de déploiement gauche/droite)
 function genTerrain(pre = [], layout = 'nml', transpose = false){

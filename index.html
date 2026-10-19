@@ -51,6 +51,11 @@ select{background:#2b271d;color:var(--tx);border:1px solid var(--bd);border-radi
 #cv{display:block;width:min(100%,calc(100vh - 80px));height:auto;cursor:crosshair}
 #boardwrap{position:relative;isolation:isolate}
 #cv3{display:none;width:100%;height:calc(100vh - 80px);min-height:420px;cursor:crosshair}   /* vue 3D : toute la zone disponible (plus de carré), la caméra cadre la table entière */
+#looter-initiative{position:absolute;top:10px;left:10px;z-index:50;max-width:calc(100% - 20px);padding:9px;background:#17140fe8;border:1px solid #b79a55;border-radius:8px;pointer-events:none;box-sizing:border-box}
+#looter-initiative[hidden]{display:none}#looter-initiative>strong{display:block;font:600 12px sans-serif;color:#ead7a3;margin-bottom:8px}.initiative-row{display:flex;gap:7px;flex-wrap:wrap}.initiative-item{width:58px;text-align:center;perspective:500px}.initiative-item>span{display:block;margin-top:5px;font:10px sans-serif;color:var(--band-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.initiative-card{position:relative;width:46px;height:65px;margin:auto;transform-style:preserve-3d;transition:transform .4s ease;transform:rotateY(0deg);border-radius:5px;box-shadow:0 2px 6px #0008}.initiative-front,.initiative-back{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;border-radius:5px;border:2px solid #dbc99b;font:bold 22px Georgia,serif;box-sizing:border-box}.initiative-front{background:#fff8e9;color:#202126}.initiative-front.red{color:#b42f32}.initiative-back{transform:rotateY(180deg);color:#ead7a3;background:repeating-linear-gradient(45deg,#343d58 0 4px,#252d43 4px 8px)}.face-down .initiative-card{transform:rotateY(180deg)}.initiative-item.active .initiative-card{box-shadow:0 0 0 3px var(--band-color),0 0 16px var(--band-color)}
+@media(prefers-reduced-motion:reduce){.initiative-card{transition:none}}
+.looter-crate-badge{position:absolute;left:0;top:0;z-index:20000;pointer-events:none;white-space:nowrap;font:bold 12px sans-serif;color:#fff2b3;background:#241b08eb;border:2px solid #ffd34d;border-radius:5px;padding:4px 7px;box-shadow:0 2px 8px #000;text-shadow:0 1px 2px #000}
+.looter-crate-badge::after{content:'';position:absolute;top:100%;left:50%;height:16px;border-left:2px solid #ffd34d;filter:drop-shadow(0 1px 2px #000)}
 #badges{position:absolute;left:0;top:0;pointer-events:none;overflow:hidden;display:none}
 .b3{position:absolute;left:0;top:0;border-radius:50%;border:3px solid #4cd964;background:#222;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
 .b3 img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 20%}
@@ -189,7 +194,7 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
 </section>
 
 <section id="game" class="hidden">
-  <div id="boardwrap"><canvas id="cv"></canvas></div>
+  <div id="boardwrap"><div id="looter-initiative" hidden aria-label="Cartes d’initiative"></div><canvas id="cv"></canvas></div>
   <aside>
     <div id="status"></div>
     <div id="deeds"></div>

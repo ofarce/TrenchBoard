@@ -29,7 +29,7 @@ function showNextDeedBanner(){
   },5000);
 }
 function claimDeedsHTML(open=false){
-  const loot=lootersActive(),sup=G.scn.id==='supply',trn=G.scn.id==='train',T=loot?LOOTERS_DEEDS:G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:trn?TRAIN_DEEDS:G.scn.id==='trench'?TRENCH_DEEDS:G.scn.id==='breathe'?BREATHE_DEEDS:null,done=(k,s)=>loot?!!G.deeds[`looters:${s}:${k}`]:G.scn.id==='breathe'?breatheDeedCompleted(k,s):G.scn.id==='trench'?!!G.deeds[`trench:${s}:${k}`]:sup?supplyDeedCompleted(k,s):trn?trainDeedCompleted(k,s):claimDeedCompleted(k,s);
+  const loot=lootersActive(),sup=G.scn.id==='supply',trn=G.scn.id==='train',T=loot?LOOTER_DEEDS:G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:trn?TRAIN_DEEDS:G.scn.id==='trench'?TRENCH_DEEDS:G.scn.id==='breathe'?BREATHE_DEEDS:null,done=(k,s)=>loot?!!G.deeds[`looters:${s}:${k}`]:G.scn.id==='breathe'?breatheDeedCompleted(k,s):G.scn.id==='trench'?!!G.deeds[`trench:${s}:${k}`]:sup?supplyDeedCompleted(k,s):trn?trainDeedCompleted(k,s):claimDeedCompleted(k,s);
   if(!T || G.phase==='terrain')return '';
   const keys=Object.keys(T),counts=SETUP.map((_,side)=>keys.filter(key=>done(key,side)).length);
   return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts.map((n,s)=>`${SETUP[s].name} ${n}`).join(' · ')}</summary><p><small>${loot||['trench','breathe'].includes(G.scn.id)?'+1 VP en fin de partie':'+1 VP immédiatement'}, une fois par Haut Fait et par bande. ${G.scn.id==='breathe'?'':'Hold Your Ground est réservé à la première bande qui le réalise.'}</small></p>${keys.map(key=>{
@@ -321,7 +321,7 @@ function configurePlayers(){
   const defaults=['fc_newantioch','fc_cf_hereticnavalraiders','fc_cultoftheblackgrail','fc_kingdomofalba','fc_newantioch','fc_hereticnavalraiders','fc_courtoftheSevenheadedserpent','fc_newantioch'];
   while(SETUP.length<target){const side=SETUP.length;const fid=FACTIONS[defaults[side]]?defaults[side]:FACTION_ORDER.find(k=>!FACTIONS[k].parent);SETUP.push({fid,ai:side>0,name:'',roster:[],budget:Number($('#ducatLimit').value)||700});}
   SETUP.length=target;SETUP.forEach(S=>S.budget=Math.max(100,Number($('#ducatLimit').value)||700));
-  if(MULTIPLAYER){SCN_CFG.id='looters';SCN_CFG.layout='nml';}else if(SCN_CFG.id==='looters'){SCN_CFG.id='claim';SCN_CFG.layout='claimrandom';}
+  if(MULTIPLAYER){SCN_CFG.id='looters';SCN_CFG.layout='claimrandom';}else if(SCN_CFG.id==='looters'){SCN_CFG.id='claim';SCN_CFG.layout='claimrandom';}
   GLORY_LIMIT=Math.max(0,Number($('#gloryLimit').value)||0);
   $('#playerCountWrap').classList.toggle('hidden',!MULTIPLAYER);$('#playerCount').value=String(count);renderPick();
 }
@@ -339,7 +339,7 @@ function newGame(roles){
   G = {units:[], terrain:[], turn:0, players:SETUP.map(()=>({shaken:false,since:0})), fx:[], act:null, mode:null, reach:null, reachCells:[], hover:null,
        fast:$('#fast').checked, ignoreTerrainSpacing:false, phase:'deploy', cur:null, busy:false, forced:null, init:0, hint:''};
   G.attacker = roles.attacker; G.defender = roles.defender;
-  if(SCN_CFG.id==='looters')G.looterZones=SETUP.map((_,i)=>i);
+  if(SCN_CFG.id==='looters')G.looterZones=lootersSpacedZones(SETUP.length);
   G.scn = {id:SCN_CFG.id, layout:SCN_CFG.layout};
   const claim = SCN_CFG.id === 'claim' || SCN_CFG.id === 'train', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';   // claim : infiltrateurs interdits (Claim No Man's Land, Armoured Train)
   const selectedZone=roles.defenderZone || SCN_CFG.zone;
@@ -371,6 +371,7 @@ function generateGameTerrain(){
   else if(G.scn.id==='trench'){G.objectives=[];G.scn.layout='nml';G.terrain=genTerrain(scenarioTrenches(G.defender,G.zones),'nml');trenchSetupMines();}
   else if(G.scn.layout==='trenchlines'){const m=trenchLinesMap(G.scn.id==='claim'?claimObjectives():[]);G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.layout==='decimated'){const m=decimatedRuinsMap(G.scn.id==='claim'?claimObjectives():[],['l','r'].includes(G.zones[G.defender]));G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
+  else if(G.scn.id==='looters'){const m=lootersDenseMap();G.scn.layout='claimrandom';G.objectives=[];G.terrain=m.T;G.deco=m.deco;G.terrainPieces=m.pieces;}
   else if(G.scn.id === 'claim'){ const m = claimRandomMap(); G.scn.layout = 'claimrandom'; G.objectives = m.objs; G.terrain = m.T; G.deco = m.deco; G.terrainPieces = m.pieces; }
   else if(G.scn.id === 'supply'){ G.objectives = []; G.terrain = genTerrain([], G.scn.layout === 'claimmap' || G.scn.layout === 'claimrandom' ? 'nml' : G.scn.layout, true); }
   else { G.objectives = []; G.terrain = genTerrain(G.scn.id === 'trench' ? scenarioTrenches(G.defender, G.zones) : [], (G.scn.layout === 'claimmap' || G.scn.layout === 'claimrandom') ? 'nml' : G.scn.layout); }
@@ -393,7 +394,7 @@ function generateGameTerrain(){
     p.buildingFace=pick(['x','z']);
   }
   const originalCount=G.terrainPieces.length;
-  G.terrainPieces=(G.scn.layout==='trenchlines'||['trench','breathe'].includes(G.scn.id))?G.terrainPieces:deploymentTerrainPieces(G.terrainPieces,[zoneOf(0),zoneOf(1)],G.scn.layout!=='decimated');
+  G.terrainPieces=(G.scn.layout==='trenchlines'||['trench','breathe','looters'].includes(G.scn.id))?G.terrainPieces:deploymentTerrainPieces(G.terrainPieces,lootersActive()?SETUP.map((_,s)=>zoneOf(s)):[zoneOf(0),zoneOf(1)],G.scn.layout!=='decimated');
   G.terrain.push(...G.terrainPieces.slice(originalCount).flatMap((p,i)=>terrainPieceParts(p,originalCount+i)));
 }
 function regenerateTerrain(){
@@ -560,12 +561,12 @@ window.addEventListener('load', async () => {   // reprise après « Recommencer
 function toScenario(){ $('#setup').classList.add('hidden'); $('#scn').classList.remove('hidden'); renderScenario(); window.scrollTo(0, 0); }
 function backToRosters(){ $('#scn').classList.add('hidden'); $('#setup').classList.remove('hidden'); }
 function renderScenario(){
-  if(MULTIPLAYER){SCN_CFG.id='looters';SCN_CFG.layout='nml';}
+  if(MULTIPLAYER){SCN_CFG.id='looters';SCN_CFG.layout='claimrandom';}
   else if(!SCN_LIST.includes(SCN_CFG.id)){SCN_CFG.id='claim';SCN_CFG.layout='claimrandom';}
   if(!scenarioLayouts(SCN_CFG.id).includes(SCN_CFG.layout))SCN_CFG.layout=SCN_CFG.id==='claim'?'claimrandom':'nml';
   const c = SCN_CFG, trench = c.id === 'trench', roles = pickRoles_preview();
   const sc = (MULTIPLAYER?['looters']:SCN_LIST).map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
-  const lay = (MULTIPLAYER?['nml']:scenarioLayouts(c.id)).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
+  const lay = scenarioLayouts(c.id).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${c.id==='looters'&&k==='claimrandom'?'No Man’s Land aléatoire — dense':LAYOUTS[k].name}</b><br><small>${c.id==='looters'&&k==='claimrandom'?'Décors répartis sur tout le plateau de 48″, espacés d’au moins 3″. Tranchées entièrement dans les zones de déploiement.':LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
   const dc = validate(roles.defender).total, half = BUDGET / 2, over = trench && dc > half;
   const bands=SETUP.map((S,s)=>`<div class="sumline" style="color:${OWNER_COL[s]}">${S.name} — ${FACTIONS[S.fid].name} (${validate(s).total} d., ${S.roster.length} modèles)</div>`).join('');
   $('#scnbody').innerHTML = `<div class="scol"><h3>Scénario</h3>${sc}</div>
@@ -604,7 +605,11 @@ function refresh(){
   if(G.scn && G.scn.id === 'supply' && G.phase !== 'deploy' && G.phase !== 'terrain') G.vp = supplyVP();
   if(G.scn && G.scn.id === 'train' && G.train && G.phase !== 'terrain') G.vp = trainVP();
   const st = $('#status');
-  const ps = SETUP.map((S,s) => `<span style="color:${OWNER_COL[s]}">${S.name}</span> : ${alive(s).length}/${G.units.filter(u => u.side === s).length} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`).join(' &nbsp;|&nbsp; ');
+  const ps = SETUP.map((S,s) => {
+    const army=G.units.filter(u=>u.side===s);
+    const count=lootersActive()?`${army.filter(u=>u.placed&&!u.reserve&&!u.dead&&!u.escaped).length} sur table · ${army.filter(u=>u.reserve&&!u.dead&&!u.escaped).length} en réserve`:`${alive(s).length}/${army.length}`;
+    return `<span style="color:${OWNER_COL[s]}">${S.name}</span> : ${count} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`;
+  }).join(' &nbsp;|&nbsp; ');
   const vps=lootersActive()?`<span class="vp">VP : ${SETUP.map((S,s)=>`<b style="color:${OWNER_COL[s]}">${S.name} ${G.vp[s]}</b>`).join(' · ')}</span>`:G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`;
   st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${vps}`;
   $('#panel').innerHTML = panelHTML();
@@ -612,6 +617,7 @@ function refresh(){
   G.hoverAura = null; G.hoverWeapon = null; if(typeof SFX !== 'undefined' && typeof warTension === 'function') SFX.tension(warTension()); if(typeof hideTip === 'function') hideTip();   // le survol n'a plus de sens une fois le panneau reconstruit
   const deeds=$('#deeds');if(deeds){const open=!!deeds.querySelector('details:not(.vpd)[open]'),vpOpen=!!deeds.querySelector('details.vpd[open]');deeds.innerHTML=scenarioVPHTML(vpOpen)+claimDeedsHTML(open)+(typeof breatheRemoteHTML==='function'?breatheRemoteHTML():'');}
   renderHist();
+  lootersRenderCards();
 }
 function renderHist(){
   const el = $('#hist'); if(!el || !G.hist) return;
@@ -848,7 +854,8 @@ function draw(){
   for(const m of G.trenchMines||[]){if(m.removed)continue;ctx.save();ctx.fillStyle=m.revealed?'#aaa':'#ffce63';ctx.beginPath();ctx.arc(px(m.x),px(m.y),px(.25),0,7);ctx.fill();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(String(m.id),px(m.x),px(m.y)-10);ctx.restore();}
   if(typeof breatheDraw==='function')breatheDraw();
   if(typeof pridePetalsDraw==='function')pridePetalsDraw();
-  if(lootersActive())(G.crates||[]).forEach(c=>{if(c.state==='carried'){const u=G.units.find(v=>v.id===c.carrier);if(u){c.x=u.x;c.y=u.y;}}if(!['ground','carried'].includes(c.state))return;ctx.save();ctx.fillStyle=c.state==='carried'?'#ffe59b':'#b8792e';ctx.strokeStyle='#f3cc72';ctx.lineWidth=2;ctx.fillRect(px(c.x-.45),px(c.y-.35),px(.9),px(.7));ctx.strokeRect(px(c.x-.45),px(c.y-.35),px(.9),px(.7));ctx.restore();});
+  if(lootersActive())lootersDrawPlacement();
+  if(lootersActive()&&!V3)(G.crates||[]).forEach(c=>{if(c.state==='carried'){const u=G.units.find(v=>v.id===c.carrier);if(u){c.x=u.x;c.y=u.y;}}if(!['ground','carried'].includes(c.state))return;ctx.save();ctx.fillStyle='rgba(255,211,77,.25)';ctx.strokeStyle='#ffd34d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(px(c.x),px(c.y),px(1),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.font='bold 13px sans-serif';ctx.textAlign='center';const label=`Caisse ${c.id+1}${c.state==='carried'?' · portée':''}`,labelW=ctx.measureText(label).width+12;ctx.fillStyle='#241b08';ctx.fillRect(px(c.x)-labelW/2,px(c.y)-px(1)-21,labelW,19);ctx.fillStyle='#ffe795';ctx.fillText(label,px(c.x),px(c.y)-px(1)-7);ctx.fillStyle=c.state==='carried'?'#ffe59b':'#b8792e';ctx.strokeStyle='#f3cc72';ctx.lineWidth=2;ctx.fillRect(px(c.x-.45),px(c.y-.35),px(.9),px(.7));ctx.strokeRect(px(c.x-.45),px(c.y-.35),px(.9),px(.7));ctx.fillStyle='#44484b';[-.3,.24].forEach(dx=>ctx.fillRect(px(c.x+dx),px(c.y-.35),px(.06),px(.7)));ctx.strokeStyle='#e2bd75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px(c.x-.4),px(c.y-.28));ctx.lineTo(px(c.x+.4),px(c.y+.28));ctx.stroke();ctx.restore();});
   if(G.markerPlace&&!G.markerPlace.looter && typeof drawMarkerZones === 'function') drawMarkerZones();
   (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(255,200,60,.2)'; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
     if(G.cur && G.mode && (G.mode.type === 'fight' || G.mode.type === 'shoot') && cacheTargets(G.cur, G.mode.type === 'fight' ? 'melee' : 'ranged').includes(c)){ ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(c.x), px(c.y), s + 6, 0, 7); ctx.stroke(); } });

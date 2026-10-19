@@ -856,7 +856,36 @@ function crateMats(){
   const side = mk('side'), top = mk('top'), plain = mk('plain');
   return _crateMats = [side, side, top, plain, side, side];
 }
+function lootersCrateBadges3d(place,wrapEl){
+  R3.looterBadgeEls=R3.looterBadgeEls||new Map();
+  const active=new Set();
+  for(const c of lootersActive()?(G.crates||[]):[]){
+    if(!['ground','carried'].includes(c.state))continue;
+    active.add(c.id);
+    let el=R3.looterBadgeEls.get(c.id);
+    if(!el){el=document.createElement('div');el.className='looter-crate-badge';wrapEl.appendChild(el);R3.looterBadgeEls.set(c.id,el);}
+    el.textContent=`◆ Caisse ${c.id+1}${c.state==='carried'?' · portée':''}`;
+    const p=place(c.x,c.state==='carried'?3:2,c.y);
+    el.style.display=p.z < -1 || p.z > 1?'none':'block';
+    el.style.transform=`translate(${p.sx.toFixed(1)}px,${p.sy.toFixed(1)}px) translate(-50%,-100%)`;
+  }
+  for(const [id,el] of R3.looterBadgeEls)if(!active.has(id)){el.remove();R3.looterBadgeEls.delete(id);}
+}
 function sync3dProps(){
+  R3.looterCrates=R3.looterCrates||[];
+  const lootCrates=lootersActive()?(G.crates||[]).filter(c=>['ground','carried'].includes(c.state)):[];
+  lootCrates.forEach((c,i)=>{
+    let mesh=R3.looterCrates[i];
+    if(!mesh){mesh=new THREE.Mesh(new THREE.BoxGeometry(.9,.65,.7),crateMats());mesh.castShadow=true;mesh.receiveShadow=true;
+      const ring=new THREE.Mesh(new THREE.RingGeometry(.85,1.08,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:.95,depthWrite:false,depthTest:false}));
+      ring.renderOrder=5;mesh.add(ring);mesh.userData.crateRing=ring;R3.scene.add(mesh);R3.looterCrates[i]=mesh;}
+    const carrier=c.state==='carried'?G.units.find(u=>u.id===c.carrier):null;
+    if(carrier){c.x=carrier.x;c.y=carrier.y;}
+    mesh.visible=true;mesh.position.set(c.x,carrier?1.4:.325,c.y);
+    mesh.userData.crateRing.position.y=.06-mesh.position.y;
+  });
+  for(let i=lootCrates.length;i<R3.looterCrates.length;i++)R3.looterCrates[i].visible=false;
+
   // Armoured Train : caisses restantes dans les wagons et caisses posées au sol (visibles au-dessus du remblai)
   if(typeof trainCrateList === 'function'){ const list = trainCrateList(); R3.trainCrates = R3.trainCrates || [];
     list.forEach((c, i) => { let m = R3.trainCrates[i]; if(!m){ m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.7), crateMats()); m.castShadow = true; R3.scene.add(m); R3.trainCrates[i] = m; } m.visible = true; m.position.set(c.x, trainElev(c.x, c.y, true) + 0.28, c.y); });
@@ -1222,7 +1251,7 @@ function render3d(){
   for(const u of G.units){ const g = R3.figs.get(u.id); usig += g && g.visible ? u.id + ':' + g.position.x.toFixed(2) + ',' + g.position.y.toFixed(2) + ',' + g.position.z.toFixed(2) + ',' + g.rotation.y.toFixed(2) + ',' + g.userData.inner.rotation.z.toFixed(2) + ';' : '-'; }
   usig += ':' + scene.children.length + ':' + (R3.trainCrates || []).reduce((s, m) => s + (m.visible ? m.position.x + m.position.z : 0), 0).toFixed(2);
   if(usig !== R3.usig || R3.shadowWorld !== R3.world || fno % 40 === 0){ R3.usig = usig; R3.shadowWorld = R3.world; renderer.shadowMap.needsUpdate = true; }
-  const osig = [G.phase, G.turn, G.cur && G.cur.id, G.mode && G.mode.type, G.mode && G.mode.targets ? G.mode.targets.length : 0, G.reachCells ? G.reachCells.length : 0, G.losUnit && G.losUnit.id, G.hover ? (G.hover.x * 4 | 0) + ',' + (G.hover.y * 4 | 0) : '', G.hoverKey, G.hl, G.markerPlace ? 1 : 0, G.terrainPlacement ? 1 : 0, G.terrainMoving ? 1 : 0, G.terrainSelected, (G.caches || []).map(c => c.alive ? 1 : 0).join(''), (G.rollTags || []).length, G.deploy && G.deploy.queue ? G.deploy.queue.length : 0, G.waitSelect ? 1 : 0, (G.objectives || []).map(o => claimControl(o)).join(''), R3.worldKey === G.terrain ? 1 : 0, usig].join('|');
+  const osig = [G.phase, G.turn, G.cur && G.cur.id, G.mode && G.mode.type, G.mode && G.mode.targets ? G.mode.targets.length : 0, G.reachCells ? G.reachCells.length : 0, G.losUnit && G.losUnit.id, G.hover ? (G.hover.x * 4 | 0) + ',' + (G.hover.y * 4 | 0) : '', G.hoverKey, G.hl, G.markerPlace ? `${G.markerPlace.side}:${G.markerPlace.n}` : '', (G.crates||[]).map(c=>`${c.id}:${c.state}:${c.x}:${c.y}`).join(';'), G.terrainPlacement ? 1 : 0, G.terrainMoving ? 1 : 0, G.terrainSelected, (G.caches || []).map(c => c.alive ? 1 : 0).join(''), (G.rollTags || []).length, G.deploy && G.deploy.queue ? G.deploy.queue.length : 0, G.waitSelect ? 1 : 0, (G.objectives || []).map(o => claimControl(o)).join(''), R3.worldKey === G.terrain ? 1 : 0, usig].join('|');
   if(osig !== R3.osig || (G.shots && G.shots.length) || (G.lobs && G.lobs.length) || G.blastFx || fno % 20 === 0){ R3.osig = osig; R3.tex.needsUpdate = true; }
   if(typeof ambienceFrame === 'function') ambienceFrame();
   if(!(typeof postRender === 'function' && postRender())) renderer.render(scene, camera);   // post-traitement (postfx3d.js) ou rendu direct
@@ -1244,6 +1273,7 @@ function render3d(){
       b.style.display = 'block'; b.style.width = b.style.height = s + 'px'; b.style.transform = `translate(${(p.sx - s/2).toFixed(1)}px, ${(p.sy - s).toFixed(1)}px)`; b.style.zIndex = String(Math.round((1 - p.z)*10000));
       b.style.borderColor = G.cur === u && G.act ? '#fff' : col; b.style.boxShadow = `0 0 0 2px ${OWNER_COL[u.side]}, 0 2px 6px #000${G.hl === u.id ? ', 0 0 14px 4px #ffeb50' : ''}`; b.style.fontSize = Math.max(10, s*0.34) + 'px'; }
   }
+  lootersCrateBadges3d(place,wrapEl);
   // jets de l'attaque sous la figurine ciblée
   { const tags = G.rollTags || [], tl = new Set(tags); R3.tagEls = R3.tagEls || new Map();
     for(const [t, e] of R3.tagEls) if(!tl.has(t)){ e.remove(); R3.tagEls.delete(t); }

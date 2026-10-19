@@ -317,10 +317,17 @@ async function activationPhase(){
   if(lootersActive()){
     const order=G.initiativeCards.map(x=>x.side);let cursor=0;
     while(SETUP.some((_,s)=>ready(s).length)){
-      let side=-1;for(let tries=0;tries<order.length;tries++){const candidate=order[cursor++%order.length];if(ready(candidate).length){side=candidate;break;}}
+      let side=-1;for(let tries=0;tries<order.length;tries++){
+        if(cursor>=order.length){cursor=0;await lootersFlipCards(order.filter(s=>ready(s).length),false);}
+        const candidate=order[cursor++];if(ready(candidate).length){side=candidate;break;}
+      }
       if(side<0)break;
+      G.looterActiveSide=side;lootersRenderCards();
       let u;if(G.forced&&!G.forced.dead&&!G.forced.acted){side=G.forced.side;u=G.forced;log(`${ulabel(u)} doit être activé (Hold Your Fire!).`);}else if(isAI(side))u=aiChoose(side);else u=await selectUnit(side);
-      G.forced=null;G.waitSelect=null;const result=await runActivation(u);if(result==='cancel')continue;
+      G.looterActiveSide=side;lootersRenderCards();
+      G.forced=null;G.waitSelect=null;const result=await runActivation(u);G.looterActiveSide=null;
+      if(result==='cancel'){cursor--;lootersRenderCards();continue;}
+      await lootersFlipCards([side],true);
       const remaining=SETUP.filter((_,s)=>G.units.some(x=>x.side===s&&!x.dead&&!x.escaped)).length;if(remaining<=1)return;
     }
     G.cardDiscard.push(...G.initiativeCards.map(x=>x.card));G.initiativeCards=[];return;
@@ -342,7 +349,7 @@ async function activationPhase(){
 const sideDead = s => alive(s).length === 0 && !(G.scn.id!=='breathe' && typeof supplyAlive === 'function' && supplyAlive(s));
 
 async function initiativePhase(){
-  if(lootersActive()){lootersDrawOrder();return;}
+  if(lootersActive()){lootersDrawOrder();await lootersFlipCards(G.initiativeCards.map(x=>x.side),false);return;}
   const a = alive(0).length, b = alive(1).length; let first;
   if(a !== b) first = a < b ? 0 : 1;
   else { const ra = d6(), rb = d6(); log(`Égalité : D6 ${ra} vs ${rb}`); first = ra === rb ? Math.floor(Math.random()*2) : ra > rb ? 0 : 1; }

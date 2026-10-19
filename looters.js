@@ -21,8 +21,12 @@ function lootersDrawOrder(){
   G.initiativeCards=SETUP.map((_,side)=>({side,card:lootersDraw()})).sort((a,b)=>b.card.value-a.card.value);
   log(`<b>Initiative :</b> ${G.initiativeCards.map(x=>`${SETUP[x.side].name} ${lootersCardName(x.card)}`).join(' · ')}`);
   G.init=G.initiativeCards[0].side;
+  G.looterCardStage='turn';
+  G.looterShownCards=G.initiativeCards.slice();G.looterCardsDown=new Set(G.initiativeCards.map(x=>x.side));G.looterActiveSide=null;
+  lootersRenderCards();
+
 }
-function lootersZone(side){
+function lootersZoneRect(index){
   // Eight deployment strips, two along each board edge.
   const zones=[
     {x0:6,x1:18,y0:0,y1:6},{x0:30,x1:42,y0:0,y1:6},
@@ -30,7 +34,24 @@ function lootersZone(side){
     {x0:30,x1:42,y0:42,y1:48},{x0:6,x1:18,y0:42,y1:48},
     {x0:0,x1:6,y0:30,y1:42},{x0:0,x1:6,y0:6,y1:18}
   ];
-  return zones[G.looterZones[side]];
+  return zones[index];
+}
+function lootersZone(side){return lootersZoneRect(G.looterZones[side]);}
+function lootersSpacedZones(count){
+  // Compare every subset: maximize the closest gap between rectangles, then total gaps.
+  let best=[],bestMin=-1,bestTotal=-1;
+  for(let mask=0;mask<256;mask++){
+    const ids=Array.from({length:8},(_,i)=>i).filter(i=>mask&(1<<i));
+    if(ids.length!==count)continue;
+    let min=Infinity,total=0;
+    for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
+      const a=lootersZoneRect(ids[i]),b=lootersZoneRect(ids[j]);
+      const d=Math.hypot(Math.max(0,a.x0-b.x1,b.x0-a.x1),Math.max(0,a.y0-b.y1,b.y0-a.y1));
+      min=Math.min(min,d);total+=d;
+    }
+    if(min>bestMin+1e-9 || Math.abs(min-bestMin)<1e-9&&total>bestTotal+1e-9){best=ids;bestMin=min;bestTotal=total;}
+  }
+  return best;
 }
 function validLooterCrate(x,y,side,n){
   if(Math.hypot(x-24,y-24)>12)return false;
@@ -43,7 +64,7 @@ async function lootersPlaceCrates(){
   G.crates=[];
   for(const side of G.looterDeployOrder)for(let n=0;n<2;n++){
     let p=null;
-    if(!isAI(side)){G.phase='deploy';G.markerPlace={looter:true,side,n};G.hint=`The Looters — ${SETUP[side].name} : placez la caisse ${n+1}/2 à moins de 12″ du centre`;refresh();p=await new Promise(resolve=>{G.markerPlace.done=resolve;});G.markerPlace=null;}
+    if(!isAI(side)){G.phase='deploy';G.markerPlace={looter:true,side,n};G.hint=`The Looters — ${SETUP[side].name} : placez la caisse ${n+1}/2 dans la zone verte (à moins de 12″ du centre${n===1?", à plus de 12″ de votre première caisse":""})`;refresh();p=await new Promise(resolve=>{G.markerPlace.done=resolve;});G.markerPlace=null;}
     else for(let k=0;k<1500&&!p;k++){const x=rnd(12.5,35.5),y=rnd(12.5,35.5);if(validLooterCrate(x,y,side,n))p={x,y};}
     if(p)G.crates.push({...p,id:G.crates.length,owner:side,state:'ground',carrier:null,points:0});
   }
@@ -51,8 +72,13 @@ async function lootersPlaceCrates(){
 async function lootersSetupDeployment(){
   const count=SETUP.length;G.cardDeck=lootersCardDeck();G.cardDiscard=[];
   const initial=Array.from({length:count},(_,side)=>({side,card:lootersDraw()})).sort((a,b)=>b.card.value-a.card.value);const draw=initial.map(x=>x.side);G.cardDiscard.push(...initial.map(x=>x.card));
-  G.looterZones={};const freeZones=lootersShuffle(Array.from({length:8},(_,i)=>i));
-  for(const side of draw){let zone;if(isAI(side))zone=freeZones.pop();else zone=await ask(`${SETUP[side].name} : choisir une zone`,freeZones.map(i=>({label:`Zone ${i+1}`,value:i})),`Choisissez votre zone de déploiement de 6″ × 12″.`);G.looterZones[side]=zone;freeZones.splice(freeZones.indexOf(zone),1);}
+  G.looterCardStage='deployment';G.looterShownCards=initial.slice();G.looterCardsDown=new Set(draw);G.looterActiveSide=null;
+  lootersRenderCards();await sleep(G.fast?120:350);
+  for(const side of draw)await lootersFlipCards([side],false);
+  log(`<b>Initiative de déploiement :</b> ${initial.map(x=>`${SETUP[x.side].name} ${lootersCardName(x.card)}`).join(' · ')}`);
+  if(draw.some(side=>!isAI(side)))await ask('Initiative de déploiement',[{label:'Continuer',value:true}],initial.map((x,i)=>`${i+1}. ${SETUP[x.side].name} : ${lootersCardName(x.card)}`).join('<br>'));
+  G.looterZones={};const freeZones=lootersSpacedZones(count);
+  for(const side of draw){let zone;if(isAI(side))zone=freeZones[freeZones.length-1];else zone=await ask(`${SETUP[side].name} : choisir une zone`,freeZones.map(i=>({label:`Zone ${i+1}`,value:i})),`Choisissez votre zone de déploiement de 6″ × 12″ parmi les zones les plus espacées.`);G.looterZones[side]=zone;freeZones.splice(freeZones.indexOf(zone),1);}
   G.crates=[];G.looterDeployOrder=draw;
   for(const side of draw){
     const units=G.units.filter(u=>u.side===side),maxFront=Math.floor(units.length/2);let front=Math.max(1,maxFront);const vanguard=[];
@@ -123,3 +149,52 @@ async function lootersAIAction(u){
 function lootersCrateAt(x,y){return (G.crates||[]).find(c=>c.state==='ground'&&Math.hypot(x-c.x,y-c.y)<1.1);}
 function lootersScore(final=false){return SETUP.map((_,side)=>G.units.filter(u=>u.side===side).reduce((n,u)=>n+(u.looterScore||0),0)+(final?Object.keys(LOOTER_DEEDS).filter(k=>G.deeds[`looters:${side}:${k}`]).length:0));}
 function lootersGoal(u){if(!lootersActive()||!isAI(u.side)||u.carryingCrate)return null;const c=(G.crates||[]).filter(c=>c.state==='ground').sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[0];return c?{cx:c.x,cy:c.y}:null;}
+
+// La surcouche est également projetée sur le sol de la vue 3D.
+function lootersDrawPlacement(){
+  const m=G.markerPlace;if(!m?.looter)return;
+  if(!m.areaPath){
+    const path=new Path2D(),step=.25;
+    for(let y=12;y<36;y+=step)for(let x=12;x<36;x+=step){
+      if(validLooterCrate(x+step/2,y+step/2,m.side,m.n))path.rect(px(x),px(y),px(step),px(step));
+    }
+    m.areaPath=path;m.areaScale=px(1);
+  }
+  if(m.areaScale!==px(1)){delete m.areaPath;return lootersDrawPlacement();}
+  ctx.save();ctx.fillStyle='rgba(70,220,135,.32)';ctx.fill(m.areaPath);
+  ctx.strokeStyle='#63efa4';ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.beginPath();ctx.arc(px(24),px(24),px(12),0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+  if(G.hover){const {x,y}=G.hover;ctx.strokeStyle=validLooterCrate(x,y,m.side,m.n)?'#63efa4':'#ff635d';ctx.lineWidth=3;ctx.strokeRect(px(x-.45),px(y-.35),px(.9),px(.7));}
+  ctx.restore();
+}
+
+function lootersRenderCards(){
+  const panel=document.getElementById('looter-initiative');if(!panel)return;
+  const cards=G.looterShownCards||[];
+  panel.hidden=!lootersActive()||!cards.length||G.phase==='terrain';if(panel.hidden)return;
+  const key=`${G.looterCardStage}:${G.turn}:`+cards.map(x=>`${x.side}:${x.card.value}`).join(',');
+  if(panel.dataset.cards!==key){
+    panel.dataset.cards=key;panel.replaceChildren();
+    const title=document.createElement('strong');title.textContent=G.looterCardStage==='deployment'?'Initiative · Déploiement':`Initiative · Tour ${G.turn}`;panel.appendChild(title);
+    const row=document.createElement('div');row.className='initiative-row';panel.appendChild(row);
+    for(const {side,card} of cards){
+      const item=document.createElement('div');item.className='initiative-item';item.dataset.side=side;
+      item.style.setProperty('--band-color',OWNER_COL[side]);
+      const cardEl=document.createElement('div');cardEl.className='initiative-card';
+      const front=document.createElement('div');front.className='initiative-front';front.textContent=lootersCardName(card);front.classList.toggle('red',card.suit==='hearts'||card.suit==='diamonds');
+      const back=document.createElement('div');back.className='initiative-back';back.textContent='✦';
+      cardEl.append(front,back);const name=document.createElement('span');name.textContent=SETUP[side].name;item.append(cardEl,name);row.appendChild(item);
+    }
+  }
+  for(const el of panel.querySelectorAll('.initiative-item')){
+    const side=Number(el.dataset.side),down=G.looterCardsDown?.has(side)||false,active=G.looterActiveSide===side;
+    el.classList.toggle('face-down',down);el.classList.toggle('active',active);
+    el.setAttribute('aria-label',`${SETUP[side].name} : ${lootersCardName(cards.find(x=>x.side===side).card)}${G.looterCardStage==='deployment'?(down?', carte non révélée':', carte révélée'):(down?', activation effectuée':active?', activation en cours':'')}`);
+  }
+}
+async function lootersFlipCards(sides,down){
+  G.looterCardsDown=G.looterCardsDown||new Set();
+  // Commit the previous pose before changing it, including the first reveal.
+  lootersRenderCards();const panel=document.getElementById('looter-initiative');if(panel)void panel.offsetWidth;
+  for(const side of sides)if(down)G.looterCardsDown.add(side);else G.looterCardsDown.delete(side);
+  lootersRenderCards();await sleep(G.fast?120:420);
+}

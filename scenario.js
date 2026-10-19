@@ -60,8 +60,9 @@ function claimMap(){
 }
 // Chaque bâtiment (murs + décombres) constitue une seule pièce de terrain.
 // La distance est mesurée entre les emprises complètes des pièces.
-function claimRandomMap(){
-  const objs = claimObjectives(), gap = (a, b) => Math.hypot(
+function claimRandomMap(multiplayer=false){
+  // En multijoueur, répartir les ruines sur tout le plateau sans créer d’objectifs.
+  const objs = claimObjectives().map(o=>multiplayer?{...o,x:o.cx*BW/36-2.5,y:o.cy*BH/36-2.5}:o), gap = (a, b) => Math.hypot(
     Math.max(0, a.x-b.x-b.w, b.x-a.x-a.w),
     Math.max(0, a.y-b.y-b.h, b.y-a.y-a.h));
   const kinds = ['difficult', 'dangerous', 'linear', 'landmark'];
@@ -87,7 +88,7 @@ function claimRandomMap(){
         // Zones de déploiement gauche/droite : barbelés dans le sens vertical.
         if(kind === 'dangerous'){ w = 1.6; h = rnd(4, 6); }
         // Chercher d'abord dans les 24 pouces entre les zones de déploiement.
-        const x = tries<450 ? rnd(6.3, BW-6-w-.3) : rnd(.3, BW-w-.3), y = rnd(.3, BH-h-.3);
+        const x = tries<450 ? rnd(6.3, BW-6-w-.3) : rnd(.3, BW-w-.3), y = multiplayer&&tries<450?rnd(6.3,BH-6-h-.3):rnd(.3, BH-h-.3);
         const p = {kind, variant, x, y, w, h, turn:Math.floor(Math.random()*4)};
         if(pieces.every(q => gap(p, q) >= 3)){ pieces.push(p); break; }
       }
@@ -98,7 +99,47 @@ function claimRandomMap(){
     if(pieces.length === objs.length + pending.length && central===pieces.length) break;
   }
   pieces = best;
-  return {objs, T:pieces.flatMap((p, i) => terrainPieceParts(p, i)), deco:[], pieces};
+  return {objs:multiplayer?[]:objs, T:pieces.flatMap((p, i) => terrainPieceParts(p, i)), deco:[], pieces};
+}
+// Variante dense sur 48″ : couverts répartis sur toute la table, sans objectifs.
+function lootersDenseMap(){
+  const zones=SETUP.map((_,side)=>lootersZone(side));
+  const types=['building','corner','difficult','dangerous','linear','landmark'];
+  let best=[],bestScore=-Infinity;
+  for(let attempt=0;attempt<10;attempt++){
+    const pieces=[];
+    // Les tranchées sont posées d’abord, entièrement dans les zones autorisées.
+    for(const z of zones){
+      const vertical=z.x1-z.x0<z.y1-z.y0;
+      pieces.push({kind:'trench',x:z.x0+2,y:z.y0+2,w:vertical?1.6:8,h:vertical?8:1.6,turn:0,deploymentDecor:true});
+    }
+    const add=kind=>{
+      let candidate=null,score=-Infinity;
+      for(let tries=0;tries<180;tries++){
+        const variant=kind==='difficult'?(Math.random()<.5?'rubble':'crater'):kind==='linear'?(Math.random()<.5?'sandbags':'wall'):kind==='landmark'?pick(['statue','shrine','altar']):null;
+        let w=kind==='landmark'?1.5:kind==='linear'?rnd(2.5,4):kind==='dangerous'?1.6:rnd(2.5,4.5);
+        let h=kind==='landmark'?1.5:kind==='linear'?.7:kind==='dangerous'?rnd(3,5):rnd(2.5,4.5);
+        if(variant==='crater')w=h=pick([2,3,5]);
+        if(Math.random()<.5)[w,h]=[h,w];
+        const p={kind,variant,w,h,x:rnd(.4,BW-w-.4),y:rnd(.4,BH-h-.4),turn:Math.floor(Math.random()*4)};
+        if(pieces.some(q=>terrainGap(p,q)<3))continue;
+        // Préserver les zones pour le déploiement et leurs tranchées.
+        if(zones.some(z=>rectsOverlap(p,{x:z.x0,y:z.y0,w:z.x1-z.x0,h:z.y1-z.y0})))continue;
+        const cx=p.x+w/2,cy=p.y+h/2;
+        const nearest=Math.min(...pieces.map(q=>Math.hypot(cx-q.x-q.w/2,cy-q.y-q.h/2)));
+        if(nearest>score){candidate=p;score=nearest;}
+      }
+      if(candidate)pieces.push(candidate);
+      return !!candidate;
+    };
+    // Deux exemplaires de chaque famille prise en charge avant de densifier.
+    for(const kind of types)for(let n=0;n<2;n++)add(kind);
+    for(let n=0;n<100&&pieces.length<44;n++)add(pick(types));
+    const complete=types.every(kind=>pieces.filter(p=>p.kind===kind).length>=2);
+    const score=(complete?100000:0)+pieces.length*100+pieces.reduce((a,p)=>a+p.w*p.h,0);
+    if(score>bestScore){best=pieces;bestScore=score;}
+  }
+  return {objs:[],pieces:best,T:best.flatMap((p,i)=>terrainPieceParts(p,i)),deco:[]};
 }
 const terrainGap = (a,b) => Math.hypot(Math.max(0,a.x-b.x-b.w,b.x-a.x-a.w),Math.max(0,a.y-b.y-b.h,b.y-a.y-a.h));
 const isTerrainRuin = p => p.kind==='building' || p.kind==='corner';
@@ -248,6 +289,7 @@ function terrainPlacementError(p, ignoreId = null){
   if(p.x<0 || p.y<0 || p.x+p.w>BW || p.y+p.h>BH) return 'L’élément doit rester entièrement sur le plateau.';
   if(G.scn.id==='breathe'){const error=breatheTerrainError(p,ignoreId);if(error)return error;}
   if(G.scn.id==='trench' && [zoneOf(0),zoneOf(1)].some(z=>rectsOverlap(p,{x:z.x0,y:z.y0,w:z.x1-z.x0,h:z.y1-z.y0})))return 'Les zones de déploiement doivent rester sans terrain.';
+  if(G.scn.id==='looters' && p.kind==='trench' && !SETUP.some((_,side)=>{const z=zoneOf(side);return p.x>=z.x0&&p.y>=z.y0&&p.x+p.w<=z.x1&&p.y+p.h<=z.y1;}))return 'Les tranchées doivent rester entièrement dans une zone de déploiement.';
   const existing = [...(G.terrainPieces || []).filter((q,i)=>i!==ignoreId), ...G.terrain.filter(t => t.pieceId === undefined)];
   if(G.scn.layout==='decimated'){const error=decimatedTerrainError([...existing,p]);if(error)return error;}
   if(G.ignoreTerrainSpacing){

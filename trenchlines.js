@@ -91,6 +91,7 @@ function terrainPaletteAllows(p){
   return G.scn.layout==='trenchlines'?TRENCH_LINES_KINDS.includes(p.kind):G.scn.layout!=='decimated'||DECIMATED_KINDS.includes(p.kind);
 }
 function scenarioLayouts(id){
+  if(id==='looters')return ['claimrandom'];
   if(['train','trench','breathe'].includes(id))return ['nml'];
   if(id==='claim')return ['claimrandom','decimated','trenchlines'];
   if(id==='supply')return ['nml','decimated','trenchlines'];
