@@ -204,6 +204,7 @@ async function courtActivationEnd(u){
 }
 // Début de partie
 async function courtGameStart(){
+  for(const u of G.units) if(u.shovel && u.placed && !u.dead && !G.terrain.some(t => t.w > 0 && t.h > 0 && inRect(u.x, u.y, t))){ u.dugIn = true; log(`<small>Dug In : ${u.name} commence sur terrain ouvert et bénéficie du couvert tant qu'il ne bouge pas.</small>`); }   // Shovel : Dug In
   for(const s of [0, 1]){
     if(!isCourt(s)) continue; const v = courtVar(s), mine = alive(s);
     if(v === 'hungeringthroneofgluttony'){ const top = [...mine].sort((a, b) => b.cost - a.cost)[0]; if(top) gainSin(top, 2, 'Conspicuous Consumption'); }
@@ -343,6 +344,10 @@ function courtItemsMakeUnit(u){
   if(hasIt(u, /^Unholy Relic$/)) u.kw.add('fear');                                              // l'objet donne le mot-clé Fear
   if(hasIt(u, /^Ch?thonic Vessel$/)) u.vessel = true;
   if(hasIt(u, /^Bestial Skin Cloak$/)) u.beastCloak = true;
+  if(hasIt(u, /^(Marid )?Shovel$/)){                                                            // Shovel : arme de mêlée à deux mains à la place des autres armes ; Dug In au début de partie
+    u.shovel = true; const real = (u.melee || []).filter(id => id !== 'unarmed' && id !== 'shovel');
+    if(!real.length) u.melee = ['shovel']; else { u.melee = [...real, 'shovel']; u.chooseMelee = true; }
+  }
   if((u.ranged || []).includes('x_arquebus')){                                                  // Batter : l'arquebuse sert d'arme de mêlée à deux mains
     const real = (u.melee || []).filter(id => id !== 'unarmed');
     if(!real.length) u.melee = ['x_arquebus_batter']; else if(real.length === 1){ u.melee = [...real, 'x_arquebus_batter']; u.chooseMelee = true; }

@@ -122,7 +122,7 @@ function hasFullLOS(a,b){return testModelSight(a,b,true);}
 // Les cratères suivent leur contour visible, et non les coins de leur emprise carrée.
 const inCrater = (u,c) => ((u.x-c.x-c.w/2)/(c.w/2))**2 + ((u.y-c.y-c.h/2)/(c.h/2))**2 <= 1;
 function inCover(a, t){
-  if(t.fort) return true;
+  if(t.fort || t.dugIn) return true;
   if(!hasFullLOS(a,t))return true;
   const points=modelSightPoints(t);
   const trenches=G.terrain.filter(o=>o.k==='trench' && o.cover);

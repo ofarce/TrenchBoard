@@ -29,7 +29,7 @@ function validShootTargets(u, wid){
 
 // ---- Déplacements ----
 async function execMove(u, path){
-  u.fort = false;
+  u.fort = false; u.dugIn = false;   // Dug In : le couvert du Shovel se perd dès que le modèle quitte sa position de départ
   if(typeof courtLHP === 'function' && await courtLHP(u, path)) return;   // Left-Hand Path : le sort peut interrompre et téléporter le mouvement
   const st = getStatic(u.r, u.fly, u.negDiff);
   const di = path.findIndex(p => st.danger[cellIdx(p[0], p[1])]);
