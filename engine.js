@@ -284,9 +284,10 @@ async function successRoll(u, o = {}){
     if(n){ u.bless -= n; mod += n; notes.push(`bénédiction +${n}D`); }
   }
   let r = roll2(mod); G.lastRoll = r.total;
-  if(u.silver > 0 && r.total < 7){   // Piece of Silver : Luck of the Devil (un dé devient un 6)
-    const use = isAI(u.side) ? true : await ask('Piece of Silver', [{label:`Utiliser un dé de chance (${u.silver} restant${u.silver > 1 ? 's' : ''})`, value:1}, {label:'Non', value:0}], 'Luck of the Devil : un des dés du jet est remplacé par un 6.');
-    if(use){ const lo = Math.min(...r.kept), ki = r.kept.indexOf(lo); r.kept[ki] = 6; const di = r.dice.indexOf(lo); if(di >= 0) r.dice[di] = 6; r.total = r.kept.reduce((a, b) => a + b, 0); G.lastRoll = r.total; u.silver--; log(`<small>Piece of Silver : un dé devient un 6 (${u.silver} restant${u.silver > 1 ? 's' : ''}).</small>`); }
+  const holder = alive(u.side).find(f => f.silver > 0);   // porteur de la Piece of Silver : la réserve de 3 dés sert à toute la bande tant qu'il est en jeu
+  if(holder && r.total < 7){   // Piece of Silver : Luck of the Devil (un dé devient un 6)
+    const use = isAI(u.side) ? true : await ask('Piece of Silver', [{label:`Utiliser un dé de chance (${holder.silver} restant${holder.silver > 1 ? 's' : ''})`, value:1}, {label:'Non', value:0}], 'Luck of the Devil : un des dés du jet est remplacé par un 6.');
+    if(use){ const lo = Math.min(...r.kept), ki = r.kept.indexOf(lo); r.kept[ki] = 6; const di = r.dice.indexOf(lo); if(di >= 0) r.dice[di] = 6; r.total = r.kept.reduce((a, b) => a + b, 0); G.lastRoll = r.total; holder.silver--; log(`<small>Piece of Silver : un dé devient un 6 (${holder.silver} restant${holder.silver > 1 ? 's' : ''}).</small>`); }
   }
   const criticalThreshold=typeof prideCriticalThreshold==='function'?prideCriticalThreshold(u,o):12;
   let res = r.total >= criticalThreshold ? 'crit' : r.total >= 7 ? 'success' : 'fail', fell = false;
@@ -341,6 +342,7 @@ async function injuryRoll(att, t, w, o = {}){
     if(w.n === 'Desidian Matchlock' && t.acted){ injM += 1; notes.push('Half-Cocked +1'); }
     if(w.n === 'Herodic Hammer' && o.melee && (t.cost || 0) < (att.cost || 0)){ injD += 1; notes.push('Beneath Me +1D'); }
     if(o.sawWire && (t.kw.has('elite') || t.r >= att.r)){ injD += 2; notes.push('De-Coronate +2D'); }
+    if(o.melee && att.beastInj){ injD += 1; notes.push('Spirit of the Beast +1'); att.beastInj = false; }
     if(o.melee && att.devotees){ injM += att.devotees; notes.push(`Grail Devotee +${att.devotees}`); }
     if(w.ambush && !t.acted){ injM += 2; notes.push('Ambush +2'); }
     if(typeof courtPreInjury === 'function') injM += await courtPreInjury(t);
@@ -555,7 +557,11 @@ async function resolveAttack(att, tgt, wid, o = {}){
     const melee = !!o.melee; let w = WEAPONS[wid];
     if(att.sac && !melee && att.sac.k === 'wrath' && !w.blast && !w.kw.includes('flamethrower')) w = Object.assign({}, w, {blast:2, kw:[...w.kw, 'shrapnel']});
     if(typeof itemsWeaponMods === 'function') w = itemsWeaponMods(att, tgt, w, melee, o);   // Ember, Pernach, Lying Knife, Iron Maiden Flail…
-    const prof = attackProfile(att, tgt, wid, o), mod = prof.mod, notes = prof.notes;
+    if(!melee && w.t === 'r' && !w.blast && !w.kw.includes('fire') && typeof hasIt === 'function' && hasIt(att, /^Incendiary Ammunition$/)){   // Incendiary Ammunition (Ammunition Fire) : actif pendant toute la partie ; « Consumable » ne joue qu'en campagne (l'objet est perdu après)
+      w = Object.assign({}, w, {kw:[...w.kw, 'fire']});
+    }
+    const prof = attackProfile(att, tgt, wid, o), notes = prof.notes; let mod = prof.mod;
+    if(melee && typeof courtBeast === 'function'){ const bb = await courtBeast(att, 'melee'); if(bb.hit){ mod += 1; notes.push('Spirit of the Beast +1D'); } if(bb.inj) att.beastInj = true; }
     let res;
     if(!melee && typeof focusBoth === 'function'){ focusBoth(att, tgt); await sleep(G.fast ? 0 : 700); }   // avant le tir : un seul cadrage qui montre le tireur et la cible
     const verb = melee ? 'attaque' : (w.t === 'g' ? 'lance' : 'tire sur');
@@ -583,6 +589,11 @@ async function resolveAttack(att, tgt, wid, o = {}){
     }
     let minorNone = false;
     if(w.n === 'Naamahrite Scourge' && typeof itemsScourgeChoice === 'function'){ if(await itemsScourgeChoice(att, tgt)){ w = Object.assign({}, w, {kw:[...w.kw, 'ignoreArmour']}); minorNone = true; } else gainSin(att, 1, 'As the Tyrant Made Us'); }
+    if(w.ammo){   // Bow of Lethe — Special Ammunition : +2 INJURY DICE ou IGNORE ARMOUR, choisi avant le jet de blessure
+      const am0 = Math.max(-3, armTotal(tgt));
+      const ign = isAI(att.side) ? am0 <= -2 : !!await ask('Bow of Lethe — Special Ammunition', [{label:'+2 dés de blessure', value:0}, {label:'Ignore Armour', value:1}], `${tgt.name} : armure ${am0 < 0 ? am0 : 'nulle'}. Choisissez la munition avant le jet de blessure.`);
+      w = Object.assign({}, w, ign ? {kw:[...w.kw, 'ignoreArmour']} : {injD:(w.injD || 0) + 2}); log(`<small>Special Ammunition : ${ign ? 'Ignore Armour' : '+2 dés de blessure'}.</small>`);
+    }
     if(w.n === 'Iron Maiden Flail' && att.crushed && res !== 'fail') gainSin(att, 1, 'Iron Maiden Flail');
     if(melee && tgt.carry && typeof trainDrop === 'function') trainDrop(tgt);   // le porteur lâche la caisse quand on l'attaque en mêlée
     if(w.n === 'Lance of Asmoday' && typeof itemsLanceEffect === 'function') await itemsLanceEffect(att, tgt, res);

@@ -30,6 +30,7 @@ function validShootTargets(u, wid){
 // ---- Déplacements ----
 async function execMove(u, path){
   u.fort = false;
+  if(typeof courtLHP === 'function' && await courtLHP(u, path)) return;   // Left-Hand Path : le sort peut interrompre et téléporter le mouvement
   const st = getStatic(u.r, u.fly, u.negDiff);
   const di = path.findIndex(p => st.danger[cellIdx(p[0], p[1])]);
   if(di > 0){
@@ -67,7 +68,9 @@ async function doMoveTo(u, k, R, mode){
   if(mode === 'move'){ u.used.move = true; u.moveLeft = Math.max(0, budget - travelled); }
   if(mode === 'dash'){ u.used.dash = true; u.dashLeft = Math.max(0, budget - travelled); }
   const beforeMove={x:u.x,y:u.y};
+  u._mm = mode; u._mt = null; u._cf = false; u.lhpRemain = null;
   await execMove(u, path);
+  if(u.lhpRemain != null){ if(mode === 'move') u.moveLeft = u.lhpRemain; if(mode === 'dash') u.dashLeft = u.lhpRemain; u.lhpRemain = null; }   // Left-Hand Path : seule la part restante du déplacement reste disponible
   if(mode==='retreat' && Math.hypot(u.x-beforeMove.x,u.y-beforeMove.y)>.001 && typeof prideBurningShame==='function')await prideBurningShame(u);
   if(typeof prideCheckLaurels==='function')prideCheckLaurels(u);
   if(mode !== 'dash' || u.dashLeft < 0.5) u.slowDash = false;
@@ -79,7 +82,8 @@ async function doDashRoll(u){
   const angelic = alive(u.side).some(f => f.angelic && !f.dead && edge(u, f) <= 8) ? 1 : 0;   // Angelic Fanfare
   let serenade = 0; if(typeof courtVar === 'function' && typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'fleshdivanoflust' && (u.sin || 0) > 0 && alive(u.side).some(f => f.horn)){ const go = isAI(u.side) ? true : await ask('Black Serenade', [{label:'Dépenser 1 Péché (+1D)', value:1}, {label:'Non', value:0}], 'Horn of Luxuria : +1D au jet de Dash.'); if(go){ u.sin--; serenade = 1; } }
   const fanfare0 = alive(u.side).some(f => (f === u || edge(u, f) <= 4) && (f.items || []).some(i => /^(Musical Instrument|Carnyx|Bagpipes)$/.test(i))) ? 1 : 0;
-  const fanfare = Math.max(fanfare0, angelic) + serenade + (u.cup ? 1 : 0);   // Fanfare (instrument 4'' / Angelic Instrument 8''), Black Serenade, Cup of Filth
+  const beastDash = typeof courtBeast === 'function' ? await courtBeast(u, 'dash') : 0;   // Spirit of the Beast
+  const fanfare = Math.max(fanfare0, angelic) + serenade + (u.cup ? 1 : 0) + beastDash;   // Fanfare (instrument 4'' / Angelic Instrument 8''), Black Serenade, Cup of Filth
   const mod = fanfare + (u.thunder ? 1 : 0) + ((u.ups || []).includes('Rapid Assault') ? 1 : 0) + (/hereticnaval/.test(SETUP[u.side].fid) ? 1 : 0) + (typeof hasP === 'function' && hasP(u, 'Blind Rage') ? 1 : 0) + (typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'hungeringthroneofgluttony' && !u.kw.has('elite') ? 1 : 0);
   const pb = typeof pilDashBonus === 'function' ? pilDashBonus(u) : 0;
   let hd = 0; if(hasIt(u, /^Holy Diesel Engine$/)){ const go = isAI(u.side) ? u.blood < 3 : await ask('Holy Diesel Engine', [{label:'+2D (1 marqueur de sang)', value:1}, {label:'Non', value:0}], 'Advanced Design : +2D au jet de Dash, mais 1 marqueur de sang sur le modèle.'); if(go){ hd = 2; await giveBlood(null, u, 1); } }
@@ -134,8 +138,9 @@ async function doCharge(u, t){
     path = k >= 0 ? pathTo(R, k) : [[u.x, u.y]];
     log(`<b class="fail">Charge ratée</b> : ${bd.toFixed(1)}'' nécessaires.`);
   }
+  u._mm = 'charge'; u._mt = chargeTargets.length === 1 ? t : null; u._cf = !ok; u._lhpDone = false;
   await execMove(u, path);
-  ok=ok && !u.dead && !u.down && chargeTargets.every(e=>!e.dead && edge(u,e)<=1.000001);
+  ok=(ok || u._lhpDone) && !u.dead && !u.down && chargeTargets.every(e=>!e.dead && edge(u,e)<=1.000001);
   if(ok && typeof itemsAfterCharge === 'function') await itemsAfterCharge(u);
   if(ok){u.trenchChargeTargets=chargeTargets.filter(inTrench).map(e=>e.id);log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);}
   return ok;
@@ -506,7 +511,7 @@ function shotScore(u, wid, t){
   let net = u.rD + v + (w.dice || 0)*0; if(u.down) net--;
   const p = pHit(net) * (w.kw.includes('flamethrower') ? 1.5 : 1);
   let am = (w.kw.includes('ignoreArmour')) ? 0 : Math.max(-3, armTotal(t));
-  const leth = clamp(0.45 + 0.12*am + 0.1*(w.injD||0) + 0.12*(w.injM||0), 0.1, 0.9);
+  const leth = clamp(0.45 + 0.12*am + 0.1*((w.injD||0) + (w.ammo ? 2 : 0)) + 0.12*(w.injM||0), 0.1, 0.9);
   let val = t.cost * (t.kw.has('leader') ? 1.3 : 1) * (1 + 0.1*t.blood), mult = w.auto || 1;
   if(w.blast){ mult = 0; const g = {x:t.x, y:t.y, r:0}; alive().forEach(o => { if(Math.hypot(o.x-t.x, o.y-t.y)-o.r <= w.blast && hasLOS(g, o)) mult += o.side === u.side ? -1.5 : 1; }); }
   let s = p * leth * val * mult * (w.t === 'g' ? 1.25 : 1);

@@ -24,6 +24,7 @@ const COURT_EXTRA = [
       // Coûts de la composition 1.1 fournie ; les anciennes lignes d'armurerie
       // coexistent dans le compendium avec les nouvelles.
       ownArm(F);
+      for(const c in F.arm){ const m = new Map(); F.arm[c].forEach(i => m.set(i.id, i)); F.arm[c] = [...m.values()]; }   // doublons de l'armurerie : la ligne la plus récente remplace l'ancienne
       F.arm.melee = F.arm.melee.map(i => i.id === 'malebranche' ? Object.assign({}, i, {c:35}) : i.id === 'torture' ? Object.assign({}, i, {c:10}) : i);
       F.arm.ranged = F.arm.ranged.map(i => i.id === 'x_fiendbound_gattling_gun' ? Object.assign({}, i, {c:25}) : i);
       F.arm.gren = F.arm.gren.map(i => i.id === 'x_jaws_of_iron' ? Object.assign({}, i, {c:10}) : i);
@@ -335,3 +336,104 @@ async function aiCourt(u){
     });
   }
 })();
+
+// ---------- Objets de la Court : Unholy Relic, Arquebus (Batter), Bestial Skin Cloak, Chthonic Vessel ----------
+WEAPONS.x_arquebus_batter = {n:'Arquebus (Batter)', t:'m', hands:2, kw:[]};
+function courtItemsMakeUnit(u){
+  if(hasIt(u, /^Unholy Relic$/)) u.kw.add('fear');                                              // l'objet donne le mot-clé Fear
+  if(hasIt(u, /^Ch?thonic Vessel$/)) u.vessel = true;
+  if(hasIt(u, /^Bestial Skin Cloak$/)) u.beastCloak = true;
+  if((u.ranged || []).includes('x_arquebus')){                                                  // Batter : l'arquebuse sert d'arme de mêlée à deux mains
+    const real = (u.melee || []).filter(id => id !== 'unarmed');
+    if(!real.length) u.melee = ['x_arquebus_batter']; else if(real.length === 1){ u.melee = [...real, 'x_arquebus_batter']; u.chooseMelee = true; }
+  }
+}
+// Spirit of the Beast : une fois par Tour, +1D à une attaque de mêlée, ou +1 dé de blessure en mêlée, ou +1D au jet de Dash
+async function courtBeast(u, kind){
+  if(!u.beastCloak || u.dead || u.beastTurn === G.turn) return kind === 'dash' ? 0 : {hit:0, inj:0};
+  let pick;
+  if(isAI(u.side)) pick = 1;
+  else pick = await ask('Spirit of the Beast (Bestial Skin Cloak)', kind === 'dash' ? [{label:'+1D au jet de Dash', value:1}, {label:'Non', value:0}] : [{label:'+1D à cette attaque de mêlée', value:1}, {label:'+1 dé de blessure à cette attaque', value:2}, {label:'Non', value:0}], 'Une fois par Tour : un seul de ces bonus.');
+  if(!pick) return kind === 'dash' ? 0 : {hit:0, inj:0};
+  u.beastTurn = G.turn; log('<small>Spirit of the Beast : ' + (kind === 'dash' ? '+1D au Dash' : pick === 1 ? '+1D à l\'attaque de mêlée' : '+1 dé de blessure en mêlée') + '.</small>'); fx(u.x, u.y, 'Beast', '#c9a0ff');
+  return kind === 'dash' ? 1 : {hit:pick === 1 ? 1 : 0, inj:pick === 2 ? 1 : 0};
+}
+function courtItemSpecials(u){
+  const o = [];
+  if(u.vessel && !u.vesselUsed) o.push({key:'ex:it:vessel', n:'Break Vessel (Chthonic Vessel)', tip:'Une fois par partie : le modèle place 2 marqueurs de Péché sur lui-même.', used:false, coded:true});
+  return o;
+}
+function courtItemRun(u, key){
+  if(key === 'ex:it:vessel'){ u.vesselUsed = true; note(u, 'Break Vessel'); gainSin(u, 2, 'Break Vessel'); return true; }
+  return false;
+}
+
+// ---------- Left-Hand Path (Hunter of the Left-Hand Path) ----------
+// Goetic (2) : lancé quand le Hunter se déplace (Move, Charge, Retreat, Dash) au contact d'un décor. On interrompt le mouvement, le modèle quitte la table
+// puis est redéployé au contact d'un autre décor, à plus de 1″ des ennemis (sauf en charge : plus près de la cible qu'avant) ; le mouvement reprend ensuite.
+const LHP_FLAT = ['trench', 'crater', 'wire'];
+function lhpCandidates(u, from, T, charging, target){
+  const st = getStatic(u.r, u.fly, u.negDiff), out = [];
+  const pieces = G.terrain.filter(t => t !== T && !LHP_FLAT.includes(t.k) && t.w > 0 && t.h > 0);
+  for(let k = 0; k < GN * GN; k++){
+    if(st.blocked[k] || st.danger[k]) continue;
+    const [cx, cy] = cellXY(k);
+    if(!pieces.some(t => !inRect(cx, cy, t) && rectDist(cx, cy, t) <= u.r + 0.5)) continue;   // au contact d'un autre décor
+    if(G.units.some(o => o !== u && o.placed && !o.dead && !o.escaped && Math.hypot(cx - o.x, cy - o.y) < u.r + o.r - 0.05)) continue;
+    if(charging){ if(Math.hypot(cx - target.x, cy - target.y) >= Math.hypot(from[0] - target.x, from[1] - target.y)) continue; }   // en charge : plus près de la cible qu'avant
+    else if(foes(u).some(e => Math.hypot(cx - e.x, cy - e.y) - u.r - e.r <= 1)) continue;                                         // sinon : à plus de 1″ de tout ennemi
+    out.push(k);
+  }
+  return out;
+}
+const pathLen = p => { let d = 0; for(let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return d; };
+// Retourne true si le sort a pris en charge la fin du mouvement
+async function courtLHP(u, path){
+  if(u.lhpBusy || u.dead || !hasP(u, 'Left-Hand Path') || path.length < 2) return false;
+  const mode = u._mm || 'move', charging = mode === 'charge', target = charging ? u._mt : null;
+  if(charging && !target) return false;
+  const costs = spellCosts(powerText('Left-Hand Path')) || [2]; if(poolTotal(u) < costs[0]) return false;
+  const touch = p => G.terrain.find(t => !LHP_FLAT.includes(t.k) && t.w > 0 && t.h > 0 && rectDist(p[0], p[1], t) <= u.r + 0.15);
+  const t0 = touch(path[0]); let i = -1, T = null;
+  for(let j = 1; j < path.length; j++){ const t = touch(path[j]); if(t && t !== t0){ i = j; T = t; break; } }
+  if(i < 0) return false;
+  const from = path[i], cells = lhpCandidates(u, from, T, charging, target); if(!cells.length) return false;
+  let dest = null;
+  if(isAI(u.side)){
+    if(!charging || !u._cf) return false;   // l'IA n'utilise le sort que pour réussir une charge qui échouerait
+    dest = cells.reduce((b, k) => { const [x, y] = cellXY(k), [bx, by] = cellXY(b); return Math.hypot(x - target.x, y - target.y) < Math.hypot(bx - target.x, by - target.y) ? k : b; }, cells[0]);
+  } else {
+    const c = await ask('Left-Hand Path ?', [{label:'Lancer Left-Hand Path', value:1}, {label:'Non', value:0}], `${u.name} touche un décor : interrompre le mouvement et se redéployer au contact d'un autre décor (${charging ? 'plus près de la cible' : 'à plus de 1″ des ennemis'}).<br><small>${powerText('Left-Hand Path').slice(0, 220)}</small>`);
+    if(!c) return false;
+    G.reachCells = cells; G.hint = 'Left-Hand Path : cliquez sur une case verte pour vous redéployer (clic droit : annuler).'; refresh();
+    dest = await new Promise(res => { G.lhpChoice = {cells, resolve:res}; });
+    G.lhpChoice = null; G.reachCells = []; refresh();
+    if(dest == null || dest < 0) return false;
+  }
+  const paid = await payGoetic(u, 'Left-Hand Path', costs, powerText('Left-Hand Path')); if(!paid) return false;
+  const remain = Math.max(0, pathLen(path) - pathLen(path.slice(0, i + 1)));
+  await animatePath(u, path.slice(0, i + 1)); if(u.dead || u.down) return true;
+  fx(u.x, u.y, 'Left-Hand Path', '#c9a0ff'); const [dx, dy] = cellXY(dest);
+  log(`<b>${ulabel(u)}</b> disparaît dans le décor (Left-Hand Path) et réapparaît ailleurs.`);
+  u.x = dx; u.y = dy; fx(u.x, u.y, '✦', '#c9a0ff'); await sleep(G.fast ? 0 : 350);
+  if(charging){
+    const R2 = reachOf(u, 99, 'charge', target); let best = -1, bd = Infinity;
+    for(let k = 0; k < GN * GN; k++){
+      if(!(R2.dist[k] < bd)) continue; if(R2.blockedCell(k) && k !== R2.s) continue;
+      const [cx, cy] = cellXY(k), e = Math.hypot(cx - target.x, cy - target.y) - u.r - target.r; if(e > 1.0 || e < 0.02) continue;
+      if(friends(u).some(f => Math.hypot(cx - f.x, cy - f.y) < u.r + f.r - 0.05)) continue;
+      best = k; bd = R2.dist[k];
+    }
+    u.lhpBusy = true;
+    try {
+      if(best >= 0 && bd <= remain){ await execMove(u, pathTo(R2, best)); u._lhpDone = !u.dead && !u.down; }
+      else { let k = best; while(k >= 0 && (R2.dist[k] > remain || friends(u).some(f => { const [cx, cy] = cellXY(k); return Math.hypot(cx - f.x, cy - f.y) < u.r + f.r - 0.05; }))) k = R2.prev[k]; await execMove(u, k >= 0 ? pathTo(R2, k) : [[u.x, u.y]]); }
+    } finally { u.lhpBusy = false; }
+  } else u.lhpRemain = remain;   // Move / Dash : le reste du déplacement peut être poursuivi (Retraite : le mouvement s'arrête là)
+  return true;
+}
+function courtLHPClick(x, y){
+  const c = G.lhpChoice; if(!c) return; let best = -1, bd = 1.6;
+  for(const k of c.cells){ const [cx, cy] = cellXY(k), d = Math.hypot(cx - x, cy - y); if(d < bd){ bd = d; best = k; } }
+  if(best >= 0) c.resolve(best);
+}

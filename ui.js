@@ -680,6 +680,7 @@ function unitAt(x, y, side){
 }
 // Clic droit : annule l'action en cours puis désélectionne le modèle (s'il n'a encore rien fait)
 function boardRightClick(){
+  if(G && G.lhpChoice){ G.lhpChoice.resolve(null); return; }   // Left-Hand Path : annuler le sort
   if(G && G.phase === 'deploy' && G.deploy && deployCancelHand()) return;   // clic droit pendant le déploiement : la figurine en main est reposée
   if(!G || !G.act || G.busy || G.cmdLock || isAI(G.act.unit.side)) return;
   G.mode = null; G.reachCells = []; G.losUnit = null; G.hoverWeapon = null;
@@ -726,6 +727,7 @@ function rotateSelected(degrees){
   u.facing=angle+degrees*Math.PI/180;
 }
 async function boardClick(x, y){
+  if(G?.lhpChoice){ courtLHPClick(x, y); return; }   // Left-Hand Path : choix du point de redéploiement
   if(G?.prideMoveChoice){pridePetalsClick(x,y);return;}
   if(!G || G.busy) return;
   if(G.rotatingUnit){

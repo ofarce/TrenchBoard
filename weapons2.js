@@ -9,7 +9,7 @@ Object.assign(WEAPONS, {
   blackspot:{n:'Black Spot Rifle', t:'r', range:18, hands:2, dice:1, injD:-1, kw:['assault','shieldCombo','infection']},
   blunderbuss:{n:'Blunderbuss', t:'r', range:10, hands:2, kw:['shrapnel','shieldCombo']},
   bowalamut:{n:'Bow of Alamut', t:'r', range:40, hands:2, kw:['assault','critical','ignoreArmour']},
-  bowlethe:{n:'Bow of Lethe', t:'r', range:24, hands:1, injD:2, kw:['assault']},
+  bowlethe:{n:'Bow of Lethe', t:'r', range:24, hands:1, kw:['assault']},   // Special Ammunition : +2 dés de blessure OU Ignore Armour, au choix avant le jet de blessure (voir resolveAttack)
   belcher:{n:'Corruption Belcher', t:'r', range:8, hands:2, kw:['flamethrower','ignoreArmour','gas']},
   flamecannon:{n:'Flame Cannon', t:'r', range:12, hands:2, kw:['ignoreArmour','fire','heavy','flamethrower']},
   gasgl:{n:'Gas Grenade Launcher', t:'r', range:36, hands:2, blast:3, injD:-1, kw:['ignoreCover','ignoreArmour','gas','heavy']},
@@ -119,7 +119,7 @@ Object.assign(WEAPONS, {
   ironclaws:{n:'Griffes de fer (Iron Clawed Hands)', t:'m', hands:0, cleave:2, kw:['critical']},
   tenderizer:{n:'Tenderizer Maul', t:'m', hands:2, sweep:true, kw:['cumbersome']},
 });
-WEAPONS.headtaker.ambush = true; WEAPONS.torture.torture = true; WEAPONS.ophidian.invert = true;
+WEAPONS.headtaker.ambush = true; WEAPONS.torture.torture = true; WEAPONS.ophidian.invert = true; WEAPONS.bowlethe.ammo = true;
 Object.assign(NAME2ID, {'tenderizer maul':'tenderizer', 'tenderiser maul':'tenderizer', 'poison stingers':'stingers', 'iron clawed hands':'ironclaws'});
 
 WEAPONS.tormchain.chain = true;

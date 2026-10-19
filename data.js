@@ -60,6 +60,7 @@ const EQUIP = {
   mask: {n:'Masque à gaz', neg:'gas'},
   medi: {n:'Medi-Kit'},
 };
+EQUIP['combat helmet'] = {n:'Combat Helmet', neg:'shrapnel'}; EQUIP['gas mask'] = {n:'Gas Mask', neg:'gas'};   // ids du compendium (armureries des bandes)
 
 const KW_TEXT = {
   assault:'Assaut : peut tirer puis charger/combattre', pistol:'Pistolet', critical:'Critique : +2 dés de blessure sur un critique',

@@ -147,9 +147,11 @@ function itemsSpecials2(u){
   if(u.brand && friends(u).some(f => f.def.n === 'Wretched' && edge(u, f) <= 1) && !u.used['ex:it:brand']) o.push({key:'ex:it:brand', n:'Infanticide (Brand of Moloch)', tip:'Met un Wretched ami à 1″ hors de combat : le prochain sort lancé ne coûte rien (coût maximum si variable).', used:false, coded:true});
   if(u.alinbiq && !enemyNear && !u.used['ex:it:alin']) o.push({key:'ex:it:alin', n:"'Ilm al-Mizan (Al-inbiq Kit)", tip:'Jet risqué. Réussite : un ami Artificial à 6″ en vue se relève gratuitement et perd D3 marqueurs de sang/infection.', used:false, coded:true});
   if(u.spear && !u.used.fight && !u.used['ex:it:rend']) o.push({key:'ex:it:rend', n:'Rend the World (Spear of Apollyon)', tip:'À la place d’un Combat : retire du Péché ami, lance autant de D6 et place leurs résultats en marqueurs de sang sur les modèles touchés par la ligne de 12″ (l’attaquant inclus).', used:false, coded:true});
+  if(typeof courtItemSpecials === 'function') o.push(...courtItemSpecials(u));
   return o;
 }
 async function itemsRun2(u, key){
+  if(typeof courtItemRun === 'function' && courtItemRun(u, key)) return;
   if(key === 'ex:it:frenzy'){ u.sharkUsed = true; note(u, 'Blood Frenzy');
     if(alive().some(m => m !== u && edge(u, m) <= 1 && m.blood >= 1)){ u.frenzy = true; log(`${ulabel(u)} entre en Blood Frenzy : +1D à ses attaques de mêlée.`); fx(u.x, u.y, 'Frenzy', '#f66'); } else log('<small>Blood Frenzy : aucun modèle à 1″ avec du sang, sans effet.</small>');
     return; }

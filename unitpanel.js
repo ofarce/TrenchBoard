@@ -49,7 +49,7 @@ function weaponRow(u, wid, kind, inter){
   const m = G && G.mode, why = inter ? (kind === 'm' ? meleeWhy(u) : rangedWhy(u, wid)) : '', ok = inter && !why;
   const dd = (kind === 'm' ? u.mD : u.rD) + (w.dice || 0), sel = inter && m && ((kind === 'm' && m.type === 'fight') || (kind !== 'm' && m.type === 'shoot' && m.wid === wid));
   const chips = [w.range ? `<span class="chip">${w.range}''</span>` : '', w.blast ? `<span class="chip">Ø ${w.blast}''</span>` : '', `<span class="chip g">${modStr(dd)}</span>`, w.injD ? `<span class="chip">${w.injD > 0 ? '+' : ''}${w.injD} bless.</span>` : ''].join('');
-  const kws = (w.kw || []).map(k => { const s = KW_SHORT[k]; return s ? `<span class="chip ${s[1]}" title="${esc(KW_TEXT[k] || '')}">${s[0]}</span>` : ''; }).join('');
+  const kws = (w.ammo ? '<span class="chip" title="Special Ammunition : avant le jet de blessure, choisissez +2 dés de blessure ou Ignore Armour.">+2 bless. ou Ign. armure</span>' : '') + (w.kw || []).map(k => { const s = KW_SHORT[k]; return s ? `<span class="chip ${s[1]}" title="${esc(KW_TEXT[k] || '')}">${s[0]}</span>` : ''; }).join('');
   const label = kind === 'm' ? 'Combattre' : (kind === 'g' ? 'Lancer' : 'Tirer');
   const hov = inter && kind !== 'm' ? ` onmouseover="weaponHover(${u.id},${esc(JSON.stringify(wid))})" onmouseout="weaponHoverEnd()"` : '';
   const click = ok ? `onclick="${kind === 'm' ? "UI.mode('fight')" : `UI.shoot(${esc(JSON.stringify(wid))})`}"` : '';
@@ -170,3 +170,6 @@ function warTension(){
   const dead = G.units.filter(x => x.dead).length / G.units.length, prog = Math.min(1, Math.max(0, (G.turn || 0) / G.maxTurns)), shaken = (G.players || []).some(p => p.shaken) ? 0.12 : 0;
   return Math.min(1, 0.12 + 1.05 * dead + 0.25 * prog + shaken);
 }
+
+// Mot-clé Deadly (Malebranche Sword, grenade à aura démoniaque…) : affiché sur la fiche avec son effet
+KW_SHORT.deadly = ['Deadly', 'r']; KW_TEXT.deadly = 'Deadly : le jet de blessure se fait avec 3D6 au lieu de 2D6 (les dés de blessure en plus ou en moins s\'ajoutent aux 3 dés, on garde les 3 meilleurs ou les 3 pires).';

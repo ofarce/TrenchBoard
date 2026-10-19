@@ -118,8 +118,9 @@ async function pilReroll(u, mod, o, r, res){
   return {r:r2, res:res2};
 }
 async function pilTalisman(u){   // Blessed Icon : une fois par partie, un échec risqué ne met pas fin à l'activation
-  if(!hasItem(u, 'Blessed Icon') || u.talismanUsed) return false;
-  u.talismanUsed = true; log(`<b>${u.name}</b> brandit son Blessed Icon : l'activation continue.`); fx(u.x, u.y, 'Talisman', '#ffd'); return true;
+  const trinket = hasItem(u, 'Unholy Trinket');   // Unholy Trinket (Court) : même Talisman
+  if(!(hasItem(u, 'Blessed Icon') || trinket) || u.talismanUsed) return false;
+  u.talismanUsed = true; log(`<b>${u.name}</b> brandit son ${trinket ? 'Unholy Trinket' : 'Blessed Icon'} : l'activation continue.`); fx(u.x, u.y, 'Talisman', '#ffd'); return true;
 }
 async function pilBlood(src, t, n){
   if(t.wrath){ log(`<small>${t.name} (Wrath of God) ne reçoit jamais de marqueur de sang.</small>`); return 0; }

@@ -20,6 +20,7 @@ function itemsMakeUnit(u, e){
   if(hasIt(u, /^Compound Eyes Helmet$/)) u.cEyes = true;
   u.devotees = cntIt(u, /^Grail Devotee$/);
   if(typeof itemsMakeUnit2 === 'function') itemsMakeUnit2(u, e);
+  if(typeof courtItemsMakeUnit === 'function') courtItemsMakeUnit(u, e);
 }
 
 // Standard of Mammon : un ennemi à terre à 1'' ne peut pas se relever
