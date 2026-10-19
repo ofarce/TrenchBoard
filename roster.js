@@ -65,6 +65,7 @@ function entryCost(fkey, e){
   if(!f.gren && e.gren) c += price('gren', e.gren);
   (e.eq || []).forEach(id => { if(!(f.equip || []).includes(id)) c += price('equip', id); });
   (e.ups || []).forEach(n => { const u = def.up.find(u => u.n === n); if(u) c += u.c; });
+  if(e.leg){ const u = def.up.find(u => /legionnaire/i.test(u.n)); if(u && !(e.ups || []).includes(u.n)) c += u.c; }
   return c;
 }
 function validate(side){
@@ -113,7 +114,11 @@ function validate(side){
   if(typeof prideValidate==='function')prideValidate(S,errs);
   if(elite > 6) errs.push('Maximum 6 Élites');
   ['A', 'B', 'C'].forEach(k => { const c = counts['ft' + k]; if(c && c !== 2) errs.push(`Fireteam ${k} : doit contenir exactement 2 modèles`); });
-  const legion = S.roster.filter(e => e.leg).length, troopers = S.roster.filter(e => /Trooper$/.test(e.t)).length;
+  // Les Legionnaires restent dans le total des modèles pouvant recevoir l'amélioration (Raiders compris).
+  const legion = S.roster.filter(e => e.leg).length, troopers = S.roster.filter(e => {
+    const def = unitDef(S.fid, e.t);
+    return def && def.up.some(u => /legionnaire/i.test(u.n));
+  }).length;
   if(legion > Math.floor(troopers/2)) errs.push('Legionnaires : max la moitié des Troopers');
   total -= (typeof coldSteelDiscount === 'function' ? coldSteelDiscount(S) : 0);   // Cold Steel
   const bud = effBudget(S); if(total > bud) errs.push(`Budget dépassé (${total}/${bud})${budgetShift(S.fid) ? ' — Specialist Force : -' + budgetShift(S.fid) + ' ducats' : ''}`);
