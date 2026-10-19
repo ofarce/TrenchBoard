@@ -29,11 +29,11 @@ function showNextDeedBanner(){
   },5000);
 }
 function claimDeedsHTML(open=false){
-  const sup=G.scn.id==='supply',trn=G.scn.id==='train',T=G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:trn?TRAIN_DEEDS:G.scn.id==='trench'?TRENCH_DEEDS:G.scn.id==='breathe'?BREATHE_DEEDS:null,done=(k,s)=>G.scn.id==='breathe'?breatheDeedCompleted(k,s):G.scn.id==='trench'?!!G.deeds[`trench:${s}:${k}`]:sup?supplyDeedCompleted(k,s):trn?trainDeedCompleted(k,s):claimDeedCompleted(k,s);
+  const loot=lootersActive(),sup=G.scn.id==='supply',trn=G.scn.id==='train',T=loot?LOOTERS_DEEDS:G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:trn?TRAIN_DEEDS:G.scn.id==='trench'?TRENCH_DEEDS:G.scn.id==='breathe'?BREATHE_DEEDS:null,done=(k,s)=>loot?!!G.deeds[`looters:${s}:${k}`]:G.scn.id==='breathe'?breatheDeedCompleted(k,s):G.scn.id==='trench'?!!G.deeds[`trench:${s}:${k}`]:sup?supplyDeedCompleted(k,s):trn?trainDeedCompleted(k,s):claimDeedCompleted(k,s);
   if(!T || G.phase==='terrain')return '';
-  const keys=Object.keys(T),counts=[0,1].map(side=>keys.filter(key=>done(key,side)).length);
-  return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts[0]} / ${counts[1]} VP</summary><p><small>${['trench','breathe'].includes(G.scn.id)?'+1 VP en fin de partie':'+1 VP immédiatement'}, une fois par Haut Fait et par bande. ${G.scn.id==='breathe'?'':'Hold Your Ground est réservé à la première bande qui le réalise.'}</small></p>${keys.map(key=>{
-    const d=T[key],states=[0,1].map(side=>`<span style="color:${OWNER_COL[side]}">${deedText(SETUP[side].name)} : ${done(key,side)?'✓ +1 VP':'—'}</span>`).join(' · ');
+  const keys=Object.keys(T),counts=SETUP.map((_,side)=>keys.filter(key=>done(key,side)).length);
+  return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts.map((n,s)=>`${SETUP[s].name} ${n}`).join(' · ')}</summary><p><small>${loot||['trench','breathe'].includes(G.scn.id)?'+1 VP en fin de partie':'+1 VP immédiatement'}, une fois par Haut Fait et par bande. ${G.scn.id==='breathe'?'':'Hold Your Ground est réservé à la première bande qui le réalise.'}</small></p>${keys.map(key=>{
+    const d=T[key],states=SETUP.map((S,side)=>`<span style="color:${OWNER_COL[side]}">${deedText(S.name)} : ${done(key,side)?'✓ +1 VP':'—'}</span>`).join(' · ');
     const manual=G.scn.id==='breathe' && key==='deep'?`<p>Pour les déplacements résolus manuellement :</p>${[0,1].map(side=>`<button onclick="breatheDeclareDeep(${side})" ${G.phase!=='play' || G.busy || breatheDeedCompleted('deep',side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:d.manual?`<p>Déclaration manuelle : les hauteurs et chutes ne sont pas simulées.</p>${[0,1].map(side=>`<button onclick="recordClaimFall(${side})" ${G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted(key,side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:'';
     return `<div class="deed-row" data-deed="${key}"><b>${d.name}</b><p>${d.description}</p><div class="deed-states">${states}</div>${manual}</div>`;
   }).join('')}</details>`;
@@ -50,8 +50,8 @@ async function recordClaimFall(side){
 // ---------- Composition des bandes ----------
 function renderBuilder(){
   const keep = {top:window.scrollY};
-  $('#builder').innerHTML = [0, 1].map(sideHTML).join('');
-  const bad = [0, 1].some(s => validate(s).errs.length);
+  $('#builder').innerHTML = SETUP.map((_,s)=>sideHTML(s)).join('');
+  const bad = SETUP.some((_,s) => validate(s).errs.length);
   for(const id of ['startBtn','startBtnTop']){const button=$('#'+id);button.disabled=bad;button.title=bad?'Corrigez les erreurs de composition':'';}
   window.scrollTo(0, keep.top);
 }
@@ -92,7 +92,7 @@ function favApply(side,id){
       for(const field of ['eq','ups','gp'])if(!Array.isArray(copy[field]))throw Error('Équipement ou améliorations invalides dans le favori.');
       return copy;
     });
-    const S=SETUP[side];S.fid=favorite.fid;S.roster=roster;S.budget=Number.isFinite(+favorite.budget)?Math.max(100,+favorite.budget):BUDGET;
+    const S=SETUP[side];S.fid=favorite.fid;S.roster=roster;S.budget=Math.max(100,Number(DUCAT_LIMIT)||BUDGET);
     S.rosterSource='favorite';S.favoriteId=id;S.importWarnings=Array.isArray(favorite.warnings)?favorite.warnings.slice():[];
     const v=validate(side);S.pickMessage=`Favori « ${favorite.name} » chargé : ${roster.length} modèles, ${v.total} ducats.`+(S.importWarnings.length?' À vérifier : '+S.importWarnings.join(' · '):'');S.pickMessageError=false;
     return true;
@@ -122,7 +122,7 @@ function closeRosterImport(){
 function openRosterImport(side){
   if(rosterImportDialog)closeRosterImport();
   const modal=$('#modal');
-  modal.innerHTML=`<div class="box wide roster-import" role="dialog" aria-modal="true" aria-labelledby="rosterImportTitle"><button class="close-dialog" type="button" onclick="closeRosterImport()" aria-label="Fermer l’import">✕</button><h3 id="rosterImportTitle">Importer le roster — ${side===0?'Joueur 1':'Joueur 2'}</h3>
+  modal.innerHTML=`<div class="box wide roster-import" role="dialog" aria-modal="true" aria-labelledby="rosterImportTitle"><button class="close-dialog" type="button" onclick="closeRosterImport()" aria-label="Fermer l’import">✕</button><h3 id="rosterImportTitle">Importer le roster — Joueur ${side+1}</h3>
     <form id="rosterImportForm"><label for="rosterImportCode">Code d’import / export texte Trench Companion</label><textarea id="rosterImportCode" spellcheck="false" placeholder="Faction: …&#10;Nom du modèle - 97D&#10;Battlekit: …"></textarea><div class="btns"><button type="submit">Importer</button><button type="button" onclick="closeRosterImport()">Fermer</button></div></form>
     <div id="rosterImportResult" class="impmsg" role="status" aria-live="polite"></div>
     <form id="importFavoriteForm" class="hidden"><label for="importFavoriteName">Nom du favori</label><input id="importFavoriteName" type="text" maxlength="120"><div class="btns"><button type="submit">★ Ajouter aux favoris</button></div><div id="importFavoriteResult" class="impmsg" role="status" aria-live="polite"></div></form></div>`;
@@ -168,7 +168,7 @@ function sideHTML(s){
       <textarea id="imp${s}" rows="5" placeholder="Collez ici l'export du warband builder (texte ou JSON)…"></textarea>
       <button data-act="import" data-s="${s}">Importer</button> <span class="impmsg" id="impmsg${s}"></span></details>
     <details class="frules"><summary>Règles de faction (${F.rules.length})</summary><ul>${F.rules.map(r => `<li>${r}</li>`).join('')}</ul></details>
-    <div class="total ${v.errs.length ? 'bad' : ''}">${v.total} / ${effBudget(S)} ducats${isPapal(S.fid) ? ' (Specialist Force : -200)' : ''}${v.glory ? ' · ' + v.glory + (isPapal(S.fid) ? '/' + GLORY_CAP_PAPAL : '') + ' G (mercenaires)' : ''} — ${S.roster.length} modèles</div>
+    <div class="total ${v.errs.length ? 'bad' : ''}">${v.total} / ${effBudget(S)} ducats${isPapal(S.fid) ? ' (Specialist Force : -200)' : ''}${v.glory ? ' · ' + v.glory + ((Number(GLORY_LIMIT)||0)+(isPapal(S.fid)?GLORY_CAP_PAPAL:0)>0?'/'+((Number(GLORY_LIMIT)||0)+(isPapal(S.fid)?GLORY_CAP_PAPAL:0)):'') + ' G (mercenaires)' : ''} — ${S.roster.length} modèles</div>
     <div class="adds">${Object.keys(bySec).map(sec => bySec[sec].map(d => `<button data-act="add" data-s="${s}" data-t="${d.id}" title="${(d.txt || '').replace(/"/g, '&quot;')}">+ ${d.n} (${d.cost}${d.est ? '*' : ''})</button>`).join('')).join('')}</div>
     <div class="adds merc">${mercsOf(S.fid).map(d => `<button data-act="add" data-s="${s}" data-t="${d.id.replace(/"/g, '&quot;')}" title="${(d.txt || '').replace(/"/g, '&quot;')}">+ Mercenaire : ${d.n} (${d.glory} G)</button>`).join('')}</div>
     <div class="rows">${rows}</div>
@@ -260,7 +260,7 @@ const VERIFIED = new Set(['fc_cultoftheblackgrail_fv_dirgeofthegreathegemon', 'f
 const fmark = k => VERIFIED.has(k) ? '✅ ' : '🚧 ';
 const subsOf = g => FACTION_ORDER.filter(k => FACTIONS[k].parent === g);
 function pickRostersLoaded(){return SETUP.every(S=>['import','favorite'].includes(S.rosterSource) && S.roster.length);}
-function pickRostersReady(){return pickRostersLoaded() && [0,1].every(side=>!validate(side).errs.length && !(SETUP[side].importWarnings || []).length);}
+function pickRostersReady(){return pickRostersLoaded() && SETUP.every((_,side)=>!validate(side).errs.length && !(SETUP[side].importWarnings || []).length);}
 function renderPick(){
   const col=side=>{
     const S=SETUP[side],F=FACTIONS[S.fid],group=F.parent || F.key,subs=subsOf(group),loaded=S.roster.length>0;
@@ -269,8 +269,8 @@ function renderPick(){
     const gallery=loaded?S.roster.map(entry=>({def:unitDef(S.fid,entry.t),cost:unitDef(S.fid,entry.t).merc?unitDef(S.fid,entry.t).glory:entryCost(S.fid,entry)})):F.units.filter(def=>!def.merc).map(def=>({def,cost:def.cost}));
     const units=gallery.map(({def,cost})=>`<div class="pu">${def.img?`<img src="${IMG_BASE}${def.img}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:'<div style="width:64px;height:64px"></div>'}<br>${deedText(def.n)}<br>${cost}${def.est?'*':''} ${def.merc?'G':'d.'}</div>`).join('');
     const validation=loaded?validate(side):null;
-    return `<div class="pcol" style="border-color:${OWNER_COL[side]}"><h3 style="color:${OWNER_COL[side]}">${side===0?'Vous':'Adversaire'}</h3>
-      <label class="ck"><input type="checkbox" data-ps="${side}" data-pf="ai" ${S.ai?'checked':''}> Contrôlé par l’IA</label>
+    return `<div class="pcol" style="border-color:${OWNER_COL[side]}"><h3 style="color:${OWNER_COL[side]}">Joueur ${side+1}</h3>
+      <h3 style="color:${OWNER_COL[side]}">${deedText(S.name || 'Joueur '+(side+1))}</h3><label class="ck"><input type="checkbox" data-ps="${side}" data-pf="ai" ${S.ai?'checked':''}> Contrôlé par l’IA</label>
       <div class="pick-actions"><button data-pimport="${side}">Importer...</button>${loaded?`<button data-pfavadd="${side}">★ Ajouter aux favoris</button>`:''}</div>
       <div class="plab">★ Rosters favoris</div><select data-ps="${side}" data-pf="fav">${favOpts(S.favoriteId)}</select> <button data-pdel="${side}" title="Supprimer le favori sélectionné">🗑</button> <button onclick="alert(favExport()+' favori(s) exporté(s) : remplacez favorites.js à la racine du projet puis commitez.')" title="Télécharge tous vos favoris dans favorites.js (à mettre dans le dépôt Git)">⬇ Exporter</button>
       <div class="plab">Faction <small style="color:var(--mut)">(✅ vérifiée et déboguée · 🚧 en cours)</small></div><select data-ps="${side}" data-pf="group">${gOpts}</select>
@@ -282,7 +282,7 @@ function renderPick(){
       <div class="plab">Règles de la bande (${F.rules.length})</div><ul class="prules">${F.rules.map(rule=>`<li>${rule}</li>`).join('')}</ul>
       <div class="plab">${loaded?'Modèles du roster ('+S.roster.length+')':'Modèles disponibles'} (coût en ducats)</div><div class="punits">${units}</div></div>`;
   };
-  $('#pickgrid').innerHTML=col(0)+col(1);
+  $('#pickgrid').innerHTML=SETUP.map((_,side)=>col(side)).join('');
   const loaded=pickRostersLoaded(),ready=loaded && pickRostersReady(),button=$('#pickScenarioBtn');
   button.classList.toggle('hidden',!loaded);button.disabled=!ready;button.title=loaded && !ready?'Vérifiez les erreurs ou avertissements dans la composition des bandes.':'';
   $('#pickReadyMessage').textContent=loaded && !ready?'Vérifiez les erreurs ou avertissements dans la composition des bandes avant de passer au scénario.':'';
@@ -304,9 +304,9 @@ function pickEvents(){
     if(field==='group' || field==='sub'){SETUP[side].fid=t.value;SETUP[side].roster=[];rosterEdited(side);renderPick();}
   });
 }
-function setPlayerNames(){[0,1].forEach(side=>{SETUP[side].name='Joueur '+(side+1)+(SETUP[side].ai?' (IA)':'');});}
+function setPlayerNames(){SETUP.forEach((S,side)=>{S.name='Joueur '+(side+1)+(S.ai?' (IA)':'');});}
 function pickContinue(){
-  [0,1].forEach(side=>{if(!SETUP[side].roster.length)SETUP[side].roster=presetRoster(SETUP[side].fid);});setPlayerNames();
+  SETUP.forEach((S,side)=>{if(!S.roster.length)S.roster=presetRoster(S.fid);});setPlayerNames();
   $('#pick').classList.add('hidden');$('#setup').classList.remove('hidden');renderBuilder();window.scrollTo(0,0);
 }
 function pickToScenario(){
@@ -315,24 +315,41 @@ function pickToScenario(){
 }
 function backToPick(){$('#setup').classList.add('hidden');$('#pick').classList.remove('hidden');renderPick();}
 
+function configurePlayers(){
+  const toggle=$('#multiplayerToggle'),count=Number($('#playerCount').value||3),target=toggle.checked?count:2;
+  MULTIPLAYER=toggle.checked;PLAYER_COUNT=count;DUCAT_LIMIT=Math.max(100,Number($('#ducatLimit').value)||700);
+  const defaults=['fc_newantioch','fc_cf_hereticnavalraiders','fc_cultoftheblackgrail','fc_kingdomofalba','fc_newantioch','fc_hereticnavalraiders','fc_courtoftheSevenheadedserpent','fc_newantioch'];
+  while(SETUP.length<target){const side=SETUP.length;const fid=FACTIONS[defaults[side]]?defaults[side]:FACTION_ORDER.find(k=>!FACTIONS[k].parent);SETUP.push({fid,ai:side>0,name:'',roster:[],budget:Number($('#ducatLimit').value)||700});}
+  SETUP.length=target;SETUP.forEach(S=>S.budget=Math.max(100,Number($('#ducatLimit').value)||700));
+  if(MULTIPLAYER){SCN_CFG.id='looters';SCN_CFG.layout='nml';}else if(SCN_CFG.id==='looters'){SCN_CFG.id='claim';SCN_CFG.layout='claimrandom';}
+  GLORY_LIMIT=Math.max(0,Number($('#gloryLimit').value)||0);
+  $('#playerCountWrap').classList.toggle('hidden',!MULTIPLAYER);$('#playerCount').value=String(count);renderPick();
+}
+function setupPlayerSettings(){
+  $('#multiplayerToggle').addEventListener('change',configurePlayers);$('#playerCount').addEventListener('change',configurePlayers);
+  $('#ducatLimit').addEventListener('change',()=>{DUCAT_LIMIT=Math.max(100,Number($('#ducatLimit').value)||700);SETUP.forEach(S=>S.budget=DUCAT_LIMIT);renderPick();});
+  $('#gloryLimit').addEventListener('change',()=>{GLORY_LIMIT=Math.max(0,Number($('#gloryLimit').value)||0);renderPick();});configurePlayers();
+}
+
 // ---------- Lancement ----------
 function newGame(roles){
   closeRotationControls();
-  setBoardSize(['train','breathe'].includes(SCN_CFG.id) ? 48 : 36);   // Armoured Train : plateau de 48" × 48"
+  setBoardSize(['train','breathe','looters'].includes(SCN_CFG.id) ? 48 : 36);   // scénarios sur plateau de 48″
   for(const k in staticCache) delete staticCache[k];
-  G = {units:[], terrain:[], turn:0, players:[{shaken:false, since:0}, {shaken:false, since:0}], fx:[], act:null, mode:null, reach:null, reachCells:[], hover:null,
+  G = {units:[], terrain:[], turn:0, players:SETUP.map(()=>({shaken:false,since:0})), fx:[], act:null, mode:null, reach:null, reachCells:[], hover:null,
        fast:$('#fast').checked, ignoreTerrainSpacing:false, phase:'deploy', cur:null, busy:false, forced:null, init:0, hint:''};
   G.attacker = roles.attacker; G.defender = roles.defender;
+  if(SCN_CFG.id==='looters')G.looterZones=SETUP.map((_,i)=>i);
   G.scn = {id:SCN_CFG.id, layout:SCN_CFG.layout};
   const claim = SCN_CFG.id === 'claim' || SCN_CFG.id === 'train', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';   // claim : infiltrateurs interdits (Claim No Man's Land, Armoured Train)
   const selectedZone=roles.defenderZone || SCN_CFG.zone;
   const dz = selectedZone === 'top' ? A : selectedZone === 'bottom' ? B : (Math.random() < .5 ? A : B); G.zones = {[G.defender]:dz, [G.attacker]:dz === A ? B : A};
-  G.vp = [0, 0]; G.deeds = {}; G.maxTurns = G.scn.id==='breathe'?6:(G.scn.id === 'trench' || G.scn.id === 'train') ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;
+  G.vp = SETUP.map(()=>0); G.deeds = {}; G.maxTurns = G.scn.id==='looters'?4:G.scn.id==='breathe'?6:(G.scn.id === 'trench' || G.scn.id === 'train') ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;G.multiplayer=MULTIPLAYER;
   resetDeedBanners();
   generateGameTerrain();
   let id = 0;
-  [0, 1].forEach(s => {
-    const S = SETUP[s]; const tot = {}, seen = {}; S.roster.forEach(e => tot[e.t] = (tot[e.t]||0) + 1);
+  SETUP.forEach((S,s) => {
+    const tot = {}, seen = {}; S.roster.forEach(e => tot[e.t] = (tot[e.t]||0) + 1);
     S.roster.forEach(e => { seen[e.t] = (seen[e.t]||0) + 1; const u = makeUnit(s, e, id++, tot[e.t] > 1 ? seen[e.t] : 1); if(claim){ u.kw.delete('infiltrator'); u.flanking = false; } G.units.push(u); });
   });
   if(typeof itemsSpawnDogs === 'function') itemsSpawnDogs();
@@ -505,7 +522,7 @@ async function beginDeployment(){
   await playGame();
 }
 async function startGame(){
-  if(!SCN_LIST.includes(SCN_CFG.id)){toScenario();return;}
+  if(MULTIPLAYER?SCN_CFG.id!=='looters':!SCN_LIST.includes(SCN_CFG.id)){toScenario();return;}
   if(typeof SFX !== 'undefined'){ SFX.ambient(true); if(typeof weatherSoundRefresh === 'function') weatherSoundRefresh(); }   // fond sonore de guerre lointaine (+ pluie / cendres de l'ambiance choisie)
   const roles = pickRoles();
   if((roles.tie && ['supply','breathe'].includes(SCN_CFG.id) || SCN_CFG.id==='trench') && (SCN_CFG.id==='breathe' || SCN_CFG.att === 'auto')){   // Supply Raid : à effectif égal, jet d'opposition et le vainqueur choisit son rôle
@@ -533,26 +550,28 @@ function restartGame(){
   d.innerHTML = '<div class="box" style="background:#26231e;border:1px solid #b9a36c;border-radius:10px;padding:18px 22px;max-width:380px;text-align:center"><h3 style="margin:0 0 8px">Recommencer la partie ?</h3><p style="margin:0 0 14px">La partie en cours sera abandonnée. Mêmes bandes, même scénario, nouveau terrain.</p><div class="btns"><button id="rsYes">↻ Recommencer</button> <button id="rsNo">Annuler</button></div></div>';
   document.body.append(d);
   d.querySelector('#rsNo').onclick = () => d.remove();
-  d.querySelector('#rsYes').onclick = () => { try { sessionStorage.setItem('tc_restart', JSON.stringify({SETUP:JSON.parse(JSON.stringify(SETUP)), SCN:JSON.parse(JSON.stringify(SCN_CFG)), fast:!!(G && G.fast)})); } catch(e) { d.remove(); alert('Impossible de mémoriser la partie pour la relancer.'); return; } location.reload(); };
+  d.querySelector('#rsYes').onclick = () => { try { sessionStorage.setItem('tc_restart', JSON.stringify({SETUP:JSON.parse(JSON.stringify(SETUP)), SCN:JSON.parse(JSON.stringify(SCN_CFG)), fast:!!(G && G.fast),multi:MULTIPLAYER,count:SETUP.length,glory:GLORY_LIMIT,ducats:Number($('#ducatLimit').value)||700})); } catch(e) { d.remove(); alert('Impossible de mémoriser la partie pour la relancer.'); return; } location.reload(); };
 }
 window.addEventListener('load', async () => {   // reprise après « Recommencer »
   let r = null; try { r = sessionStorage.getItem('tc_restart'); sessionStorage.removeItem('tc_restart'); } catch(e) {} if(!r) return;
-  try { const d = JSON.parse(r); d.SETUP.forEach((s, i) => Object.assign(SETUP[i], s)); Object.assign(SCN_CFG, d.SCN); if(d.fast){ const f = document.getElementById('fast'); if(f) f.checked = true; } toScenario(); await startGame(); if(d.fast && G) G.fast = true; }
+  try { const d = JSON.parse(r); if(d.multi){$('#multiplayerToggle').checked=true;$('#playerCount').value=String(d.count||d.SETUP.length);$('#ducatLimit').value=String(d.ducats||700);$('#gloryLimit').value=String(d.glory||0);configurePlayers();} d.SETUP.forEach((s, i) => Object.assign(SETUP[i], s)); Object.assign(SCN_CFG, d.SCN); if(d.fast){ const f = document.getElementById('fast'); if(f) f.checked = true; } toScenario(); await startGame(); if(d.fast && G) G.fast = true; }
   catch(e) { console.warn('Reprise impossible', e); }
 });
 function toScenario(){ $('#setup').classList.add('hidden'); $('#scn').classList.remove('hidden'); renderScenario(); window.scrollTo(0, 0); }
 function backToRosters(){ $('#scn').classList.add('hidden'); $('#setup').classList.remove('hidden'); }
 function renderScenario(){
-  if(!SCN_LIST.includes(SCN_CFG.id)){SCN_CFG.id='claim';SCN_CFG.layout='claimrandom';}
+  if(MULTIPLAYER){SCN_CFG.id='looters';SCN_CFG.layout='nml';}
+  else if(!SCN_LIST.includes(SCN_CFG.id)){SCN_CFG.id='claim';SCN_CFG.layout='claimrandom';}
   if(!scenarioLayouts(SCN_CFG.id).includes(SCN_CFG.layout))SCN_CFG.layout=SCN_CFG.id==='claim'?'claimrandom':'nml';
   const c = SCN_CFG, trench = c.id === 'trench', roles = pickRoles_preview();
-  const sc = SCN_LIST.map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
-  const lay = scenarioLayouts(c.id).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
+  const sc = (MULTIPLAYER?['looters']:SCN_LIST).map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
+  const lay = (MULTIPLAYER?['nml']:scenarioLayouts(c.id)).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${LAYOUTS[k].name}</b><br><small>${LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
   const dc = validate(roles.defender).total, half = BUDGET / 2, over = trench && dc > half;
+  const bands=SETUP.map((S,s)=>`<div class="sumline" style="color:${OWNER_COL[s]}">${S.name} — ${FACTIONS[S.fid].name} (${validate(s).total} d., ${S.roster.length} modèles)</div>`).join('');
   $('#scnbody').innerHTML = `<div class="scol"><h3>Scénario</h3>${sc}</div>
     <div class="scol"><h3>Disposition du terrain</h3>${lay}</div>
     <div class="scol"><h3>Options</h3>
-      <div class="plab">Bandes</div><div class="sumline" style="color:${OWNER_COL[0]}">${SETUP[0].name} — ${FACTIONS[SETUP[0].fid].name} (${validate(0).total} d., ${SETUP[0].roster.length} modèles)</div><div class="sumline" style="color:${OWNER_COL[1]}">${SETUP[1].name} — ${FACTIONS[SETUP[1].fid].name} (${validate(1).total} d., ${SETUP[1].roster.length} modèles)</div>
+      <div class="plab">Bandes</div>${bands}
       ${c.id==='breathe'?'<p>Attaquant : bande la plus nombreuse ; en cas d’égalité, jet d’opposition et choix du vainqueur. Budget identique pour les deux camps.</p>':''}
       ${trench ? `<div class="plab">Attaquant</div><select id="oatt"><option value="auto" ${c.att === 'auto' ? 'selected' : ''}>Jet d’opposition (partie isolée)</option><option value="0" ${c.att === '0' ? 'selected' : ''}>${SETUP[0].name}</option><option value="1" ${c.att === '1' ? 'selected' : ''}>${SETUP[1].name}</option></select>
       <p>Budget du défenseur obligatoire : ${half} d. (moitié du budget).</p>
@@ -585,8 +604,9 @@ function refresh(){
   if(G.scn && G.scn.id === 'supply' && G.phase !== 'deploy' && G.phase !== 'terrain') G.vp = supplyVP();
   if(G.scn && G.scn.id === 'train' && G.train && G.phase !== 'terrain') G.vp = trainVP();
   const st = $('#status');
-  const ps = [0, 1].map(s => `<span style="color:${OWNER_COL[s]}">${SETUP[s].name}</span> : ${alive(s).length}/${G.units.filter(u => u.side === s).length} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`).join(' &nbsp;|&nbsp; ');
-  st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`}`;
+  const ps = SETUP.map((S,s) => `<span style="color:${OWNER_COL[s]}">${S.name}</span> : ${alive(s).length}/${G.units.filter(u => u.side === s).length} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`).join(' &nbsp;|&nbsp; ');
+  const vps=lootersActive()?`<span class="vp">VP : ${SETUP.map((S,s)=>`<b style="color:${OWNER_COL[s]}">${S.name} ${G.vp[s]}</b>`).join(' · ')}</span>`:G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`;
+  st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${vps}`;
   $('#panel').innerHTML = panelHTML();
   deployBarRender();
   G.hoverAura = null; G.hoverWeapon = null; if(typeof SFX !== 'undefined' && typeof warTension === 'function') SFX.tension(warTension()); if(typeof hideTip === 'function') hideTip();   // le survol n'a plus de sens une fois le panneau reconstruit
@@ -600,6 +620,7 @@ function renderHist(){
 function panelHTML(){
   if(G.prideMoveChoice)return `<div class="hint">${G.hint}</div>`;
   if(G.phase === 'terrain') return terrainSetupHTML();
+  if(G.markerPlace?.looter)return `<div class="hint">${G.hint}</div><p>La caisse doit être placée dans le cercle central de 12″, à plus de 1″ des autres caisses et du terrain infranchissable.</p>`;
   if(G.phase === 'deploy' && G.deploy){
     const u = G.deploy.queue[0];
     return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau (clic droit : la reposer). ${u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement ('+(G.scn.id==='breathe'?12:6)+'″).'}</p>` : '<p>Aucune figurine en main : cliquez un portrait dans la galerie, en bas de l\'écran.</p>'}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
@@ -609,7 +630,7 @@ function panelHTML(){
   const u = G.cur; if(!u) return '';
   if(isAI(u.side)) return `<div class="hint">L'IA active ${u.name}…</div>${unitCard(u)}`;
   if(G.cmdLock) return `${unitCard(u)}<div class="hint">${modeHint()}</div>${G.cmdCancel ? '<div class="actions"><button class="end" onclick="cmdFinish()">Terminer les commandes</button></div>' : ''}`;   // Hegemon's Will en cours : seules les actions de la séquence sont proposées
-  const m = G.mode, eng = touching(u), carryOK = js => !u.carry || /UI\.mode\('(move|retreat)'\)|UI\.end|cancelActivation|toggleLOS/.test(js), btn = (cls, label, js, dis, tip) => `<button class="${cls}" ${dis || !carryOK(js) ? 'disabled' : ''} onclick="${js}" title="${tip || ''}">${label}</button>`;
+  const m = G.mode, eng = touching(u), carryOK = js => !(u.carry||u.carryingCrate) || /UI\.mode\('(move|retreat)'\)|UI\.end|cancelActivation|toggleLOS/.test(js), btn = (cls, label, js, dis, tip) => `<button class="${cls}" ${dis || !carryOK(js) ? 'disabled' : ''} onclick="${js}" title="${tip || ''}">${label}</button>`;
   // Colonne de droite : MOUVEMENT puis SPÉCIAL au-dessus de la fiche ; Combat et Tir se lancent en cliquant l'arme dans la fiche
   const mv = (cls, ico, label, js, dis, tip) => `<button class="mvb ${cls}" ${dis || !carryOK(js) ? 'disabled' : ''} onclick="${js}" title="${tip || ''}"><b>${ico}</b>${label}</button>`;
   let b = `<div class="lab"><span>MOUVEMENT</span><button class="mini${G.losUnit === u ? ' on' : ''}" onclick="toggleLOS(G.cur);refresh()" title="Affiche la ligne de vue du modèle (touche L sur un pion)">👁 Ligne de vue</button></div><div class="mvg">`;
@@ -619,7 +640,7 @@ function panelHTML(){
   b += mv((m && m.type === 'retreat' ? 'on ' : '') + 'exA', '↩', 'Retraite', "UI.mode('retreat')", !eng.length || u.used.move || !canRetreat(u), 'Les ennemis au contact vous frappent avant que vous bougiez');
   b += '</div>';
   const sp = specialsFor(u);
-  if(sp.length) b += '<div class="lab" style="margin-top:7px"><span>SPÉCIAL</span><span>' + sp.length + '</span></div><div class="spg">' + sp.map(x => `<button class="${(m && m.type === x.key ? 'on ' : '') + (x.coded ? '' : 'man')}" ${x.used || (u.carry && !/^ex:tr:/.test(x.key)) ? 'disabled' : ''} onclick="UI.special('${x.key.replace(/'/g, "\\'")}')" onmouseover="UI.tip('${x.key.replace(/'/g, "\\'")}', this)" onmouseout="UI.tipOut()">${x.n}${x.coded ? '' : ' ✎'}</button>`).join('') + '</div>';
+  if(sp.length) b += '<div class="lab" style="margin-top:7px"><span>SPÉCIAL</span><span>' + sp.length + '</span></div><div class="spg">' + sp.map(x => `<button class="${(m && m.type === x.key ? 'on ' : '') + (x.coded ? '' : 'man')}" ${x.used || ((u.carry||u.carryingCrate) && !/^ex:tr:/.test(x.key)) ? 'disabled' : ''} onclick="UI.special('${x.key.replace(/'/g, "\\'")}')" onmouseover="UI.tip('${x.key.replace(/'/g, "\\'")}', this)" onmouseout="UI.tipOut()">${x.n}${x.coded ? '' : ' ✎'}</button>`).join('') + '</div>';
   const fin = `<div class="fin">${btn('end', 'Terminer l\'activation', 'UI.end()', false)}${canCancel() ? btn('', 'Annuler la sélection', 'cancelActivation()', false, 'Disponible tant que le modèle n\'a rien fait (ou cliquez de nouveau sur le pion)') : ''}</div>`;
   const legend = `<div class="exleg">Exclusives : <i style="background:#e8892b"></i>Déplacer / Charger / Retraite <i style="background:#4aa3e8"></i>Charger / Combat / Tir sans Assault · armes en gris : indisponibles</div>`;
   const set = G.act.set.length > 1 ? `<div class="hint">Fireteam : cliquez sur l'un des deux modèles pour changer de sélection.</div>` : '';
@@ -739,6 +760,8 @@ async function boardClick(x, y){
     if(G.terrainPlacement)placeTerrain(x,y);else if(G.terrainMoving)moveTerrain(x,y);else selectTerrainAt(x,y);
     return;
   }
+  if(G.markerPlace?.looter){const {side,n,done}=G.markerPlace;if(!validLooterCrate(x,y,side,n)){G.hint='Position invalide : gardez la caisse dans le cercle central, espacée des autres caisses et des obstacles.';refresh();return;}done({x,y});return;}
+  if(lootersActive()&&G.act&&!isAI(G.act.unit.side)&&!G.cur.used.looterCrate&&!G.cur.carryingCrate){const crate=lootersCrateAt(x,y);if(crate&&Math.hypot(G.cur.x-crate.x,G.cur.y-crate.y)-G.cur.r<=1){const choice=await ask('Ouvrir une caisse',[{label:'Porter la caisse',value:'carry'},{label:'Détruire (jet de réussite, +2 VP)',value:'destroy'},{label:'Piller les fournitures (jet de réussite, +1 VP)',value:'supplies'},{label:'Annuler',value:'cancel'}],'Un modèle à 1″ ou moins peut ouvrir une caisse.');if(choice!=='cancel')await UI.run(()=>lootersOpenCrate(G.cur,crate,choice));return;}}
   const hit = unitAt(x, y);
   if(hit && hit.placed)rotationControls(hit);
   if(G.phase === 'deploy'){ if(hit){ toggleLOS(hit); return; } deployClick(x, y); return; }
@@ -821,11 +844,12 @@ function draw(){
   if(!V3){ ctx.fillStyle = '#39342a'; ctx.fillRect(0, 0, cv.width, cv.height); drawTerrain(); }
   ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
   if(!V3) for(let i = 0; i <= BW; i += 6){ ctx.beginPath(); ctx.moveTo(px(i), 0); ctx.lineTo(px(i), cv.height); ctx.moveTo(0, px(i)); ctx.lineTo(cv.width, px(i)); ctx.stroke(); }
-  if(G.phase === 'deploy' || G.phase === 'terrain'){ [0, 1].forEach(s => { const z = zoneOf(s); ctx.fillStyle = OWNER_COL[s] + '22'; ctx.fillRect(px(z.x0), px(z.y0), px(z.x1 - z.x0), px(z.y1 - z.y0)); }); }
+  if(G.phase === 'deploy' || G.phase === 'terrain'){ SETUP.forEach((_,s) => { const z = zoneOf(s); ctx.fillStyle = OWNER_COL[s] + '22'; ctx.fillRect(px(z.x0), px(z.y0), px(z.x1 - z.x0), px(z.y1 - z.y0)); }); }
   for(const m of G.trenchMines||[]){if(m.removed)continue;ctx.save();ctx.fillStyle=m.revealed?'#aaa':'#ffce63';ctx.beginPath();ctx.arc(px(m.x),px(m.y),px(.25),0,7);ctx.fill();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(String(m.id),px(m.x),px(m.y)-10);ctx.restore();}
   if(typeof breatheDraw==='function')breatheDraw();
   if(typeof pridePetalsDraw==='function')pridePetalsDraw();
-  if(G.markerPlace && typeof drawMarkerZones === 'function') drawMarkerZones();
+  if(lootersActive())(G.crates||[]).forEach(c=>{if(c.state==='carried'){const u=G.units.find(v=>v.id===c.carrier);if(u){c.x=u.x;c.y=u.y;}}if(!['ground','carried'].includes(c.state))return;ctx.save();ctx.fillStyle=c.state==='carried'?'#ffe59b':'#b8792e';ctx.strokeStyle='#f3cc72';ctx.lineWidth=2;ctx.fillRect(px(c.x-.45),px(c.y-.35),px(.9),px(.7));ctx.strokeRect(px(c.x-.45),px(c.y-.35),px(.9),px(.7));ctx.restore();});
+  if(G.markerPlace&&!G.markerPlace.looter && typeof drawMarkerZones === 'function') drawMarkerZones();
   (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(255,200,60,.2)'; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
     if(G.cur && G.mode && (G.mode.type === 'fight' || G.mode.type === 'shoot') && cacheTargets(G.cur, G.mode.type === 'fight' ? 'melee' : 'ranged').includes(c)){ ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(c.x), px(c.y), s + 6, 0, 7); ctx.stroke(); } });
   (G.objectives || []).forEach(o => { const c = claimControl(o), col = c < 0 ? '#e8d27a' : OWNER_COL[c]; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col + '22'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.fillRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.strokeRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.setLineDash([]); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px(o.cx - 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx + 0.6), px(o.cy + 0.6)); ctx.moveTo(px(o.cx + 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx - 0.6), px(o.cy + 0.6)); ctx.stroke(); const cc = claimCounts(o); ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; [0, 1].forEach(sd => { ctx.fillStyle = OWNER_COL[sd]; ctx.fillText(cc.on[sd] + ' sur · ' + cc.near[sd] + ' près', px(o.cx), px(o.cy) + px(1.7) + sd * 15); }); ctx.restore(); });   // décompte des deux camps : sur la ruine / sur ou à 1″
@@ -1246,7 +1270,7 @@ function showHelp(){
 
 window.addEventListener('DOMContentLoaded', () => {
   cv = $('#cv'); ctx = cv.getContext('2d'); cv.width = BW*SC; cv.height = BH*SC;
-  builderEvents(); pickEvents(); scenarioEvents(); renderPick(); frame();
+  setupPlayerSettings();builderEvents(); pickEvents(); scenarioEvents(); renderPick(); frame();
   cv.addEventListener('click', e => { const p = evtPos(e); boardClick(p.x, p.y); });
   cv.addEventListener('contextmenu', e => { e.preventDefault(); boardRightClick(); });
   cv.addEventListener('mousemove', e => { if(!G) return; G.hover = evtPos(e); updateHover(); });

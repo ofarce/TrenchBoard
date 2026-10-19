@@ -7,17 +7,21 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const OWNER_COL = ['#d63a3a', '#3fb4c8'];
+const OWNER_COL = ['#d63a3a', '#3fb4c8', '#e2ad35', '#9b72d0', '#70bd69', '#dd70a6', '#51a8b5', '#b9b9b9'];
 
 let G = null;           // partie en cours
 const SETUP = [
   {fid:'fc_newantioch', ai:false, name:'Joueur 1', roster:[], budget:700},
   {fid:'fc_cf_hereticnavalraiders', ai:true,  name:'Joueur 2 (IA)', roster:[], budget:700},
+  {fid:'fc_cultoftheblackgrail', ai:true, name:'Joueur 3 (IA)', roster:[], budget:700},
 ];
+let MULTIPLAYER = false;
+let PLAYER_COUNT = 3;
+let GLORY_LIMIT = 0;
 
 // (constitution des bandes et création des modèles : voir roster.js)
 const alive = s => G.units.filter(u => !u.dead && !u.reserve && !u.escaped && (s === undefined || u.side === s));
-const foes = u => alive(1 - u.side);
+const foes = u => alive().filter(f => f.side !== u.side);
 const friends = u => alive(u.side).filter(f => f !== u);
 const edge = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r;
 const engagedWith = u => foes(u).filter(e => edge(u, e) <= 1.0);
@@ -58,7 +62,7 @@ function genTerrain(pre = [], layout = 'nml', transpose = false){
   const tryAdd = (mk, tries = 40) => { for(let i = 0; i < tries; i++){ const parts = mk(); if(parts.every(p => free(p, 0.2)) && !parts.some((p, i) => parts.some((q, j) => i !== j && false))){ T.push(...parts.map(p=>({...p,pieceId:nextPieceId})));nextPieceId++; return true; } } return false; };
   // ruines en L
   for(let i = 0; i < Math.round(L.ruins*1.25); i++) tryAdd(() => {
-    const x = rnd(3, 28), y = rnd(9, 24), w = rnd(4, 6), h = rnd(4, 6), fx = Math.random() < .5 ? 1 : 0, fy = Math.random() < .5 ? 1 : 0;
+    const x = rnd(3, BW-8), y = rnd(8, BH-8), w = rnd(4, 6), h = rnd(4, 6), fx = Math.random() < .5 ? 1 : 0, fy = Math.random() < .5 ? 1 : 0;
     const hx = fx ? x : x, hy = fy ? y : y+h-0.5, vx = fx ? x : x+w-0.5;
     return [
       {k:'wall', x:hx, y:hy, w:w, h:0.5, block:true, cover:true},
@@ -68,12 +72,12 @@ function genTerrain(pre = [], layout = 'nml', transpose = false){
   });
   // murets / sacs de sable : couvert, franchissables
   for(let i = 0; i < Math.round(L.low*1.25); i++) tryAdd(() => { const horiz = Math.random() < .5, l = rnd(3, 5);
-    return [{k:'low', x:rnd(2, 31), y:rnd(8, 27), w:horiz ? l : 0.7, h:horiz ? 0.7 : l, cover:true}]; });
+    return [{k:'low', x:rnd(2, BW-6), y:rnd(8, BH-8), w:horiz ? l : 0.7, h:horiz ? 0.7 : l, cover:true}]; });
   // barbelés : terrain dangereux
   for(let i = 0; i < Math.round(L.wire*1.25); i++) tryAdd(() => { const horiz = true;
-    return [{k:'wire', x:rnd(2, 28), y:rnd(9, 26), w:horiz ? 6 : 1.6, h:horiz ? 1.6 : 6, danger:true}]; });
+    return [{k:'wire', x:rnd(2, BW-8), y:rnd(9, BH-9), w:horiz ? 6 : 1.6, h:horiz ? 1.6 : 6, danger:true}]; });
   // cratères : terrain difficile + couvert
-  for(let i = 0; i < Math.round(L.crater*1.25); i++) tryAdd(() => {const size=[2,3,5][Math.floor(Math.random()*3)];return [{k:'crater',x:rnd(2,31),y:rnd(8,26),w:size,h:size,diff:true,cover:true}];});
+  for(let i = 0; i < Math.round(L.crater*1.25); i++) tryAdd(() => {const size=[2,3,5][Math.floor(Math.random()*3)];return [{k:'crater',x:rnd(2,BW-7),y:rnd(8,BH-7),w:size,h:size,diff:true,cover:true}];});
   return transpose ? T.map(tr) : T;
 }
 
@@ -408,6 +412,7 @@ async function injuryRoll(att, t, w, o = {}){
   } finally {game.attackContext=previousAttack;if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation();}
 }
 async function applyInjury(t, out, att){
+  if(lootersActive()&&(out==='down'||out==='ooa'||out==='minorDown'))lootersDropCarrier(t);
   if((out === 'down' || out === 'ooa' || out === 'minorDown') && t.carry && typeof trainDrop === 'function') trainDrop(t);   // Armoured Train : le porteur lâche sa caisse
   if(out === 'minor'){ await giveBlood(att, t, 1); }
   else if(out === 'down' || (out === 'ooa' && t.kw.has('tough') && !t.toughUsed)){

@@ -25,7 +25,7 @@ function itemCategory(u, name){
 }
 // Pourquoi une arme n'est pas utilisable maintenant (chaîne vide = utilisable)
 function meleeWhy(u){
-  if(u.carry) return 'Porte une caisse';
+  if(u.carry||u.carryingCrate) return 'Porte une caisse';
   if(u.noAtk) return 'Aucune arme';
   if(u.used.fight) return 'Déjà combattu';
   if(u.shotNonAssault) return 'Après un tir (non Assault)';
@@ -33,7 +33,7 @@ function meleeWhy(u){
   return '';
 }
 function rangedWhy(u, wid){
-  if(u.carry) return 'Porte une caisse';
+  if(u.carry||u.carryingCrate) return 'Porte une caisse';
   const why = rangedState(u, wid); if(why) return why;
   if(!validShootTargets(u, wid).length && !(typeof cacheTargets === 'function' && cacheTargets(u, 'ranged').length)){
     const w = WEAPONS[wid];   // Supply Raid : une caisse en vue mais hors d'atteinte pour cette arme (il faut Heavy ou la mêlée)
@@ -63,7 +63,7 @@ function unitCard(u, inter){
   const col = OWNER_COL[u.side], F = FACTIONS[SETUP[u.side].fid] || {arm:{}};
   const kws = [...u.kw].filter(k => !['antioch', 'heretic'].includes(k)).map(k => ({elite:'Élite', leader:'Chef', tough:'Résistant', strong:'Fort', fear:'Peur', negateFear:'Anti-peur', infiltrator:'Infiltrateur', fireteam:'Fireteam', artificial:'Artificiel', blackGrail:'Black Grail', demonic:'Démoniaque', negateGas:'Anti-gaz', negateDifficult:'Anti-terrain difficile', flying:'Volant'}[k] || k));
   const tags = (u.down ? '<span class="tag dn">À TERRE</span>' : '') + (u.blood ? `<span class="tag bl">🩸 ${u.blood}</span>` : '') + (u.bless ? `<span class="tag bs">✨ ${u.bless}</span>` : '') + (u.inf ? '<span class="tag" style="background:#4a6b1f">🦠 ' + u.inf + '</span>' : '') + (u.sin ? '<span class="tag" style="background:#4a2a7a">☠ Péché ' + u.sin + '</span>' : '')
-    + (u.fort ? '<span class="tag">Retranché</span>' : '') + (u.hidden ? '<span class="tag">Caché</span>' : '') + (u.sac ? '<span class="tag">Sacrement : ' + ({guided:'+1D tir', wrath:'Blast 2 + Éclats', word:'+1 dé blessure'}[u.sac.k]) + '</span>' : '') + (u.aim ? `<span class="tag">Visée +${u.aim}D</span>` : '') + (u.carry ? '<span class="tag">📦 caisse</span>' : '');
+    + (u.fort ? '<span class="tag">Retranché</span>' : '') + (u.hidden ? '<span class="tag">Caché</span>' : '') + (u.sac ? '<span class="tag">Sacrement : ' + ({guided:'+1D tir', wrath:'Blast 2 + Éclats', word:'+1 dé blessure'}[u.sac.k]) + '</span>' : '') + (u.aim ? `<span class="tag">Visée +${u.aim}D</span>` : '') + (u.carry||u.carryingCrate ? '<span class="tag">📦 caisse</span>' : '');
   // armes
   const weapons = u.ranged.map(id => weaponRow(u, id, 'r', inter)).join('') + u.gren.map(id => weaponRow(u, id, 'g', inter)).join('') + u.melee.map(id => weaponRow(u, id, 'm', inter)).join('');
   // protections et objets
@@ -99,6 +99,7 @@ function weaponHoverEnd(){ if(G) G.hoverWeapon = null; }
 
 // ---------- Conditions de gain de VP du scénario (rappel au-dessus des Hauts Faits) ----------
 const SCN_VP = {
+  looters:['<b>1 VP</b> par caisse pillée, <b>2 VP</b> par caisse détruite, <b>3 VP</b> par caisse emportée dans sa zone', '<b>+1 VP</b> par Haut Fait accompli à la fin de la partie', 'Quatre tours · victoire immédiate si toutes les autres bandes fuient'],
   claim:['<b>2 VP</b> par objectif contrôlé à chaque fin de tour', '<b>+1 VP</b> par Haut Fait accompli', 'Victoire immédiate si l\'adversaire n\'a plus de modèle ou fuit'],
   supply:['<b>Attaquant</b> : 1 VP par caisse détruite', '<b>Défenseur</b> : 2 VP par caisse intacte', '<b>1 VP</b> par ennemi hors de combat, <b>+1 VP</b> par Haut Fait'],
   train:['<b>3 VP</b> par caisse emportée hors du plateau', '<b>2 VP</b> par caisse détruite, <b>1 VP</b> par caisse pillée', '<b>+1 VP</b> par Haut Fait accompli'],

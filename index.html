@@ -169,6 +169,13 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
 
 <section id="pick">
   <h2 class="ptitle">1. Choisissez les factions</h2>
+  <div class="startbar" style="margin:10px 0;flex-wrap:wrap">
+    <label><input type="checkbox" id="multiplayerToggle"> Multijoueur</label>
+    <label id="playerCountWrap" class="hidden">Joueurs <select id="playerCount"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+    <label>Limite de ducats <input id="ducatLimit" type="number" min="100" step="50" value="700" style="width:90px"></label>
+    <label>Limite de gloire <input id="gloryLimit" type="number" min="0" step="1" value="0" style="width:70px" title="Pour les États pontificaux, cette limite s’ajoute à leur limite de base de 11 gloires"></label>
+    <small style="color:var(--mut)">Les États pontificaux disposent de 200 ducats de moins et de 11 gloires de base.</small>
+  </div>
   <div id="pickgrid"></div>
   <div class="startbar"><button id="pickBtn" onclick="pickContinue()">Continuer : composition des bandes →</button><button id="pickScenarioBtn" class="hidden" onclick="pickToScenario()">Aller au choix du scénario</button><span id="pickReadyMessage" role="status"></span></div>
 </section>
@@ -227,6 +234,7 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
 <script src="pride.js"></script>
 <script src="train.js"></script>
 <script src="supply.js"></script>
+<script src="looters.js"></script>
 <script src="breathe.js"></script>
 <script src="favorites.js"></script>
 <script src="ai-tactics.js"></script>

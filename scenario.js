@@ -5,6 +5,7 @@ const SCN = {name:'Trench Warfare', trenchMin:6};
 
 const SCN_CFG = {id:'claim', layout:'claimrandom', att:'auto', half:false, zone:'rand'};
 const SCENARIOS_ALL = {
+  looters:{name:'The Looters',turns:'4 tours',txt:'Multijoueur : 3 à 8 bandes, avant-garde et réserve, caisses de ravitaillement et initiative par cartes.'},
   breathe:{name:"Don't Breathe",turns:'5–6 tours',txt:'Plateau 48″ × 48″. Six tranchées, quatre bunkers, douze mines à gaz (quatre leurres). Déploiement 6 défenseurs / 6+D3 attaquants, renforts D3 par tour. Nuages explosifs, charges de démolition des Élites attaquantes. Score des tranchées chaque tour, +2 VP par bunker détruit ; en fin de partie +4 VP par bunker contrôlé et +1 VP par Haut Fait.'},
   supply:{name:'Supply Raid', turns:'4 tours', txt:'Scénario du compendium : 6 caisses de ravitaillement à détruire (attaquant) ou protéger (défenseur). Déploiement limité à 6 modèles (6+D3 pour l\'attaquant), le reste arrive en renforts à chaque tour. Fin de partie : attaquant 1 VP par caisse détruite, défenseur 2 VP par caisse intacte, 1 VP par ennemi hors de combat. Glorious Deeds (+1 VP chacun) : Daring Raid, Rampage, Hold Your Ground, Stop Them!, Save the Supplies. Anciennement non gérées pour l\'instant.'},
   train:{name:'Armoured Train', turns:'5 tours', txt:'Scénario du compendium : un train blindé déraillé (plateau 48″×48″, remblais, pont, 3 wagons). Déverrouillez les wagons, portez, détruisez ou pillez les caisses de ravitaillement ; 3 VP par caisse emportée hors du plateau, 2 par caisse détruite, 1 par caisse pillée, +1 par Haut Fait. Une batterie (Grand Cannon) trône sur le wagon central. Infiltrateurs interdits.'},
@@ -12,9 +13,10 @@ const SCENARIOS_ALL = {
   trench:{name:'Trench Warfare', turns:'4-5 tours', txt:'Scénario officiel du compendium. Trois tranchées de 8"+ devant le défenseur ; l\'attaquant (bande la plus nombreuse) doit les prendre. Points de victoire à chaque fin de tour (tranchées) + Glorious Deeds ; infiltrateurs autorisés. Fin aléatoire après le tour 4.'},
   skirmish:{name:'Escarmouche libre', turns:'6 tours', txt:'Sans objectif : victoire immédiate si la bande adverse est anéantie ou s\'enfuit, sinon la bande qui a mis hors de combat le plus de ducats ennemis gagne au bout de 6 tours.'},
 };
-const SCENARIOS = {breathe:SCENARIOS_ALL.breathe, train:SCENARIOS_ALL.train, supply:SCENARIOS_ALL.supply, claim:SCENARIOS_ALL.claim, skirmish:SCENARIOS_ALL.skirmish, trench:SCENARIOS_ALL.trench};
+const SCENARIOS = {looters:SCENARIOS_ALL.looters,breathe:SCENARIOS_ALL.breathe, train:SCENARIOS_ALL.train, supply:SCENARIOS_ALL.supply, claim:SCENARIOS_ALL.claim, skirmish:SCENARIOS_ALL.skirmish, trench:SCENARIOS_ALL.trench};
 const SCN_LIST = ['claim', 'supply', 'train', 'breathe', 'skirmish']; // Trench Warfare désactivé.
 function pickRoles(){
+  if(MULTIPLAYER)return {attacker:0,defender:1,tie:false};
   const size = s => SETUP[s].roster.filter(e => !unitDef(SETUP[s].fid, e.t).battery).length;
   const a = size(0), b = size(1); let att;
   if(SCN_CFG.id!=='breathe' && (SCN_CFG.att === '0' || SCN_CFG.att === '1')) att = +SCN_CFG.att;
@@ -332,6 +334,7 @@ function award(key, side, text){
   log(`<b class="crit">★ Glorious Deed — ${text}</b> : +1 VP en fin de partie pour ${SETUP[side].name}`); fx(BW/2, BH/2, '★ ' + text, '#ffe14a');
 }
 function noteKill(att, t, w, o){
+  if(G.scn.id==='looters'){lootersOnKill(att,t,w,o);return;}
   if(G.scn.id==='breathe'){if(G.phase==='play')breatheOnKill(att,t,o);return;}
   if(G.scn.id==='train'){ if(typeof trainOnKill === 'function') trainOnKill(att, t, w); return; }
   if(G.scn.id==='supply'){ if(G.phase==='play' && att.side!==t.side && att.side===G.defender && inDefenderZone(t)) completeSupplyDeed('stop', att.side); return; }
@@ -353,6 +356,7 @@ function noteKill(att, t, w, o){
 }
 const casualtyValue = s => G.units.filter(u => u.side === 1 - s && u.dead && !u.freed).reduce((t, u) => t + u.cost, 0);
 function scoreTurn(){
+  if(G.scn.id==='looters'){G.vp=lootersScore();log(`<b>The Looters — VP</b> : ${SETUP.map((S,s)=>`${S.name} ${G.vp[s]}`).join(' · ')}`);return;}
   if(G.scn.id==='breathe'){breatheScoreTurn();return;}
   if(G.scn.id === 'train'){ trainScoreTurn(); return; }
   if(G.scn.id === 'supply'){ G.vp = supplyVP(); log(`<b>Points de victoire (projection) — ${SETUP[0].name} ${G.vp[0]} : ${G.vp[1]} ${SETUP[1].name}</b> <small>(caisses détruites : ${(G.caches || []).filter(c => !c.alive).length}/6)</small>`); return; }

@@ -2,6 +2,7 @@
 // ===== Constitution des bandes : entrées, coût, validation, création des modèles, import =====
 parseCompendium(COMP_TXT);
 const BUDGET = 700;
+let DUCAT_LIMIT = 700;
 // Papal States Intervention Force (Specialist Force) : 200 ducats de moins et 11 de gloire ; Supreme Pontiff ’s Crucifix offert
 const isPapal = fid => /papalstatesinterventionforce/.test(fid);
 const budgetShift = fid => isPapal(fid) ? 200 : 0, GLORY_CAP_PAPAL = 11, CRUCIFIX_ID = 'supreme pontiff s crucifix';
@@ -116,7 +117,9 @@ function validate(side){
   if(legion > Math.floor(troopers/2)) errs.push('Legionnaires : max la moitié des Troopers');
   total -= (typeof coldSteelDiscount === 'function' ? coldSteelDiscount(S) : 0);   // Cold Steel
   const bud = effBudget(S); if(total > bud) errs.push(`Budget dépassé (${total}/${bud})${budgetShift(S.fid) ? ' — Specialist Force : -' + budgetShift(S.fid) + ' ducats' : ''}`);
-  if(isPapal(S.fid) && glory > GLORY_CAP_PAPAL) errs.push(`Gloire dépassée (${glory}/${GLORY_CAP_PAPAL}) — Specialist Force`);
+  if(MULTIPLAYER && S.roster.length < 2) errs.push('The Looters nécessite au moins 2 modèles pour partager avant-garde et réserve.');
+  const gloryCap = (Number(GLORY_LIMIT) || 0) + (isPapal(S.fid) ? GLORY_CAP_PAPAL : 0);
+  if(gloryCap > 0 && glory > gloryCap) errs.push(`Gloire dépassée (${glory}/${gloryCap})${isPapal(S.fid) ? ' — Specialist Force' : ''}`);
   if(S.roster.length < 3) errs.push('Au moins 3 modèles');
   return {total, errs, glory};
 }

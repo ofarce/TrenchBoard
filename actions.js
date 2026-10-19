@@ -142,7 +142,7 @@ async function doCharge(u, t){
   await execMove(u, path);
   ok=(ok || u._lhpDone) && !u.dead && !u.down && chargeTargets.every(e=>!e.dead && edge(u,e)<=1.000001);
   if(ok && typeof itemsAfterCharge === 'function') await itemsAfterCharge(u);
-  if(ok){u.trenchChargeTargets=chargeTargets.filter(inTrench).map(e=>e.id);log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);}
+  if(ok){u.trenchChargeTargets=chargeTargets.filter(inTrench).map(e=>e.id);log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);if(lootersActive())lootersOnCharge(u,chargeTargets);}
   return ok;
 }
 // Après une charge réussie, on enchaîne directement sur l'action Combattre si elle est possible
@@ -177,6 +177,7 @@ async function doShoot(u, wid, t){
 }
 async function doFight(u, t){
   if(u.noAtk){ log(`<small>${u.name} n'a aucune arme et ne peut pas attaquer.</small>`); return; }
+  if(lootersActive()&&t.carryingCrate)lootersDropCarrier(t);
   note(u, 'Combat : ' + t.name);
   u.used.fight = true; u.fought = true; u.fort = false;
   let ws = u.melee;
@@ -300,6 +301,7 @@ async function runActivation(u){
     G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh(); return 'cancel';
   }
   if(typeof trainEndActivation === 'function') for(const x of set) await trainEndActivation(x);   // porteur de caisse : lâcher, passer, détruire, piller ou s'échapper
+  if(lootersActive())for(const x of set)await lootersEndActivation(x);
   if(typeof courtActivationEnd === 'function') for(const x of set) await courtActivationEnd(x);
   set.forEach(x => { x.acted = true; x.aim = 0; if(x.sac && x.sac.started) delete x.sac; });
   G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh();   // modèle désélectionné : plus de ligne de vue
@@ -312,6 +314,17 @@ function selectUnit(side){
   return new Promise(res => { G.waitSelect = {side, res}; G.hint = `${SETUP[side].name} : cliquez sur un modèle à activer`; refresh(); });
 }
 async function activationPhase(){
+  if(lootersActive()){
+    const order=G.initiativeCards.map(x=>x.side);let cursor=0;
+    while(SETUP.some((_,s)=>ready(s).length)){
+      let side=-1;for(let tries=0;tries<order.length;tries++){const candidate=order[cursor++%order.length];if(ready(candidate).length){side=candidate;break;}}
+      if(side<0)break;
+      let u;if(G.forced&&!G.forced.dead&&!G.forced.acted){side=G.forced.side;u=G.forced;log(`${ulabel(u)} doit être activé (Hold Your Fire!).`);}else if(isAI(side))u=aiChoose(side);else u=await selectUnit(side);
+      G.forced=null;G.waitSelect=null;const result=await runActivation(u);if(result==='cancel')continue;
+      const remaining=SETUP.filter((_,s)=>G.units.some(x=>x.side===s&&!x.dead&&!x.escaped)).length;if(remaining<=1)return;
+    }
+    G.cardDiscard.push(...G.initiativeCards.map(x=>x.card));G.initiativeCards=[];return;
+  }
   let cur = G.init;
   while(ready(0).length || ready(1).length){
     if(!ready(cur).length) cur = 1 - cur;
@@ -329,6 +342,7 @@ async function activationPhase(){
 const sideDead = s => alive(s).length === 0 && !(G.scn.id!=='breathe' && typeof supplyAlive === 'function' && supplyAlive(s));
 
 async function initiativePhase(){
+  if(lootersActive()){lootersDrawOrder();return;}
   const a = alive(0).length, b = alive(1).length; let first;
   if(a !== b) first = a < b ? 0 : 1;
   else { const ra = d6(), rb = d6(); log(`Égalité : D6 ${ra} vs ${rb}`); first = ra === rb ? Math.floor(Math.random()*2) : ra > rb ? 0 : 1; }
@@ -357,9 +371,10 @@ function moraleTestBanner(side, summary, net, resolveEffect, forced){
 }
 
 async function moralePhase(){
-  for(let s = 0; s < 2; s++){
+  let firstFlee=-1;
+  for(let s = 0; s < SETUP.length; s++){
     if(typeof moraleSkipped === 'function' && moraleSkipped(s)) continue;
-    const P = G.players[s], total = G.units.filter(u => u.side === s && !u.freed && !u.noMorale).length, bad = G.units.filter(u => u.side === s && !u.freed && !u.noMorale && (u.dead || u.down)).length;
+    const P = G.players[s], total = G.units.filter(u => u.side === s && !u.freed && !u.noMorale && !u.escaped).length, bad = G.units.filter(u => u.side === s && !u.freed && !u.noMorale && !u.escaped && (u.dead || u.down)).length;
     const needs = bad >= Math.ceil(total/2);
     let roll = false;
     if(P.shaken && G.turn > P.since) roll = true; else if(!P.shaken && needs) roll = true;
@@ -380,9 +395,9 @@ async function moralePhase(){
       if(wasShaken){flee=true;log(`<b class="fail">${SETUP[s].name} s'enfuit !</b>`);return 'Déjà Ébranlée : la bande fuit et perd la partie.';}
       P.shaken=true;P.since=G.turn;log(`${SETUP[s].name} est Ébranlée (tous ses jets sont Risqués).`);return 'La bande est Ébranlée ; tous ses jets deviennent risqués.';
     });
-    if(flee)return s;
+    if(flee){if(lootersActive()){G.units.filter(u=>u.side===s&&!u.dead).forEach(u=>{u.dead=true;u.reserve=false;});if(firstFlee<0)firstFlee=s;continue;}return s;}
   }
-  return -1;
+  return firstFlee;
 }
 async function endGame(loser, reason){
   if(typeof SFX !== 'undefined'){ SFX.ambient(false); SFX.end(); }   // petit son de fin de partie
@@ -390,10 +405,12 @@ async function endGame(loser, reason){
   if(typeof breatheFinalize==='function')breatheFinalize();
   G.phase = 'over'; let msg;
   if(G.scn.id === 'supply' && (G.caches || []).filter(c => c.alive).length >= 4) completeSupplyDeed('save', G.defender);   // Save the Supplies
-  if(loser >= 0) msg = `${SETUP[1-loser].name} remporte la partie ! (${reason})`;
+  if(lootersActive()&&loser>=0)msg=`${SETUP[loser].name} remporte The Looters ! (${reason})`;
+  else if(loser >= 0) msg = `${SETUP[1-loser].name} remporte la partie ! (${reason})`;
+  else if(lootersActive()){G.vp=lootersScore(true);const hi=Math.max(...G.vp),winners=G.vp.flatMap((v,s)=>v===hi?[s]:[]);msg=winners.length>1?`Égalité aux points : ${winners.map(s=>SETUP[s].name).join(', ')} (${hi} VP)`:winners.length?`${SETUP[winners[0]].name} gagne The Looters avec ${hi} VP.`:'Aucune bande ne survit — égalité.';}
   else { if(G.scn.id === 'skirmish') G.vp = [casualtyValue(0), casualtyValue(1)]; if(G.scn.id === 'supply') G.vp = supplyVP(); if(G.scn.id === 'train') G.vp = trainVP(); const a = G.vp[0], b = G.vp[1]; msg = a === b ? `Égalité aux points de victoire (${a} – ${b})` : `${SETUP[a > b ? 0 : 1].name} gagne aux points ${G.scn.id !== 'skirmish' ? 'de victoire' : '(ducats ennemis hors de combat)'} : ${a} – ${b}`; }
   log(`<h3>${msg}</h3>`); refresh();
-  const again = await ask('Fin de la partie', [{label:'↻ Recommencer (mêmes bandes)', value:'again'}, {label:'Retour à la composition', value:'back'}], msg + `<br><small>Scénario ${SCENARIOS[G.scn.id].name} — VP : ${SETUP[0].name} ${G.vp[0]}, ${SETUP[1].name} ${G.vp[1]}.</small>`);
+  const again = await ask('Fin de la partie', [{label:'↻ Recommencer (mêmes bandes)', value:'again'}, {label:'Retour à la composition', value:'back'}], msg + `<br><small>Scénario ${SCENARIOS[G.scn.id].name} — VP : ${SETUP.map((S,s)=>`${S.name} ${G.vp[s]}`).join(' · ')}.</small>`);
   if(again === 'again'){ G.phase = 'restart'; G.hist = []; await startGame(); return; }
   location.reload();
 }
@@ -414,9 +431,14 @@ async function playGame(){
     if(typeof hungerTurnStart === 'function') await hungerTurnStart();
     if(typeof ironTurnStart === 'function') await ironTurnStart();
     await initiativePhase();
+    if(lootersActive()&&G.turn>1)await lootersReinforce();
     await activationPhase();
-    for(const s of [0, 1]) if(sideDead(s)) return endGame(s, 'plus aucun modèle sur le champ de bataille');
-    const flee = await moralePhase(); if(flee >= 0) return endGame(flee, 'la bande a fui');
+    if(lootersActive()){
+      const survivors=SETUP.map((_,s)=>s).filter(s=>G.units.some(u=>u.side===s&&!u.dead&&!u.escaped));
+      if(survivors.length<=1)return endGame(survivors.length?survivors[0]:-1,'toutes les autres bandes ont fui');
+    }else for(const s of [0, 1]) if(sideDead(s)) return endGame(s, 'plus aucun modèle sur le champ de bataille');
+    const flee = await moralePhase(); if(flee >= 0&&!lootersActive()) return endGame(flee, 'la bande a fui');
+    if(lootersActive()){const survivors=SETUP.map((_,s)=>s).filter(s=>G.units.some(u=>u.side===s&&!u.dead&&!u.escaped));if(survivors.length<=1)return endGame(survivors.length?survivors[0]:-1,'les bandes adverses ont fui');}
     scoreTurn(); refresh();
     if(G.scn.id === 'trench' && G.turn === 4 || G.scn.id==='breathe' && G.turn===5){
       const r = d6(); log(`Fin du tour ${G.turn} : l'attaquant (${SETUP[G.attacker].name}) lance un D6 = <b>${r}</b> → ${r <= 2 ? 'la partie se termine' : 'la partie continue jusqu’au tour '+G.maxTurns}`);
@@ -427,7 +449,7 @@ async function playGame(){
 }
 
 // ================= DÉPLOIEMENT =================
-const zoneOf = s => { const z = G.zones[s]; if(G.scn.id==='breathe')return z==='t'?{x0:0,x1:BW,y0:0,y1:12}:{x0:0,x1:BW,y0:BH-12,y1:BH}; return z === 'l' ? {x0:0, x1:6, y0:0, y1:BH} : z === 'r' ? {x0:BW-6, x1:BW, y0:0, y1:BH} : z === 'b' ? {x0:0, x1:BW, y0:BH-6, y1:BH} : {x0:0, x1:BW, y0:0, y1:6}; };
+const zoneOf = s => { if(lootersActive())return lootersZone(s);const z = G.zones[s]; if(G.scn.id==='breathe')return z==='t'?{x0:0,x1:BW,y0:0,y1:12}:{x0:0,x1:BW,y0:BH-12,y1:BH}; return z === 'l' ? {x0:0, x1:6, y0:0, y1:BH} : z === 'r' ? {x0:BW-6, x1:BW, y0:0, y1:BH} : z === 'b' ? {x0:0, x1:BW, y0:BH-6, y1:BH} : {x0:0, x1:BW, y0:0, y1:6}; };
 function deploymentTerrainClear(u,x,y){
   const pieces=[...(G.terrainPieces || []),...G.terrain.filter(t=>t.pieceId===undefined)];
   return pieces.every(t=>{
@@ -476,6 +498,7 @@ async function deployment(){
   if(typeof ironPreDeploy === 'function') await ironPreDeploy();
   if(typeof itemsPreDeploy === 'function') await itemsPreDeploy();
   if(G.scn.id === 'supply'){ await supplySetup(); supplyLimits(); }
+  if(lootersActive()){await lootersSetupDeployment();await lootersDeployment();return;}
   if(G.scn.id==='breathe')supplyLimits();
   // Déploiement alterné modèle par modèle, l'attaquant en premier (Infiltrateurs ensuite)
   const dphase = u => u.kw.has('infiltrator') ? 2 : u.flanking ? 1 : 0;   // 0 : normaux, 1 : Flanking (Vanguard), 2 : Infiltrators
@@ -494,11 +517,13 @@ async function deployment(){
   refresh();
 }
 function deployClick(x, y){
+  if(G.markerPlace?.looter){const p={x,y};if(!validLooterCrate(x,y,G.markerPlace.side,G.markerPlace.n)){G.hint='Emplacement invalide : la caisse doit être à 12″ du centre, à plus de 1″ des autres et hors terrain infranchissable.';refresh();return;}G.markerPlace.done(p);return;}
   if(G.markerPlace){ supplyClick(x, y); return; }
   const D = G.deploy; if(!D || !D.queue.length) return;
   const u = D.queue[0];
-  if(G.reinforce){const p=reinforcementEdgePoint(u,x,y);x=p.x;y=p.y;}
-  if(!validPlace(u, x, y)){ G.hint = "Position invalide (le socle doit rester hors des décors et dans sa zone de déploiement ; règle d'Infiltrateur : hors vue, à plus de 8 pouces des ennemis et, pour l'attaquant, à 12 pouces max de sa zone)"; refresh(); return; }
+  if(G.reinforce&&!lootersActive()){const p=reinforcementEdgePoint(u,x,y);x=p.x;y=p.y;}
+  if(lootersActive()&&!validLooterPlace(u,x,y,G.reinforce)){G.hint='Position invalide : le modèle doit être entièrement dans sa zone de déploiement.';refresh();return;}
+  if(!lootersActive()&&!validPlace(u, x, y)){ G.hint = "Position invalide (le socle doit rester hors des décors et dans sa zone de déploiement ; règle d'Infiltrateur : hors vue, à plus de 8 pouces des ennemis et, pour l'attaquant, à 12 pouces max de sa zone)"; refresh(); return; }
   if(G.reinforce)u.reserve=false;
   u.x = x; u.y = y; u.placed = true; G.losUnit = null; D.queue.shift(); refresh(); D.done();
 }
@@ -545,7 +570,7 @@ async function aiMove(u, dash){
   const melee = wantsMelee(u); const maxR = Math.max(0, ...u.ranged.map(w => WEAPONS[w].range));
   let bestK = -1, bs = -Infinity;
   // Claim No Man's Land : viser l'objectif le plus proche non contrôlé
-  const tobj = (typeof breatheGoal==='function' && G.scn.id==='breathe' && breatheGoal(u)) || (typeof supplyGoal === 'function' && supplyGoal(u)) || (typeof trainGoal === 'function' && u.id % 2 === 0 && trainGoal(u)) || (G.objectives || []).filter(o => claimControl(o) !== u.side).sort((p, q) => Math.hypot(p.cx - u.x, p.cy - u.y) - Math.hypot(q.cx - u.x, q.cy - u.y))[0];
+  const tobj = (typeof lootersGoal==='function' && lootersGoal(u)) || (typeof breatheGoal==='function' && G.scn.id==='breathe' && breatheGoal(u)) || (typeof supplyGoal === 'function' && supplyGoal(u)) || (typeof trainGoal === 'function' && u.id % 2 === 0 && trainGoal(u)) || (G.objectives || []).filter(o => claimControl(o) !== u.side).sort((p, q) => Math.hypot(p.cx - u.x, p.cy - u.y) - Math.hypot(q.cx - u.x, q.cy - u.y))[0];
   for(let k = 0; k < GN*GN; k++){ if((k%GN)%2 || ((k/GN)|0)%2) continue;
     if(!(R.dist[k] <= mv) || !cellOK(u, R, k, mv, 'move')) continue;
     const [cx, cy] = cellXY(k); const g = {x:cx, y:cy, r:u.r};
@@ -573,6 +598,7 @@ function aiChargeTarget(u){
   return best && best.t;
 }
 async function aiUnit(u){
+  if(lootersActive()&&await lootersAIAction(u))return;
   if(typeof aiBreathe==='function')await aiBreathe(u);if(u.dead || u.down || G.act?.done)return;
   const en = foes(u); if(!en.length || u.dead) return;
   if(typeof aiTrain === 'function'){ const tr = await aiTrain(u); if(tr === 'done' || G.act.done || u.dead) return; }
@@ -638,6 +664,7 @@ async function aiRun(set){
 // Bandeau « Tour X » + score de chaque bande, qui disparaît en fondu
 async function turnBanner(){
   const b = $('#banner'); if(!b) return;
+  if(lootersActive()){b.innerHTML=`<h1>Tour ${G.turn}</h1><div class="tsub">${SETUP.map((S,s)=>`<span style="color:${OWNER_COL[s]}">${S.name} <b>${G.vp[s]} VP</b></span>`).join(' · ')}</div><div class="tstamp">${G.turn===G.maxTurns?'Dernier tour':'Tour '+G.turn+' / '+G.maxTurns}</div>`;b.className='turn';b.style.animation='none';void b.offsetWidth;b.style.animation='';if(typeof SFX!=='undefined')SFX.bell();await sleep(G.fast?50:2300);b.classList.add('hidden');b.classList.remove('turn');return;}
   const sc = G.scn.id !== 'skirmish' ? [G.vp[0] + ' VP', G.vp[1] + ' VP'] : [casualtyValue(0) + ' d.', casualtyValue(1) + ' d.'];
   const fin = G.turn === G.maxTurns ? 'Dernier tour' : 'Tour ' + G.turn + ' / ' + G.maxTurns;
   b.innerHTML = `<h1>Tour ${G.turn}</h1><div class="tsub"><span style="color:${OWNER_COL[0]}">${SETUP[0].name} <b>${sc[0]}</b></span> &nbsp;—&nbsp; <span style="color:${OWNER_COL[1]}">${SETUP[1].name} <b>${sc[1]}</b></span></div><div class="tstamp">${fin}</div>`;
