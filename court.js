@@ -240,13 +240,14 @@ const POWER_NAMES = {};
 function displayPower(key){ return POWER_NAMES[key] || key.replace(/\b\w/g, c => c.toUpperCase()); }
 
 // ================= Capacités liées aux modèles =================
+const isWretchedModel = u => /^(Wretched|Choir Wretched|Raider's Wretched)$/.test(u.def.n);
 function wretchedOOA(t){   // Dark Blessing
-  if(t.def.n !== 'Wretched') return;
+  if(!isWretchedModel(t)) return;
   const c = alive(t.side).filter(f => f.kw.has('elite') && f.kw.has('heretic')).sort((a, b) => edge(t, a) - edge(t, b))[0];
   if(c){ c.bless++; log(`<small>Dark Blessing : ${c.name} reçoit une bénédiction.</small>`); fx(c.x, c.y, '+✨', '#ffd'); }
 }
 function courtOnKill(att, t){   // Law of Hell : le Wretched qui tue un Élite est libéré
-  if(att.def.n === 'Wretched' && t.kw.has('elite')){ att.freed = true; att.dead = true; log(`<b>${att.name} gagne sa liberté (Law of Hell) et quitte la partie.</b>`); fx(att.x, att.y, 'Libre !', '#9f9'); }
+  if(isWretchedModel(att) && t.kw.has('elite')){ att.freed = true; att.dead = true; log(`<b>${att.name} gagne sa liberté (Law of Hell) et quitte la partie.</b>`); fx(att.x, att.y, 'Libre !', '#9f9'); }
 }
 // Ciblage des sorts « Cast Spell »
 function spellTargets(u, type){

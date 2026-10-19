@@ -53,7 +53,7 @@ const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers|papalsta
         ['ranged', 'melee'].forEach(c => (SRC.arm[c] || []).forEach(i => { if(i.glory || (F.arm[c] || []).some(x => x.id === i.id)) return; (F.arm[c] = F.arm[c] || []).push(Object.assign({}, i, {rc:true, tag:'Rotten Cross — armurerie ' + (src === 'fc_newantioch' ? 'New Antioch' : 'Heretic Legions')})); })); });
     }
     // Wretched : Battlekit de 10 ducats maximum
-    (F.units || []).filter(d => d.n === 'Wretched' && !d.maxItemCost && /up to 10/i.test(d.bk || '')).forEach(d => { d.maxItemCost = 10; });
+    (F.units || []).filter(d => /^(Wretched|Choir Wretched|Raider's Wretched)$/.test(d.n) && !d.maxItemCost && /up to 10/i.test(d.bk || '')).forEach(d => { d.maxItemCost = 10; });
     // Trench Moles : jusqu'à 2 Yeomen Infiltrator à +10 (3 si le coût du reste de la bande atteint 1000)
     if(isNA(k)) (F.units || []).filter(d => d.n === 'Yeoman').forEach(d => { d.up = d.up || []; if(!d.up.some(x => x.n === 'Infiltrator')) d.up.push({n:'Infiltrator', c:10, lim:3, kws:['infiltrator'], eqs:[], text:'Trench Mole : le modèle devient Infiltrator (2 maximum ; un 3e si le coût du reste de la bande atteint 1000 ducats).'}); });
     // Heretic Naval Raiders : Unseen Advance — l'amélioration Infiltrator est réservée aux modèles sans le mot-clé Elite
@@ -340,7 +340,12 @@ function exValidate(S, errs){
       if(e.armour && /sarcophagus/.test(e.armour) && (e.ranged || e.melee1 || e.melee2 || e.gren || (e.shield && e.shield !== 'none') || (e.eq || []).length)) errs.push('Sarcophagus Mine : aucun autre Battlekit possible');
       if(e.armour && /tankpal/.test(e.armour) && e.shield && e.shield !== 'none') errs.push('Tank Palanquin : pas de bouclier'); });
   }
-  S.roster.forEach(e => { const d = unitDef(fid, e.t); if(d && d.n === 'Wretched' && !e.ranged && !e.melee1 && !e.melee2) errs.push('Wretched : au moins 1 arme'); });
+  if(/drownedchoir/.test(fid)){
+    const dc = count(/^Drowned Chorister$/), lc = count(/^Leviathal Chorus Chorister$/), total = dc + lc;
+    if(total < 1 || total > 3) errs.push(`A Song Within the Deep : ${total} Choristers (1–3 requis)`);
+    if(lc !== 1) errs.push(`A Song Within the Deep : 1 Leviathal Chorus Chorister requis (${lc} sélectionné)`);
+  }
+  S.roster.forEach(e => { const d = unitDef(fid, e.t); if(d && /^(Wretched|Choir Wretched|Raider's Wretched)$/.test(d.n) && !e.ranged && !e.melee1 && !e.melee2) errs.push(`${d.n} : au moins 1 arme`); });
   if(/expeditionaryforc/.test(fid)){   // Weapons of Mobile Warfare : 3 armes à distance Lourdes maximum
     let hv = 0; S.roster.forEach(e => { const x = eff(fid, e); [x.ranged, e.ranged2].forEach(id => { const w = id && WEAPONS[id]; if(w && (w.kw || []).includes('heavy')) hv++; }); });
     if(hv > 3) errs.push(`Weapons of Mobile Warfare : 3 armes à distance Lourdes maximum (${hv})`);
