@@ -957,7 +957,7 @@ Object.assign(MODEL3D, {
   'Lord of Tumors':G3(['tumours'], 'grail'),
   'Amalgam':G3(['amalgam'], 'grail'),
   'Herald of Beelzebub':G3(['herald'], 'hound'),
-  'Hunter of the Left-Hand Path':G3(['hunter'], 'hell'),
+  'Hunter of the Left-Hand Path':G3(['hunter'], 'hell', {rotX:Math.PI/2}),
   'Pit Locust':G3(['locust'], 'wretched'),
   'Takwin Homunculus':G3(['homunculus'], 'alchemist'),
   'Death Commando':G3(['deathcommando'], 'commando'),
@@ -1118,6 +1118,7 @@ function loadModel3d(name, spec){
   const tryBase = async i => { if(i >= MODEL_BASES.length) throw new Error('fichiers introuvables'); try { return await Promise.all(((spec.files && spec.files[name]) || [(spec.dir || 'court') + '/' + name + '.glb']).map(f => new Promise((res, rej) => loader.load(MODEL_BASES[i] + f, g => res(g.scene), undefined, rej)))); } catch(e){ return tryBase(i + 1); } };
   fromEmbedded().catch(() => tryBase(0)).then(scenes => {
     const g = new THREE.Group(); scenes.forEach(s => g.add(s));
+    if(spec.rotX) g.rotation.x = spec.rotX;   // modèle exporté couché (axe vertical = Z) : on le redresse avant de le poser sur son socle
     if(spec.paint) spec.paint(scenes);
     g.traverse(o => { if(o.isMesh){ if(!spec.paint) o.material = new THREE.MeshStandardMaterial({color:spec.tint, roughness:0.65, metalness:0.1}); o.castShadow = true; o.receiveShadow = true; } });
     const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3());
