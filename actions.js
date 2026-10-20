@@ -298,16 +298,21 @@ async function runActivation(u){
   if(typeof hatefulTarget === 'function'){ for(const x of set){ const ht = hatefulTarget(x); if(ht){ log(`${ulabel(x)} est <b>Hateful</b> : il doit charger ${ulabel(ht)}.`); await doCharge(x, ht); const e = touching(x); if(e.length && !x.used.fight && !x.shotNonAssault && !x.dead) await doFight(x, e[0]); } } }
   if(isAI(u.side)){ await sleep(G.fast ? 0 : 1000); await aiRun(set); }   // une seconde de pause : la caméra se cale et on voit qui va jouer
   else await new Promise(res => { G.act.resolve = res; refresh(); });
-  if(G.act.cancelled){
+  return completeActivation();
+}
+async function completeActivation(){
+  const act=G.act;if(!act)return;
+  const {unit:u,set}=act;
+  if(act.cancelled){
     set.forEach(x => { x.down = x.snap.down; x.blood = x.snap.blood; x.inf = x.snap.inf; x.sin = x.snap.sin; x.standing = false; x.used = {}; if(x.sac) x.sac.started = false; });
     G.hist.shift(); log('<small>Sélection annulée.</small>');
     G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh(); return 'cancel';
   }
-  if(typeof trainEndActivation === 'function') for(const x of set) await trainEndActivation(x);   // porteur de caisse : lâcher, passer, détruire, piller ou s'échapper
+  if(typeof trainEndActivation === 'function') for(const x of set) await trainEndActivation(x);
   if(lootersActive())for(const x of set)await lootersEndActivation(x);
   if(typeof courtActivationEnd === 'function') for(const x of set) await courtActivationEnd(x);
   set.forEach(x => { x.acted = true; x.aim = 0; if(x.sac && x.sac.started) delete x.sac; });
-  G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh();   // modèle désélectionné : plus de ligne de vue
+  G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh();
 }
 const canCancel = () => !!(G && G.act && !G.act.done && !isAI(G.act.unit.side) && G.act.set.every(x => !Object.keys(x.used).length && !x.charged && !x.fought));
 function cancelActivation(){ if(!canCancel() || G.busy) return; G.act.cancelled = true; G.mode = null; G.reachCells = []; endAct(); }
@@ -318,7 +323,7 @@ function selectUnit(side){
 }
 async function activationPhase(){
   if(lootersActive()){
-    const order=G.initiativeCards.map(x=>x.side);let cursor=0;
+    const order=G.initiativeCards.map(x=>x.side);let cursor=G.looterCursor||0;
     while(SETUP.some((_,s)=>ready(s).length)){
       let side=-1;for(let tries=0;tries<order.length;tries++){
         if(cursor>=order.length){cursor=0;await lootersFlipCards(order.filter(s=>ready(s).length),false);}
@@ -326,16 +331,17 @@ async function activationPhase(){
       }
       if(side<0)break;
       G.looterActiveSide=side;lootersRenderCards();
+      G.looterCursor=cursor;
       let u;if(G.forced&&!G.forced.dead&&!G.forced.acted){side=G.forced.side;u=G.forced;log(`${ulabel(u)} doit être activé (Hold Your Fire!).`);}else if(isAI(side))u=aiChoose(side);else u=await selectUnit(side);
       G.looterActiveSide=side;lootersRenderCards();
       G.forced=null;G.waitSelect=null;const result=await runActivation(u);G.looterActiveSide=null;
       if(result==='cancel'){cursor--;lootersRenderCards();continue;}
       await lootersFlipCards([side],true);
-      const remaining=SETUP.filter((_,s)=>G.units.some(x=>x.side===s&&!x.dead&&!x.escaped)).length;if(remaining<=1)return;
+      G.looterCursor=cursor;const remaining=SETUP.filter((_,s)=>G.units.some(x=>x.side===s&&!x.dead&&!x.escaped)).length;if(remaining<=1)return;
     }
-    G.cardDiscard.push(...G.initiativeCards.map(x=>x.card));G.initiativeCards=[];return;
+    G.cardDiscard.push(...G.initiativeCards.map(x=>x.card));G.initiativeCards=[];G.looterCursor=0;return;
   }
-  let cur = G.init;
+  let cur = G.nextSide === undefined ? G.init : G.nextSide;
   while(ready(0).length || ready(1).length){
     if(!ready(cur).length) cur = 1 - cur;
     let u;
@@ -343,10 +349,12 @@ async function activationPhase(){
     else if(isAI(cur)) u = aiChoose(cur);
     else u = await selectUnit(cur);
     G.forced = null; G.waitSelect = null;
+    G.nextSide=cur;
     const res = await runActivation(u);
     if(res === 'cancel') continue;
     if(sideDead(0) || sideDead(1)) return;
     if(ready(1-cur).length) cur = 1 - cur;
+    G.nextSide=cur;
   }
 }
 const sideDead = s => alive(s).length === 0 && !(G.scn.id!=='breathe' && typeof supplyAlive === 'function' && supplyAlive(s));
@@ -370,8 +378,9 @@ function moraleTestBanner(side, summary, net, resolveEffect, forced){
     banner.classList.remove('hidden');
     $('#moraleRoll').onclick=async event=>{
       event.currentTarget.disabled=true;
-      const roll=roll2(net),success=forced?forced==='success':roll.total>=7,effect=resolveEffect(success);
+      const roll=roll2(net),success=forced?forced==='success':roll.total>=7,wasAlreadyShaken=!!G.players[side]?.shaken&&G.turn>G.players[side].since,effect=resolveEffect(success);
       const result=success?'Réussite — la bande tient bon.':effect.includes('fuit')?'Échec — la bande fuit.':'Échec — la bande est ébranlée.';
+      G.moraleDone=G.moraleDone||{};G.moraleDone[side]=true;if(wasAlreadyShaken&&!success)G.pendingFlee=side;
       showDice(`Test de moral — ${SETUP[side].name}`,roll,result,success?'success':'fail');
       log(`Test de moral — ${SETUP[side].name} : ${diceHTML(roll)} = ${roll.total} (7 requis) → <b class="${success?'success':'fail'}">${result}</b> <small>${effect}</small>`);
       banner.innerHTML=`<div class="morale-card"><div class="morale-kicker">RÉSULTAT DU TEST</div><h1 class="${success?'success':'fail'}">${success?'Réussite':'Échec'}</h1><div class="morale-dice">${diceHTML(roll)} <b>${roll.total}</b> <small>/ 7</small></div><p>${esc(effect)}</p></div>`;
@@ -382,13 +391,18 @@ function moraleTestBanner(side, summary, net, resolveEffect, forced){
 
 async function moralePhase(){
   let firstFlee=-1;
+  if(G.pendingFlee!==null&&G.pendingFlee!==undefined){
+    const side=G.pendingFlee;if(!lootersActive())return side;
+    G.units.filter(u=>u.side===side&&!u.dead).forEach(u=>{u.dead=true;u.reserve=false;});G.pendingFlee=null;firstFlee=side;
+  }
   for(let s = 0; s < SETUP.length; s++){
-    if(typeof moraleSkipped === 'function' && moraleSkipped(s)) continue;
+    if(G.moraleDone&&G.moraleDone[s])continue;
+    if(typeof moraleSkipped === 'function' && moraleSkipped(s)){G.moraleDone=G.moraleDone||{};G.moraleDone[s]=true;continue;}
     const P = G.players[s], total = G.units.filter(u => u.side === s && !u.freed && !u.noMorale && !u.escaped).length, bad = G.units.filter(u => u.side === s && !u.freed && !u.noMorale && !u.escaped && (u.dead || u.down)).length;
     const needs = bad >= Math.ceil(total/2);
     let roll = false;
     if(P.shaken && G.turn > P.since) roll = true; else if(!P.shaken && needs) roll = true;
-    if(!roll) continue;
+    if(!roll){G.moraleDone=G.moraleDone||{};G.moraleDone[s]=true;continue;}
     const leader = alive(s).some(u => u.kw.has('leader') && !u.down);
     const wb = (typeof pilMoraleBonus === 'function' ? pilMoraleBonus(s) : 0) + (/kingdomofalba/.test(SETUP[s].fid) ? 1 : 0) + (typeof ironMoraleBonus === 'function' ? ironMoraleBonus(s) : 0) + (typeof itemsMoraleBonus === 'function' ? itemsMoraleBonus(s) : 0) + (/cultoftheblackgrail/.test(SETUP[1 - s].fid) && !/court|cultoftheblackgrail/.test(SETUP[s].fid) ? -1 : 0);
     const wasShaken=P.shaken,net=(leader?1:0)+wb;
@@ -405,11 +419,13 @@ async function moralePhase(){
       if(wasShaken){flee=true;log(`<b class="fail">${SETUP[s].name} s'enfuit !</b>`);return 'Déjà Ébranlée : la bande fuit et perd la partie.';}
       P.shaken=true;P.since=G.turn;log(`${SETUP[s].name} est Ébranlée (tous ses jets sont Risqués).`);return 'La bande est Ébranlée ; tous ses jets deviennent risqués.';
     });
-    if(flee){if(lootersActive()){G.units.filter(u=>u.side===s&&!u.dead).forEach(u=>{u.dead=true;u.reserve=false;});if(firstFlee<0)firstFlee=s;continue;}return s;}
+    G.moraleDone=G.moraleDone||{};G.moraleDone[s]=true;
+    if(flee){if(lootersActive()){G.units.filter(u=>u.side===s&&!u.dead).forEach(u=>{u.dead=true;u.reserve=false;});G.pendingFlee=null;if(firstFlee<0)firstFlee=s;continue;}return s;}
   }
   return firstFlee;
 }
 async function endGame(loser, reason){
+  if(typeof clearGameSave==='function')clearGameSave();
   if(typeof SFX !== 'undefined'){ SFX.ambient(false); SFX.end(); }   // petit son de fin de partie
   trenchFinalizeDeeds();
   if(typeof breatheFinalize==='function')breatheFinalize();
@@ -422,40 +438,89 @@ async function endGame(loser, reason){
   log(`<h3>${msg}</h3>`); refresh();
   const again = await ask('Fin de la partie', [{label:'↻ Recommencer (mêmes bandes)', value:'again'}, {label:'Retour à la composition', value:'back'}], msg + `<br><small>Scénario ${SCENARIOS[G.scn.id].name} — VP : ${SETUP.map((S,s)=>`${S.name} ${G.vp[s]}`).join(' · ')}.</small>`);
   if(again === 'again'){ G.phase = 'restart'; G.hist = []; await startGame(); return; }
-  location.reload();
+  if(typeof clearGameSave==='function')clearGameSave();location.reload();
 }
 async function playGame(){
   await deployment();
+  return startPostDeployment();
+}
+async function startPostDeployment(){
   if(typeof ironDeployBatteries === 'function') ironDeployBatteries();
-  G.phase = 'play';
+  G.phase = 'play';G.deploymentSaveReady=false;
   if(typeof courtGameStart === 'function') await courtGameStart();
   if(typeof pilGameStart === 'function') await pilGameStart();
   if(typeof exGameStart === 'function') await exGameStart();
   if(typeof itemsPostDeploy === 'function') await itemsPostDeploy();
-  for(G.turn = 1; G.turn <= G.maxTurns; G.turn++){
-    log(`<h3>— Tour ${G.turn} —</h3>`);
-    alive().forEach(u => u.acted = false); refresh();
-    await turnBanner();
-    if(['supply','breathe'].includes(G.scn.id)) await supplyReinforce();
-    if(typeof pilTurnStart === 'function') await pilTurnStart();
-    if(typeof hungerTurnStart === 'function') await hungerTurnStart();
-    if(typeof ironTurnStart === 'function') await ironTurnStart();
-    await initiativePhase();
-    if(lootersActive()&&G.turn>1)await lootersReinforce();
-    await activationPhase();
+  return runGameTurns(1, 'start');
+}
+async function runGameTurns(firstTurn, resumeStage='start'){
+  for(let turn=firstTurn;turn<=G.maxTurns;turn++){
+    G.turn=turn;
+    let stage=turn===firstTurn?resumeStage:'start';
+    if(stage==='start'){
+      G.resumeStage='turnStart';G.moraleDone={};G.pendingFlee=null;G.endCheckRoll=null;log(`<h3>— Tour ${G.turn} —</h3>`);
+      alive().forEach(u=>u.acted=false);refresh();await turnBanner();
+      if(['supply','breathe'].includes(G.scn.id))await supplyReinforce();
+      if(typeof pilTurnStart==='function')await pilTurnStart();
+      if(typeof hungerTurnStart==='function')await hungerTurnStart();
+      if(typeof ironTurnStart==='function')await ironTurnStart();
+      await initiativePhase();if(lootersActive()&&G.turn>1)await lootersReinforce();
+      stage='activation';
+    }
+    if(stage==='activation'){
+      G.resumeStage='activation';await activationPhase();
+      stage='end';G.resumeStage='end';if(typeof scheduleGameSave==='function')scheduleGameSave();
+    }
+    if(!['score','finishCheck'].includes(stage)){
+      if(lootersActive()){
+        const survivors=SETUP.map((_,s)=>s).filter(s=>G.units.some(u=>u.side===s&&!u.dead&&!u.escaped));
+        if(survivors.length<=1)return endGame(survivors.length?survivors[0]:-1,'toutes les autres bandes ont fui');
+      }else for(const s of [0,1])if(sideDead(s))return endGame(s,'plus aucun modèle sur le champ de bataille');
+      const flee=await moralePhase();if(flee>=0&&!lootersActive())return endGame(flee,'la bande a fui');
+      stage='score';G.resumeStage='score';if(typeof scheduleGameSave==='function')scheduleGameSave();
+    }
     if(lootersActive()){
       const survivors=SETUP.map((_,s)=>s).filter(s=>G.units.some(u=>u.side===s&&!u.dead&&!u.escaped));
-      if(survivors.length<=1)return endGame(survivors.length?survivors[0]:-1,'toutes les autres bandes ont fui');
-    }else for(const s of [0, 1]) if(sideDead(s)) return endGame(s, 'plus aucun modèle sur le champ de bataille');
-    const flee = await moralePhase(); if(flee >= 0&&!lootersActive()) return endGame(flee, 'la bande a fui');
-    if(lootersActive()){const survivors=SETUP.map((_,s)=>s).filter(s=>G.units.some(u=>u.side===s&&!u.dead&&!u.escaped));if(survivors.length<=1)return endGame(survivors.length?survivors[0]:-1,'les bandes adverses ont fui');}
-    scoreTurn(); refresh();
-    if(G.scn.id === 'trench' && G.turn === 4 || G.scn.id==='breathe' && G.turn===5){
-      const r = d6(); log(`Fin du tour ${G.turn} : l'attaquant (${SETUP[G.attacker].name}) lance un D6 = <b>${r}</b> → ${r <= 2 ? 'la partie se termine' : 'la partie continue jusqu’au tour '+G.maxTurns}`);
-      if(r <= 2) break;
+      if(survivors.length<=1)return endGame(survivors.length?survivors[0]:-1,'les bandes adverses ont fui');
+    }
+    if(G.scn.id==='trench'&&G.turn===4||G.scn.id==='breathe'&&G.turn===5){
+      if(stage!=='finishCheck')scoreTurn();
+      G.resumeStage='finishCheck';if(typeof scheduleGameSave==='function')scheduleGameSave();
+      if(!Number.isFinite(G.endCheckRoll)){G.endCheckRoll=d6();log(`Fin du tour ${G.turn} : l'attaquant (${SETUP[G.attacker].name}) lance un D6 = <b>${G.endCheckRoll}</b> → ${G.endCheckRoll<=2?'la partie se termine':'la partie continue jusqu’au tour '+G.maxTurns}`);refresh();}
+      if(G.endCheckRoll<=2){G.resumeStage='over';break;}
+      G.endCheckRoll=null;
+    }else if(stage!=='finishCheck')scoreTurn();
+    G.resumeStage='nextTurn';refresh();
+  }
+  G.resumeStage='over';return endGame(-1);
+}
+async function resumePlayAfterReload(){
+  if(!G||G.phase!=='play')return;
+  G.busy=false;G.waitSelect=null;
+  if(G.act&&!isAI(G.act.unit.side)){
+    const side=G.act.unit.side;
+    if(lootersActive()){
+      const order=(G.initiativeCards||[]).map(x=>x.side),cursor=G.looterCursor||0;
+      G.looterCursor=cursor;
+      if(!G.act.done)await new Promise(resolve=>{G.act.resolve=resolve;});
+      await completeActivation();
+      await lootersFlipCards([side],true);
+      G.looterCursor=cursor;
+    }else{
+      const next=ready(1-side).length?1-side:side;G.nextSide=next;
+      if(!G.act.done)await new Promise(resolve=>{G.act.resolve=resolve;});
+      await completeActivation();
     }
   }
-  return endGame(-1);
+  if(G.phase==='play'){
+    if(G.resumeStage==='nextTurn')await runGameTurns((G.turn||0)+1,'start');
+    else await runGameTurns(G.turn||1,['end','score','finishCheck'].includes(G.resumeStage)?G.resumeStage:'activation');
+  }
+}
+async function resumeDeploymentAfterReload(){
+  if(!G||G.phase!=='deploy'||!G.deploymentSaveReady)return;
+  G.busy=false;G.waitSelect=null;G.deploy=null;
+  await deployment();await startPostDeployment();
 }
 
 // ================= DÉPLOIEMENT =================
@@ -505,25 +570,36 @@ function autoPlace(u){
   return false;
 }
 async function deployment(){
-  if(typeof ironPreDeploy === 'function') await ironPreDeploy();
-  if(typeof itemsPreDeploy === 'function') await itemsPreDeploy();
-  if(G.scn.id === 'supply'){ await supplySetup(); supplyLimits(); }
-  if(lootersActive()){await lootersSetupDeployment();await lootersDeployment();return;}
-  if(G.scn.id==='breathe')supplyLimits();
+  if(!G.preDeployDone){
+    if(typeof ironPreDeploy === 'function') await ironPreDeploy();
+    if(typeof itemsPreDeploy === 'function') await itemsPreDeploy();
+    if(G.scn.id === 'supply'){ await supplySetup(); supplyLimits(); }
+    if(G.scn.id==='breathe')supplyLimits();
+    G.preDeployDone=true;
+  }
+  if(lootersActive()){
+    if(!G.looterSetupDone){await lootersSetupDeployment();G.looterSetupDone=true;}
+    G.deploymentSaveReady=true;await lootersDeployment();return;
+  }
+  G.deploymentSaveReady=true;
   // Déploiement alterné modèle par modèle, l'attaquant en premier (Infiltrateurs ensuite)
   const dphase = u => u.kw.has('infiltrator') ? 2 : u.flanking ? 1 : 0;   // 0 : normaux, 1 : Flanking (Vanguard), 2 : Infiltrators
-  for(const ph of [0, 1, 2]){
+  const firstPhase=G.deploymentResume?G.deployPhase||0:0;G.deploymentResume=true;
+  for(let ph=firstPhase;ph<3;ph++){
     const inf = ph === 2;
-    const q = [[], []]; G.units.forEach(u => { if(!u.reserve && dphase(u) === ph) q[u.side].push(u); });
-    let cur = G.attacker;
+    const q = [[], []]; G.units.forEach(u => { if(!u.reserve && !u.placed && dphase(u) === ph) q[u.side].push(u); });
+    let cur = ph===firstPhase&&G.deployNextSide!==undefined?G.deployNextSide:G.attacker;
     while(q[0].length || q[1].length){
       if(!q[cur].length){ cur = 1 - cur; continue; }
       const u = q[cur].shift();
+      G.deployPhase=ph;G.deployNextSide=cur;
       if(isAI(cur)) autoPlace(u);
       else { G.deploy = {side:cur, queue:[u], rest:q[cur]}; G.hint = `Déploiement — ${SETUP[cur].name}${inf ? ' (Infiltrateurs)' : ''}`; refresh(); await new Promise(res => { G.deploy.done = res; }); G.deploy = null; }
       refresh(); if(q[1-cur].length) cur = 1 - cur;
+      G.deployNextSide=cur;
     }
   }
+  G.deploymentResume=false;
   refresh();
 }
 function deployClick(x, y){

@@ -434,7 +434,7 @@ async function trenchChooseDuds(){
     const id=isAI(G.defender)?pick(choices).value:await ask(`Défenseur : leurre secret ${duds.size+1}/4`,choices,'L’attaquant doit détourner le regard. Les quatre leurres restent secrets jusqu’au déclenchement.');
     duds.add(id);
   }
-  trenchSecrets.set(G,duds);
+  G.trenchDuds=[...duds];trenchSecrets.set(G,duds);
 }
 async function trenchMineStep(u,final){
   if(G.scn.id!=='trench' || G.phase!=='play' || u.dead || u.neg?.has('mined'))return;

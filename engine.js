@@ -211,7 +211,7 @@ function roll2(net, keep3 = false){
 function diceHTML(r){
   const kept = [...r.kept]; return r.dice.map(v => { const i = kept.indexOf(v); if(i >= 0){ kept.splice(i, 1); return `<span class="die k">${v}</span>`; } return `<span class="die">${v}</span>`; }).join('');
 }
-function log(html, cls = ''){ const el = $('#log'); const d = document.createElement('div'); d.className = cls; d.innerHTML = html; el.prepend(d); while(el.children.length > 120) el.lastChild.remove(); }
+function log(html, cls = ''){ if(G){G.logEntries=G.logEntries||[];G.logEntries.unshift({html:String(html),cls:String(cls)});if(G.logEntries.length>120)G.logEntries.pop();} const el = $('#log'); const d = document.createElement('div'); d.className = cls; d.innerHTML = html; el.prepend(d); while(el.children.length > 120) el.lastChild.remove(); }
 // Résumé des jets d'une attaque affiché sous la figurine ciblée (toucher puis blessure), quelques secondes
 const diceTxt = r => { const kept = [...r.kept]; return r.dice.map(v => { const i = kept.indexOf(v); if(i >= 0){ kept.splice(i, 1); return '[' + v + ']'; } return String(v); }).join(' '); };
 function rollTag(t, txt, cls, reset){

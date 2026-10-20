@@ -83,7 +83,7 @@ function unitCard(u, inter){
   const nCap = (u.def.abilList || []).filter(([n]) => n).length + (u.powers ? u.powers.size : 0);
   return `<div class="fiche" style="border-left-color:${col}">
     <div class="fch"><div style="flex:1;min-width:0"><div class="fnm" style="color:${col}">${esc(u.name)} <small>· ${u.cost} d.</small></div><div class="fst">Mvt ${unitMove(u)}'' · Tir ${modStr(u.rD)} · Mêlée ${modStr(u.mD)} · Armure ${armTotal(u)}</div></div>
-      ${u.def.img ? `<img class="cimg" src="${IMG_BASE}${u.def.img}" alt="">` : ''}</div>
+      ${u.def.img ? `<img class="cimg" src="${IMG_BASE}${u.def.img}" alt="${esc(u.name)}" data-initials="${portraitInitials(u.name)}" onerror="imageFallback(this)">` : `<span class="cimg portrait-fallback">${portraitInitials(u.name)}</span>`}</div>
     ${tags ? `<div class="mk">${tags}</div>` : ''}
     <div>${kws.map(k => `<span class="kwp">${esc(k)}</span>`).join('')}</div>
     ${weapons ? `<div class="fsec">ARMES${inter ? ' · cliquez pour agir' : ''}</div>${weapons}` : ''}

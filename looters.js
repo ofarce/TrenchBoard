@@ -95,7 +95,7 @@ async function lootersSetupDeployment(){
 async function lootersDeployment(){
   G.attacker=G.looterDeployOrder[0];
   for(const side of G.looterDeployOrder){
-    const queue=G.units.filter(u=>u.side===side&&!u.reserve);
+    const queue=G.units.filter(u=>u.side===side&&!u.reserve&&!u.placed);
     for(const u of queue){
       if(isAI(side)){if(!lootersAutoPlace(u))log(`${u.name} ne trouve pas de place légale.`);}
       else {G.deploy={side,queue:[u],rest:[]};G.hint=`The Looters — ${SETUP[side].name} : déployez ${u.name} dans votre zone`;refresh();await new Promise(resolve=>{G.deploy.done=resolve;});G.deploy=null;}

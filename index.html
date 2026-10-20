@@ -157,6 +157,13 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
 .roster-import{width:min(760px,calc(100vw - 32px));box-sizing:border-box}.roster-import textarea{display:block;width:100%;box-sizing:border-box;min-height:180px;margin:6px 0;font:13px/1.5 monospace;background:var(--bg);color:var(--tx);border:1px solid var(--bd);padding:8px;resize:vertical}
 .roster-import .impmsg{display:block;margin:10px 0;font-size:14px;line-height:1.5;white-space:pre-wrap}.roster-import input[type=text]{background:var(--bg);color:var(--tx);border:1px solid var(--bd);padding:7px;max-width:100%;box-sizing:border-box}
 .pick-roster-summary{margin:8px 0;font-size:13px}.pick-roster-message{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}.warn{color:#e4b96e}.roster-import .close-dialog{float:right}.pick-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#pickReadyMessage{font-size:12px;color:var(--mut)}
+.portrait-fallback{display:inline-flex;align-items:center;justify-content:center;background:#39342a;color:#e8d27a;font-weight:700;letter-spacing:.04em;border:1px solid var(--bd);border-radius:50%;object-fit:cover}
+.timg.portrait-fallback{width:28px;height:28px;font-size:10px}.cimg.portrait-fallback{width:44px;height:44px;font-size:13px}.pu .portrait-fallback{width:64px;height:64px;font-size:18px}
+.dimg .portrait-fallback{position:absolute;inset:0;width:100%;height:100%;font-size:18px;border:0}
+#netStatus{font-size:11px;color:var(--mut)}#netStatus.offline{color:#e4b96e}
+#tutorialModal{position:fixed;inset:0;z-index:100;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px}#tutorialModal .box{width:min(520px,100%)}#tutorialModal .guide-step{font-size:17px;line-height:1.55;min-height:110px}#tutorialModal .guide-count{color:var(--mut);font-size:12px}
+@media(max-width:1100px){header{flex-wrap:wrap;gap:8px}header .sp{flex-basis:100%;height:0}}
+@media(max-width:600px){header{padding:8px}header h1{font-size:15px}header button,header select{font-size:12px;padding:5px 7px}}
 </style>
 </head>
 <body>
@@ -164,6 +171,12 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
   <h1>Trench Crusade — vue de dessus</h1>
   <span style="color:var(--mut)">Règles de base · toutes les bandes et sous-factions</span>
   <span class="sp"></span>
+  <span id="netStatus" role="status" aria-live="polite"></span>
+  <button onclick="startTutorial()" title="Afficher le parcours guidé, à la demande">Guide de prise en main</button>
+  <button id="exportGameBtn" onclick="exportGameSave()" style="display:none" title="Télécharger une copie de la partie">Exporter la partie</button>
+  <button id="importGameBtn" onclick="document.getElementById('gameImportInput').click()" style="display:none" title="Reprendre une partie depuis un fichier">Importer une partie</button>
+  <input id="gameImportInput" type="file" accept="application/json,.json" hidden onchange="importGameFile(this)">
+  <button id="undoActionBtn" onclick="undoGameAction()" style="display:none" title="Annuler la dernière action de cette activation">↶ Annuler l’action</button>
   <button id="view3d" onclick="setView(!VIEW3D)" title="Bascule entre la vue 3D et la vue de dessus. En 3D : clic gauche + glisser = tourner, clic droit + glisser = déplacer, molette = zoom, double-clic = recentrer">Vue 2D</button>
   <select id="fxsel" onchange="setFx(this.value)" title="Effets de rendu : occlusion ambiante, halo, brume, étalonnage (vue 3D)"><option value="full">Effets : max</option><option value="light">Effets : léger</option><option value="off">Effets : aucun</option></select>
   <select id="wxsel" onchange="setWeather(this.value)" title="Ambiance : heure et météo (vue 3D)"><option value="standard">Ambiance : standard</option><option value="jour">Jour</option><option value="crepuscule">Crépuscule</option><option value="nuit">Nuit</option><option value="orage">Orage</option><option value="cendres">Cendres</option></select>
@@ -253,5 +266,6 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
 <script src="postfx3d.js"></script>
 <script src="smoke3d.js"></script>
 <script src="sfx.js"></script>
+<script src="persistence.js"></script>
 </body>
 </html>
