@@ -427,7 +427,8 @@ async function applyInjury(t, out, att){
   } else if(out === 'ooa'){
     if(typeof SFX !== 'undefined'){ const dm = t.kw.has('demonic'); setTimeout(() => SFX.ooa(dm, voiceOf(t)), 220); }
     if(typeof itemsOnDeath === 'function') await itemsOnDeath(t);
-    t.dead = true; if(typeof wretchedOOA === 'function') wretchedOOA(t); fx(t.x, t.y, '☠ HORS DE COMBAT', '#f44'); log(`<b class="ooa">☠ ${t.name} est hors de combat !</b>`);
+    if(typeof burstModel3d==='function')burstModel3d(t);
+    t.dead = true; timedFx('deathBurst',t.x,t.y,{r:t.r},G.fast?450:850); if(typeof wretchedOOA === 'function') wretchedOOA(t); fx(t.x, t.y, '☠ HORS DE COMBAT', '#f44'); log(`<b class="ooa">☠ ${t.name} est hors de combat !</b>`);
     if(G.act && G.act.set.includes(t)) endAct();
     await sleep(G.fast ? 0 : 150);
   }

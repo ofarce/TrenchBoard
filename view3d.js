@@ -1209,6 +1209,51 @@ function makeFigure(u){
   g.userData = {inner, proxy, H, r};
   return g;
 }
+// Fracture the actual 3D figure into sampled surface triangles and throw the shards outward.
+function burstModel3d(u){
+  if(!R3 || !u) return;
+  const figure=R3.figs.get(u.id), inner=figure && figure.userData.inner;
+  if(!inner) return;
+  figure.updateMatrixWorld(true);
+  const sources=[];let totalFaces=0;
+  inner.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes?.position)return;const geo=o.geometry,n=geo.index?geo.index.count:geo.attributes.position.count,faces=Math.floor(n/3);if(faces){sources.push({o,geo,faces});totalFaces+=faces;}});
+  if(!totalFaces)return;
+  const stride=Math.max(1,Math.ceil(totalFaces/900)),group=new THREE.Group(),pieces=[];
+  let faceNo=0,seed=(u.id*9301+49297)%233280;
+  const rand=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
+  for(const {o,geo,faces} of sources){
+    const pos=geo.attributes.position,colors=geo.attributes.color,idx=geo.index,groups=geo.groups||[];
+    for(let f=0;f<faces;f++,faceNo++){
+      if(faceNo%stride!==0)continue;
+      const verts=[],cols=[],center=new THREE.Vector3();
+      for(let j=0;j<3;j++){
+        const vi=idx?idx.getX(f*3+j):f*3+j,p=new THREE.Vector3(pos.getX(vi),pos.getY(vi),pos.getZ(vi)).applyMatrix4(o.matrixWorld);
+        verts.push(p.x,p.y,p.z);center.add(p);if(colors)cols.push(colors.getX(vi),colors.getY(vi),colors.getZ(vi));
+      }
+      center.multiplyScalar(1/3);
+      for(let j=0;j<3;j++){verts[j*3]-=center.x;verts[j*3+1]-=center.y;verts[j*3+2]-=center.z;}
+      const shardGeo=new THREE.BufferGeometry();shardGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));if(cols.length)shardGeo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));shardGeo.computeVertexNormals();
+      const grp=groups.find(gr=>f*3>=gr.start&&f*3<gr.start+gr.count),mi=grp?grp.materialIndex:0,sourceMat=Array.isArray(o.material)?o.material[mi]||o.material[0]:o.material;
+      const material=sourceMat.clone();material.side=THREE.DoubleSide;material.transparent=false;
+      const mesh=new THREE.Mesh(shardGeo,material);mesh.position.copy(center);mesh.castShadow=false;mesh.receiveShadow=false;group.add(mesh);
+      const velocity=new THREE.Vector3(center.x-figure.position.x,Math.max(.18,center.y-figure.position.y),center.z-figure.position.z);
+      if(velocity.lengthSq()<.001)velocity.set(rand()-.5,.6,rand()-.5);velocity.normalize().multiplyScalar(1.1+rand()*2.4);velocity.y+=.7+rand()*1.7;
+      pieces.push({mesh,velocity,spin:new THREE.Vector3((rand()-.5)*12,(rand()-.5)*12,(rand()-.5)*12)});
+    }
+  }
+  if(!pieces.length)return;
+  const duration=900;R3.scene.add(group);R3.modelBursts=R3.modelBursts||new Map();R3.modelBursts.set(u.id,{group,pieces,started:Date.now(),duration});figure.visible=false;
+}
+function updateModelBursts3d(){
+  if(!R3?.modelBursts?.size)return false;
+  const now=Date.now();
+  for(const [id,b] of R3.modelBursts){
+    const t=(now-b.started)/1000,p=t*1000/b.duration;
+    if(p>=1){R3.scene.remove(b.group);for(const piece of b.pieces){piece.mesh.geometry.dispose();piece.mesh.material.dispose();}R3.modelBursts.delete(id);continue;}
+    for(const piece of b.pieces){piece.mesh.position.x+=piece.velocity.x/60;piece.mesh.position.z+=piece.velocity.z/60;piece.mesh.position.y+=piece.velocity.y/60-3.4*t/60;piece.mesh.rotation.x+=piece.spin.x/60;piece.mesh.rotation.y+=piece.spin.y/60;piece.mesh.rotation.z+=piece.spin.z/60;}
+  }
+  return R3.modelBursts.size>0;
+}
 function badgeHTML(u){
   const chips = (u.carry ? '<i class="cb">📦</i>' : '') + (u.blood ? `<i class="cb">🩸${u.blood}</i>` : '') + (u.inf ? `<i class="cb">🦠${u.inf}</i>` : '') + (u.bless ? `<i class="cb">✨${u.bless}</i>` : '') + (u.sin ? `<i class="cb">☠${u.sin}</i>` : '') + (u.down ? '<i class="cb">↓</i>' : '');
   const init = u.def.n.split(' ').map(w => w[0]).join('').slice(0, 2);
@@ -1222,6 +1267,7 @@ function render3d(){
   const { renderer, camera, scene } = R3, el = R3.el;
   // taille
   const W = el.clientWidth, Hh = el.clientHeight; if(!W || !Hh) return;
+  const modelBurstActive=updateModelBursts3d();if(modelBurstActive)renderer.shadowMap.needsUpdate=true;
   if(W !== R3.W || Hh !== R3.H){ R3.W = W; R3.H = Hh; renderer.setSize(W, Hh, false); camera.aspect = W/Hh; camera.updateProjectionMatrix(); if(!R3.userCam) R3.needFit = true; }   // fenêtre redimensionnée : recadrage tant que l'utilisateur n'a pas touché la caméra
   if(R3.needFit){ R3.needFit = false; fit3dCamera(); }
   if(R3.worldKey !== G.terrain) build3dWorld();

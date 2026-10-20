@@ -1081,8 +1081,23 @@ function draw(){
     if(!active)return;const pulse=.75+.12*Math.sin(Date.now()/170),col=a.abil.has('dread')?'#d17aff':a.abil.has('hymns')?'#f05b76':'#ffe18a';
     ctx.save();ctx.globalAlpha=.7;ctx.strokeStyle=col;ctx.shadowColor=col;ctx.shadowBlur=10;ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(px(a.x),px(a.y),px(a.r+pulse),0,Math.PI*2);ctx.stroke();ctx.restore();
   });
-  G.fx = G.fx.filter(f => (f.t = ['samael','crucifix','portal','puppet','sacrament','fortify','blessing','heal','conceal','holdfire','ability'].includes(f.kind) ? (Date.now()-f.started)/f.duration : f.t+(f.spd || 0.012)) < 1);
+  G.fx = G.fx.filter(f => (f.t = ['samael','crucifix','portal','puppet','sacrament','fortify','blessing','heal','conceal','holdfire','ability','deathBurst'].includes(f.kind) ? (Date.now()-f.started)/f.duration : f.t+(f.spd || 0.012)) < 1);
   G.fx.forEach(f => {
+    if(f.kind === 'deathBurst'){
+      const p=f.t, fade=1-p, x=px(f.x), y=px(f.y), radius=px((f.r||.35)*(.7+2.8*p));
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=fade;ctx.lineCap='round';ctx.shadowColor='#ff5a24';ctx.shadowBlur=18;
+      const grad=ctx.createRadialGradient(x,y,0,x,y,Math.max(1,radius*.72));grad.addColorStop(0,'rgba(255,255,220,.95)');grad.addColorStop(.28,'rgba(255,188,62,.85)');grad.addColorStop(1,'rgba(255,48,20,0)');
+      ctx.fillStyle=grad;ctx.beginPath();ctx.arc(x,y,Math.max(1,radius*.72),0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#ffb33f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke();
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6+(i%2)*.12, inner=radius*(.35+(i%3)*.07), outer=radius*(.85+(i%4)*.11);
+        ctx.strokeStyle=i%3===0?'#fff1b0':i%2?'#ff542b':'#ffd05c';ctx.lineWidth=i%3===0?2.5:1.7;
+        ctx.beginPath();ctx.moveTo(x+Math.cos(a)*inner,y+Math.sin(a)*inner);ctx.lineTo(x+Math.cos(a)*outer,y+Math.sin(a)*outer);ctx.stroke();
+        const shardP=Math.min(1,p*1.4), sx=x+Math.cos(a)*outer*shardP, sy=y+Math.sin(a)*outer*shardP;
+        ctx.fillStyle=i%2?'#ff6b30':'#ffe18a';ctx.beginPath();ctx.arc(sx,sy,Math.max(1,px(.035)*(1-p)),0,Math.PI*2);ctx.fill();
+      }
+      ctx.restore();return;
+    }
     if(f.kind === 'ability'){
       const p=f.t, fade=Math.sin(Math.PI*p), x=px(f.x), y=px(f.y), tx=px(f.tx), ty=px(f.ty), radius=px(.35+1.05*p), name=f.ability||'';
       const palette={aim:'#ffe66d',loud:'#65d8ff',heal:'#8fff9d',wrath:'#ff713d',orthodoxy:'#ffe58a',whip:'#e6d2a0',judgement:'#fff1a0',voice:'#74dfff',gas:'#a6c77a',infection:'#9bdf64',transfer:'#8dce62',craving:'#b9ed65',grasp:'#a960c9',devour:'#d95b58',aura:'#c56bdb',gaze:'#ee657e',scripture:'#ffd67b',swap:'#bd8aff',pain:'#e879dc',blood:'#d7354e',shadow:'#9d93bd',moon:'#a7bdff',beast:'#d7b47e',portal:'#bd75ff',secret:'#63c7b0',obstacle:'#ff9b52',wail:'#bd88ff',fade:'#a7c9d9',dog:'#edc28b',blessing:'#ffe58a',greed:'#e4bd58',psalm:'#fff0ad',push:'#f3c1ff'};
