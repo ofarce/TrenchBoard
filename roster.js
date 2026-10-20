@@ -102,7 +102,8 @@ function validate(side){
   const demonic = S.roster.filter(e => { const d = unitDef(S.fid, e.t); return d && d.kw.includes('demonic'); }).length;
   buildable(S.fid).forEach(d => { const c = counts[d.id] || 0; const mx = d.maxByDemonic ? Math.max(0,demonic-(S.fid==='fc_courtofthesevenheadedserpent_fv_cathedraofpride'?1:0)) : d.max; if(c < d.min) errs.push(`${d.n} : minimum ${d.min}`); if(c > mx) errs.push(`${d.n} : maximum ${mx}${d.maxByDemonic ? ' (pas plus que de modèles Démoniaques)' : ''}`); });
   const gpCount = {}; S.roster.forEach(e => { const d = unitDef(S.fid, e.t); if(!d) return; const extra = (e.eq || []).some(id => /koraktor/.test(id)) ? 1 : 0; const n = (e.gp || []).length;
-    if(n > (d.gmax || 0) + extra) errs.push(`${d.n} : ${n} pouvoirs goétiques (max ${(d.gmax || 0) + extra})`);
+    const baseMax = (d.gmax || 0) + extra, blackHeartSlot = !baseMax && !extra && (e.gp || []).some(g => normName(g) === normName('Black Heart')), maxPowers = baseMax + (blackHeartSlot ? 1 : 0);
+    if(n > maxPowers) errs.push(`${d.n} : ${n} pouvoirs goétiques (max ${maxPowers})`);
     (e.gp || []).forEach(g => { const p = (FACTIONS[S.fid].goetic || []).find(q => q.n === g); if(!p){ errs.push(`${d.n} : pouvoir « ${g} » indisponible`); return; } if(!goeticFor(S.fid, d).some(q => q.n === g) && !extra) errs.push(`${d.n} : « ${g} » non autorisé`); gpCount[g] = (gpCount[g] || 0) + 1; if(p.lim && gpCount[g] > p.lim) errs.push(`${g} : limite ${p.lim}`); }); });
   mercsOf(S.fid).forEach(d => { if((counts[d.id] || 0) > d.max) errs.push(`${d.n} (mercenaire) : maximum ${d.max}`); });
   if(/court/.test(S.fid) && !/blackklismos/.test(S.fid) && !S.roster.some(e => /^(Praetor|Sorcerer)$/.test(e.t))) errs.push('Nobles of the Court : la bande doit inclure un Praetor ou un Sorcerer');

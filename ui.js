@@ -217,8 +217,10 @@ function ranged2Sel(s, i, e, def, A){
   return `<select data-s="${s}" data-i="${i}" data-f="ranged2">${o.join('')}</select>`;
 }
 function gpHTML(s, i, e, def, fkey){
-  const list = goeticFor(fkey, def), extra = (e.eq || []).some(id => /koraktor/.test(id)) ? 1 : 0, max = (def.gmax || 0) + extra; if(!max && !list.length) return '';
-  const all = extra ? (FACTIONS[fkey].goetic || []) : list; const seen = new Set();
+  const list = goeticFor(fkey, def), extra = (e.eq || []).some(id => /koraktor/.test(id)) ? 1 : 0, baseMax = (def.gmax || 0) + extra;
+  const blackHeartSlot = !baseMax && !extra && list.some(p => pn(p.n) === pn('Black Heart'));
+  const max = baseMax + (blackHeartSlot ? 1 : 0); if(!max && !list.length) return '';
+  const all = blackHeartSlot ? list.filter(p => pn(p.n) === pn('Black Heart')) : extra ? (FACTIONS[fkey].goetic || []) : list; const seen = new Set();
   return `<div class="gp"><b>Pouvoirs goétiques (${(e.gp || []).length}/${max})</b> ${all.filter(p => !seen.has(p.n) && seen.add(p.n)).map(p => `<label title="${p.text.replace(/"/g, '&quot;')}"><input type="checkbox" data-s="${s}" data-i="${i}" data-f="gp" data-n="${p.n.replace(/"/g, '&quot;')}" ${(e.gp || []).includes(p.n) ? 'checked' : ''}> ${p.n}${p.spell ? ' ✦' + p.spell : ''} (+${p.c}${p.lim ? ', max ' + p.lim : ''})</label>`).join('')}</div>`;
 }
 function builderEvents(){
