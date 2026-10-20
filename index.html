@@ -163,6 +163,12 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
 #netStatus{font-size:11px;color:var(--mut)}#netStatus.offline{color:#e4b96e}
 #tutorialModal{position:fixed;inset:0;z-index:100;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px}#tutorialModal .box{width:min(520px,100%)}#tutorialModal .guide-step{font-size:17px;line-height:1.55;min-height:110px}#tutorialModal .guide-count{color:var(--mut);font-size:12px}
 #replayStatus{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
+.rule-chip{cursor:help;font:inherit}.kwp.rule-chip,.tag.rule-chip{border:0;color:inherit}.weapon-info{padding:0 3px;font-size:12px;vertical-align:middle}
+#ruleHelpPanel{position:fixed;right:16px;bottom:16px;z-index:85;width:min(380px,calc(100vw - 32px));max-height:48vh;overflow:auto;box-sizing:border-box;padding:14px 16px;background:var(--pn);border:2px solid var(--gold);border-radius:8px;box-shadow:0 8px 32px #000b}
+#ruleHelpPanel[hidden],#namedSavesDialog[hidden]{display:none}#ruleHelpPanel h3{margin:0 36px 8px 0;color:var(--gold)}#ruleHelpPanel .rule-help-detail{white-space:pre-line;font-size:13px;line-height:1.5}
+#namedSavesDialog{position:fixed;inset:0;z-index:95;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}#namedSavesDialog .named-saves-box{width:min(860px,100%)}
+.named-save-note{color:var(--mut);font-size:13px}.named-save-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--bd)}.named-save-row>div:first-child{min-width:0}.named-save-row strong,.named-save-row small{display:block}.named-save-row small{color:var(--mut);line-height:1.45;margin-top:3px}.named-save-row .btns{margin:0;flex-shrink:0}.named-save-row button{font-size:12px;padding:6px 8px}
+@media(max-width:650px){.named-save-row{display:block}.named-save-row .btns{margin-top:8px}}
 @media(max-width:1100px){header{flex-wrap:wrap;gap:8px}header .sp{flex-basis:100%;height:0}}
 @media(max-width:600px){header{padding:8px}header h1{font-size:15px}header button,header select{font-size:12px;padding:5px 7px}}
 </style>
@@ -174,6 +180,7 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
   <span class="sp"></span>
   <span id="netStatus" role="status" aria-live="polite"></span>
   <button onclick="startTutorial()" title="Afficher le parcours guidé, à la demande">Guide de prise en main</button>
+  <button onclick="openNamedGameSaves()" title="Créer, charger et gérer plusieurs parties sauvegardées">Parties sauvegardées</button>
   <button id="exportGameBtn" onclick="exportGameSave()" style="display:none" title="Télécharger une copie de la partie">Exporter la partie</button>
   <button id="importGameBtn" onclick="document.getElementById('gameImportInput').click()" style="display:none" title="Reprendre une partie depuis un fichier">Importer une partie</button>
   <input id="gameImportInput" type="file" accept="application/json,.json" hidden onchange="importGameFile(this)">
@@ -236,6 +243,7 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
 <div id="deedBanner" class="hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="moraleBanner" class="hidden" role="dialog" aria-modal="true" aria-live="polite" aria-atomic="true"></div>
 <div id="modal" class="hidden"></div>
+<aside id="ruleHelpPanel" hidden role="dialog" aria-modal="false" aria-live="polite" aria-label="Détail de règle"><button style="float:right" onclick="closeRuleHelp()" aria-label="Fermer le détail">Fermer</button><h3></h3><div class="rule-help-detail"></div></aside>
 <script src="libs/three.min.js"></script>
 <script src="libs/GLTFLoader.js"></script>
 <script src="data.js"></script>

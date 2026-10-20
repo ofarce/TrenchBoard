@@ -6,7 +6,8 @@ Lancer : double-cliquer sur index.html (Chrome, Edge ou Firefox recents). Aucun 
   (le jeu fonctionne sans, avec des initiales a la place).
 - Three.js est embarque (dossier libs/). Les modeles 3D sont embarques dans models3d/ (charges a la demande).
 - Vue 3D / 2D : bouton en haut a droite. En 3D : clic gauche + glisser = tourner, clic droit + glisser = deplacer, molette = zoom, double-clic = recentrer.
-- Les favoris (rosters) et la reprise automatique de la partie sont enregistres dans le navigateur de l'ordinateur utilise. Au lancement, choisissez « Reprendre » ou « Effacer la sauvegarde ». Les boutons « Exporter la partie » et « Importer une partie » permettent de transferer une sauvegarde en fichier JSON.
+- Les favoris (rosters) et la reprise automatique de la partie sont enregistres dans le navigateur de l'ordinateur utilise. Au lancement, choisissez « Reprendre » ou « Effacer la sauvegarde ». Le bouton « Parties sauvegardees » permet de creer, nommer, charger, remplacer, renommer et supprimer plusieurs parties locales. Les boutons « Exporter la partie » et « Importer une partie » permettent aussi de transferer une sauvegarde en fichier JSON.
+- Les mots-cles des figurines, les mots-cles et details des armes, ainsi que les marqueurs d'etat ont une aide au survol et un panneau de detail non bloquant au clic. Le rappel general, les descriptions d'actions et les apercus de cible restent disponibles.
 - Pendant une activation, « Annuler l'action » ou Ctrl+Z / Cmd+Z revient a l'etat precedent de la derniere action terminee.
 - Apres la partie, « Voir le replay » anime ensemble les deplacements des figurines. Lecture / pause, stop et vitesse ×1 / ×2 / ×4 sont disponibles.
 - Le « Guide de prise en main » s'ouvre uniquement quand le joueur clique sur son bouton.

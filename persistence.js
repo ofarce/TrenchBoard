@@ -1,6 +1,7 @@
 'use strict';
 // Sauvegarde de reprise et points d’annulation de l’activation courante.
 const GAME_SAVE_KEY='tc_match_autosave_v1';
+const NAMED_GAME_SAVES_KEY='tc_match_named_saves_v1';
 const GAME_UNDO=[];
 let gameSaveTimer=0;
 let lastSavedAt=Date.now();
@@ -65,11 +66,63 @@ function scheduleGameSave(){
   gameSaveTimer=setTimeout(saveGameSession,450);
 }
 function saveGameSession(){
-  if(!G||G.busy||G.phase==='deploy'&&(!G.deploymentSaveReady||G.reinforce))return;
-  if(G.phase==='play'&&!['activation','end','score','finishCheck','nextTurn'].includes(G.resumeStage))return;
-  if(G.phase==='play'&&G.act&&isAI(G.act.unit.side))return;
+  if(!isSafeGameSavePoint())return;
   try{lastSavedAt=Date.now();localStorage.setItem(GAME_SAVE_KEY,serializeGameSession());}
   catch(error){console.warn('Sauvegarde de partie impossible',error);}
+}
+function isSafeGameSavePoint(){
+  if(!G||G.busy||G.phase==='deploy'&&(!G.deploymentSaveReady||G.reinforce))return false;
+  if(G.phase==='play'&&!['activation','end','score','finishCheck','nextTurn'].includes(G.resumeStage))return false;
+  if(G.phase==='play'&&G.act&&isAI(G.act.unit.side))return false;
+  return true;
+}
+function readNamedGameSaves(){
+  try{const list=JSON.parse(localStorage.getItem(NAMED_GAME_SAVES_KEY)||'[]');return Array.isArray(list)?list.filter(s=>s&&typeof s.id==='string'&&typeof s.name==='string'&&typeof s.serialized==='string'):[];}
+  catch(error){console.warn('Bibliothèque de sauvegardes illisible',error);return [];}
+}
+function writeNamedGameSaves(list){localStorage.setItem(NAMED_GAME_SAVES_KEY,JSON.stringify(list));}
+function namedSaveMetadata(state){
+  const game=state.G,scenario=SCENARIOS[game.scn.id]||{};
+  return {scenario:scenario.name||game.scn.id,warbands:state.SETUP.map((side,i)=>`${side.name||`Bande ${i+1}`} — ${(FACTIONS[side.fid]||{}).name||side.fid}`),turn:game.turn||0,date:Date.now()};
+}
+function openNamedGameSaves(){
+  let dialog=document.getElementById('namedSavesDialog');
+  if(!dialog){dialog=document.createElement('div');dialog.id='namedSavesDialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.innerHTML='<div class="box wide named-saves-box"><button class="close-dialog" aria-label="Fermer" onclick="closeNamedGameSaves()">Fermer</button><h3>Parties sauvegardées</h3><p class="named-save-note">Sauvegardes stockées localement dans ce navigateur. L’autosauvegarde reste indépendante.</p><div class="btns"><button id="createNamedSaveBtn" onclick="createNamedGameSave()">Enregistrer la partie sous…</button></div><div id="namedSaveList"></div></div>';document.body.append(dialog);dialog.addEventListener('click',e=>{if(e.target===dialog)closeNamedGameSaves();});}
+  renderNamedGameSaves();dialog.hidden=false;
+}
+function closeNamedGameSaves(){const dialog=document.getElementById('namedSavesDialog');if(dialog)dialog.hidden=true;}
+function renderNamedGameSaves(){
+  const listEl=document.getElementById('namedSaveList');if(!listEl)return;
+  const saves=readNamedGameSaves();listEl.replaceChildren();
+  if(!saves.length){const empty=document.createElement('p');empty.textContent='Aucune sauvegarde nommée.';listEl.append(empty);return;}
+  saves.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).forEach(save=>{
+    const meta=save.metadata||{},row=document.createElement('article');row.className='named-save-row';
+    const info=document.createElement('div'),title=document.createElement('strong'),details=document.createElement('small'),actions=document.createElement('div');
+    title.textContent=save.name;details.textContent=`${meta.scenario||'Scénario inconnu'} · ${(meta.warbands||[]).join(' / ')||'Bandes inconnues'} · Tour ${meta.turn||0} · ${new Date(save.updatedAt||meta.date||Date.now()).toLocaleString('fr-FR')}`;
+    info.append(title,details);actions.className='btns';
+    [['Charger',()=>loadNamedGameSave(save.id)],['Remplacer',()=>replaceNamedGameSave(save.id)],['Renommer',()=>renameNamedGameSave(save.id)],['Supprimer',()=>deleteNamedGameSave(save.id)]].forEach(([label,action])=>{const button=document.createElement('button');button.textContent=label;button.onclick=action;actions.append(button);});
+    row.append(info,actions);listEl.append(row);
+  });
+}
+function createNamedGameSave(){
+  if(!isSafeGameSavePoint()){alert('La sauvegarde sera disponible à la fin de l’action en cours et une fois le déploiement prêt.');return;}
+  const name=prompt('Nom de cette partie :','Partie du '+new Date().toLocaleDateString('fr-FR'));if(name===null)return;
+  const clean=name.trim();if(!clean){alert('Saisissez un nom pour la sauvegarde.');return;}
+  try{const serialized=serializeGameSession(),state=decodeGameGraph(serialized),now=Date.now(),saves=readNamedGameSaves();saves.push({id:`${now}-${Math.random().toString(36).slice(2,8)}`,name:clean,createdAt:now,updatedAt:now,metadata:namedSaveMetadata(state),serialized});writeNamedGameSaves(saves);renderNamedGameSaves();}
+  catch(error){alert('Enregistrement impossible : '+error.message);}
+}
+function replaceNamedGameSave(id){
+  if(!isSafeGameSavePoint()){alert('Le remplacement sera disponible à la fin de l’action en cours et une fois le déploiement prêt.');return;}
+  const saves=readNamedGameSaves(),save=saves.find(s=>s.id===id);if(!save||!confirm(`Remplacer « ${save.name} » par l’état actuel de la partie ?`))return;
+  try{const serialized=serializeGameSession(),state=decodeGameGraph(serialized);save.serialized=serialized;save.updatedAt=Date.now();save.metadata=namedSaveMetadata(state);writeNamedGameSaves(saves);renderNamedGameSaves();}
+  catch(error){alert('Remplacement impossible : '+error.message);}
+}
+function renameNamedGameSave(id){const saves=readNamedGameSaves(),save=saves.find(s=>s.id===id);if(!save)return;const name=prompt('Nouveau nom :',save.name);if(name===null)return;if(!name.trim()){alert('Saisissez un nom pour la sauvegarde.');return;}save.name=name.trim();save.updatedAt=Date.now();try{writeNamedGameSaves(saves);renderNamedGameSaves();}catch(error){alert('Renommage impossible : '+error.message);}}
+function deleteNamedGameSave(id){const saves=readNamedGameSaves(),save=saves.find(s=>s.id===id);if(!save||!confirm(`Supprimer définitivement « ${save.name} » ?`))return;try{writeNamedGameSaves(saves.filter(s=>s.id!==id));renderNamedGameSaves();}catch(error){alert('Suppression impossible : '+error.message);}}
+function loadNamedGameSave(id){
+  const save=readNamedGameSaves().find(s=>s.id===id);if(!save)return;
+  if(G&&!confirm(`Charger « ${save.name} » remplacera la partie affichée. Continuer ?`))return;
+  try{applyGameSession(save.serialized);closeNamedGameSaves();}catch(error){alert('Chargement impossible : '+error.message);}
 }
 function clearGameSave(){clearTimeout(gameSaveTimer);try{localStorage.removeItem(GAME_SAVE_KEY);}catch(error){}}
 function exportGameSave(){
