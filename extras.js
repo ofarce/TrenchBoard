@@ -151,7 +151,8 @@ async function exAfterShot(u, wid, target){
 function exInjD(att, t, w, o, notes){
   let v = 0;
   if(t.ghost && !o.melee && (w.t === 'r' || w.t === 'g')){ v -= 1; notes.push('Semi-Corporeal -1'); }
-  if(alive(1 - t.side).some(h => hasAb(h, 'Death Wail') && edge(h, t) <= 8)){ v += 1; notes.push('Death Wail +1'); }
+  const wail=alive(1-t.side).find(h=>hasAb(h,'Death Wail')&&edge(h,t)<=8);
+  if(wail){ v += 1; notes.push('Death Wail +1'); abilityFx('wail',wail,t); }
   return v;
 }
 function exPostInjury(t, out){

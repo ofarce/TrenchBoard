@@ -220,6 +220,11 @@ function rollTag(t, txt, cls, reset){
   if(reset) tag.lines = []; tag.t0 = now; tag.lines.push({txt, cls}); if(tag.lines.length > 4) tag.lines.shift(); tag.rev = (tag.rev || 0) + 1;
 }
 function fx(x, y, text, col = '#fff', o = {}){ G.fx.push(Object.assign({x, y, text, col, t:0}, o)); }
+function timedFx(kind, x, y, o = {}, duration = 900){ G.fx.push(Object.assign({kind, x, y, t:0, started:Date.now(), duration}, o)); }
+function abilityFx(kind, source, target = source, extra = {}){
+  if(!source || !target) return;
+  timedFx('ability', source.x, source.y, {ability:kind, tx:target.x, ty:target.y, tr:target.r || 0, uid:target.id, ...extra}, extra.duration || 1100);
+}
 function slashFx(att, tgt){ (G.slashes = G.slashes || []).push({x:tgt.x, y:tgt.y, r:tgt.r, ang:Math.atan2(tgt.y - att.y, tgt.x - att.x), t:0}); }
 // Dés 3D (cubes CSS) : chaque dé roule puis s'immobilise sur sa face ; les dés retenus sont clairs, les autres sombres
 const PIPS = {1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8]};

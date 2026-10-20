@@ -153,8 +153,8 @@ async function pilAfterInjury(att, t, placed, out, w, o){
   if(t.dead && att.side !== t.side){
     if(att.millstone){ att.millstone = false; att.move += 2; log(`<b>${att.name} est libéré de sa Blessed Millstone</b> (Mvt +2'').`); }
     if(hasAb(att, 'Knightly Code')){
-      if(t.kw.has('elite')){ att.bless++; log(`${ulabel(att)} : Knightly Code → +1 bénédiction.`); }
-      else { const c = [att, ...friends(att).filter(f => edge(att, f) <= 3)].filter(f => f.blood > 0).sort((a, b) => b.blood - a.blood)[0]; if(c){ c.blood--; log(`${ulabel(att)} : Knightly Code → -1 sang sur ${ulabel(c)}.`); } }
+      if(t.kw.has('elite')){ att.bless++; abilityFx('blessing',att,att); log(`${ulabel(att)} : Knightly Code → +1 bénédiction.`); }
+      else { const c = [att, ...friends(att).filter(f => edge(att, f) <= 3)].filter(f => f.blood > 0).sort((a, b) => b.blood - a.blood)[0]; if(c){ c.blood--; abilityFx('heal',att,c); log(`${ulabel(att)} : Knightly Code → -1 sang sur ${ulabel(c)}.`); } }
     }
   }
 }
@@ -272,10 +272,11 @@ function stepToward(f, tx, ty, maxd, stopEdgeTarget){
 async function doLoud(u){
   u.used['pl:loud'] = true; note(u, 'Loudspeakers');
   const res = await successRoll(u, {mod:2, risky:true, label:'Loudspeakers'}); if(res === 'fail') return;
+  abilityFx('loud',u,u,{radius:8});
   for(const f of friends(u).filter(f => edge(u, f) <= 8 && !f.down)){
     const vis = foes(f).filter(e => hasLOS(f, e) && !isHidden(e)), pool = vis.length ? vis : foes(f); if(!pool.length) continue;
     const t = pool.sort((a, b) => edge(f, a) - edge(f, b))[0], before = edge(f, t);
-    stepToward(f, t.x, t.y, 3, t);
+    const ox=f.x,oy=f.y;stepToward(f, t.x, t.y, 3, t);abilityFx('loud', {x:ox,y:oy}, f);
     log(`${ulabel(f)} avance de ${(before - edge(f, t)).toFixed(1)}'' sur ordre de ${ulabel(u)}${edge(f, t) <= 1 ? ' <b>(charge)</b>' : ''}.`);
   }
 }
@@ -284,7 +285,7 @@ async function pilHeal(u, key){
   const res = await successRoll(u, {label:hasAb(u, 'Gift of the Sacrament') ? 'Gift of the Sacrament' : 'Laying On Hands'}); if(res === 'fail') return;
   const n = res === 'crit' ? 3 : 1, tg = [u, ...friends(u).filter(f => edge(u, f) <= 6)].filter(f => f.blood > 0);
   if(!tg.length){ log('<small>Aucun marqueur de sang à retirer.</small>'); return; }
-  const apply = async t => { const k = Math.min(n, t.blood); t.blood -= k; log(`${ulabel(u)} soigne ${ulabel(t)} : -${k} marqueur(s) de sang.`); fx(t.x, t.y, '-🩸', '#8f8'); };
+  const apply = async t => { const k = Math.min(n, t.blood); t.blood -= k; abilityFx('heal',u,t); log(`${ulabel(u)} soigne ${ulabel(t)} : -${k} marqueur(s) de sang.`); fx(t.x, t.y, '-🩸', '#8f8'); };
   if(isAI(u.side)) return apply(tg.sort((a, b) => b.blood - a.blood)[0]);
   G.mode = {type:'pick', hint:'Cliquez sur l\'allié à soigner (6\'\').', targets:tg, cb:apply};
 }
@@ -292,7 +293,7 @@ async function pilDayOfWrath(u){
   u.used['pl:wrath'] = true; note(u, 'Day of His Wrath');
   const res = await successRoll(u, {risky:true, label:'Day of His Wrath'}); if(res === 'fail') return;
   const tg = foes(u).filter(e => edge(u, e) <= 3 && !isHidden(e)); if(!tg.length){ log('<small>Aucun ennemi à 3\'\'.</small>'); return; }
-  const apply = async t => { await injuryRoll(u, t, {n:'Day of His Wrath', kw:['ignoreArmour'], injD:res === 'crit' ? 1 : 0, injM:0}, {}); };
+  const apply = async t => { abilityFx('wrath',u,t); await injuryRoll(u, t, {n:'Day of His Wrath', kw:['ignoreArmour'], injD:res === 'crit' ? 1 : 0, injM:0}, {}); };
   if(isAI(u.side)) return apply(tg.sort((a, b) => b.cost - a.cost)[0]);
   G.mode = {type:'pick', hint:'Cliquez sur l\'ennemi visé (3\'\').', targets:tg, cb:apply};
 }
@@ -300,12 +301,13 @@ async function pilOrthodoxy(u){
   u.used['pl:orth'] = true; note(u, 'Enforced Orthodoxy');
   const res = await successRoll(u, {mod:1, risky:true, label:'Enforced Orthodoxy'}); if(res === 'fail') return;
   const dn = friends(u).filter(f => f.down && edge(u, f) <= 8);
-  dn.forEach(f => { f.down = false; fx(f.x, f.y, 'Debout', '#8f8'); log(`${ulabel(f)} se relève (Enforced Orthodoxy).`); });
+  dn.forEach(f => { f.down = false; abilityFx('orthodoxy',u,f); fx(f.x, f.y, 'Debout', '#8f8'); log(`${ulabel(f)} se relève (Enforced Orthodoxy).`); });
   if(!dn.length) log('<small>Aucun allié à terre dans les 8\'\'.</small>');
 }
 async function pilWhip(u, t){
   u.used.fight = true; u.fought = true; u.fort = false; note(u, 'Whip of God : ' + t.name);
   log(`${ulabel(u)} fouette ${ulabel(t)} (Whip of God).`);
+  abilityFx('whip',u,t);
   await resolveAttack(u, t, u.melee[0], {melee:true});
   if(t.dead){ G.players[u.side].whip = (G.players[u.side].whip || 0) + 1; log(`<small>Un D6 est mis de côté : +1 dé au prochain test de moral.</small>`); }
 }
@@ -313,7 +315,7 @@ async function pilJudge(u){
   u.used['pl:judge'] = true; note(u, 'Divine Judgement');
   const res = await successRoll(u, {risky:true, label:'Divine Judgement'}); if(res === 'fail') return;
   const tg = foes(u);
-  const apply = async t => { const n = kwAny(t, /^(blackGrail|demonic|heretic)$/i) ? 2 : 1; await giveBlood(u, t, n); log(`${ulabel(u)} juge ${ulabel(t)} : +${n} marqueur(s) de sang.`); };
+  const apply = async t => { const n = kwAny(t, /^(blackGrail|demonic|heretic)$/i) ? 2 : 1; abilityFx('judgement',u,t); await giveBlood(u, t, n); log(`${ulabel(u)} juge ${ulabel(t)} : +${n} marqueur(s) de sang.`); };
   if(isAI(u.side)) return apply(tg.sort((a, b) => b.cost - a.cost)[0]);
   G.mode = {type:'pick', hint:'Cliquez sur l\'ennemi jugé (24\'\', sans ligne de vue).', targets:tg.filter(e => edge(u, e) <= 24), cb:apply};
 }
@@ -322,7 +324,7 @@ async function pilVoice(u){
   const res = await successRoll(u, {risky:true, label:'Voice of God'}); if(res === 'fail') return;
   const tg = alive().filter(x => x !== u && !x.acted);
   if(!tg.length){ log('<small>Aucun modèle non activé.</small>'); return; }
-  const apply = async t => { G.forced = t; log(`${ulabel(u)} : Voice of God ! ${ulabel(t)} est activé immédiatement.`); endAct(); };
+  const apply = async t => { G.forced = t; abilityFx('voice',u,t); log(`${ulabel(u)} : Voice of God ! ${ulabel(t)} est activé immédiatement.`); endAct(); };
   if(isAI(u.side)) return apply(tg.filter(x => x.side === u.side).sort((a, b) => b.cost - a.cost)[0] || tg[0]);
   G.mode = {type:'pick', hint:'Cliquez sur le modèle (ami ou ennemi) qui sera activé.', targets:tg, cb:apply};
 }
@@ -345,6 +347,7 @@ async function pilGrind(u){
 async function pilCenser(u){
   if(touching(u).length){ log('<small>Impossible au contact.</small>'); return; }
   u.used.shoot = true; u.used['pl:censer'] = true; note(u, 'Gas Censer');
+  abilityFx('gas',u,u,{duration:1400});
   for(const o of alive().filter(o => o !== u && edge(u, o) <= 6)) if(!o.dead) await injuryRoll(u, o, {n:'Gas Censer', kw:['gas', 'ignoreArmour'], injD:0, injM:0}, {});
   log('<small>Gas Censer : rechargement, fin de l\'activation.</small>'); endAct();
 }

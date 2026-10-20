@@ -99,7 +99,7 @@ async function hungerTurnStart(){
     G.hunger[s] = k; log(`<b>Eternal Appetence :</b> ${SETUP[s].name} — ${APPETITES[k].n}.`);
     if(k === 'ruinous' || k === 'spasmodic'){
       const hags = alive(s).filter(h => h.def.n === 'Matagot Hag');
-      alive(s).filter(m => m.def.n !== 'Matagot Hag' && hags.some(h => edge(h, m) <= 8)).forEach(m => { m.inf = Math.min(6, (m.inf || 0) + 1); fx(m.x, m.y, '+🦠', '#9c4'); });
+      alive(s).filter(m => m.def.n !== 'Matagot Hag' && hags.some(h => edge(h, m) <= 8)).forEach(m => { const h=hags.find(h=>edge(h,m)<=8); abilityFx(k==='ruinous'?'aura':'infection',h,m); m.inf = Math.min(6, (m.inf || 0) + 1); fx(m.x, m.y, '+🦠', '#9c4'); });
     }
   }
 }
@@ -119,12 +119,12 @@ async function hungerActivationStart(x){
     const tg = foes(x).filter(e => edge(x, e) <= 1 && !e.kw.has('artificial') && !e.kw.has('demonic')); if(!tg.length) return;
     let go = true, t = tg[0];
     if(!isAI(x.side)){ const c = await ask('Agonised Churning', [...tg.map((e, i) => ({label:`Sur ${e.name}`, value:i})), {label:'Non', value:-1}], `${x.name} : retirer 2 infections et les placer sur un ennemi à 1″ ?`); go = c >= 0; if(go) t = tg[c]; }
-    if(go){ x.inf -= 2; t.inf = Math.min(6, (t.inf || 0) + 2); fx(t.x, t.y, '+🦠🦠', '#9c4'); log(`<b>Agonised Churning :</b> ${ulabel(x)} transmet 2 infections à ${ulabel(t)}.`); }
+    if(go){ abilityFx('transfer',x,t); x.inf -= 2; t.inf = Math.min(6, (t.inf || 0) + 2); fx(t.x, t.y, '+🦠🦠', '#9c4'); log(`<b>Agonised Churning :</b> ${ulabel(x)} transmet 2 infections à ${ulabel(t)}.`); }
   } else {
     const en = foes(x).sort((a, b) => edge(x, a) - edge(x, b))[0]; if(!en || edge(x, en) <= 1) return;
     let go = true;
     if(!isAI(x.side)) go = !!await ask('Vile Craving', [{label:'Avancer', value:1}, {label:'Non', value:0}], `${x.name} : retirer 2 infections et avancer de ${Math.min(4, x.move/2)}″ vers ${en.name} ?`);
-    if(go){ x.inf -= 2; const m = hungerStep(x, en, Math.min(4, x.move/2)); log(`<b>Vile Craving :</b> ${ulabel(x)} avance de ${m.toFixed(1)}″ vers ${ulabel(en)}.`); }
+    if(go){ abilityFx('craving',en,x); x.inf -= 2; const m = hungerStep(x, en, Math.min(4, x.move/2)); log(`<b>Vile Craving :</b> ${ulabel(x)} avance de ${m.toFixed(1)}″ vers ${ulabel(en)}.`); }
   }
 }
 
@@ -142,14 +142,14 @@ async function hungerRun(u, key){
     const res = await successRoll(u, {risky:true, label:'Ravenous Infection'}); if(res === 'fail') return;
     const tg = alive().filter(o => o !== u && edge(u, o) <= 1);
     if(!tg.length){ log('<small>Ravenous Infection : aucun modèle à 1″.</small>'); endAct(); return; }
-    const go = async t => { t.inf = Math.min(6, (t.inf || 0) + 1); fx(t.x, t.y, '+🦠', '#9c4'); log(`${ulabel(u)} infecte ${ulabel(t)} (+1 marqueur d'infection).`); endAct(); };
+    const go = async t => { abilityFx('infection',u,t); t.inf = Math.min(6, (t.inf || 0) + 1); fx(t.x, t.y, '+🦠', '#9c4'); log(`${ulabel(u)} infecte ${ulabel(t)} (+1 marqueur d’infection).`); endAct(); };
     if(isAI(u.side)) return go(tg.filter(t => t.side !== u.side)[0] || tg[0]);
     G.mode = {type:'pick', hint:'Cliquez sur le modèle à infecter (1″).', targets:tg, cb:go}; return;
   }
   if(key === 'ex:hg:devour'){
     const tg = foes(u).filter(e => edge(u, e) <= 1 && !isHidden(e));
     if(!tg.length){ log('<small>Devour : aucun ennemi à 1″.</small>'); return; }
-    const go = async t => { u.used[key] = true; u.used.fight = true; u.fought = true; u.fort = false; note(u, 'Devour : ' + t.name); log(`${ulabel(u)} dévore ${ulabel(t)} (Devouring Jaws).`);
+    const go = async t => { u.used[key] = true; u.used.fight = true; u.fought = true; u.fort = false; note(u, 'Devour : ' + t.name); abilityFx('devour',u,t); log(`${ulabel(u)} dévore ${ulabel(t)} (Devouring Jaws).`);
       await resolveAttack(u, t, 'x_devour', {melee:true}); if(!t.dead && !u.dead){ await giveBlood(u, u, 1); log(`<small>Devour : ${u.name} reçoit 1 marqueur de sang.</small>`); } };
     G.mode = {type:'pick', hint:'Cliquez sur l’ennemi à dévorer (1″).', targets:tg, cb:go}; return;
   }
@@ -158,7 +158,7 @@ async function hungerRun(u, key){
     const res = await successRoll(u, {risky:true, label:'Grasping Maw'}); if(res === 'fail') return;
     const tg = foes(u).filter(e => edge(u, e) <= 12 && hasLOS(u, e) && !isHidden(e));
     if(!tg.length){ log('<small>Grasping Maw : aucun ennemi en vue à 12″.</small>'); return; }
-    const go = async t => { const m = hungerStep(t, u, 3); log(`${ulabel(u)} attire ${ulabel(t)} de ${m.toFixed(1)}″ (Grasping Maw).`); };
+    const go = async t => { abilityFx('grasp',u,t); const m = hungerStep(t, u, 3); log(`${ulabel(u)} attire ${ulabel(t)} de ${m.toFixed(1)}″ (Grasping Maw).`); };
     if(isAI(u.side)) return go(tg.sort((a, b) => edge(u, b) - edge(u, a))[0]);
     G.mode = {type:'pick', hint:'Cliquez sur l’ennemi à attirer (12″, en vue).', targets:tg, cb:go}; return;
   }

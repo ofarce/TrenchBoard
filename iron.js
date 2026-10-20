@@ -161,6 +161,7 @@ async function ironTurnStart(){
       }
       if(!best){ log('<small>Chemistry and Alchemy : aucun emplacement valide pour l’Elemental Obstacle.</small>'); continue; }
       G.terrain = [...G.terrain, {k:'wire', x:best.x, y:best.y, w, h, danger:true, diff:true, elemental:kw}];
+      abilityFx('obstacle',al,{x:best.x+w/2,y:best.y+h/2,r:Math.max(w,h)/2},{duration:1500});
       Object.keys(staticCache).forEach(k => delete staticCache[k]);
       log(`<b>Elemental Obstacle :</b> ${SETUP[s].name} place un obstacle (${kw}) — terrain difficile et dangereux.`);
     }
@@ -171,10 +172,10 @@ async function ironTurnStart(){
       if(isAI(u.side)){
         let ok = false; for(let i = 0; i < 1200 && !ok; i++){ const e = Math.floor(Math.random()*4), a = Math.random(); const x = e === 0 ? u.r + .3 : e === 1 ? BW - u.r - .3 : a*(BW - 2*u.r) + u.r, y = e === 2 ? u.r + .3 : e === 3 ? BH - u.r - .3 : a*(BH - 2*u.r) + u.r;
           if(validSecret(u, x, y)){ u.x = x; u.y = y; u.placed = true; u.reserve = false; ok = true; } }
-        if(ok) log(`${ulabel(u)} surgit d'un passage secret (Secret Paths).`); else { u.reserve = false; u.placed = false; log(`<small>${u.name} : aucune place pour Secret Paths.</small>`); }
+        if(ok){ abilityFx('secret',u,u); log(`${ulabel(u)} surgit d'un passage secret (Secret Paths).`); } else { u.reserve = false; u.placed = false; log(`<small>${u.name} : aucune place pour Secret Paths.</small>`); }
       } else {
         G.secretPaths = true; G.phase = 'deploy'; G.deploy = {side:u.side, queue:[u], rest:[]}; G.hint = `Secret Paths — ${SETUP[u.side].name} : placez ${u.name} au contact d'un bord, à plus de 8″ des ennemis`; refresh();
-        await new Promise(r => { G.deploy.done = r; }); G.deploy = null; G.secretPaths = false; G.phase = 'play'; u.reserve = false; refresh();
+        await new Promise(r => { G.deploy.done = r; }); G.deploy = null; G.secretPaths = false; G.phase = 'play'; u.reserve = false; abilityFx('secret',u,u); refresh();
       }
     }
   }

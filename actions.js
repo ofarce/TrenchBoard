@@ -238,24 +238,25 @@ async function specialRoll(u, key, mod = 0){
   u.used[key] = true; note(u, SPECIALS[key].n); const res = await successRoll(u, {mod, risky:true, label:SPECIALS[key].n});
   return res !== 'fail';
 }
-async function applyGod(u, t){ t.bless++; fx(t.x, t.y, '+✨', '#ffd'); log(`${ulabel(t)} reçoit une bénédiction.`); }
+async function applyGod(u, t){ t.bless++; timedFx('blessing', t.x, t.y); fx(t.x, t.y, '+✨', '#ffd'); log(`${ulabel(t)} reçoit une bénédiction.`); }
 async function applyTreat(u, t){
-  if(t.down){ t.down = false; log(`${ulabel(t)} est relevé par ${ulabel(u)}.`); fx(t.x, t.y, 'Debout', '#8f8'); }
-  else if(t.blood > 0){ t.blood--; log(`${ulabel(u)} soigne ${ulabel(t)} : -1 sang.`); fx(t.x, t.y, '-🩸', '#8f8'); if(typeof itemsOnRemoved === 'function') itemsOnRemoved(u.side); }
+  if(t.down){ t.down = false; timedFx('heal', t.x, t.y); log(`${ulabel(t)} est relevé par ${ulabel(u)}.`); fx(t.x, t.y, 'Debout', '#8f8'); }
+  else if(t.blood > 0){ t.blood--; timedFx('heal', t.x, t.y); log(`${ulabel(u)} soigne ${ulabel(t)} : -1 sang.`); fx(t.x, t.y, '-🩸', '#8f8'); if(typeof itemsOnRemoved === 'function') itemsOnRemoved(u.side); }
   else log('<small>Rien à soigner.</small>');
 }
 async function applyPuppet(u, t, px, py){
   if(t.noForce){ log(`<small>${t.name} ne peut pas être déplacé de force.</small>`); return; }
   const dist = Math.min(d6(), Math.hypot(px-t.x, py-t.y)); const a = Math.atan2(py-t.y, px-t.x);
   const st = getStatic(t.r),origin={x:t.x,y:t.y}; let x = t.x, y = t.y;
+  timedFx('puppet', u.x, u.y, {uid:t.id}, Math.max(650, G.fast ? 250 : dist*90));
   for(let s = 0.25; s <= dist; s += 0.25){
     const nx = origin.x + Math.cos(a)*s, ny = origin.y + Math.sin(a)*s;
-    if(st.blocked[cellIdx(nx, ny)] || alive().some(o => o !== t && Math.hypot(nx-o.x, ny-o.y) < t.r+o.r)) break; x = nx; y = ny; if(G.scn.id==='breathe'){t.x=x;t.y=y;await breatheMineStep(t,false,u);if(t.dead||t.down)return;}
+    if(st.blocked[cellIdx(nx, ny)] || alive().some(o => o !== t && Math.hypot(nx-o.x, ny-o.y) < t.r+o.r)) break; x = nx; y = ny; t.x=x; t.y=y; if(G.scn.id==='breathe'){await breatheMineStep(t,false,u);if(t.dead||t.down)return;} await sleep(G.fast ? 2 : 18);
   }
   log(`${ulabel(u)} manipule ${ulabel(t)} sur ${dist.toFixed(1)}''.`); t.x = x; t.y = y;
   if(typeof breatheMineStep==='function')await breatheMineStep(t,true,u);
 }
-async function applySacrament(u, t, k){ t.sac = {k, started:false}; log(`${ulabel(u)} bénit les munitions de ${ulabel(t)} (${{guided:'Guided Path +1D', wrath:'His Wrath : Blast 2 + Éclats', word:'His Word : +1 dé de blessure'}[k]}).`); fx(t.x, t.y, 'Sacrement', '#ffd'); }
+async function applySacrament(u, t, k){ t.sac = {k, started:false}; timedFx('sacrament', t.x, t.y); log(`${ulabel(u)} bénit les munitions de ${ulabel(t)} (${{guided:'Guided Path +1D', wrath:'His Wrath : Blast 2 + Éclats', word:'His Word : +1 dé de blessure'}[k]}).`); fx(t.x, t.y, 'Sacrement', '#ffd'); }
 // Action « manuelle » : le moteur lance le jet décrit (risqué ou non) ; l'effet est ensuite à appliquer par les joueurs
 async function runManual(u, key){
   let n = key.slice(4), d = ACTION_DESC[n] || '';
@@ -269,9 +270,9 @@ async function runManual(u, key){
 // Journal des activations
 function note(u, txt){ const h = G.hist && G.hist[0]; if(h && G.act) h.notes.push(txt); }
 async function runSpecial(u, key){ // actions sans cible
-  if(key === 'aim'){ if(await specialRoll(u, key, 2)){ u.aim += 2; log(`${ulabel(u)} vise : +2D à ses tirs.`); fx(u.x, u.y, 'Visée +2D', '#ffd'); } }
-  else if(key === 'hide'){ if(await specialRoll(u, key, 1)){ u.hidden = true; log(`${ulabel(u)} se dissimule.`); fx(u.x, u.y, 'Caché', '#9cf'); } }
-  else if(key === 'fortify'){ if(await specialRoll(u, key)){ u.fort = true; log(`${ulabel(u)} se retranche (couvert).`); } }
+  if(key === 'aim'){ if(await specialRoll(u, key, 2)){ u.aim += 2; abilityFx('aim',u); log(`${ulabel(u)} vise : +2D à ses tirs.`); } }
+  else if(key === 'hide'){ if(await specialRoll(u, key, 1)){ u.hidden = true; timedFx('conceal', u.x, u.y); log(`${ulabel(u)} se dissimule.`); fx(u.x, u.y, 'Caché', '#9cf'); } }
+  else if(key === 'fortify'){ if(await specialRoll(u, key)){ u.fort = true; timedFx('fortify', u.x, u.y); log(`${ulabel(u)} se retranche (couvert).`); } }
 }
 
 // ================= ACTIVATION =================

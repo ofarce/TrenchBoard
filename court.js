@@ -128,7 +128,8 @@ async function payGoetic(caster, name, costs, text){
   let sin = 0, blood = 0;
   take.forEach(x => { if(x.kind === 'sang'){ x.u.blood -= x.n; blood += x.n; } else { x.u.sin -= x.n; sin += x.n; } });
   log(`✦ ${ulabel(caster)} lance <b>${name}</b> (coût ${cost} : ${blood} sang, ${sin} Péché) — ${take.map(x => `${x.u.name} −${x.n}`).join(', ')}`);
-  fx(caster.x, caster.y - 1, '✦ ' + name, '#c9a0ff');
+  const style=/Blood Magic/i.test(name)?'pain':/Serpent Moon/i.test(name)?'moon':/Oracle Beast Cloak/i.test(name)?'beast':/Shadow Walker/i.test(name)?'shadow':/Raining Blood/i.test(name)?'blood':/Dread Harmony|Chorus/i.test(name)?'aura':'scripture';
+  abilityFx(style,caster,caster); fx(caster.x, caster.y - 1, '✦ ' + name, '#c9a0ff');
   return {cost, sin, blood};
 }
 async function offerSpell(u, name, why){
@@ -228,11 +229,11 @@ const CAST = {
     else if(act === 's'){ const best = bestShotFor(tgt); if(best) await doShoot(tgt, best.wid, best.t); else log('<small>Aucune cible.</small>'); }
     else if(act === 'f'){ const e = engagedWith(tgt)[0]; if(e) await resolveAttack(tgt, e, tgt.melee[0], {melee:true}); else log('<small>Aucun ennemi au contact.</small>'); }
     else if(act === 'm'){ const R = reachOf(tgt, tgt.move, 'move'); let bk = -1, bd = Infinity; const en = foes(tgt); for(let k = 0; k < GN*GN; k++){ if(!cellOK(tgt, R, k, tgt.move, 'move')) continue; const [cx, cy] = cellXY(k); const d = Math.min(...en.map(e => Math.hypot(cx - e.x, cy - e.y))); if(d < bd){ bd = d; bk = k; } } if(bk >= 0) await execMove(tgt, pathTo(R, bk)); } }},
-  'exquisite pain':{target:'anyLOS', async run(u, c, tgt){ const n=await giveBlood(u,tgt,c.cost);if(n)log(`${tgt.name} reçoit ${n} marqueur(s) de sang.`); }},
-  'what is yours is mine':{target:'anyLOS', async run(u, c, tgt){ if(tgt.blood > 0){ tgt.blood--; u.blood = Math.min(6, u.blood + 1); log(`${u.name} prend 1 marqueur de sang de ${tgt.name}.`); } else if(tgt.bless > 0){ tgt.bless--; u.bless++; log(`${u.name} prend 1 bénédiction de ${tgt.name}.`); } else log('<small>Rien à prendre.</small>'); }},
-  'dispassionate gaze':{target:'enemyLOS12', async run(u, c, tgt){ await giveBlood(u, tgt, tgt.acted ? 2 : 1); }},
-  'raining blood':{target:'none', async run(u, c){ const n = c.sin; const cand = foes(u).filter(e => edge(u, e) <= 18).sort((a, b) => b.cost - a.cost).slice(0, n); for(const e of cand) await giveBlood(u, e, 1); log(`Raining Blood : ${cand.length} ennemi(s) touché(s).`); }},
-  'coveted position':{target:'anyLOS12', async run(u, c, tgt){ const a = {x:u.x, y:u.y}; u.x = tgt.x; u.y = tgt.y; tgt.x = a.x; tgt.y = a.y; log(`${u.name} échange sa place avec ${tgt.name}.`); }},
+  'exquisite pain':{target:'anyLOS', async run(u, c, tgt){ abilityFx('pain',u,tgt); const n=await giveBlood(u,tgt,c.cost);if(n)log(`${tgt.name} reçoit ${n} marqueur(s) de sang.`); }},
+  'what is yours is mine':{target:'anyLOS', async run(u, c, tgt){ abilityFx('transfer',tgt,u); if(tgt.blood > 0){ tgt.blood--; u.blood = Math.min(6, u.blood + 1); log(`${u.name} prend 1 marqueur de sang de ${tgt.name}.`); } else if(tgt.bless > 0){ tgt.bless--; u.bless++; log(`${u.name} prend 1 bénédiction de ${tgt.name}.`); } else log('<small>Rien à prendre.</small>'); }},
+  'dispassionate gaze':{target:'enemyLOS12', async run(u, c, tgt){ abilityFx('gaze',u,tgt); await giveBlood(u, tgt, tgt.acted ? 2 : 1); }},
+  'raining blood':{target:'none', async run(u, c){ const n = c.sin; const cand = foes(u).filter(e => edge(u, e) <= 18).sort((a, b) => b.cost - a.cost).slice(0, n); cand.forEach(e=>abilityFx('blood',u,e)); for(const e of cand) await giveBlood(u, e, 1); log(`Raining Blood : ${cand.length} ennemi(s) touché(s).`); }},
+  'coveted position':{target:'anyLOS12', async run(u, c, tgt){ abilityFx('swap',u,tgt); const a = {x:u.x, y:u.y}; u.x = tgt.x; u.y = tgt.y; tgt.x = a.x; tgt.y = a.y; log(`${u.name} échange sa place avec ${tgt.name}.`); }},
   'light of samael':{target:'enemyLOS24', async run(u,c,tgt){fx(tgt.x,tgt.y,'Light of Samael','#fff2bb',{kind:'samael',r:Math.max(.7,tgt.r),started:Date.now(),duration:G.fast?650:2400});await sleep(G.fast?0:850);await injuryRoll(u,tgt,{n:'Light of Samael',kw:[],injD:0},{});if(!tgt.dead && tgt.r<=40/25.4/2+.001 && typeof prideForcedAway==='function')await prideForcedAway(tgt,u,d6());}},
   'charm of acedia':{target:'none', async run(u){ u.autoSuccess = true; log(`${u.name} : le prochain jet de réussite de cette activation est automatiquement réussi.`); }},
 };
@@ -309,10 +310,12 @@ async function castSpell(u, key){
   G.mode = {type:'spell', key, c, targets};
 }
 async function doGaze(u, t){
+  abilityFx('gaze',u,t);
   note(u, 'Goetic Gaze'); const res = await successRoll(u, {label:'Goetic Gaze', attack:true});
   if(res !== 'fail') await giveBlood(u, t, res === 'crit' ? 2 : 1);
 }
 async function doVengeful(u, t){
+  abilityFx('scripture',u,t);
   note(u, 'Vengeful Scripture'); const near = edge(u, t) <= 9;
   const res = await successRoll(u, {mod:near ? 2 : 1, label:'Vengeful Scripture', attack:true});
   if(res === 'fail') return;
@@ -321,7 +324,8 @@ async function doVengeful(u, t){
 async function doPortal(u, x, y){
   const d = Math.hypot(x - u.x, y - u.y); const st = getStatic(u.r);
   if(d > 6 || x < u.r || y < u.r || x > BW - u.r || y > BH - u.r || st.blocked[cellIdx(x, y)] || alive().some(o => o !== u && Math.hypot(x - o.x, y - o.y) < u.r + o.r)){ log('<small>Emplacement invalide : le Warlock reste en place.</small>'); return; }
-  note(u, 'Goetic Portal'); u.x = x; u.y = y; u.fort = false; fx(x, y, 'Portail', '#c9a0ff');
+  const ox=u.x, oy=u.y;
+  note(u, 'Goetic Portal'); timedFx('portal', ox, oy); u.x = x; u.y = y; u.fort = false; timedFx('portal', x, y); fx(x, y, 'Portail', '#c9a0ff');
 }
 // IA du Court : regard, sorts offensifs, écritures vengeresses
 async function aiCourt(u){

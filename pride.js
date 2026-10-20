@@ -72,6 +72,7 @@ async function prideBurningShame(u){
 }
 async function prideForcedAway(target,source,distance){
   if(target.noForce || target.dead)return 0;
+  abilityFx('push',source,target);
   const origin={x:target.x,y:target.y},angle=Math.atan2(target.y-source.y,target.x-source.x),st=getStatic(target.r,false);let moved=0;
   for(let s=.1;s<=distance+1e-6;s+=.1){
     const x=origin.x+Math.cos(angle)*s,y=origin.y+Math.sin(angle)*s;
@@ -102,7 +103,7 @@ async function pridePetals(u,seen){
     point=await new Promise(done=>{G.prideMoveChoice={unit:u,origin,distance,done};G.hint=`Glorious Advance — ${u.name} : cliquez dans la direction d’un déplacement de ${distance}″. Le point d’arrivée doit être en vue.`;refresh();});
     G.prideMoveChoice=null;
   }
-  u.x=point.x;u.y=point.y;if(typeof trainLevel==='function')trainLevel(u);
+  abilityFx('swap',u,{x:point.x,y:point.y,r:u.r});u.x=point.x;u.y=point.y;if(typeof trainLevel==='function')trainLevel(u);
   log(`<small>Glorious Advance : ${u.name} se déplace de ${distance}″.</small>`);return 'moved';
 }
 function pridePetalsClick(x,y){

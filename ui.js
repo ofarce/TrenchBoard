@@ -699,8 +699,8 @@ const UI = {
     });
   },
   end(){ if(G.busy) return; endAct(); },
-  tip(key, el){ const x = specialsFor(G.cur).find(y => y.key === key); if(x){ $('#acthelp').innerHTML = `<div class="pv"><b>${x.n}</b><div>${x.tip}</div></div>`; if(el && typeof showTip === 'function') showTip(el, `<b>${x.n}</b><div>${x.tip}</div>`); } G._ah = null; G.hoverKey = key; },
-  tipOut(){ G.hoverKey = null; if(typeof hideTip === 'function') hideTip(); updateHover(); },
+  tip(key, el){ const x = specialsFor(G.cur).find(y => y.key === key); if(x){ $('#acthelp').innerHTML = `<div class="pv"><b>${x.n}</b><div>${x.tip}</div></div>`; if(el && typeof showTip === 'function') showTip(el, `<b>${x.n}</b><div>${x.tip}</div>`); } G._ah = null; G.hoverKey = key; if(key === 'pl:loud' && G.cur) G.hoverAura = {uid:G.cur.id, r:8, label:'Loudspeakers · aura d’action'}; },
+  tipOut(){ G.hoverKey = null; G.hoverAura = null; if(typeof hideTip === 'function') hideTip(); updateHover(); },
   async run(fn){ G.busy = true; try{ await fn(); if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation(); } finally { G.busy = false; if(G.act && !G.act.done) refresh(); else refresh(); } },
 };
 function unitAt(x, y, side){
@@ -805,7 +805,7 @@ async function boardClick(x, y){
       case 'treat': if(ok){ G.mode = null; await applyTreat(u, t); } break;
       case 'pick': if(ok){ G.mode = null; await m.cb(t); } break;
       case 'cmdmove': { const k = cellIdx(x, y); if(await doMoveTo(m.unit, k, G.reach, 'move')){ G.mode = null; G.reachCells = []; m.done(); } break; }
-      case 'holdFire': if(ok){ G.mode = null; G.forced = t; log(`${ulabel(u)} : Hold Your Fire ! ${ulabel(t)} devra être activé.`); endAct(); } break;
+      case 'holdFire': if(ok){ G.mode = null; G.forced = t; timedFx('holdfire', t.x, t.y); log(`${ulabel(u)} : Hold Your Fire ! ${ulabel(t)} devra être activé.`); endAct(); } break;
       case 'puppet1': if(ok) G.mode = {type:'puppet2', t}; break;
       case 'puppet2': G.mode = null; await applyPuppet(u, m.t, x, y); break;
       case 'rendpoint': G.mode = null; await itemsRendAt(u, x, y); break;
@@ -846,6 +846,51 @@ function trainTrack2d(g, x, y, w, h){
   const k = w / 12, cx = x + w/2;
   for(let yy = y + 0.25*k; yy < y + h; yy += 0.95*k){ g.fillStyle = '#3a2c1d'; g.fillRect(cx - 2.6*k, yy, 5.2*k, 0.46*k); }
   [-1, 1].forEach(sg => { const rx = cx + sg*1.7*k; g.fillStyle = '#2b2d31'; g.fillRect(rx - .19*k, y, .38*k, h); g.fillStyle = '#8b8e95'; g.fillRect(rx - .05*k, y, .1*k, h); });
+}
+const ITEM_AURA_RULES = [
+  {names:['Urn of Bitter Ashes'],r:[3],color:[157,166,168],style:'ash'},
+  {names:['Banner of Desert Wind'],r:[24],color:[218,174,99],style:'sand'},
+  {names:['Musical Instrument','Carnyx'],r:[4],color:[136,203,239],style:'sound'},
+  {names:['Bagpipes'],r:[8,4],color:[151,205,255],style:'ward'},
+  {names:['Angelic Instrument'],r:[8],color:[255,225,147],style:'sound'},
+  {names:['Bells of Warding'],r:[4],color:[255,215,119],style:'sound'},
+  {names:['Standard of Mammon'],r:[1],color:[197,69,73],style:'dominion'},
+  {names:['Golden Calf Altar'],r:[3],color:[255,205,86],style:'gold'},
+  {names:['Wrathful Cherub Face'],r:[1],color:[240,226,193],style:'halo'},
+  {names:['Broken Crown'],r:[1],color:[119,201,102],style:'spores'},
+  {names:['Crown of Hellfire'],r:[1],color:[255,93,46],style:'embers'},
+  {names:['Butcher Bayonet'],r:[3],color:[220,121,105],style:'steel'},
+  {names:['Minenhelm'],r:[1],color:[185,199,207],style:'steel'},
+  {names:['Petals of Blood Roses'],r:[3],color:[222,80,122],style:'petals'},
+  {names:["Queen's Bones"],r:[1],color:[235,224,190],style:'bones'},
+  {names:['Horn of Luxuria'],r:[4],color:[217,126,215],style:'lure'},
+  {names:['Spoils of Lust'],r:[1],color:[238,94,126],style:'heartbeat'},
+  {names:['Jawed Bascinet'],r:[1],color:[148,190,104],style:'plague'},
+  {names:['Lanx Ciborum Exquisitorum'],r:[8],color:[213,156,93],style:'lure'},
+  {names:['Tawdry Finery'],r:[3],color:[223,169,228],style:'shimmer'},
+];
+function drawEquipmentAuras(){
+  const now=Date.now()/1000;
+  alive().filter(u=>u.placed&&u.items&&u.items.length).forEach(u=>{
+    const held=u.items.map(n=>String(n).replace(/[’‘]/g,"'").toLowerCase());
+    for(const aura of ITEM_AURA_RULES){
+      if(!aura.names.some(n=>held.includes(n.toLowerCase())))continue;
+      if(aura.style==='sand'&&u.down)continue; // Sandstorm ends while its bearer is Down.
+      const [red,green,blue]=aura.color,pulse=Math.sin(now*1.35+u.id*.37),cx=px(u.x),cy=px(u.y);
+      ctx.save();ctx.globalAlpha=.72;ctx.fillStyle=`rgba(${red},${green},${blue},.018)`;ctx.strokeStyle=`rgba(${red},${green},${blue},.2)`;ctx.lineWidth=1.4;ctx.shadowColor=`rgba(${red},${green},${blue},.36)`;ctx.shadowBlur=7;
+      if(aura.style==='sound')ctx.setLineDash([px(.32),px(.22)]);
+      else if(aura.style==='sand'||aura.style==='ash'||aura.style==='spores')ctx.setLineDash([px(.12),px(.32)]);
+      else if(aura.style==='shimmer')ctx.setLineDash([px(.45),px(.16),px(.08),px(.16)]);
+      aura.r.forEach((radius,i)=>{
+        const R=px(radius + pulse*(i===0?.07:.035));
+        ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.fill();ctx.stroke();
+        if(aura.style==='sand'||aura.style==='lure'||aura.style==='petals'){
+          ctx.globalAlpha=.32;ctx.beginPath();ctx.arc(cx,cy,R*.72,now*(aura.style==='sand'?.035:.12),now*(aura.style==='sand'?.035:.12)+Math.PI*(aura.style==='petals'?.72:.48));ctx.stroke();ctx.globalAlpha=.72;
+        }
+      });
+      ctx.setLineDash([]);ctx.shadowBlur=0;ctx.globalAlpha=.28+.08*pulse;ctx.fillStyle=`rgba(${red},${green},${blue},.7)`;ctx.beginPath();ctx.arc(cx,cy,px(u.r+.12),0,Math.PI*2);ctx.fill();ctx.restore();
+    }
+  });
 }
 function draw(){
   const V3 = typeof VIEW3D !== 'undefined' && VIEW3D && !!R3;   // en 3D, ce canvas ne sert que de surcouche transparente posée sur le sol
@@ -918,6 +963,7 @@ function draw(){
   }
   if(!V3 && typeof drawTrain === 'function') drawTrain();   // en 3D, portes, canon et caisses sont des modèles : pas de dessin au sol
   if(!V3) alive().filter(u => u.placed).forEach(drawUnit);
+  drawEquipmentAuras();
   if(!V3) drawLhpPortals2d();
   G.shots = G.shots.filter(s => (s.t += 0.02) < 1.5);
   G.shots.forEach(s => { if(s.pellets) drawPellets(s); else drawBullet(s); });   // une balle par attaque ; gerbe de plombs pour les fusils à pompe
@@ -933,8 +979,80 @@ function draw(){
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px(x), px(y), px(r), px(r*0.7), 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#0a0a0a'; ctx.strokeStyle = '#6a6a6a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px(x), px(y) - px(h*1.6), px(r), 0, 7); ctx.fill(); ctx.stroke(); });
   if(!V3) drawRollTags();
-  G.fx = G.fx.filter(f => (f.t = f.kind === 'samael' || f.kind === 'crucifix' ? (Date.now()-f.started)/f.duration : f.t+(f.spd || 0.012)) < 1);
+  // Pulsation discrète quand une aura passive affecte réellement un adversaire.
+  alive().filter(a=>!a.down&&(a.abil.has('hymns')||a.abil.has('dread')||a.abil.has('cleric'))).forEach(a=>{
+    const active=(a.abil.has('hymns')&&foes(a).some(e=>edge(a,e)<=hymnRange(a)))||(a.abil.has('dread')&&foes(a).some(e=>edge(a,e)<=8))||(a.abil.has('cleric')&&alive(a.side).some(f=>edge(a,f)<=8&&foes(f).some(e=>e.kw.has('fear')&&edge(f,e)<=1)));
+    if(!active)return;const pulse=.75+.12*Math.sin(Date.now()/170),col=a.abil.has('dread')?'#d17aff':a.abil.has('hymns')?'#f05b76':'#ffe18a';
+    ctx.save();ctx.globalAlpha=.7;ctx.strokeStyle=col;ctx.shadowColor=col;ctx.shadowBlur=10;ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(px(a.x),px(a.y),px(a.r+pulse),0,Math.PI*2);ctx.stroke();ctx.restore();
+  });
+  G.fx = G.fx.filter(f => (f.t = ['samael','crucifix','portal','puppet','sacrament','fortify','blessing','heal','conceal','holdfire','ability'].includes(f.kind) ? (Date.now()-f.started)/f.duration : f.t+(f.spd || 0.012)) < 1);
   G.fx.forEach(f => {
+    if(f.kind === 'ability'){
+      const p=f.t, fade=Math.sin(Math.PI*p), x=px(f.x), y=px(f.y), tx=px(f.tx), ty=px(f.ty), radius=px(.35+1.05*p), name=f.ability||'';
+      const palette={aim:'#ffe66d',loud:'#65d8ff',heal:'#8fff9d',wrath:'#ff713d',orthodoxy:'#ffe58a',whip:'#e6d2a0',judgement:'#fff1a0',voice:'#74dfff',gas:'#a6c77a',infection:'#9bdf64',transfer:'#8dce62',craving:'#b9ed65',grasp:'#a960c9',devour:'#d95b58',aura:'#c56bdb',gaze:'#ee657e',scripture:'#ffd67b',swap:'#bd8aff',pain:'#e879dc',blood:'#d7354e',shadow:'#9d93bd',moon:'#a7bdff',beast:'#d7b47e',portal:'#bd75ff',secret:'#63c7b0',obstacle:'#ff9b52',wail:'#bd88ff',fade:'#a7c9d9',dog:'#edc28b',blessing:'#ffe58a',greed:'#e4bd58',psalm:'#fff0ad',push:'#f3c1ff'};
+      const col=palette[name]||'#d8c9ff';
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=Math.max(.08,fade);ctx.strokeStyle=col;ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=14;ctx.lineWidth=2.6;
+      if(f.tx !== f.x || f.ty !== f.y){
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();
+        ctx.beginPath();ctx.arc(tx,ty,Math.max(px(.18),px(f.tr||.25)+radius*.35),0,Math.PI*2);ctx.stroke();
+      }
+      if(['gaze','scripture','judgement','voice','transfer','pain','blood','psalm','push'].includes(name)){
+        const cx=(x+tx)/2, cy=(y+ty)/2;ctx.beginPath();ctx.arc(cx,cy,radius*.55,0,Math.PI*2);ctx.stroke();
+      }else if(name==='aim'){
+        const q=radius*.6;ctx.beginPath();ctx.arc(x,y,q,0,Math.PI*2);ctx.moveTo(x-q*1.4,y);ctx.lineTo(x-q*.75,y);ctx.moveTo(x+q*.75,y);ctx.lineTo(x+q*1.4,y);ctx.moveTo(x,y-q*1.4);ctx.lineTo(x,y-q*.75);ctx.moveTo(x,y+q*.75);ctx.lineTo(x,y+q*1.4);ctx.stroke();
+      }else if(name==='whip'||name==='grasp'||name==='dog'){
+        ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo((x+tx)/2+Math.sin(p*10)*px(.35),(y+ty)/2-px(.5),tx,ty);ctx.stroke();
+      }else if(name==='gas'||name==='infection'||name==='aura'||name==='moon'||name==='obstacle'){
+        for(let i=0;i<5;i++){const a=i*1.256+p*2,rr=radius*(.55+(i%2)*.18);ctx.beginPath();ctx.arc(x+Math.cos(a)*rr,y+Math.sin(a)*rr,px(.12+.04*Math.sin(p*8+i)),0,Math.PI*2);ctx.fill();}
+        ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke();
+      }else if(name==='fade'||name==='shadow'||name==='portal'||name==='swap'||name==='secret'){
+        ctx.beginPath();ctx.ellipse(x,y,radius,radius*.42,p*2,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.ellipse(x,y,radius*.72,radius*.3,-p*2,0,Math.PI*2);ctx.stroke();
+      }else{
+        ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(x,y,radius*.55,0,Math.PI*2);ctx.stroke();
+      }
+      ctx.restore();return;
+    }
+    if(f.kind === 'portal'){
+      const p=f.t, alpha=Math.sin(Math.PI*p), x=px(f.x), y=px(f.y), radius=px(.25+1.25*p);
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(p*2.4);
+      for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(0,0,radius*(1-i*.19),radius*(.34+i*.1),0,0,Math.PI*2);ctx.strokeStyle=i===1?'#e7baff':'#a74dff';ctx.lineWidth=3-i*.5;ctx.shadowColor='#bc70ff';ctx.shadowBlur=14;ctx.stroke();}
+      ctx.restore();return;
+    }
+    if(f.kind === 'sacrament'){
+      const p=f.t, alpha=Math.min(1,p/.18)*Math.min(1,(1-p)/.28), x=px(f.x), y=px(f.y)-px(.6*p), h=px(.42), w=px(.13);
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=alpha;ctx.shadowColor='#ffd44d';ctx.shadowBlur=18;
+      ctx.strokeStyle='#fff0a0';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x,y+h);ctx.moveTo(x-w,y-h*.28);ctx.lineTo(x+w,y-h*.28);ctx.stroke();
+      ctx.strokeStyle='#ffbf28';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x,y+h);ctx.moveTo(x-w,y-h*.28);ctx.lineTo(x+w,y-h*.28);ctx.stroke();ctx.restore();return;
+    }
+    if(f.kind === 'puppet'){
+      const target=G.units.find(u=>u.id===f.uid);if(!target)return;
+      const p=f.t, alpha=Math.max(0,1-p), ax=px(f.x), ay=px(f.y), bx=px(target.x), by=px(target.y);
+      ctx.save();ctx.globalAlpha=alpha;ctx.shadowColor='#c17aff';ctx.shadowBlur=12;ctx.lineWidth=2.2;ctx.lineCap='round';
+      for(let i=0;i<3;i++){const offset=(i-1)*px(.12), wave=Math.sin(p*16+i*2)*px(.18);ctx.strokeStyle=['#e9c7ff','#b96cff','#f3dcff'][i];ctx.beginPath();ctx.moveTo(ax+offset,ay);ctx.quadraticCurveTo((ax+bx)/2+wave,(ay+by)/2+offset,bx+offset,by);ctx.stroke();}
+      ctx.restore();return;
+    }
+    if(f.kind === 'fortify' || f.kind === 'blessing' || f.kind === 'heal' || f.kind === 'conceal' || f.kind === 'holdfire'){
+      const p=f.t, fade=1-p, x=px(f.x), y=px(f.y), radius=px(.35+1.15*p);
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=fade;
+      if(f.kind === 'fortify'){
+        ctx.strokeStyle='#8ed8ff';ctx.shadowColor='#55baff';ctx.shadowBlur=15;ctx.lineWidth=3;
+        ctx.beginPath();ctx.arc(x,y,radius,Math.PI*1.1,Math.PI*1.9);ctx.lineTo(x+radius*.7,y+radius*.45);ctx.lineTo(x,y+radius*.68);ctx.lineTo(x-radius*.7,y+radius*.45);ctx.closePath();ctx.stroke();
+      }else if(f.kind === 'blessing'){
+        const yy=y-px(.7*p);ctx.strokeStyle='#ffe88a';ctx.shadowColor='#ffd347';ctx.shadowBlur=18;ctx.lineWidth=3;
+        ctx.beginPath();ctx.ellipse(x,yy,px(.48+.45*p),px(.16+.1*p),0,0,Math.PI*2);ctx.stroke();
+        for(let i=0;i<4;i++){const a=p*4+i*Math.PI/2;ctx.beginPath();ctx.arc(x+Math.cos(a)*px(.42),yy+Math.sin(a)*px(.3),2.5,0,Math.PI*2);ctx.fillStyle='#fff2a8';ctx.fill();}
+      }else if(f.kind === 'heal'){
+        ctx.strokeStyle='#8fff9d';ctx.shadowColor='#45f06a';ctx.shadowBlur=15;ctx.lineWidth=3;
+        ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke();ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#b8ffc0';ctx.fillText('+',x,y-px(.4+p*.65));
+      }else if(f.kind === 'conceal'){
+        ctx.shadowColor='#9adfff';ctx.shadowBlur=12;
+        for(let i=0;i<6;i++){const a=i*Math.PI/3+p*1.5, rr=px(.25+.75*p);ctx.beginPath();ctx.arc(x+Math.cos(a)*rr,y+Math.sin(a)*rr-px(.25*p),px(.12+.08*p),0,Math.PI*2);ctx.fillStyle='rgba(160,220,255,.45)';ctx.fill();}
+      }else{
+        const yy=y-px(.7+p*.25);ctx.globalAlpha=Math.min(1,p/.15)*fade;ctx.strokeStyle='#ff4d55';ctx.shadowColor='#ff2838';ctx.shadowBlur=14;ctx.lineWidth=3;
+        ctx.beginPath();ctx.arc(x,yy,px(.23),0,Math.PI*2);ctx.moveTo(x-px(.16),yy+px(.16));ctx.lineTo(x+px(.16),yy-px(.16));ctx.stroke();
+      }
+      ctx.restore();return;
+    }
     if(f.kind === 'crucifix'){
       const rise=Math.min(1,f.t/.22), fade=Math.min(1,(1-f.t)/.32), alpha=rise*fade;
       const x=px(f.x), y=px(f.y)-px(.55*rise), h=px(.48), w=px(.14);
