@@ -68,9 +68,10 @@ async function doMoveTo(u, k, R, mode){
   if(mode === 'move'){ u.used.move = true; u.moveLeft = Math.max(0, budget - travelled); }
   if(mode === 'dash'){ u.used.dash = true; u.dashLeft = Math.max(0, budget - travelled); }
   const beforeMove={x:u.x,y:u.y};
+  u._lhpBudget = budget;
   u._mm = mode; u._mt = null; u._cf = false; u.lhpRemain = null;
   await execMove(u, path);
-  if(u.lhpRemain != null){ if(mode === 'move') u.moveLeft = u.lhpRemain; if(mode === 'dash') u.dashLeft = u.lhpRemain; u.lhpRemain = null; }   // Left-Hand Path : seule la part restante du déplacement reste disponible
+  if(u.lhpRemain != null){ if(mode === 'move' || mode === 'retreat') u.moveLeft = u.lhpRemain; if(mode === 'dash') u.dashLeft = u.lhpRemain; u.lhpRemain = null; }   // Left-Hand Path : seule la part restante du déplacement reste disponible
   if(mode==='retreat' && Math.hypot(u.x-beforeMove.x,u.y-beforeMove.y)>.001 && typeof prideBurningShame==='function')await prideBurningShame(u);
   if(typeof prideCheckLaurels==='function')prideCheckLaurels(u);
   if(mode !== 'dash' || u.dashLeft < 0.5) u.slowDash = false;
@@ -138,6 +139,7 @@ async function doCharge(u, t){
     path = k >= 0 ? pathTo(R, k) : [[u.x, u.y]];
     log(`<b class="fail">Charge ratée</b> : ${bd.toFixed(1)}'' nécessaires.`);
   }
+  u._lhpBudget = total;
   u._mm = 'charge'; u._mt = chargeTargets.length === 1 ? t : null; u._cf = !ok; u._lhpDone = false;
   await execMove(u, path);
   ok=(ok || u._lhpDone) && !u.dead && !u.down && chargeTargets.every(e=>!e.dead && edge(u,e)<=1.000001);

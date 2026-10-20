@@ -1206,6 +1206,7 @@ function badgeHTML(u){
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d*t; };
 
 function render3d(){
+  if(R3 && G) syncSamael3d();
   if(!R3 || !VIEW3D || !G) return;
   const { renderer, camera, scene } = R3, el = R3.el;
   // taille
@@ -1293,6 +1294,34 @@ function render3d(){
     const p = place(f.x, 2.4 + f.t*2.2 + (f.dy ? -f.dy*0.8 : 0), f.y);
     if(p.z > 1){ e.style.display = 'none'; continue; }
     e.style.display = 'block'; e.style.opacity = String(Math.min(1, 2*(1 - f.t))); e.style.transform = `translate(${p.sx.toFixed(1)}px, ${p.sy.toFixed(1)}px) translate(-50%, -100%)`; e.style.zIndex = '20000';
+  }
+}
+
+// Colonne volumétrique : montée douce, cœur blanc et halo doré, puis extinction.
+function syncSamael3d(){
+  R3.samael = R3.samael || new Map();
+  const live = new Set((G.fx || []).filter(f=>f.kind==='samael'));
+  for(const [f,g] of R3.samael) if(!live.has(f)){
+    R3.scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});R3.samael.delete(f);
+  }
+  for(const f of live){
+    let g=R3.samael.get(f);
+    if(!g){
+      g=new THREE.Group();
+      for(const [radius,color,alpha] of [[1.5,0xffce77,.12],[1,0xffe5a4,.23],[.4,0xffffed,.6]]){
+        const m=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,1,32,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+        m.position.y=.5;m.userData.alpha=alpha;g.add(m);
+      }
+      const halo=new THREE.Mesh(new THREE.CircleGeometry(2,48),new THREE.MeshBasicMaterial({color:0xffdf99,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));halo.rotation.x=-Math.PI/2;halo.position.y=.04;halo.userData.alpha=.35;g.add(halo);
+      R3.scene.add(g);R3.samael.set(f,g);
+    }
+    const t=Math.max(0,Math.min(1,(Date.now()-f.started)/f.duration)),p=Math.min(1,t/.4),rise=p*p*(3-2*p),fade=Math.min(1,(1-t)/.3);
+    g.position.set(f.x,0,f.y);
+    g.children.forEach((m,i)=>{
+      m.material.opacity=m.userData.alpha*rise*fade;
+      if(i<3){m.scale.set(f.r*(.3+.7*rise),18*rise,f.r*(.3+.7*rise));m.position.y=9*rise;}
+      else m.scale.setScalar(f.r*(.5+.5*rise));
+    });
   }
 }
 

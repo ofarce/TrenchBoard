@@ -227,7 +227,7 @@ const CAST = {
   'dispassionate gaze':{target:'enemyLOS12', async run(u, c, tgt){ await giveBlood(u, tgt, tgt.acted ? 2 : 1); }},
   'raining blood':{target:'none', async run(u, c){ const n = c.sin; const cand = foes(u).filter(e => edge(u, e) <= 18).sort((a, b) => b.cost - a.cost).slice(0, n); for(const e of cand) await giveBlood(u, e, 1); log(`Raining Blood : ${cand.length} ennemi(s) touché(s).`); }},
   'coveted position':{target:'anyLOS12', async run(u, c, tgt){ const a = {x:u.x, y:u.y}; u.x = tgt.x; u.y = tgt.y; tgt.x = a.x; tgt.y = a.y; log(`${u.name} échange sa place avec ${tgt.name}.`); }},
-  'light of samael':{target:'enemyLOS24', async run(u,c,tgt){await injuryRoll(u,tgt,{n:'Light of Samael',kw:[],injD:0},{});if(!tgt.dead && tgt.r<=40/25.4/2+.001 && typeof prideForcedAway==='function')await prideForcedAway(tgt,u,d6());}},
+  'light of samael':{target:'enemyLOS24', async run(u,c,tgt){fx(tgt.x,tgt.y,'Light of Samael','#fff2bb',{kind:'samael',r:Math.max(.7,tgt.r),started:Date.now(),duration:G.fast?650:2400});await sleep(G.fast?0:850);await injuryRoll(u,tgt,{n:'Light of Samael',kw:[],injD:0},{});if(!tgt.dead && tgt.r<=40/25.4/2+.001 && typeof prideForcedAway==='function')await prideForcedAway(tgt,u,d6());}},
   'charm of acedia':{target:'none', async run(u){ u.autoSuccess = true; log(`${u.name} : le prochain jet de réussite de cette activation est automatiquement réussi.`); }},
 };
 function bestShotFor(u){ let best = null; for(const wid of u.ranged){ for(const t of validShootTargets(u, wid)){ const s = shotScore(u, wid, t); if(!best || s > best.s) best = {s, wid, t}; } } return best; }
@@ -377,14 +377,16 @@ function courtItemRun(u, key){
 // ---------- Left-Hand Path (Hunter of the Left-Hand Path) ----------
 // Goetic (2) : lancé quand le Hunter se déplace (Move, Charge, Retreat, Dash) au contact d'un décor. On interrompt le mouvement, le modèle quitte la table
 // puis est redéployé au contact d'un autre décor, à plus de 1″ des ennemis (sauf en charge : plus près de la cible qu'avant) ; le mouvement reprend ensuite.
-const LHP_FLAT = ['trench', 'crater', 'wire'];
+// Même tolérance de contact que les cases de redéploiement sur la grille.
+const lhpTerrain = t => t.w > 0 && t.h > 0;
+const lhpContact = (u, p, t) => lhpTerrain(t) && rectDist(p[0], p[1], t) <= u.r + CS;
 function lhpCandidates(u, from, T, charging, target){
   const st = getStatic(u.r, u.fly, u.negDiff), out = [];
-  const pieces = G.terrain.filter(t => t !== T && !LHP_FLAT.includes(t.k) && t.w > 0 && t.h > 0);
+  const pieces = G.terrain.filter(t => t !== T && lhpTerrain(t));
   for(let k = 0; k < GN * GN; k++){
     if(st.blocked[k] || st.danger[k]) continue;
     const [cx, cy] = cellXY(k);
-    if(!pieces.some(t => !inRect(cx, cy, t) && rectDist(cx, cy, t) <= u.r + 0.5)) continue;   // au contact d'un autre décor
+    if(!pieces.some(t => lhpContact(u, [cx, cy], t))) continue;   // au contact d'un autre décor
     if(G.units.some(o => o !== u && o.placed && !o.dead && !o.escaped && Math.hypot(cx - o.x, cy - o.y) < u.r + o.r - 0.05)) continue;
     if(charging){ if(Math.hypot(cx - target.x, cy - target.y) >= Math.hypot(from[0] - target.x, from[1] - target.y)) continue; }   // en charge : plus près de la cible qu'avant
     else if(foes(u).some(e => Math.hypot(cx - e.x, cy - e.y) - u.r - e.r <= 1)) continue;                                         // sinon : à plus de 1″ de tout ennemi
@@ -398,10 +400,11 @@ async function courtLHP(u, path){
   if(u.lhpBusy || u.dead || !hasP(u, 'Left-Hand Path') || path.length < 2) return false;
   const mode = u._mm || 'move', charging = mode === 'charge', target = charging ? u._mt : null;
   if(charging && !target) return false;
-  const costs = spellCosts(powerText('Left-Hand Path')) || [2]; if(poolTotal(u) < costs[0]) return false;
-  const touch = p => G.terrain.find(t => !LHP_FLAT.includes(t.k) && t.w > 0 && t.h > 0 && rectDist(p[0], p[1], t) <= u.r + 0.15);
-  const t0 = touch(path[0]); let i = -1, T = null;
-  for(let j = 1; j < path.length; j++){ const t = touch(path[j]); if(t && t !== t0){ i = j; T = t; break; } }
+  const costs = spellCosts(powerText('Left-Hand Path')) || [2]; if(!u.freeSpell && poolTotal(u) < costs[0]) return false;
+  const touch = p => G.terrain.find(t => lhpContact(u, p, t));
+  let i = -1, T = null;
+  // Le contact au départ compte aussi : un mouvement peut être fractionné.
+  for(let j = 0; j < path.length; j++){ const t = touch(path[j]); if(t){ i = j; T = t; break; } }
   if(i < 0) return false;
   const from = path[i], cells = lhpCandidates(u, from, T, charging, target); if(!cells.length) return false;
   let dest = null;
@@ -417,7 +420,12 @@ async function courtLHP(u, path){
     if(dest == null || dest < 0) return false;
   }
   const paid = await payGoetic(u, 'Left-Hand Path', costs, powerText('Left-Hand Path')); if(!paid) return false;
-  const remain = Math.max(0, pathLen(path) - pathLen(path.slice(0, i + 1)));
+  // Utiliser le coût réel du trajet (terrain difficile compris), et tout le budget de l'action.
+  const prefix = path.slice(0, i + 1);
+  const st = getStatic(u.r, u.fly, u.negDiff);
+  let spent = 0;
+  for(let j = 1; j < prefix.length; j++) spent += Math.hypot(prefix[j][0] - prefix[j-1][0], prefix[j][1] - prefix[j-1][1]) * Math.max(st.mul[cellIdx(prefix[j-1][0], prefix[j-1][1])], st.mul[cellIdx(prefix[j][0], prefix[j][1])]);
+  const remain = Math.max(0, (u._lhpBudget ?? pathLen(path)) - spent);
   await animatePath(u, path.slice(0, i + 1)); if(u.dead || u.down) return true;
   fx(u.x, u.y, 'Left-Hand Path', '#c9a0ff'); const [dx, dy] = cellXY(dest);
   log(`<b>${ulabel(u)}</b> disparaît dans le décor (Left-Hand Path) et réapparaît ailleurs.`);
@@ -435,7 +443,7 @@ async function courtLHP(u, path){
       if(best >= 0 && bd <= remain){ await execMove(u, pathTo(R2, best)); u._lhpDone = !u.dead && !u.down; }
       else { let k = best; while(k >= 0 && (R2.dist[k] > remain || friends(u).some(f => { const [cx, cy] = cellXY(k); return Math.hypot(cx - f.x, cy - f.y) < u.r + f.r - 0.05; }))) k = R2.prev[k]; await execMove(u, k >= 0 ? pathTo(R2, k) : [[u.x, u.y]]); }
     } finally { u.lhpBusy = false; }
-  } else u.lhpRemain = remain;   // Move / Dash : le reste du déplacement peut être poursuivi (Retraite : le mouvement s'arrête là)
+  } else u.lhpRemain = remain;   // Le reste du déplacement peut être poursuivi.
   return true;
 }
 function courtLHPClick(x, y){

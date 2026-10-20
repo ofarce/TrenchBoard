@@ -929,8 +929,18 @@ function draw(){
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px(x), px(y), px(r), px(r*0.7), 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#0a0a0a'; ctx.strokeStyle = '#6a6a6a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px(x), px(y) - px(h*1.6), px(r), 0, 7); ctx.fill(); ctx.stroke(); });
   if(!V3) drawRollTags();
-  G.fx = G.fx.filter(f => (f.t += (f.spd || 0.012)) < 1);
-  G.fx.forEach(f => { if(V3) return; ctx.globalAlpha = Math.min(1, 2*(1 - f.t)); ctx.fillStyle = f.col; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText(f.text, px(f.x), px(f.y - 1 - f.t*2 + (f.dy || 0))); ctx.fillText(f.text, px(f.x), px(f.y - 1 - f.t*2 + (f.dy || 0))); ctx.globalAlpha = 1; });
+  G.fx = G.fx.filter(f => (f.t = f.kind === 'samael' ? (Date.now()-f.started)/f.duration : f.t+(f.spd || 0.012)) < 1);
+  G.fx.forEach(f => { if(V3) return;
+    if(f.kind === 'samael'){
+      const rise = Math.min(1,f.t/.4), smooth = rise*rise*(3-2*rise), fade = Math.min(1,(1-f.t)/.3);
+      const x=px(f.x), y=px(f.y), radius=px(f.r*(.35+.65*smooth)), height=px(12*smooth);
+      ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=smooth*fade;
+      const beam=ctx.createLinearGradient(x-radius,y,x+radius,y);
+      beam.addColorStop(0,'rgba(255,205,100,0)');beam.addColorStop(.35,'rgba(255,220,140,.25)');beam.addColorStop(.5,'rgba(255,255,235,.85)');beam.addColorStop(.65,'rgba(255,220,140,.25)');beam.addColorStop(1,'rgba(255,205,100,0)');
+      ctx.fillStyle=beam;ctx.fillRect(x-radius,y-height,radius*2,height);
+      const halo=ctx.createRadialGradient(x,y,0,x,y,radius*2);halo.addColorStop(0,'rgba(255,255,220,.8)');halo.addColorStop(1,'rgba(255,210,100,0)');ctx.fillStyle=halo;ctx.beginPath();ctx.ellipse(x,y,radius*2,radius,0,0,Math.PI*2);ctx.fill();ctx.restore();return;
+    }
+ ctx.globalAlpha = Math.min(1, 2*(1 - f.t)); ctx.fillStyle = f.col; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText(f.text, px(f.x), px(f.y - 1 - f.t*2 + (f.dy || 0))); ctx.fillText(f.text, px(f.x), px(f.y - 1 - f.t*2 + (f.dy || 0))); ctx.globalAlpha = 1; });
 }
 // Jets d'une attaque affichés sous la figurine ciblée (vue de dessus ; la vue 3D les place en DOM)
 const TAG_COL = {success:'#8f8', crit:'#ffe14a', fail:'#f88', none:'#bbb', minor:'#ffd24a', down:'#ff9a3c', ooa:'#ff4a4a'};
