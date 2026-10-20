@@ -646,6 +646,7 @@ function refresh(){
   st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${vps}`;
   const undoButton=$('#undoActionBtn');if(undoButton)undoButton.style.display=G.act&&!G.act.done&&!isAI(G.act.unit.side)&&GAME_UNDO.length?'':'none';
   for(const id of ['exportGameBtn','importGameBtn']){const button=$('#'+id);if(button)button.style.display='';}
+  if(typeof replayRefreshControls==='function')replayRefreshControls();
   $('#panel').innerHTML = panelHTML();
   deployBarRender();
   G.hoverAura = null; G.hoverWeapon = null; if(typeof SFX !== 'undefined' && typeof warTension === 'function') SFX.tension(warTension()); if(typeof hideTip === 'function') hideTip();   // le survol n'a plus de sens une fois le panneau reconstruit
@@ -847,7 +848,7 @@ async function boardClick(x, y){
 }
 
 // ---------- Rendu ----------
-function frame(){ requestAnimationFrame(frame); if(G){ if(typeof trainSyncLevels === 'function') trainSyncLevels(); draw(); if(typeof render3d === 'function') render3d(); } }
+function frame(){ requestAnimationFrame(frame); if(G){ if(typeof updateGameReplay==='function')updateGameReplay(performance.now()); if(typeof trainSyncLevels === 'function') trainSyncLevels(); draw(); if(typeof render3d === 'function') render3d(); } }
 const px = v => v*SC;
 // Polygone de ligne de vue : lancer de rayons contre les murs
 function losPolygon(u, maxRange = 70){

@@ -8,6 +8,7 @@ Lancer : double-cliquer sur index.html (Chrome, Edge ou Firefox recents). Aucun 
 - Vue 3D / 2D : bouton en haut a droite. En 3D : clic gauche + glisser = tourner, clic droit + glisser = deplacer, molette = zoom, double-clic = recentrer.
 - Les favoris (rosters) et la reprise automatique de la partie sont enregistres dans le navigateur de l'ordinateur utilise. Au lancement, choisissez « Reprendre » ou « Effacer la sauvegarde ». Les boutons « Exporter la partie » et « Importer une partie » permettent de transferer une sauvegarde en fichier JSON.
 - Pendant une activation, « Annuler l'action » ou Ctrl+Z / Cmd+Z revient a l'etat precedent de la derniere action terminee.
+- Apres la partie, « Voir le replay » anime ensemble les deplacements des figurines. Lecture / pause, stop et vitesse ×1 / ×2 / ×4 sont disponibles.
 - Le « Guide de prise en main » s'ouvre uniquement quand le joueur clique sur son bouton.
 - Le jeu, les regles et les modeles 3D embarques restent utilisables hors ligne. Les portraits en ligne sont remplaces par des initiales si necessaire.
 - Regenerer les donnees de factions : node build.js (necessite Node.js ; dossier scrape/). Outils de conversion STL->GLB : dossier tools/.

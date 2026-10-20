@@ -313,6 +313,7 @@ async function completeActivation(){
   if(typeof courtActivationEnd === 'function') for(const x of set) await courtActivationEnd(x);
   set.forEach(x => { x.acted = true; x.aim = 0; if(x.sac && x.sac.started) delete x.sac; });
   G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh();
+  if(typeof recordReplayFrame==='function')recordReplayFrame(`Tour ${G.turn} · ${u.name}`);
 }
 const canCancel = () => !!(G && G.act && !G.act.done && !isAI(G.act.unit.side) && G.act.set.every(x => !Object.keys(x.used).length && !x.charged && !x.fought));
 function cancelActivation(){ if(!canCancel() || G.busy) return; G.act.cancelled = true; G.mode = null; G.reachCells = []; endAct(); }
@@ -436,7 +437,10 @@ async function endGame(loser, reason){
   else if(lootersActive()){G.vp=lootersScore(true);const hi=Math.max(...G.vp),winners=G.vp.flatMap((v,s)=>v===hi?[s]:[]);msg=winners.length>1?`Égalité aux points : ${winners.map(s=>SETUP[s].name).join(', ')} (${hi} VP)`:winners.length?`${SETUP[winners[0]].name} gagne The Looters avec ${hi} VP.`:'Aucune bande ne survit — égalité.';}
   else { if(G.scn.id === 'skirmish') G.vp = [casualtyValue(0), casualtyValue(1)]; if(G.scn.id === 'supply') G.vp = supplyVP(); if(G.scn.id === 'train') G.vp = trainVP(); const a = G.vp[0], b = G.vp[1]; msg = a === b ? `Égalité aux points de victoire (${a} – ${b})` : `${SETUP[a > b ? 0 : 1].name} gagne aux points ${G.scn.id !== 'skirmish' ? 'de victoire' : '(ducats ennemis hors de combat)'} : ${a} – ${b}`; }
   log(`<h3>${msg}</h3>`); refresh();
-  const again = await ask('Fin de la partie', [{label:'↻ Recommencer (mêmes bandes)', value:'again'}, {label:'Retour à la composition', value:'back'}], msg + `<br><small>Scénario ${SCENARIOS[G.scn.id].name} — VP : ${SETUP.map((S,s)=>`${S.name} ${G.vp[s]}`).join(' · ')}.</small>`);
+  const choices=[{label:'↻ Recommencer (mêmes bandes)',value:'again'},{label:'Retour à la composition',value:'back'}];
+  if(G.replayFrames&&G.replayFrames.length>1)choices.unshift({label:'▶ Voir le replay',value:'replay'});
+  let again;
+  do{again=await ask('Fin de la partie',choices,msg+`<br><small>Scénario ${SCENARIOS[G.scn.id].name} — VP : ${SETUP.map((S,s)=>`${S.name} ${G.vp[s]}`).join(' · ')}.</small>`);if(again==='replay')await playGameReplay();}while(again==='replay');
   if(again === 'again'){ G.phase = 'restart'; G.hist = []; await startGame(); return; }
   if(typeof clearGameSave==='function')clearGameSave();location.reload();
 }
@@ -451,6 +455,7 @@ async function startPostDeployment(){
   if(typeof pilGameStart === 'function') await pilGameStart();
   if(typeof exGameStart === 'function') await exGameStart();
   if(typeof itemsPostDeploy === 'function') await itemsPostDeploy();
+  if(typeof beginReplayRecording==='function')beginReplayRecording();
   return runGameTurns(1, 'start');
 }
 async function runGameTurns(firstTurn, resumeStage='start'){
@@ -490,6 +495,7 @@ async function runGameTurns(firstTurn, resumeStage='start'){
       if(G.endCheckRoll<=2){G.resumeStage='over';break;}
       G.endCheckRoll=null;
     }else if(stage!=='finishCheck')scoreTurn();
+    if(typeof recordReplayFrame==='function')recordReplayFrame(`Fin du tour ${G.turn}`);
     G.resumeStage='nextTurn';refresh();
   }
   G.resumeStage='over';return endGame(-1);
