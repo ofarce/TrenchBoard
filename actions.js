@@ -281,7 +281,7 @@ async function runActivation(u){
   if(typeof pilFollowers === 'function') await pilFollowers(u, set);
   G.act = {unit:u, set, beganDown:new Set(set.filter(x=>x.down).map(x=>x.id)), done:false, hits:{}, resolve:null, cancelled:false};
   G.hist = G.hist || []; G.hist.unshift({turn:G.turn, side:u.side, uid:u.id, name:u.name, notes:[]}); if(G.hist.length > 40) G.hist.pop();
-  set.forEach(x => { x.snap = {down:x.down, blood:x.blood, inf:x.inf || 0}; x.used = {}; x.charged = false; x.retreatedFrom = []; x.trenchChargeTargets = []; x.fought = false; x.aim = 0; x.shotNonAssault = false; x.hevShot = false; x.standing = false; x.moveLeft = null; x.dashLeft = null; x.windBonus = 0; x.jawsTarget = null; x.frenzy = false; x.meleeSeq = undefined; x.shroudUsed = false;
+  set.forEach(x => { x.snap = {down:x.down, blood:x.blood, inf:x.inf || 0, sin:x.sin || 0}; x.used = {}; x.charged = false; x.retreatedFrom = []; x.trenchChargeTargets = []; x.fought = false; x.aim = 0; x.shotNonAssault = false; x.hevShot = false; x.standing = false; x.moveLeft = null; x.dashLeft = null; x.windBonus = 0; x.jawsTarget = null; x.frenzy = false; x.meleeSeq = undefined; x.shroudUsed = false;
     const rgv = Math.max(x.regen || 0, (x.jawed && touching(x).length) ? 3 : 0);   // Jawed Bascinet : Regenerate 3 au contact
     if(rgv && x.blood){ const rg = Math.min(x.blood, rgv); x.blood -= rg; log(`${ulabel(x)} régénère ${rg} marqueur(s) de sang.`); if(typeof pilRegen === 'function') pilRegen(x, rg); }
     if(x.sac) x.sac.started = true;
@@ -298,7 +298,7 @@ async function runActivation(u){
   if(isAI(u.side)){ await sleep(G.fast ? 0 : 1000); await aiRun(set); }   // une seconde de pause : la caméra se cale et on voit qui va jouer
   else await new Promise(res => { G.act.resolve = res; refresh(); });
   if(G.act.cancelled){
-    set.forEach(x => { x.down = x.snap.down; x.blood = x.snap.blood; x.inf = x.snap.inf; x.standing = false; x.used = {}; if(x.sac) x.sac.started = false; });
+    set.forEach(x => { x.down = x.snap.down; x.blood = x.snap.blood; x.inf = x.snap.inf; x.sin = x.snap.sin; x.standing = false; x.used = {}; if(x.sac) x.sac.started = false; });
     G.hist.shift(); log('<small>Sélection annulée.</small>');
     G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh(); return 'cancel';
   }
