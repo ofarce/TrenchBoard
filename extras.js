@@ -350,7 +350,18 @@ function exValidate(S, errs){
     let hv = 0; S.roster.forEach(e => { const x = eff(fid, e); [x.ranged, e.ranged2].forEach(id => { const w = id && WEAPONS[id]; if(w && (w.kw || []).includes('heavy')) hv++; }); });
     if(hv > 3) errs.push(`Weapons of Mobile Warfare : 3 armes à distance Lourdes maximum (${hv})`);
   }
-  if(S.roster.some(e => e.ft === 'C') && !/prussia/.test(fid)) errs.push('Fireteam C : réservée aux Stosstruppen (Expert Fireteams)');
+  const ftBase = fireteamBaseLimit(fid), ftMax = fireteamLimit(fid, S.roster);
+  if(!ftMax && S.roster.some(e => e.ft)) errs.push('Fireteams : aucune règle de faction ou capacité mercenaire ne les autorise');
+  if(ftMax){
+    const teams = [...new Set(S.roster.map(e => e.ft).filter(Boolean))].sort();
+    S.roster.forEach(e => { if(e.ft && 'ABC'.indexOf(e.ft) >= ftMax) errs.push(`Fireteam ${e.ft} : non autorisée pour cette bande`); });
+    if(teams.length > ftMax) errs.push(`Fireteams : maximum ${ftMax} pour cette bande (${teams.length} sélectionnées)`);
+    if(ftMax > ftBase){
+      const extraTeam = 'ABC'[ftBase];
+      if(S.roster.some(e => e.ft === extraTeam) && !S.roster.some(e => e.ft === extraTeam && isMamlukFaris(fid, e)))
+        errs.push(`Fireteam ${extraTeam} : le Mamluk Faris doit en faire partie`);
+    }
+  }
   if(fid === 'fc_newantioch_fv_redbrigade') S.roster.forEach(e => { if(e.ft && /Dog$/.test(e.t) && !(e.ups || []).includes('Loyal Hound')) errs.push(`${e.t} : doit avoir Loyal Hound pour rejoindre une Fireteam`); });
   if(/eirerangers/.test(fid)) S.roster.forEach(e => { const d = unitDef(fid, e.t); if(!d) return; const x = eff(fid, e);
     if((e.ups || []).includes('Berserker')){ if(d.n === 'Shocktrooper' && !(e.ups || []).includes('Fianna')) errs.push('Berserker : un Shocktrooper doit être Fianna'); if(x.armour && x.armour !== 'none') errs.push(`${d.n} : un Berserker ne peut pas porter d'armure`); }

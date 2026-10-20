@@ -194,7 +194,8 @@ function rowHTML(s, i, e){
     return `<label class="ck" title="${u.text.replace(/"/g, '&quot;')}"><input type="checkbox" data-s="${s}" data-i="${i}" data-f="up" data-n="${u.n.replace(/"/g, '&quot;')}" ${e.ups.includes(u.n) ? 'checked' : ''}> ${u.n} (+${u.c})</label>`;
   };
   const ups = def.up.filter(u => !u.rule).map(mkUp).join(' ') + (def.up.some(u => u.rule) ? `<details class="ruleups"><summary>Règles de faction (${def.up.filter(u => u.rule).length})</summary>${def.up.filter(u => u.rule).map(mkUp).join(' ')}</details>` : '');
-  const ft = hasRule(fkey, /fireteam/i) ? `<select data-s="${s}" data-i="${i}" data-f="ft">${opt('', 'Sans Fireteam', e.ft)}${opt('A', 'Fireteam A', e.ft)}${/fidaiofalamut/.test(fkey) ? '' : opt('B', 'Fireteam B', e.ft)}${/prussia/.test(fkey) ? opt('C', 'Fireteam C', e.ft) : ''}</select>` : '';
+  const ftLimit = fireteamLimit(fkey, S.roster);
+  const ft = ftLimit ? `<select data-s="${s}" data-i="${i}" data-f="ft">${opt('', 'Sans Fireteam', e.ft)}${ftLimit >= 1 ? opt('A', 'Fireteam A', e.ft) : ''}${ftLimit >= 2 ? opt('B', 'Fireteam B', e.ft) : ''}${ftLimit >= 3 ? opt('C', 'Fireteam C', e.ft) : ''}</select>` : '';
   const meleeLocked = lock.includes('melee');
   return `<div class="row">
     <div class="rn">${def.img ? `<img class="timg" src="${IMG_BASE}${def.img}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}<b>${def.n}</b> <span class="c">${def.merc ? def.glory + ' G' : entryCost(fkey, e) + ' d.'}</span> <button class="x" data-act="del" data-s="${s}" data-i="${i}">✕</button></div>

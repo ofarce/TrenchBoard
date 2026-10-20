@@ -144,6 +144,20 @@ function parseCompendium(txt){
   for(const k of FACTION_ORDER){ const F = FACTIONS[k]; if(!F.arm) F.arm = {melee:[], ranged:[], gren:[], armour:[], shield:[], equip:[]}; F.units.forEach(u => { if(!u.img && GLOSS[u.n]) u.img = GLOSS[u.n].img; }); }
 }
 const hasRule = (fkey, re) => FACTIONS[fkey].rules.some(r => re.test(r));
+function fireteamBaseLimit(fkey){
+  if(!hasRule(fkey, /fireteam/i)) return 0;
+  const rules = FACTIONS[fkey].rules.join(' ');
+  const declared = [...rules.matchAll(/(?:up to|include)\s+(\d+)\s+Fireteams?/ig)].map(m => +m[1]);
+  if(declared.length) return Math.max(...declared);
+  return /fidaiofalamut/.test(fkey) ? 1 : 2;
+}
+const isMamlukFaris = (fkey, entry) => /mamluk faris/i.test((FACTIONS[fkey].units.find(u => u.id === entry.t) || {}).n || '');
+function fireteamLimit(fkey, roster=[]){
+  const base = fireteamBaseLimit(fkey);
+  const hasFaris = roster.some(e => isMamlukFaris(fkey, e));
+  if(!base) return hasFaris ? 1 : 0;
+  return Math.min(3, base + (hasFaris ? 1 : 0));
+}
 
 // Actions spéciales d'un modèle : {n, desc} pour chaque capacité de type « Action » du compendium
 function actionAbilities(def){
