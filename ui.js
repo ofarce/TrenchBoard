@@ -37,6 +37,17 @@ function resetDeedBanners(){
   clearTimeout(deedBannerTimer);deedBannerTimer=null;
   G.deedNotifications=[];G.deedBannerActive=false;
   const banner=$('#deedBanner');if(banner){banner.classList.add('hidden');banner.replaceChildren();}
+  layoutActiveBanners();
+}
+function layoutActiveBanners(){
+  const banners=['banner','deedBanner','moraleBanner'].map(id=>$('#'+id)).filter(el=>el&&!el.classList.contains('hidden'));
+  for(const el of ['banner','deedBanner','moraleBanner'].map(id=>$('#'+id)).filter(Boolean)){el.style.top='';el.style.maxHeight='';el.style.overflowY='';el.style.boxSizing='';}
+  if(banners.length<2)return;
+  const gap=14,pad=12,available=Math.max(120,window.innerHeight-pad*2-gap*(banners.length-1));
+  let heights=banners.map(el=>el.offsetHeight),total=heights.reduce((sum,h)=>sum+h,0);
+  if(total>available){const maxHeight=Math.floor(available/banners.length);banners.forEach(el=>{el.style.boxSizing='border-box';el.style.maxHeight=maxHeight+'px';el.style.overflowY='auto';});heights=banners.map(el=>el.offsetHeight);total=heights.reduce((sum,h)=>sum+h,0);}
+  let top=Math.max(pad,(window.innerHeight-total-gap*(banners.length-1))/2);
+  banners.forEach((el,i)=>{el.style.top=(top+heights[i]/2)+'px';top+=heights[i]+gap;});
 }
 function queueDeedBanner(deed,side){
   G.deedNotifications=G.deedNotifications || [];G.deedNotifications.push({deed,side});
@@ -50,9 +61,10 @@ function showNextDeedBanner(){
   kicker.className='deed-kicker';kicker.textContent='★ Haut Fait accompli ★';title.textContent=entry.deed.name;
   description.textContent=entry.deed.description;score.textContent=SETUP[entry.side].name+' : +1 VP';score.style.color=OWNER_COL[entry.side];
   banner.replaceChildren(kicker,title,description,score);banner.classList.remove('hidden');banner.style.animation='none';void banner.offsetWidth;banner.style.animation='';
+  layoutActiveBanners();
   deedBannerTimer=setTimeout(()=>{
     if(G!==game)return;
-    banner.classList.add('hidden');
+    banner.classList.add('hidden');layoutActiveBanners();
     if(game.deedNotifications.length)deedBannerTimer=setTimeout(()=>{if(G===game)showNextDeedBanner();},200);
     else game.deedBannerActive=false;
   },5000);
@@ -1527,7 +1539,7 @@ function showHelp(){
 
 window.addEventListener('DOMContentLoaded', () => {
   cv = $('#cv'); ctx = cv.getContext('2d'); cv.width = BW*SC; cv.height = BH*SC;
-  updateNetworkStatus();window.addEventListener('online',updateNetworkStatus);window.addEventListener('offline',updateNetworkStatus);
+  updateNetworkStatus();window.addEventListener('online',updateNetworkStatus);window.addEventListener('offline',updateNetworkStatus);window.addEventListener('resize',layoutActiveBanners);
   setupPlayerSettings();builderEvents(); pickEvents(); scenarioEvents(); renderPick(); frame();
   cv.addEventListener('click', e => { const p = evtPos(e); boardClick(p.x, p.y); });
   cv.addEventListener('contextmenu', e => { e.preventDefault(); boardRightClick(); });
