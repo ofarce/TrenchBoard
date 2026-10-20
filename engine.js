@@ -269,7 +269,8 @@ async function successRoll(u, o = {}){
   if(typeof courtPreRoll === 'function'){ const cr = await courtPreRoll(u, o); mod += cr.mod; notes.push(...cr.notes); if(cr.risky) o = Object.assign({}, o, {risky:true}); }
   if(typeof pilPreRoll === 'function'){ const pr = pilPreRoll(u); if(pr.risky) o = Object.assign({}, o, {risky:true}); notes.push(...pr.notes); }
   let risky = !!o.risky || pen.risky;
-  if(risky && noRiskyEnd(u)){ risky = false; notes.push('Crucifix : jet non risqué'); }
+  const crucifixProtects = risky && noRiskyEnd(u);
+  if(crucifixProtects){ risky = false; notes.push('Crucifix : jet non risqué'); }
   // sang adverse : -1D par marqueur dépensé
   const spendable = (o.melee && G.hunger && G.hunger[u.side] === 'ruinous' && (u.inf || 0) >= 2) ? u.blood : bTot(u);   // Ruinous Masticating : infections non dépensables
   if(o.attack && spendable > 0 && !o.noBlood){
@@ -298,6 +299,7 @@ async function successRoll(u, o = {}){
   showDice(`${u.name} — ${o.label || 'Jet de réussite'}${risky ? ' (risqué)' : ''} [${modStr(mod)}]`, r, txt, res);
   G.lastRollInfo = {r, res, txt, mod};
   log(`${ulabel(u)} ${o.label || 'jet'} ${modStr(mod)}${notes.length ? ' ('+notes.join(', ')+')' : ''} : ${diceHTML(r)} = ${r.total} → <b class="${res}">${res === 'fail' ? '✘' : '✔'} ${txt}</b>`);
+  if(crucifixProtects && res === 'fail') G.fx.push({kind:'crucifix', x:u.x, y:u.y-u.r-1.2, t:0, started:Date.now(), duration:1500});
   if(fell && G.act){ endAct(); return res; }
   if(risky && res === 'fail' && o.endOnFail !== false && G.act && !o.noEnd){ if(typeof pilTalisman === 'function' && await pilTalisman(u)) return res; log(`<i>Jet risqué raté : l'activation de ${u.name} prend fin.</i>`); endAct(); }
   return res;
