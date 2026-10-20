@@ -1049,7 +1049,18 @@ const MODEL3D_GH = {
   'Ravenous':G3(['gh_thrall_1', 'gh_thrall_2', 'gh_thrall_3', 'gh_thrall_4', 'gh_thrall_5', 'gh_thrall_6', 'gh_thrall_7', 'gh_thrall_8', 'gh_thrall_9'], 'thrall'),
   'Cradle Ravenous':G3(['gh_thrall_1', 'gh_thrall_2', 'gh_thrall_3', 'gh_thrall_4', 'gh_thrall_5', 'gh_thrall_6', 'gh_thrall_7', 'gh_thrall_8', 'gh_thrall_9'], 'thrall'),
 };
-const modelKey = u => { const base = u.def.n.replace(/\s*\(.*\)\s*$/, ''), fid_ = (SETUP[u.side] || {}).fid || '', rb = /redbrigade/.test(fid_), hl = /kingdomofalba|eirerangers/.test(fid_), gh = /thegreathunger/.test(fid_); const spec = (gh && (MODEL3D_GH[u.def.n] || MODEL3D_GH[base])) || (hl && (MODEL3D_HL[u.def.n] || MODEL3D_HL[base])) || (rb && (MODEL3D_RB[u.def.n] || MODEL3D_RB[base])) || MODEL3D[u.def.n] || MODEL3D[base]; return spec ? {key:spec.keys[u.id % spec.keys.length], spec} : null; };
+const modelKey = u => { const base = u.def.n.replace(/\s*\(.*\)\s*$/, ''), fid_ = (SETUP[u.side] || {}).fid || '', rb = /redbrigade/.test(fid_), hl = /kingdomofalba|eirerangers/.test(fid_), gh = /thegreathunger/.test(fid_); const spec = (gh && (MODEL3D_GH[u.def.n] || MODEL3D_GH[base])) || (hl && (MODEL3D_HL[u.def.n] || MODEL3D_HL[base])) || (rb && (MODEL3D_RB[u.def.n] || MODEL3D_RB[base])) || MODEL3D[u.def.n] || MODEL3D[base]; if(!spec) return null;
+  // Les variantes sculptées avec une arme précise suivent l'équipement réel.
+  let key = spec.keys[u.id % spec.keys.length];
+  const weaponNames = ids => (ids || []).map(id => ((WEAPONS[id] || {}).n || id).toLowerCase()).join(' ');
+  const rangedName = weaponNames(u.ranged), meleeName = weaponNames(u.melee);
+  if(spec.keys.includes('mhi_mg') && base === 'Mechanized Heavy Infantry')
+    key = u.ranged?.length ? 'mhi_mg' : /polearm|halberd|lochaber|spear|glaive/.test(meleeName) ? 'mhi_polearm' : 'mhi_hammer';
+  else if(spec.keys.includes('anointed_flamer') && spec.keys.includes('anointed_axe'))
+    key = u.ranged?.length || /flame|flamer|fire|torch/.test(rangedName + ' ' + meleeName) ? 'anointed_flamer' : 'anointed_axe';
+  else if(spec.keys.includes('sniper_mg') && spec.keys.includes('sniper_s'))
+    key = /machine gun|machinegun|\bmg\b/.test(rangedName) ? 'sniper_mg' : 'sniper_s';
+  return {key, spec}; };
 // Palettes des figurines de la Cour (peinture par zone : pieds, tissu bas, armure, tête, cornes, armes éloignées du corps)
 const PAL = {
   highland:{foot:0x2b2a22, horn:0xc9bfa0, metal:0x8b9096, skin:0xc8a58a, cloth:0x3d5a3a, cloth2:0x7a2a2a, armor:0x5a5e4c},
