@@ -892,6 +892,57 @@ function drawEquipmentAuras(){
     }
   });
 }
+let reachOutlineCache = { cells: null, path: null, gn: 0, cs: 0, scale: 0 };
+function reachOutline(cells){
+  if(reachOutlineCache.cells === cells && reachOutlineCache.gn === GN && reachOutlineCache.cs === CS && reachOutlineCache.scale === SC) return reachOutlineCache.path;
+  const occupied = new Set(cells), edges = [], outgoing = new Map();
+  const addEdge = (x1, y1, x2, y2, dir) => {
+    const edge = {x1, y1, x2, y2, dir, used:false}, key = `${x1},${y1}`;
+    if(!outgoing.has(key)) outgoing.set(key, []);
+    outgoing.get(key).push(edge); edges.push(edge);
+  };
+  for(const k of cells){
+    const x = k % GN, y = Math.floor(k / GN);
+    if(!occupied.has(k-GN)) addEdge(x, y, x+1, y, 0);
+    if(x+1 >= GN || !occupied.has(k+1)) addEdge(x+1, y, x+1, y+1, 1);
+    if(y+1 >= GN || !occupied.has(k+GN)) addEdge(x+1, y+1, x, y+1, 2);
+    if(x === 0 || !occupied.has(k-1)) addEdge(x, y+1, x, y, 3);
+  }
+  const loops = [];
+  for(const first of edges){
+    if(first.used) continue;
+    const points = [[first.x1, first.y1]], start = `${first.x1},${first.y1}`;
+    let edge = first, guard = 0;
+    while(edge && !edge.used && guard++ <= edges.length){
+      edge.used = true; points.push([edge.x2, edge.y2]);
+      const key = `${edge.x2},${edge.y2}`;
+      if(key === start) break;
+      const candidates = (outgoing.get(key) || []).filter(e => !e.used);
+      candidates.sort((a,b) => ([1,0,3,2].indexOf((a.dir-edge.dir+4)%4) - [1,0,3,2].indexOf((b.dir-edge.dir+4)%4)));
+      edge = candidates[0];
+    }
+    if(points.length > 3 && points.at(-1)[0] === points[0][0] && points.at(-1)[1] === points[0][1]){
+      points.pop();
+      let smooth = points;
+      for(let pass=0; pass<2; pass++){
+        const next = [];
+        for(let i=0; i<smooth.length; i++){
+          const a=smooth[i], b=smooth[(i+1)%smooth.length];
+          next.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75]);
+        }
+        smooth=next;
+      }
+      loops.push(smooth);
+    }
+  }
+  const path = new Path2D();
+  for(const loop of loops){
+    loop.forEach(([x,y],i) => { if(i===0) path.moveTo(px(x*CS),px(y*CS)); else path.lineTo(px(x*CS),px(y*CS)); });
+    path.closePath();
+  }
+  reachOutlineCache = {cells, path, gn:GN, cs:CS, scale:SC};
+  return path;
+}
 function draw(){
   const V3 = typeof VIEW3D !== 'undefined' && VIEW3D && !!R3;   // en 3D, ce canvas ne sert que de surcouche transparente posée sur le sol
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
@@ -908,7 +959,7 @@ function draw(){
   (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(255,200,60,.2)'; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
     if(G.cur && G.mode && (G.mode.type === 'fight' || G.mode.type === 'shoot') && cacheTargets(G.cur, G.mode.type === 'fight' ? 'melee' : 'ranged').includes(c)){ ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(c.x), px(c.y), s + 6, 0, 7); ctx.stroke(); } });
   (G.objectives || []).forEach(o => { const c = claimControl(o), col = c < 0 ? '#e8d27a' : OWNER_COL[c]; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col + '22'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.fillRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.strokeRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.setLineDash([]); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px(o.cx - 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx + 0.6), px(o.cy + 0.6)); ctx.moveTo(px(o.cx + 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx - 0.6), px(o.cy + 0.6)); ctx.stroke(); const cc = claimCounts(o); ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; [0, 1].forEach(sd => { ctx.fillStyle = OWNER_COL[sd]; ctx.fillText(cc.on[sd] + ' sur · ' + cc.near[sd] + ' près', px(o.cx), px(o.cy) + px(1.7) + sd * 15); }); ctx.restore(); });   // décompte des deux camps : sur la ruine / sur ou à 1″
-  if(G.reachCells.length){ ctx.fillStyle = G.mode && G.mode.type === 'retreat' ? 'rgba(240,180,60,.28)' : 'rgba(90,220,130,.28)'; G.reachCells.forEach(k => { const [cx, cy] = cellXY(k); ctx.fillRect(px(cx-CS/2), px(cy-CS/2), px(CS), px(CS)); }); }
+  if(G.reachCells.length){ ctx.fillStyle = G.mode && G.mode.type === 'retreat' ? 'rgba(240,180,60,.28)' : 'rgba(90,220,130,.28)'; ctx.fill(reachOutline(G.reachCells), 'evenodd'); }
   if(G.phase==='terrain'){
     const selected=G.terrainSelected===null?null:G.terrainPieces[G.terrainSelected];
     if(selected){ctx.save();ctx.strokeStyle='#ffe17a';ctx.lineWidth=3;ctx.strokeRect(px(selected.x),px(selected.y),px(selected.w),px(selected.h));ctx.restore();}
