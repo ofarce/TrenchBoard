@@ -11,13 +11,16 @@ const manifests = [
   {path:'new-antioch-joints.json', marker:'newAntiochAssemblyV2'},
   {path:'naval-raider-joints.json', marker:'hereticNavalAssemblyV1'},
   {path:'all-model-joints.json', marker:'globalModelAssemblyV1'},
+  {path:'recheck-model-joints.json', marker:'modelRecheckAssemblyV1'},
+  {path:'oblique-model-joints.json', marker:'modelObliqueAssemblyV1'},
 ];
 const joints = {}, markers = {};
 for (const entry of manifests) {
   const data = JSON.parse(fs.readFileSync(path.join(root, 'tools', entry.path), 'utf8'));
   for (const [key, spec] of Object.entries(data.repairs || data)) {
-    joints[key] = spec;
-    markers[key] = entry.marker;
+    joints[key] = {components: {...joints[key]?.components, ...spec.components},
+      contacts: [...(joints[key]?.contacts || []), ...(spec.contacts || [])]};
+    (markers[key] ||= []).push(entry.marker);
   }
 }
 const keys = fs.readdirSync(path.join(root, 'models3d')).filter(f => f.endsWith('.js')).map(f => f.slice(0,-3)).sort();
@@ -48,7 +51,7 @@ console.log(`${registered.size} registered sculpts; ${keys.length} embedded asse
       if (spec) {
         const jsonLength = bytes.readUInt32LE(12);
         const document = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString());
-        assert(document.asset.extras?.[markers[key]], `${key}: missing assembly repair`);
+        for (const marker of markers[key]) assert(document.asset.extras?.[marker], `${key}: missing assembly repair ${marker}`);
       }
       let meshes = 0;
       gltf.scene.traverse(object => {
@@ -76,6 +79,17 @@ console.log(`${registered.size} registered sculpts; ${keys.length} embedded asse
             }
           }
         }
+        for (const contact of spec?.contacts || []) {
+          const point = ref => {
+            assert.equal(ref.vertices.length, ref.weights.length);
+            assert(Math.abs(ref.weights.reduce((sum,w) => sum+w, 0)-1) < 1e-6);
+            const result = new THREE.Vector3();
+            ref.vertices.forEach((vertex,i) => result.addScaledVector(new THREE.Vector3().fromBufferAttribute(p, vertex), ref.weights[i]));
+            return result.add(new THREE.Vector3(...(ref.offset || [0,0,0])));
+          };
+          const distance = point(contact.a).distanceTo(point(contact.b));
+          assert(distance <= contact.maxDistance, `${key}: ${contact.name} separated by ${distance.toFixed(3)} mm`);
+        }
         const declared = geometry.boundingBox.clone();
         geometry.computeBoundingBox();
         assert(declared.min.distanceTo(geometry.boundingBox.min) < .001, `${key}: incorrect minimum bound`);
@@ -87,5 +101,6 @@ console.log(`${registered.size} registered sculpts; ${keys.length} embedded asse
     console.log('OK', key);
   }
   console.log(`${Object.keys(joints).length} corrected assemblies checked against attachment anchors.`);
+  console.log(`${Object.values(joints).reduce((sum,spec) => sum + spec.contacts.length, 0)} seating and shoulder constraints validated.`);
   console.log(`${keys.length} models loaded; ${triangles} triangles validated.`);
 })().catch(error => { console.error(error); process.exitCode = 1; });

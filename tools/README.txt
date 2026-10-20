@@ -33,3 +33,16 @@ all-model-joints.json. Le moteur standard Python model_assembly.py est partagé
 avec la réparation navale. Le contrôle découvre tous les fichiers models3d,
 vérifie leur présence dans le registre et valide les réparations précédentes.
 Rapport et inventaire complet : docs/MODEL-AUDIT.md.
+
+Nouvelle vérification du 20 octobre 2026 :
+repair-all-models.py applique aussi recheck-model-joints.json après les corrections
+initiales (marqueur indépendant modelRecheckAssemblyV1). Sept modèles sont repris :
+les quatre hl_heavy et les trois mhi. check-all-models.js conserve les contraintes
+des passes antérieures et contrôle treize références relatives entre les pièces,
+en plus des positions témoins. Détails : docs/MODEL-RECHECK-2026-10-20.md.
+
+Passe oblique supplémentaire sur l’état corrigé :
+repair-all-models.py applique enfin oblique-model-joints.json (neuf modèles).
+Le marqueur modelObliqueAssemblyV1 évite de répéter ces déplacements. Le contrôle
+global vérifie désormais 37 contraintes relatives et 33 assemblages suivis.
+Rapport : docs/MODEL-RECHECK-OBLIQUE-2026-10-20.md.

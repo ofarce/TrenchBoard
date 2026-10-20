@@ -1,5 +1,9 @@
 # Contrôle de toutes les sculptures
 
+Dernier état : [passe oblique sur les fichiers corrigés](MODEL-RECHECK-OBLIQUE-2026-10-20.md), avec neuf reprises et 37 contraintes de raccord.
+
+Une [nouvelle vérification du 20 octobre](MODEL-RECHECK-2026-10-20.md) reprend les fichiers corrigés et apporte sept ajustements supplémentaires.
+
 Passe du 19 octobre 2026 : **140 sculptures embarquées, toutes contrôlées**.
 Les 140 fichiers correspondent aux clés enregistrées dans les tables de modèles
 du jeu, variantes régionales incluses. Les corrections précédentes de New Antioch
