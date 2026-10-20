@@ -1251,6 +1251,7 @@ function render3d(){
     const inner = g.userData.inner; inner.rotation.z += ((u.down ? 1.45 : 0) - inner.rotation.z)*0.25; inner.position.y += ((u.down ? u.r*0.55 : 0) - inner.position.y)*0.25;
     g.userData.proxy.userData.at = {x:ux, y:uy}; if(u !== gu) R3.proxies.push(g.userData.proxy);
   }
+  syncLhpPortals3d();
   R3.cacheMeshes.forEach(m => { if(m.g.visible) R3.proxies.push(m.proxy); });
   for(const [id, g] of R3.figs) if(!seen.has(id)) g.visible = false;
   // anneaux
@@ -1334,6 +1335,42 @@ function syncSamael3d(){
       else m.scale.setScalar(f.r*(.5+.5*rise));
     });
   }
+}
+
+function makeLhpPortal3d(){
+  const g=new THREE.Group(),add=(mesh,alpha)=>{mesh.userData.baseOpacity=alpha;g.add(mesh);return mesh;};
+  const core=add(new THREE.Mesh(new THREE.CircleGeometry(.53,48),new THREE.MeshBasicMaterial({color:0x16051f,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide})),.9);
+  const ring=add(new THREE.Mesh(new THREE.TorusGeometry(.56,.09,10,56),new THREE.MeshBasicMaterial({color:0xb12bbd,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending})),.86);
+  const inner=add(new THREE.Mesh(new THREE.TorusGeometry(.42,.025,8,48),new THREE.MeshBasicMaterial({color:0xff83dc,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending})),.72);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,rad=.57+.035*Math.sin(i*2.7),size=.07+(i%3)*.018;
+    const lump=add(new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshStandardMaterial({color:i%2?0x812184:0xc447a9,emissive:0x3e0d48,roughness:.38,transparent:true,opacity:0})),.92);
+    lump.position.set(Math.cos(a)*rad,Math.sin(a)*rad,0.025);lump.scale.set(size,size*(1.2+(i%2)*.4),size*.7);
+  }
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3,pts=[new THREE.Vector3(Math.cos(a)*.45,Math.sin(a)*.45,.035),new THREE.Vector3(Math.cos(a+.18)*.65,Math.sin(a+.18)*.65,.04),new THREE.Vector3(Math.cos(a-.1)*(.7+(i%2)*.1),Math.sin(a-.1)*(.7+(i%2)*.1),.02)];
+    const curve=new THREE.CatmullRomCurve3(pts),vein=add(new THREE.Mesh(new THREE.TubeGeometry(curve,10,.018,5,false),new THREE.MeshBasicMaterial({color:0xf06cd4,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending})),.65);
+    vein.userData.vein=true;
+  }
+  core.userData.core=true;ring.userData.ring=true;inner.userData.innerRing=true;
+  return g;
+}
+function syncLhpPortals3d(){
+  R3.lhpPortals=R3.lhpPortals||new Map();
+  const f=G.lhpFx,live=f?[f]:[];
+  for(const [key,entry] of R3.lhpPortals)if(!live.includes(key)){entry.groups.forEach(g=>{R3.scene.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});});R3.lhpPortals.delete(key);}
+  for(const fx of live){
+    let entry=R3.lhpPortals.get(fx);
+    if(!entry){const groups=[makeLhpPortal3d(),makeLhpPortal3d()];groups.forEach(g=>R3.scene.add(g));entry={groups};R3.lhpPortals.set(fx,entry);}
+    const unit=G.units.find(u=>u.id===fx.uid),fig=unit&&R3.figs.get(unit.id),t=lhpPhaseProgress(fx);
+    if(fig){let size=1,sink=0;if(fx.phase==='entering'){size=1-t;sink=t*fig.userData.H*.42;}else if(fx.phase==='emerging'){size=t;sink=(1-t)*fig.userData.H*.25;}fig.scale.setScalar(Math.max(.01,size));fig.position.y-=sink;}
+    [fx.from,fx.to].forEach((p,i)=>{
+      const g=entry.groups[i],unitHeight=fig?.userData.H||2,baseX=Math.max(.8,(unit?.r||.5)*1.7),baseY=Math.max(1.2,unitHeight*.62),fade=fx.phase==='closing'?1-t:1,open=fx.phase==='opening'?(i===0?t:0):fx.phase==='entering'?(i===0?1:t):1;
+      g.position.set(p.x,elevOf(p)+baseY*.78,p.y);g.rotation.y=R3.cam.yaw;g.scale.set(baseX*Math.max(.02,open),baseY*Math.max(.02,open),1);g.rotation.z=Math.sin(Date.now()/190+i)*.035;
+      g.traverse(o=>{if(!o.material)return;const pulse=.88+.12*Math.sin(Date.now()/110+(o.position.x+o.position.y)*4),factor=o.userData.core ? .9 : o.userData.ring ? pulse : o.userData.innerRing ? .65+.35*pulse : 1;o.material.opacity=o.userData.baseOpacity*fade*factor;if(o.userData.vein)o.rotation.z=Date.now()/1600;});
+    });
+  }
+  if(!f)for(const g of R3.figs.values())g.scale.setScalar(1);
 }
 
 // Recentre la caméra sur un modèle (activation d'un ennemi)

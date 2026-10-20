@@ -401,6 +401,18 @@ function lhpCandidates(u, from, T, charging, target){
   return out;
 }
 const pathLen = p => { let d = 0; for(let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return d; };
+const lhpPhaseProgress = (fx, now=Date.now()) => Math.max(0, Math.min(1, (now - fx.phaseStart) / fx.phaseDur));
+async function lhpTransit(u, dx, dy){
+  const fx = G.lhpFx = {uid:u.id, from:{x:u.x,y:u.y}, to:{x:dx,y:dy}, phase:'opening', phaseStart:Date.now(), phaseDur:300};
+  const phase = async (name, duration) => { fx.phase = name; fx.phaseStart = Date.now(); fx.phaseDur = duration; await sleep(duration); };
+  log(`<b>${ulabel(u)}</b> traverse un portail organique (Left-Hand Path).`);
+  await phase('opening', 300);
+  await phase('entering', 500);
+  u.x = dx; u.y = dy;
+  await phase('emerging', 500);
+  await phase('closing', 320);
+  G.lhpFx = null;
+}
 // Retourne true si le sort a pris en charge la fin du mouvement
 async function courtLHP(u, path){
   if(u.lhpBusy || u.dead || !hasP(u, 'Left-Hand Path') || path.length < 2) return false;
@@ -433,9 +445,8 @@ async function courtLHP(u, path){
   for(let j = 1; j < prefix.length; j++) spent += Math.hypot(prefix[j][0] - prefix[j-1][0], prefix[j][1] - prefix[j-1][1]) * Math.max(st.mul[cellIdx(prefix[j-1][0], prefix[j-1][1])], st.mul[cellIdx(prefix[j][0], prefix[j][1])]);
   const remain = Math.max(0, (u._lhpBudget ?? pathLen(path)) - spent);
   await animatePath(u, path.slice(0, i + 1)); if(u.dead || u.down) return true;
-  fx(u.x, u.y, 'Left-Hand Path', '#c9a0ff'); const [dx, dy] = cellXY(dest);
-  log(`<b>${ulabel(u)}</b> disparaît dans le décor (Left-Hand Path) et réapparaît ailleurs.`);
-  u.x = dx; u.y = dy; fx(u.x, u.y, '✦', '#c9a0ff'); await sleep(G.fast ? 0 : 350);
+  const [dx, dy] = cellXY(dest);
+  await lhpTransit(u, dx, dy);
   if(charging){
     const R2 = reachOf(u, 99, 'charge', target); let best = -1, bd = Infinity;
     for(let k = 0; k < GN * GN; k++){
