@@ -265,6 +265,10 @@ function ask(title, buttons, sub = ''){
   });
 }
 const spendButtons = n => Array.from({length:n+1}, (_, i) => ({label:String(i), value:i}));
+// Explicit decision owner, also usable by the standalone local test pages.
+function askFor(side,title,buttons,sub=''){
+  return typeof onlineActive==='function'&&onlineActive()?onlineAsk(side,title,buttons,sub):ask(title,buttons,sub);
+}
 
 // Malus permanents d'un jet de réussite pour ce modèle (à terre, chants impies, bande Ébranlée)
 // Mounting Madness : +4'' à la portée des Unholy Hymns d'un Drowned Chorister à 8'' d'un autre Drowned Chorister / Leviathal Chorus ami
@@ -293,19 +297,19 @@ async function successRoll(u, o = {}){
   if(o.attack && spendable > 0 && !o.noBlood){
     let n = 0;
     if(isAI(o.opp ? o.opp.side : 1-u.side)) n = spendable >= 4 ? 1 : 0;
-    else n = await ask(`Dépenser du sang de ${esc(u.name)} ?`, spendButtons(Math.min(spendable, (typeof hasP === 'function' && hasP(u, 'Morphean Mind')) ? 1 : 3)), `${o.opp ? `<b>${esc(u.name)} → ${esc(o.opp.name)}</b> — ${esc(o.label || 'Attaque')}<br>` : ''}${esc(u.name)} porte ${u.blood} marqueur(s) de sang${u.inf ? ' et ' + u.inf + ' d\'infection' : ''} : chacun dépensé donne -1D à son jet.`);
+    else n = await askFor(u.side,`Dépenser du sang de ${esc(u.name)} ?`, spendButtons(Math.min(spendable, (typeof hasP === 'function' && hasP(u, 'Morphean Mind')) ? 1 : 3)), `${o.opp ? `<b>${esc(u.name)} → ${esc(o.opp.name)}</b> — ${esc(o.label || 'Attaque')}<br>` : ''}${esc(u.name)} porte ${u.blood} marqueur(s) de sang${u.inf ? ' et ' + u.inf + ' d\'infection' : ''} : chacun dépensé donne -1D à son jet.`);
     if(n){ bPay(u, n); mod -= n; notes.push(`sang -${n}D`); }
   }
   if(u.bless > 0){
     let n = 0;
     if(isAI(u.side)) n = o.attack ? 1 : 0;
-    else n = await ask(`Dépenser des bénédictions ?`, spendButtons(Math.min(u.bless, 3)), `${u.name} : chaque bénédiction dépensée donne +1D à ce jet (${o.label || 'jet de réussite'}).`);
+    else n = await askFor(u.side,`Dépenser des bénédictions ?`, spendButtons(Math.min(u.bless, 3)), `${u.name} : chaque bénédiction dépensée donne +1D à ce jet (${o.label || 'jet de réussite'}).`);
     if(n){ u.bless -= n; mod += n; notes.push(`bénédiction +${n}D`); }
   }
   let r = roll2(mod); G.lastRoll = r.total;
   const holder = alive(u.side).find(f => f.silver > 0);   // porteur de la Piece of Silver : la réserve de 3 dés sert à toute la bande tant qu'il est en jeu
   if(holder && r.total < 7){   // Piece of Silver : Luck of the Devil (un dé devient un 6)
-    const use = isAI(u.side) ? true : await ask('Piece of Silver', [{label:`Utiliser un dé de chance (${holder.silver} restant${holder.silver > 1 ? 's' : ''})`, value:1}, {label:'Non', value:0}], 'Luck of the Devil : un des dés du jet est remplacé par un 6.');
+    const use = isAI(u.side) ? true : await askFor(u.side,'Piece of Silver', [{label:`Utiliser un dé de chance (${holder.silver} restant${holder.silver > 1 ? 's' : ''})`, value:1}, {label:'Non', value:0}], 'Luck of the Devil : un des dés du jet est remplacé par un 6.');
     if(use){ const lo = Math.min(...r.kept), ki = r.kept.indexOf(lo); r.kept[ki] = 6; const di = r.dice.indexOf(lo); if(di >= 0) r.dice[di] = 6; r.total = r.kept.reduce((a, b) => a + b, 0); G.lastRoll = r.total; holder.silver--; notes.push('Piece of Silver : un dé remplacé par un 6'); log(`<small>Piece of Silver : un dé devient un 6 (${holder.silver} restant${holder.silver > 1 ? 's' : ''}).</small>`); }
   }
   const criticalThreshold=typeof prideCriticalThreshold==='function'?prideCriticalThreshold(u,o):12;
@@ -382,7 +386,7 @@ async function injuryRoll(att, t, w, o = {}){
       } else {
         const btn = spendButtons(Math.min(bTot(t), 6)).slice(0, Math.min(bTot(t), 6)+1);
         if(bTot(t) >= bbCost) btn.push({label:`Bloodbath (-${bbCost} sang, 3D6)`, value:-1});
-        const n = await ask(`Blessure sur ${esc(t.name)}`, btn, `<b>${esc(att.name)} → ${esc(t.name)}</b> — ${esc(w.n)}<br>Dépenser des marqueurs de sang de la cible : +1 dé de blessure chacun. Blessure ${w.n}, modif. ${injM}.`);
+        const n = await askFor(att.side,`Blessure sur ${esc(t.name)}`, btn, `<b>${esc(att.name)} → ${esc(t.name)}</b> — ${esc(w.n)}<br>Dépenser des marqueurs de sang de la cible : +1 dé de blessure chacun. Blessure ${w.n}, modif. ${injM}.`);
         if(n === -1){ bloodbath = true; spent = bbCost; } else spent = n;
       }
       bPay(t, spent); if(spent && !bloodbath) { injD += spent; notes.push(`sang +${spent}`); }
@@ -390,7 +394,7 @@ async function injuryRoll(att, t, w, o = {}){
     if(t.bless > 0 && !bloodbath){
       let n = 0;
       if(isAI(t.side)) n = Math.min(t.bless, 2);
-      else n = await ask(`Protéger ${t.name} ?`, spendButtons(Math.min(t.bless, 3)), `Chaque bénédiction dépensée donne -1 dé de blessure.`);
+      else n = await askFor(t.side,`Protéger ${t.name} ?`, spendButtons(Math.min(t.bless, 3)), `Chaque bénédiction dépensée donne -1 dé de blessure.`);
       if(n){ t.bless -= n; injD -= n; notes.push(`bénédiction -${n}`); }
     }
     let r;
@@ -628,7 +632,7 @@ async function resolveAttack(att, tgt, wid, o = {}){
     if(w.n === 'Naamahrite Scourge' && typeof itemsScourgeChoice === 'function'){ if(await itemsScourgeChoice(att, tgt)){ w = Object.assign({}, w, {kw:[...w.kw, 'ignoreArmour']}); minorNone = true; } else gainSin(att, 1, 'As the Tyrant Made Us'); }
     if(w.ammo){   // Bow of Lethe — Special Ammunition : +2 INJURY DICE ou IGNORE ARMOUR, choisi avant le jet de blessure
       const am0 = Math.max(-3, armTotal(tgt));
-      const ign = isAI(att.side) ? am0 <= -2 : !!await ask('Bow of Lethe — Special Ammunition', [{label:'+2 dés de blessure', value:0}, {label:'Ignore Armour', value:1}], `${tgt.name} : armure ${am0 < 0 ? am0 : 'nulle'}. Choisissez la munition avant le jet de blessure.`);
+      const ign = isAI(att.side) ? am0 <= -2 : !!await askFor(att.side,'Bow of Lethe — Special Ammunition', [{label:'+2 dés de blessure', value:0}, {label:'Ignore Armour', value:1}], `${tgt.name} : armure ${am0 < 0 ? am0 : 'nulle'}. Choisissez la munition avant le jet de blessure.`);
       w = Object.assign({}, w, ign ? {kw:[...w.kw, 'ignoreArmour']} : {injD:(w.injD || 0) + 2}); log(`<small>Special Ammunition : ${ign ? 'Ignore Armour' : '+2 dés de blessure'}.</small>`);
     }
     if(w.n === 'Iron Maiden Flail' && att.crushed && res !== 'fail') gainSin(att, 1, 'Iron Maiden Flail');

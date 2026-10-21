@@ -21,7 +21,7 @@ function rangedState(u, wid){
 }
 function canCharge(u){ return !u.used.move && !touching(u).length && !u.shotNonAssault && !u.hevShot; }
 
-const isHidden = t => { if(!t.hidden) return false; if(foes(t).some(e => edge(e, t) <= 1.5)){ t.hidden = false; return false; } return true; };
+const isHidden = t => { if(!t.hidden) return false; if(foes(t).some(e => edge(e, t) <= 1.5)){ if(!(typeof onlineGuest==='function'&&onlineGuest()))t.hidden = false; return false; } return true; };
 function validShootTargets(u, wid){
   const w = WEAPONS[wid];
   return foes(u).filter(t => edge(u, t) <= w.range + 1e-6 && hasLOS(u, t) && !isHidden(t));
@@ -81,13 +81,13 @@ async function doDashRoll(u){
   if(u.used.dash || u.hevShot) return false;
   if(u.shroud){ log(`<small>${u.name} porte le Shroud of Balak : aucun Dash possible.</small>`); return false; }
   const angelic = alive(u.side).some(f => f.angelic && !f.dead && edge(u, f) <= 8) ? 1 : 0;   // Angelic Fanfare
-  let serenade = 0; if(typeof courtVar === 'function' && typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'fleshdivanoflust' && (u.sin || 0) > 0 && alive(u.side).some(f => f.horn)){ const go = isAI(u.side) ? true : await ask('Black Serenade', [{label:'Dépenser 1 Péché (+1D)', value:1}, {label:'Non', value:0}], 'Horn of Luxuria : +1D au jet de Dash.'); if(go){ u.sin--; serenade = 1; } }
+  let serenade = 0; if(typeof courtVar === 'function' && typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'fleshdivanoflust' && (u.sin || 0) > 0 && alive(u.side).some(f => f.horn)){ const go = isAI(u.side) ? true : await askFor(u.side,'Black Serenade', [{label:'Dépenser 1 Péché (+1D)', value:1}, {label:'Non', value:0}], 'Horn of Luxuria : +1D au jet de Dash.'); if(go){ u.sin--; serenade = 1; } }
   const fanfare0 = alive(u.side).some(f => (f === u || edge(u, f) <= 4) && (f.items || []).some(i => /^(Musical Instrument|Carnyx|Bagpipes)$/.test(i))) ? 1 : 0;
   const beastDash = typeof courtBeast === 'function' ? await courtBeast(u, 'dash') : 0;   // Spirit of the Beast
   const fanfare = Math.max(fanfare0, angelic) + serenade + (u.cup ? 1 : 0) + beastDash;   // Fanfare (instrument 4'' / Angelic Instrument 8''), Black Serenade, Cup of Filth
   const mod = fanfare + (u.thunder ? 1 : 0) + ((u.ups || []).includes('Rapid Assault') ? 1 : 0) + (/hereticnaval/.test(SETUP[u.side].fid) ? 1 : 0) + (typeof hasP === 'function' && hasP(u, 'Blind Rage') ? 1 : 0) + (typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'hungeringthroneofgluttony' && !u.kw.has('elite') ? 1 : 0);
   const pb = typeof pilDashBonus === 'function' ? pilDashBonus(u) : 0;
-  let hd = 0; if(hasIt(u, /^Holy Diesel Engine$/)){ const go = isAI(u.side) ? u.blood < 3 : await ask('Holy Diesel Engine', [{label:'+2D (1 marqueur de sang)', value:1}, {label:'Non', value:0}], 'Advanced Design : +2D au jet de Dash, mais 1 marqueur de sang sur le modèle.'); if(go){ hd = 2; await giveBlood(null, u, 1); } }
+  let hd = 0; if(hasIt(u, /^Holy Diesel Engine$/)){ const go = isAI(u.side) ? u.blood < 3 : await askFor(u.side,'Holy Diesel Engine', [{label:'+2D (1 marqueur de sang)', value:1}, {label:'Non', value:0}], 'Advanced Design : +2D au jet de Dash, mais 1 marqueur de sang sur le modèle.'); if(go){ hd = 2; await giveBlood(null, u, 1); } }
   note(u, 'Dash (jet)'); const res = await successRoll(u, {mod:mod + pb + hd, risky:true, label:'Dash' + (pb ? ` (+${pb}D pèlerin)` : ''), noEnd:false});
   u.used.dash = true;
   if(res !== 'fail' && typeof hasAb === 'function' && (hasAb(u, 'Slow') || u.ghost)) u.slowDash = true;
@@ -194,7 +194,7 @@ async function doFight(u, t){
   u.used.fight = true; u.fought = true; u.fort = false;
   let ws = u.melee;
   if(u.chooseMelee && ws.length > 1){
-    const wid = isAI(u.side) ? ws[0] : await ask('Arme de mêlée', ws.map(id => ({label:WEAPONS[id].n, value:id})), 'Choisissez une arme ; les autres restent en réserve pendant ce combat.');
+    const wid = isAI(u.side) ? ws[0] : await askFor(u.side,'Arme de mêlée', ws.map(id => ({label:WEAPONS[id].n, value:id})), 'Choisissez une arme ; les autres restent en réserve pendant ce combat.');
     ws = [wid];
   }
   const nearby = () => engagedWith(u);
@@ -376,11 +376,12 @@ async function initiativePhase(){
   if(a !== b) first = a < b ? 0 : 1;
   else { const ra = d6(), rb = d6(); log(`Égalité : D6 ${ra} vs ${rb}`); first = ra === rb ? Math.floor(Math.random()*2) : ra > rb ? 0 : 1; }
   log(`<b>Initiative : ${SETUP[first].name}</b> (bande la moins nombreuse)`);
-  if(typeof isCourt === 'function' && isCourt(first) && courtVar(first) === 'silkbedofsloth' && !isAI(first)){ const give = await ask('Morphean Mind', [{label:'Garder l\'initiative', value:0}, {label:'Donner l\'initiative à l\'adversaire', value:1}], 'Règle de la Silk Bed of Sloth.'); if(give) first = 1 - first; }
+  if(typeof isCourt === 'function' && isCourt(first) && courtVar(first) === 'silkbedofsloth' && !isAI(first)){ const give = await askFor(first,'Morphean Mind', [{label:'Garder l\'initiative', value:0}, {label:'Donner l\'initiative à l\'adversaire', value:1}], 'Règle de la Silk Bed of Sloth.'); if(give) first = 1 - first; }
   if(isAI(first)) G.init = first;
-  else G.init = (await ask(`${SETUP[first].name} a l'initiative`, [{label:'Activer en premier', value:first}, {label:'Activer en second', value:1-first}], 'Choisissez qui active le premier modèle.')) ;
+  else G.init = (await askFor(first,`${SETUP[first].name} a l'initiative`, [{label:'Activer en premier', value:first}, {label:'Activer en second', value:1-first}], 'Choisissez qui active le premier modèle.')) ;
 }
 function moraleTestBanner(side, summary, net, resolveEffect, forced){
+  if(typeof onlineActive==='function'&&onlineActive())return onlineMorale(side,summary,net,resolveEffect,forced);
   const banner=$('#moraleBanner');
   if(!banner){const roll=roll2(net),success=forced?forced==='success':roll.total>=7;return Promise.resolve({success,effect:resolveEffect(success),roll});}
   return new Promise(resolve=>{
@@ -449,9 +450,9 @@ async function endGame(loser, reason){
   else { if(G.scn.id === 'skirmish') G.vp = [casualtyValue(0), casualtyValue(1)]; if(G.scn.id === 'supply') G.vp = supplyVP(); if(G.scn.id === 'train') G.vp = trainVP(); const a = G.vp[0], b = G.vp[1]; msg = a === b ? `Égalité aux points de victoire (${a} – ${b})` : `${SETUP[a > b ? 0 : 1].name} gagne aux points ${G.scn.id !== 'skirmish' ? 'de victoire' : '(ducats ennemis hors de combat)'} : ${a} – ${b}`; }
   log(`<h3>${msg}</h3>`); refresh();
   const choices=[{label:'↻ Recommencer (mêmes bandes)',value:'again'},{label:'Retour à la composition',value:'back'}];
-  if(G.replayFrames&&G.replayFrames.length>1)choices.unshift({label:'▶ Voir le replay',value:'replay'});
+  if(!(typeof onlineActive==='function'&&onlineActive())&&G.replayFrames&&G.replayFrames.length>1)choices.unshift({label:'▶ Voir le replay',value:'replay'});
   let again;
-  do{again=await ask('Fin de la partie',choices,msg+`<br><small>Scénario ${SCENARIOS[G.scn.id].name} — VP : ${SETUP.map((S,s)=>`${S.name} ${G.vp[s]}`).join(' · ')}.</small>`);if(again==='replay')await playGameReplay();}while(again==='replay');
+  do{again=await askFor(0,'Fin de la partie',choices,msg+`<br><small>Scénario ${SCENARIOS[G.scn.id].name} — VP : ${SETUP.map((S,s)=>`${S.name} ${G.vp[s]}`).join(' · ')}.</small>`);if(again==='replay')await playGameReplay();}while(again==='replay');
   if(again === 'again'){ G.phase = 'restart'; G.hist = []; await startGame(); return; }
   if(typeof clearGameSave==='function')clearGameSave();location.reload();
 }

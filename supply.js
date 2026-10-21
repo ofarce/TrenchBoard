@@ -37,7 +37,7 @@ function drawMarkerZones(){
 }
 async function supplySetup(){
   G.caches = [];
-  if([G.defender, G.attacker].some(s => !isAI(s))) await ask('Supply Raid — pose des marqueurs de ravitaillement', [{label:'Compris', value:'ok'}], 'Les 6 marqueurs sont posés à tour de rôle, le défenseur en premier. Les zones où le marqueur peut être posé sont éclairées ; le reste est grisé. Règles : à plus de 6″ des bords haut et bas, à plus de 6″ des autres marqueurs (cercles en pointillés), à plus de 1″ d’un terrain infranchissable, à 12″ au moins de la zone de l’attaquant, et un seul marqueur dans la zone du défenseur.');
+  if([G.defender, G.attacker].some(s => !isAI(s))) await askFor(0,'Supply Raid — pose des marqueurs de ravitaillement', [{label:'Compris', value:'ok'}], 'Les 6 marqueurs sont posés à tour de rôle, le défenseur en premier. Les zones où le marqueur peut être posé sont éclairées ; le reste est grisé. Règles : à plus de 6″ des bords haut et bas, à plus de 6″ des autres marqueurs (cercles en pointillés), à plus de 1″ d’un terrain infranchissable, à 12″ au moins de la zone de l’attaquant, et un seul marqueur dans la zone du défenseur.');
   for(let i = 0; i < 6; i++){
     const side = i % 2 === 0 ? G.defender : G.attacker;
     if(isAI(side)){

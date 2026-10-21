@@ -431,7 +431,7 @@ async function trenchChooseDuds(){
   const duds=new Set();
   while(duds.size<4){
     const choices=G.trenchMines.filter(m=>!duds.has(m.id)).map(m=>({label:`Mine ${m.id}`,value:m.id}));
-    const id=isAI(G.defender)?pick(choices).value:await ask(`Défenseur : leurre secret ${duds.size+1}/4`,choices,'L’attaquant doit détourner le regard. Les quatre leurres restent secrets jusqu’au déclenchement.');
+    const id=isAI(G.defender)?pick(choices).value:await askFor(G.defender,`Défenseur : leurre secret ${duds.size+1}/4`,choices,'L’attaquant doit détourner le regard. Les quatre leurres restent secrets jusqu’au déclenchement.');
     duds.add(id);
   }
   G.trenchDuds=[...duds];trenchSecrets.set(G,duds);

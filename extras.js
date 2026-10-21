@@ -194,7 +194,7 @@ async function exAfterMove(u){   // interruption : un ennemi finit son mouvement
   if(u.dead) return;
   for(const m of foes(u).filter(m => m.mine && !m.mineDone && !m.dead && edge(m, u) <= 3)){
     let go = true;
-    if(!isAI(m.side)) go = await ask('Sarcophagus Mine', [{label:'Détoner', value:1}, {label:'Non', value:0}], `${u.name} finit son mouvement à 3'' de ${m.name} : interrompre son activation et détoner ?`);
+    if(!isAI(m.side)) go = await askFor(m.side,'Sarcophagus Mine', [{label:'Détoner', value:1}, {label:'Non', value:0}], `${u.name} finit son mouvement à 3'' de ${m.name} : interrompre son activation et détoner ?`);
     else { const en = foes(m).filter(o => edge(m, o) <= 3).length, fr = friends(m).filter(o => edge(m, o) <= 3).length; go = en > 0 && en >= fr; }
     if(go){ await mineDetonate(m); if(u.dead && G.act && G.act.set.includes(u)) endAct(); }
   }
@@ -218,7 +218,7 @@ async function exAfterInjury(att, t, placed, out, w, o){   // Parasite Host (Cor
   if(w && w.n === 'Viscera Cannon' && !o.melee && att && !att.dead && att.blood < 6){
     const maxK = Math.min(3, 6 - att.blood); let k;
     if(isAI(att.side)) k = att.blood <= 2 ? maxK : att.blood <= 4 ? 1 : 0;
-    else k = await ask('Viscera Cannon : Self Sacrifice', Array.from({length:maxK + 1}, (_, i) => ({label:String(i), value:i})), `Placer jusqu'à ${maxK} marqueur(s) de sang sur ${att.name} : ${t.name} reçoit autant de marqueurs d'infection.`);
+    else k = await askFor(att.side,'Viscera Cannon : Self Sacrifice', Array.from({length:maxK + 1}, (_, i) => ({label:String(i), value:i})), `Placer jusqu'à ${maxK} marqueur(s) de sang sur ${att.name} : ${t.name} reçoit autant de marqueurs d'infection.`);
     if(k > 0){ att.blood += k; fx(att.x, att.y, '+🩸', '#e55'); if(!t.dead){ t.inf = Math.min(6, (t.inf || 0) + k); fx(t.x, t.y, '+🦠', '#9c4'); } log(`<small>Self Sacrifice : ${att.name} +${k} sang → ${t.name} +${k} infection.</small>`); }
   }
   if(o.melee && placed > 0 && att && !att.dead && hasAb(att, 'Parasite Host')){
@@ -271,7 +271,7 @@ async function exCommandHuman(u){
       const restore = cmdFresh(b), opts = cmdOptions(b);   // options évaluées sur un état d'action vierge (le Bereaved a pu déjà agir ce tour)
       if(!opts.length){ restore(); log(`<small>${b.name} ne peut exécuter aucune commande.</small>`); fx(b.x, b.y - b.r - 0.8, 'Aucune commande possible', '#f88'); continue; }
       G.cur = b; G.losUnit = null; refresh();
-      const k = await ask('Command Bereaved', [...opts.map((o, j) => ({label:o.label, value:j})), {label:'Annuler', value:-1}], `Commande pour ${b.name} — coût : 1 marqueur d'infection retiré à un ennemi (${avail()} disponible(s)).`);
+      const k = await askFor(u.side,'Command Bereaved', [...opts.map((o, j) => ({label:o.label, value:j})), {label:'Annuler', value:-1}], `Commande pour ${b.name} — coût : 1 marqueur d'infection retiré à un ennemi (${avail()} disponible(s)).`);
       if(k < 0){ restore(); continue; }
       const op = opts[k], e = foes(u).filter(x => x.inf > 0).sort((p, q) => q.inf - p.inf)[0]; if(!e) break;
       e.inf--; fx(e.x, e.y, '-🦠', '#9c4'); log(`<b>Hegemon's Will :</b> ${ulabel(u)} retire 1 marqueur d'infection à ${ulabel(e)}.`);
@@ -291,7 +291,7 @@ async function exCommand(u){
   if(!avail()){ log('<small>Hegemon\'s Will : aucun marqueur d\'infection ennemi à retirer.</small>'); return; }
   if(!bers().length){ log('<small>Hegemon\'s Will : aucun Bereaved à portée (18\'\') ou tous déjà commandés ce tour.</small>'); return; }
   const maxN = Math.min(avail(), bers().length); let n;
-  if(isAI(u.side)) n = maxN; else n = await ask("Hegemon's Will", Array.from({length:maxN + 1}, (_, i) => ({label:i + ' marqueur(s)', value:i})), `Retirer combien de marqueurs d'infection ennemis ? (${avail()} disponibles) : un Bereaved exécute une commande par marqueur retiré (retrait sur les ennemis les plus infectés).`);
+  if(isAI(u.side)) n = maxN; else n = await askFor(u.side,"Hegemon's Will", Array.from({length:maxN + 1}, (_, i) => ({label:i + ' marqueur(s)', value:i})), `Retirer combien de marqueurs d'infection ennemis ? (${avail()} disponibles) : un Bereaved exécute une commande par marqueur retiré (retrait sur les ennemis les plus infectés).`);
   if(!n) return;
   for(let i = 0; i < n; i++){ const e = foes(u).filter(x => x.inf > 0).sort((a, b) => b.inf - a.inf)[0]; if(e) e.inf--; }
   log(`<b>Hegemon's Will :</b> ${ulabel(u)} retire ${n} marqueur(s) d'infection ennemis.`);
@@ -299,14 +299,14 @@ async function exCommand(u){
     const list = bers(); if(!list.length) break;
     let b;
     if(isAI(u.side)) b = list.sort((p, q) => Math.min(...foes(u).map(e => edge(p, e))) - Math.min(...foes(u).map(e => edge(q, e))))[0];
-    else { const k = await ask('Command Bereaved', list.map((x, j) => ({label:`${x.name} (${edge(u, x).toFixed(0)}'')`, value:j})), `Commande ${i + 1}/${n} : quel Bereaved ?`); b = list[k]; }
+    else { const k = await askFor(u.side,'Command Bereaved', list.map((x, j) => ({label:`${x.name} (${edge(u, x).toFixed(0)}'')`, value:j})), `Commande ${i + 1}/${n} : quel Bereaved ?`); b = list[k]; }
     b.cmdTurn = G.turn;
     // la commande est indépendante de l'activation du Bereaved (déjà activé ou non) : repartir d'un état d'action vierge
     b.used = {}; b.charged = false; b.fought = false; b.shotNonAssault = false; b.hevShot = false; b.aim = 0; b.hidden = false;
     const opts = cmdOptions(b); if(!opts.length){ log(`<small>${b.name} ne peut exécuter aucune commande.</small>`); continue; }
     let op;
     if(isAI(u.side)) op = opts.find(o => o.k === 'fight') || opts.find(o => o.k === 'charge') || opts.find(o => o.k === 'shoot') || opts[0];
-    else { const k = await ask('Command Bereaved', opts.map((o, j) => ({label:o.label, value:j})), `Commande pour ${b.name}.`); op = opts[k]; }
+    else { const k = await askFor(u.side,'Command Bereaved', opts.map((o, j) => ({label:o.label, value:j})), `Commande pour ${b.name}.`); op = opts[k]; }
     log(`${ulabel(b)} reçoit la commande <b>${op.label}</b>.`); note(u, `Commande ${op.k} → ${b.name}`);
     await runCommand(u, b, op);
     if(G.act && G.act.done) break;
@@ -400,7 +400,7 @@ async function exGameStart(){
       const us=alive(s).filter(u=>!u.wrath),mn=Math.min(...us.map(u=>u.blood)),el=us.filter(u=>u.blood===mn); if(!el.length) break;
       let t;
       if(isAI(1 - s)) t = el.slice().sort((a, b) => b.cost - a.cost)[0];
-      else { const k = await ask(`Wear and Tear (${i + 1}/${n})`, el.map((u, j) => ({label:`${u.name} (${u.cost} d., 🩸${u.blood})`, value:j})), `${SETUP[1 - s].name} : placez 1 marqueur de sang sur un modèle de ${SETUP[s].name} (pas de 2e marqueur tant qu'un modèle n'en a aucun).`); t = el[k]; }
+      else { const k = await askFor(1-s,`Wear and Tear (${i + 1}/${n})`, el.map((u, j) => ({label:`${u.name} (${u.cost} d., 🩸${u.blood})`, value:j})), `${SETUP[1 - s].name} : placez 1 marqueur de sang sur un modèle de ${SETUP[s].name} (pas de 2e marqueur tant qu'un modèle n'en a aucun).`); t = el[k]; }
       const placed=await giveBlood(null,t,1);if(placed)log(`${ulabel(t)} reçoit 1 marqueur de sang (Wear and Tear).`);
     }
   }

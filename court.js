@@ -63,7 +63,7 @@ async function courtBloodIntercept(src, t, n){
   // Perversion of God's Laws : l'adversaire peut retirer 1 Péché à un modèle démoniaque au lieu de placer du sang
   if(isCourt(t.side) && isDemonic(t) && (t.sin || 0) > 0 && src && src.side !== t.side){
     const max = Math.min(kept, t.sin); let x = 0;
-    if(isAI(src.side)) x = max; else x = await ask('Perversion of God\'s Laws', spendButtons(max), `${t.name} porte ${t.sin} marqueur(s) de Péché : vous pouvez en retirer à la place de placer du sang (${kept} marqueur(s) de sang prévus).`);
+    if(isAI(src.side)) x = max; else x = await askFor(src.side,'Perversion of God\'s Laws', spendButtons(max), `${t.name} porte ${t.sin} marqueur(s) de Péché : vous pouvez en retirer à la place de placer du sang (${kept} marqueur(s) de sang prévus).`);
     if(x){ t.sin -= x; kept -= x; log(`<small>${t.name} perd ${x} marqueur(s) de Péché au lieu de sang.</small>`); }
   }
   // Mortal Suffering : un modèle démoniaque qui placerait du sang sur un ennemi peut mettre du Péché sur lui-même
@@ -72,7 +72,7 @@ async function courtBloodIntercept(src, t, n){
     if(v === 'goldenseatofgreed') ok = (t.cost || 0) >= weregild();            // Avaritian Audit
     if(ok && (src.sin || 0) < 6){
       const max = Math.min(kept, 6 - (src.sin || 0)); let x = 0;
-      if(isAI(src.side)) x = max; else x = await ask(v === 'base' ? 'Mortal Suffering' : 'Avaritian Audit', spendButtons(max), `${src.name} peut placer du Péché sur lui-même à la place de sang sur ${t.name} (${kept} marqueur(s)).`);
+      if(isAI(src.side)) x = max; else x = await askFor(src.side,v === 'base' ? 'Mortal Suffering' : 'Avaritian Audit', spendButtons(max), `${src.name} peut placer du Péché sur lui-même à la place de sang sur ${t.name} (${kept} marqueur(s)).`);
       if(x){ gainSin(src, x, v === 'base' ? 'Mortal Suffering' : 'Avaritian Audit'); kept -= x; }
     }
   }
@@ -98,6 +98,7 @@ function autoAllocate(caster, cost){
   return left > 0 ? null : take;
 }
 function allocationModal(caster, cost, title){
+  if(typeof onlineActive==='function'&&onlineActive())return onlineAllocation(caster,cost,title);
   return new Promise(res => {
     const pool = goeticPool(caster), take = pool.map(() => 0); const m = $('#modal'); m.classList.remove('hidden');
     const draw = () => {
@@ -120,7 +121,7 @@ async function payGoetic(caster, name, costs, text){
   let cost = ok[0];
   if(ok.length > 1){
     if(isAI(caster.side)) cost = ok.length > 2 ? ok[1] : ok[0];
-    else cost = await ask(name, ok.map(c => ({label:`Payer ${c}`, value:c})), (text || '').slice(0, 220));
+    else cost = await askFor(caster.side,name, ok.map(c => ({label:`Payer ${c}`, value:c})), (text || '').slice(0, 220));
   }
   let take;
   if(isAI(caster.side)) take = autoAllocate(caster, cost); else take = await allocationModal(caster, cost, name);
@@ -136,7 +137,7 @@ async function offerSpell(u, name, why){
   // Sorts de réaction : proposés au joueur (ou lancés automatiquement par l'IA s'ils sont abordables)
   if(!hasP(u, name)) return null; const costs = spellCosts(powerText(name)) || [1];
   if(poolTotal(u) < costs[0]) return null;
-  if(!isAI(u.side)){ const c = await ask(`${name} ?`, [{label:`Lancer ${name}`, value:1}, {label:'Non', value:0}], `${u.name} : ${why}<br><small>${powerText(name).slice(0, 260)}</small>`); if(!c) return null; }
+  if(!isAI(u.side)){ const c = await askFor(u.side,`${name} ?`, [{label:`Lancer ${name}`, value:1}, {label:'Non', value:0}], `${u.name} : ${why}<br><small>${powerText(name).slice(0, 260)}</small>`); if(!c) return null; }
   return payGoetic(u, name, costs, powerText(name));
 }
 
@@ -146,7 +147,7 @@ async function courtPreAttack(att){ if(hasP(att, 'Blood Magic')){ const r = awai
 // Avant une blessure sur t : Blessing of the Serpent Moon (-1 modificateur par 2 marqueurs payés)
 async function courtPreInjury(t){
   if(hasP(t, 'Blessing of the Serpent Moon')){ const costs = spellCosts(powerText('Blessings of the Serpent Moon')) || [2, 4, 6];
-    if(poolTotal(t) >= costs[0]){ let go = true; if(!isAI(t.side)) go = !!await ask('Blessing of the Serpent Moon ?', [{label:'Lancer', value:1}, {label:'Non', value:0}], `${t.name} : -1 au modificateur de blessure par 2 marqueurs payés (2/4/6).`);
+    if(poolTotal(t) >= costs[0]){ let go = true; if(!isAI(t.side)) go = !!await askFor(t.side,'Blessing of the Serpent Moon ?', [{label:'Lancer', value:1}, {label:'Non', value:0}], `${t.name} : -1 au modificateur de blessure par 2 marqueurs payés (2/4/6).`);
       if(go){ const r = await payGoetic(t, 'Blessing of the Serpent Moon', costs, ''); if(r) return -Math.floor(r.cost/2); } } }
   return 0;
 }
@@ -165,11 +166,11 @@ async function courtPreRoll(u, o){
   const out = {mod:0, risky:false, notes:[]};
   if(hasP(u, 'Black Heart') && poolTotal(u) >= 1 && !(o && o.noSpell)){
     let go = isAI(u.side) ? (o && o.attack) : false;
-    if(!isAI(u.side)) go = !!await ask('Black Heart ?', [{label:'Lancer (1)', value:1}, {label:'Non', value:0}], `${u.name} : +1D à ce jet (${(o && o.label) || 'jet'}).`);
+    if(!isAI(u.side)) go = !!await askFor(u.side,'Black Heart ?', [{label:'Lancer (1)', value:1}, {label:'Non', value:0}], `${u.name} : +1D à ce jet (${(o && o.label) || 'jet'}).`);
     if(go){ const r = await payGoetic(u, 'Black Heart', [1], ''); if(r){ out.mod += 1; out.notes.push('Black Heart +1D'); } }
   }
   if(isCourt(u.side) && courtVar(u.side) === 'silkbedofsloth' && isDemonic(u) && !(G.act && G.act.taedium) && (u.sin || 0) <= 4 && !(o && o.noSpell)){
-    let go = false; if(isAI(u.side)) go = false; else go = !!await ask('Taedium Operandi ?', [{label:'Jet risqué + 2 Péché', value:1}, {label:'Non', value:0}], `${u.name} : transformer ce jet en jet risqué et gagner 2 marqueurs de Péché (une fois par activation).`);
+    let go = false; if(isAI(u.side)) go = false; else go = !!await askFor(u.side,'Taedium Operandi ?', [{label:'Jet risqué + 2 Péché', value:1}, {label:'Non', value:0}], `${u.name} : transformer ce jet en jet risqué et gagner 2 marqueurs de Péché (une fois par activation).`);
     if(go){ out.risky = true; if(G.act) G.act.taedium = true; gainSin(u, 2, 'Taedium Operandi'); out.notes.push('Taedium Operandi'); }
   }
   return out;
@@ -224,7 +225,7 @@ const moraleSkipped = s => alive(s).some(u => hasP(u, 'Proud Defiance'));
 // ================= Sorts lancés par une action « Cast Spell » =================
 const CAST = {
   'burning inferno':{target:'enemyLOS36', crates:true, async run(u, c, tgt){ if(tgt && tgt.alive === true && !tgt.def){ WEAPONS.x_burning_inferno = {n:'Burning Inferno', t:'r', range:36, blast:Math.max(1, c.cost), injD:0, kw:['scatter', 'fire', 'ignoreLong'], hands:0}; await infernoOnCache(u, tgt, WEAPONS.x_burning_inferno); return; } WEAPONS.x_burning_inferno = {n:'Burning Inferno', t:'r', range:36, blast:Math.max(1, c.cost), injD:0, kw:['scatter', 'fire', 'ignoreLong'], hands:0, infernoIA:true}; await resolveAttack(u, tgt, 'x_burning_inferno', {});   }},
-  'slavemaster':{target:'friendYoke', async run(u, c, tgt){ const act = await ask('Slavemaster', [{label:'Move', value:'m'}, {label:'Shoot', value:'s'}, {label:'Fight', value:'f'}, {label:'Sacrifice', value:'x'}], 'Commande donnée à ' + tgt.name);
+  'slavemaster':{target:'friendYoke', async run(u, c, tgt){ const act = await askFor(u.side,'Slavemaster', [{label:'Move', value:'m'}, {label:'Shoot', value:'s'}, {label:'Fight', value:'f'}, {label:'Sacrifice', value:'x'}], 'Commande donnée à ' + tgt.name);
     if(act === 'x'){ tgt.dead = true; log(`${tgt.name} se sacrifie.`); fx(tgt.x, tgt.y, '☠', '#f44'); }
     else if(act === 's'){ const best = bestShotFor(tgt); if(best) await doShoot(tgt, best.wid, best.t); else log('<small>Aucune cible.</small>'); }
     else if(act === 'f'){ const e = engagedWith(tgt)[0]; if(e) await resolveAttack(tgt, e, tgt.melee[0], {melee:true}); else log('<small>Aucun ennemi au contact.</small>'); }
@@ -369,7 +370,7 @@ async function courtBeast(u, kind){
   if(!u.beastCloak || u.dead || u.beastTurn === G.turn) return kind === 'dash' ? 0 : {hit:0, inj:0};
   let pick;
   if(isAI(u.side)) pick = 1;
-  else pick = await ask('Spirit of the Beast (Bestial Skin Cloak)', kind === 'dash' ? [{label:'+1D au jet de Dash', value:1}, {label:'Non', value:0}] : [{label:'+1D à cette attaque de mêlée', value:1}, {label:'+1 dé de blessure à cette attaque', value:2}, {label:'Non', value:0}], 'Une fois par Tour : un seul de ces bonus.');
+  else pick = await askFor(u.side,'Spirit of the Beast (Bestial Skin Cloak)', kind === 'dash' ? [{label:'+1D au jet de Dash', value:1}, {label:'Non', value:0}] : [{label:'+1D à cette attaque de mêlée', value:1}, {label:'+1 dé de blessure à cette attaque', value:2}, {label:'Non', value:0}], 'Une fois par Tour : un seul de ces bonus.');
   if(!pick) return kind === 'dash' ? 0 : {hit:0, inj:0};
   u.beastTurn = G.turn; log('<small>Spirit of the Beast : ' + (kind === 'dash' ? '+1D au Dash' : pick === 1 ? '+1D à l\'attaque de mêlée' : '+1 dé de blessure en mêlée') + '.</small>'); fx(u.x, u.y, 'Beast', '#c9a0ff');
   return kind === 'dash' ? 1 : {hit:pick === 1 ? 1 : 0, inj:pick === 2 ? 1 : 0};
@@ -434,10 +435,10 @@ async function courtLHP(u, path){
     if(!charging || !u._cf) return false;   // l'IA n'utilise le sort que pour réussir une charge qui échouerait
     dest = cells.reduce((b, k) => { const [x, y] = cellXY(k), [bx, by] = cellXY(b); return Math.hypot(x - target.x, y - target.y) < Math.hypot(bx - target.x, by - target.y) ? k : b; }, cells[0]);
   } else {
-    const c = await ask('Left-Hand Path ?', [{label:'Lancer Left-Hand Path', value:1}, {label:'Non', value:0}], `${u.name} touche un décor : interrompre le mouvement et se redéployer au contact d'un autre décor (${charging ? 'plus près de la cible' : 'à plus de 1″ des ennemis'}).<br><small>${powerText('Left-Hand Path').slice(0, 220)}</small>`);
+    const c = await askFor(u.side,'Left-Hand Path ?', [{label:'Lancer Left-Hand Path', value:1}, {label:'Non', value:0}], `${u.name} touche un décor : interrompre le mouvement et se redéployer au contact d'un autre décor (${charging ? 'plus près de la cible' : 'à plus de 1″ des ennemis'}).<br><small>${powerText('Left-Hand Path').slice(0, 220)}</small>`);
     if(!c) return false;
     G.reachCells = cells; G.hint = 'Left-Hand Path : cliquez sur une case verte pour vous redéployer (clic droit : annuler).'; refresh();
-    dest = await new Promise(res => { G.lhpChoice = {cells, resolve:res}; });
+    dest = await new Promise(res => { G.lhpChoice = {side:u.side,cells, resolve:res}; refresh(); });
     G.lhpChoice = null; G.reachCells = []; refresh();
     if(dest == null || dest < 0) return false;
   }

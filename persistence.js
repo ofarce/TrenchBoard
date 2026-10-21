@@ -38,13 +38,22 @@ function encodeGameGraph(root){
   return JSON.stringify({root:pack(root),nodes});
 }
 function decodeGameGraph(serialized){
-  const data=JSON.parse(serialized),objects=data.nodes.map(n=>n.t==='array'?[]:n.t==='set'?new Set():n.t==='map'?new Map():n.t==='date'?new Date(n.v):{});
+  const data=JSON.parse(serialized);
+  if(!data||!Array.isArray(data.nodes)||data.nodes.length>100000)throw new Error('Graphe de sauvegarde invalide.');
+  for(const node of data.nodes){
+    if(!node||!['array','set','map','date','object'].includes(node.t)||node.t!=='date'&&!Array.isArray(node.v))throw new Error('Nœud de sauvegarde invalide.');
+    if(node.t==='object'||node.t==='map')for(const entry of node.v){
+      if(!Array.isArray(entry)||entry.length!==2)throw new Error('Entrée de sauvegarde invalide.');
+      if(node.t==='object'&&(typeof entry[0]!=='string'||['__proto__','prototype','constructor'].includes(entry[0])))throw new Error('Clé de sauvegarde interdite.');
+    }
+  }
+  const objects=data.nodes.map(n=>n.t==='array'?[]:n.t==='set'?new Set():n.t==='map'?new Map():n.t==='date'?new Date(n.v):{});
   const unpack=value=>{
     if(!value||typeof value!=='object')return value;
-    if(Object.prototype.hasOwnProperty.call(value,'$ref'))return objects[value.$ref];
+    if(Object.prototype.hasOwnProperty.call(value,'$ref')){if(!Number.isInteger(value.$ref)||value.$ref<0||value.$ref>=objects.length)throw new Error('Référence de sauvegarde invalide.');return objects[value.$ref];}
     if(value.$==='undefined')return undefined;
     if(value.$==='number')return Number(value.v);
-    return value;
+    throw new Error('Valeur de sauvegarde invalide.');
   };
   data.nodes.forEach((node,i)=>{
     const target=objects[i];
@@ -177,6 +186,7 @@ function undoGameAction(){
   }catch(error){console.error('Annulation impossible',error);alert('Impossible d’annuler cette action : '+error.message);}
 }
 function offerGameRestore(){
+  if(typeof onlineGuest==='function'&&onlineGuest())return;
   let serialized=null;try{serialized=localStorage.getItem(GAME_SAVE_KEY);}catch(error){return;}
   if(!serialized)return;
   try{

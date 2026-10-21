@@ -83,7 +83,7 @@ async function recordClaimFall(side){
   if(!G || G.scn.id!=='claim' || G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted('cast',side))return;
   const game=G;G.busy=true;refresh();
   try{
-    const yes=await ask('Cast Them Down',[{label:'Confirmer la chute ≥ 3″',value:true},{label:'Annuler',value:false}],`${deedText(SETUP[side].name)} : un modèle ami a-t-il provoqué la chute d’un ennemi d’une hauteur d’au moins 3″ ? Ce fait est déclaré manuellement car les hauteurs ne sont pas simulées.`);
+    const yes=await askFor(side,'Cast Them Down',[{label:'Confirmer la chute ≥ 3″',value:true},{label:'Annuler',value:false}],`${deedText(SETUP[side].name)} : un modèle ami a-t-il provoqué la chute d’un ennemi d’une hauteur d’au moins 3″ ? Ce fait est déclaré manuellement car les hauteurs ne sont pas simulées.`);
     if(yes && G===game)completeClaimDeed('cast',side);
   }finally{if(G===game){G.busy=false;refresh();}}
 }
@@ -574,11 +574,11 @@ async function startGame(){
   const roles = pickRoles();
   if((roles.tie && ['supply','breathe'].includes(SCN_CFG.id) || SCN_CFG.id==='trench') && (SCN_CFG.id==='breathe' || SCN_CFG.att === 'auto')){   // Supply Raid : à effectif égal, jet d'opposition et le vainqueur choisit son rôle
     let ra, rb; do { ra = d6(); rb = d6(); } while(ra === rb);
-    const w = ra > rb ? 0 : 1; let att = isAI(w) ? (Math.random() < .5 ? w : 1 - w) : (await ask(SCENARIOS[SCN_CFG.id].name+' : attaquant ou défenseur ?', [{label:'Attaquant', value:w}, {label:'Défenseur', value:1 - w}], `Jet d'opposition ${ra} – ${rb}, ${SETUP[w].name} choisit son rôle.`));
+    const w = ra > rb ? 0 : 1; let att = isAI(w) ? (Math.random() < .5 ? w : 1 - w) : (await askFor(w,SCENARIOS[SCN_CFG.id].name+' : attaquant ou défenseur ?', [{label:'Attaquant', value:w}, {label:'Défenseur', value:1 - w}], `Jet d'opposition ${ra} – ${rb}, ${SETUP[w].name} choisit son rôle.`));
     roles.attacker = att; roles.defender = 1 - att;
   }
-  if(SCN_CFG.id==='trench' && defenderCost(roles)>BUDGET/2){await ask('Budget du défenseur dépassé',[{label:'Revenir aux bandes',value:0}],`${SETUP[roles.defender].name} doit être limité à ${BUDGET/2} ducats. Choisissez explicitement les rôles puis réduisez cette bande.`);SCN_CFG.att=String(roles.attacker);backToRosters();return;}
-  if(SCN_CFG.id==='breathe' && SCN_CFG.zone==='rand'){let a,b;do{a=d6();b=d6();}while(a===b);const winner=a>b?0:1,zone=isAI(winner)?pick(['top','bottom']):await ask('Choisir la zone de déploiement',[{label:'En haut',value:'top'},{label:'En bas',value:'bottom'}],`${SETUP[winner].name} remporte le jet ${a}–${b} et choisit sa zone.`);roles.defenderZone=winner===roles.defender?zone:(zone==='top'?'bottom':'top');}
+  if(SCN_CFG.id==='trench' && defenderCost(roles)>BUDGET/2){await askFor(roles.defender,'Budget du défenseur dépassé',[{label:'Revenir aux bandes',value:0}],`${SETUP[roles.defender].name} doit être limité à ${BUDGET/2} ducats. Choisissez explicitement les rôles puis réduisez cette bande.`);SCN_CFG.att=String(roles.attacker);backToRosters();return;}
+  if(SCN_CFG.id==='breathe' && SCN_CFG.zone==='rand'){let a,b;do{a=d6();b=d6();}while(a===b);const winner=a>b?0:1,zone=isAI(winner)?pick(['top','bottom']):await askFor(winner,'Choisir la zone de déploiement',[{label:'En haut',value:'top'},{label:'En bas',value:'bottom'}],`${SETUP[winner].name} remporte le jet ${a}–${b} et choisit sa zone.`);roles.defenderZone=winner===roles.defender?zone:(zone==='top'?'bottom':'top');}
   newGame(roles); if(typeof R3 !== 'undefined' && R3){ R3.needFit = true; R3.userCam = false; }   // nouvelle partie : la caméra cadre toute la table
   G.phase = 'terrain';
   if(G.scn.id==='breathe'||G.scn.layout==='trenchlines'){let a,b;do{a=d6();b=d6();}while(a===b);G.terrainSetter=a>b?0:1;}
@@ -646,7 +646,7 @@ function scenarioEvents(){
 // ---------- Panneau ----------
 function refresh(){
   if(!G) return;
-  if(typeof prideCheckLaurels==='function' && G.phase==='play')for(const u of G.act?.set||[])prideCheckLaurels(u);
+  if(!(typeof onlineGuest==='function'&&onlineGuest()) && typeof prideCheckLaurels==='function' && G.phase==='play')for(const u of G.act?.set||[])prideCheckLaurels(u);
   if(G.rotationUnit && (G.rotationUnit.dead || !G.units.includes(G.rotationUnit)))closeRotationControls();
   if(G.scn && G.scn.id === 'supply' && G.phase !== 'deploy' && G.phase !== 'terrain') G.vp = supplyVP();
   if(G.scn && G.scn.id === 'train' && G.train && G.phase !== 'terrain') G.vp = trainVP();
@@ -739,7 +739,7 @@ const UI = {
       if(key.startsWith('pl:')) return pilRun(u, key);
       if(key.startsWith('ex:')) return exRun(u, key);
       if(key === 'aim' || key === 'fortify' || key === 'hide') return runSpecial(u, key);
-      if(key === 'sacrament'){ const c = await ask('Ammunition Sacrament', [{label:'Guided Path (+1D tir)', value:'guided'}, {label:'His Wrath (Blast 2\'\' + Éclats)', value:'wrath'}, {label:'His Word (+1 dé de blessure)', value:'word'}], 'Choisissez le sacrement, puis l\'allié bénéficiaire.'); if(await specialRoll(u, key)) G.mode = {type:'sacrament', sac:c, targets:friends(u).filter(f => edge(u, f) <= 1 && hasLOS(u, f))}; return; }
+      if(key === 'sacrament'){ const c = await askFor(u.side,'Ammunition Sacrament', [{label:'Guided Path (+1D tir)', value:'guided'}, {label:'His Wrath (Blast 2\'\' + Éclats)', value:'wrath'}, {label:'His Word (+1 dé de blessure)', value:'word'}], 'Choisissez le sacrement, puis l\'allié bénéficiaire.'); if(await specialRoll(u, key)) G.mode = {type:'sacrament', sac:c, targets:friends(u).filter(f => edge(u, f) <= 1 && hasLOS(u, f))}; return; }
       if(key === 'holdFire'){ G.mode = {type:'holdFire', targets:foes(u).filter(t => !t.acted && hasLOS(u, t))}; u.used.holdFire = true; return; }
       if(key === 'godWith'){ if(await specialRoll(u, key)) G.mode = {type:'god', targets:[u, ...friends(u).filter(f => edge(u, f) <= 6)]}; return; }
       if(key === 'treat'){ if(await specialRoll(u, key, u.abil.has('treat') ? 2 : 0)) G.mode = {type:'treat', targets:[u, ...friends(u).filter(f => edge(u, f) <= 1)]}; return; }
@@ -759,10 +759,10 @@ function unitAt(x, y, side){
 // Clic droit : annule l'action en cours puis désélectionne le modèle (s'il n'a encore rien fait)
 function boardRightClick(){
   if(G && G.lhpChoice){ G.lhpChoice.resolve(null); return; }   // Left-Hand Path : annuler le sort
-  if(G && G.phase === 'deploy' && G.deploy && deployCancelHand()) return;   // clic droit pendant le déploiement : la figurine en main est reposée
+  if(G && G.phase === 'deploy' && G.deploy && (typeof onlineActive==='function'&&onlineActive()?onlineInternal('deployCancel'):deployCancelHand())) return;   // clic droit pendant le déploiement : la figurine en main est reposée
   if(!G || !G.act || G.busy || G.cmdLock || isAI(G.act.unit.side)) return;
   G.mode = null; G.reachCells = []; G.losUnit = null; G.hoverWeapon = null;
-  if(canCancel()) cancelActivation(); else refresh();
+  if(canCancel()){if(typeof onlineActive==='function'&&onlineActive())onlineInternal('cancelActivation');else cancelActivation();}else refresh();
 }
 // Galerie de déploiement : portraits des figurines restant à poser ; un clic prend la figurine en main, un clic droit la repose
 function deployPick(id){
@@ -818,14 +818,14 @@ async function boardClick(x, y){
     return;
   }
   if(G.markerPlace?.looter){const {side,n,done}=G.markerPlace;if(!validLooterCrate(x,y,side,n)){G.hint='Position invalide : gardez la caisse dans le cercle central, espacée des autres caisses et des obstacles.';refresh();return;}done({x,y});return;}
-  if(lootersActive()&&G.act&&!isAI(G.act.unit.side)&&!G.cur.used.looterCrate&&!G.cur.carryingCrate){const crate=lootersCrateAt(x,y);if(crate&&Math.hypot(G.cur.x-crate.x,G.cur.y-crate.y)-G.cur.r<=1){const choice=await ask('Ouvrir une caisse',[{label:'Porter la caisse',value:'carry'},{label:'Détruire (jet de réussite, +2 VP)',value:'destroy'},{label:'Piller les fournitures (jet de réussite, +1 VP)',value:'supplies'},{label:'Annuler',value:'cancel'}],'Un modèle à 1″ ou moins peut ouvrir une caisse.');if(choice!=='cancel')await UI.run(()=>lootersOpenCrate(G.cur,crate,choice));return;}}
+  if(lootersActive()&&G.act&&!isAI(G.act.unit.side)&&!G.cur.used.looterCrate&&!G.cur.carryingCrate){const crate=lootersCrateAt(x,y);if(crate&&Math.hypot(G.cur.x-crate.x,G.cur.y-crate.y)-G.cur.r<=1){const choice=await askFor(G.cur.side,'Ouvrir une caisse',[{label:'Porter la caisse',value:'carry'},{label:'Détruire (jet de réussite, +2 VP)',value:'destroy'},{label:'Piller les fournitures (jet de réussite, +1 VP)',value:'supplies'},{label:'Annuler',value:'cancel'}],'Un modèle à 1″ ou moins peut ouvrir une caisse.');if(choice!=='cancel')await UI.run(()=>lootersOpenCrate(G.cur,crate,choice));return;}}
   const hit = unitAt(x, y);
-  if(hit && hit.placed)rotationControls(hit);
+  if(hit && hit.placed && !(typeof onlineActive==='function'&&onlineActive()))rotationControls(hit);
   if(G.phase === 'deploy'){ if(hit){ toggleLOS(hit); return; } deployClick(x, y); return; }
   if(G.waitSelect){ const u = unitAt(x, y, G.waitSelect.side); if(u && !u.acted){ const r = G.waitSelect.res; G.waitSelect = null; G.losUnit = null; r(u); } else if(hit) toggleLOS(hit); return; }
   if(!G.act || isAI(G.act.unit.side)) return;
   const u = G.cur, m = G.mode;
-  if(!m){ const p = unitAt(x, y); if(p && G.act.set.includes(p) && canCancel()){ cancelActivation(); return; } if(p && G.act.set.includes(p)){ G.cur = p; refresh(); } if(p) toggleLOS(p); return; }
+  if(!m){ const p = unitAt(x, y); if(p && G.act.set.includes(p) && canCancel()){ if(typeof onlineActive==='function'&&onlineActive())onlineInternal('cancelActivation');else cancelActivation(); return; } if(p && G.act.set.includes(p)){ G.cur = p; refresh(); } if(p) toggleLOS(p); return; }
   const t = unitAt(x, y), ok = t && m.targets && m.targets.includes(t);
   if(m.type==='shoot' && G.scn.id==='breathe'){const c=breatheCloudTargets(u,m.wid).find(c=>Math.hypot(x-c.x,y-c.y)<=.65);if(c){await UI.run(async()=>{G.mode=null;await breatheAttackCloud(u,m.wid,c);});return;}}
   if(!t && (m.type === 'fight' || m.type === 'shoot') && typeof cacheAt === 'function'){ const c = cacheAt(x, y); if(c && cacheTargets(u, m.type === 'fight' ? 'melee' : 'ranged').includes(c)){ await UI.run(async () => { G.mode = null; await doCacheAttack(u, m.type === 'fight' ? u.melee[0] : (u.ranged.find(id => WEAPONS[id].kw.includes('heavy') && id === m.wid) || m.wid), c, m.type === 'fight'); }); return; } }
@@ -839,7 +839,7 @@ async function boardClick(x, y){
       case 'shoot': if(ok){
         const melee = friends(u).filter(f => edge(f, t) <= 1.0);
         if(melee.length){
-          const go = await ask('Tir dans une mêlée', [{label:'Tirer quand même', value:true}, {label:'Annuler', value:false}], `${t.name} est au corps à corps avec ${melee.map(f => f.name).join(', ')}. Lancez D6 : sur 1-3, vous devez viser un allié engagé (4-6 : la cible ennemie reste valide).`);
+          const go = await askFor(u.side,'Tir dans une mêlée', [{label:'Tirer quand même', value:true}, {label:'Annuler', value:false}], `${t.name} est au corps à corps avec ${melee.map(f => f.name).join(', ')}. Lancez D6 : sur 1-3, vous devez viser un allié engagé (4-6 : la cible ennemie reste valide).`);
           if(!go) break;
         }
         G.mode = null; if(m.battery) await trainBatteryShoot(u, t); else await doShoot(u, m.wid, t); } break;
@@ -1567,5 +1567,5 @@ window.addEventListener('DOMContentLoaded', () => {
   $('#hist').addEventListener('mouseover', e => { const r = e.target.closest('.hrow'); G && (G.hl = r ? +r.dataset.uid : null); });
   $('#hist').addEventListener('mouseleave', () => { if(G) G.hl = null; });
   $('#fast').addEventListener('change', () => { if(G) G.fast = $('#fast').checked; });
-  window.addEventListener('keydown', e => { if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&G&&G.act&&!G.busy){e.preventDefault();undoGameAction();return;} if(e.key==='Escape'&&document.getElementById('tutorialModal')){closeTutorial();return;} if((e.key === 'l' || e.key === 'L') && G && G.hover){ const u = unitAt(G.hover.x, G.hover.y); if(u) toggleLOS(u); } if(e.key === 'Escape' && G){closeRotationControls();} if(e.key === 'Escape' && G && G.mode && !G.busy){ G.mode = null; G.reachCells = []; refresh(); } });
+  window.addEventListener('keydown', e => { if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&G&&G.act&&!G.busy){e.preventDefault();undoGameAction();return;} if(e.key==='Escape'&&document.getElementById('tutorialModal')){closeTutorial();return;} if((e.key === 'l' || e.key === 'L') && G && G.hover){ const u = unitAt(G.hover.x, G.hover.y); if(u) toggleLOS(u); } if(e.key === 'Escape' && G && typeof onlineActive==='function'&&onlineActive()){boardRightClick();return;} if(e.key === 'Escape' && G){closeRotationControls();} if(e.key === 'Escape' && G && G.mode && !G.busy){ G.mode = null; G.reachCells = []; refresh(); } });
 });

@@ -95,7 +95,7 @@ async function hungerTurnStart(){
     if(!isGH(s) || !alive(s).length) continue;
     let k;
     if(isAI(s)){ const hag = alive(s).some(h => h.def.n === 'Matagot Hag'); k = hag ? pick(['ruinous', 'spasmodic', 'agonised', 'vile']) : 'ruinous'; }
-    else k = await ask(`Eternal Appetence — ${SETUP[s].name}`, Object.entries(APPETITES).map(([key, a]) => ({label:a.n, value:key})), Object.values(APPETITES).map(a => `<b>${a.n}</b> : ${a.txt}`).join('<br>'));
+    else k = await askFor(s,`Eternal Appetence — ${SETUP[s].name}`, Object.entries(APPETITES).map(([key, a]) => ({label:a.n, value:key})), Object.values(APPETITES).map(a => `<b>${a.n}</b> : ${a.txt}`).join('<br>'));
     G.hunger[s] = k; log(`<b>Eternal Appetence :</b> ${SETUP[s].name} — ${APPETITES[k].n}.`);
     if(k === 'ruinous' || k === 'spasmodic'){
       const hags = alive(s).filter(h => h.def.n === 'Matagot Hag');
@@ -118,12 +118,12 @@ async function hungerActivationStart(x){
   if(k === 'agonised'){
     const tg = foes(x).filter(e => edge(x, e) <= 1 && !e.kw.has('artificial') && !e.kw.has('demonic')); if(!tg.length) return;
     let go = true, t = tg[0];
-    if(!isAI(x.side)){ const c = await ask('Agonised Churning', [...tg.map((e, i) => ({label:`Sur ${e.name}`, value:i})), {label:'Non', value:-1}], `${x.name} : retirer 2 infections et les placer sur un ennemi à 1″ ?`); go = c >= 0; if(go) t = tg[c]; }
+    if(!isAI(x.side)){ const c = await askFor(x.side,'Agonised Churning', [...tg.map((e, i) => ({label:`Sur ${e.name}`, value:i})), {label:'Non', value:-1}], `${x.name} : retirer 2 infections et les placer sur un ennemi à 1″ ?`); go = c >= 0; if(go) t = tg[c]; }
     if(go){ abilityFx('transfer',x,t); x.inf -= 2; t.inf = Math.min(6, (t.inf || 0) + 2); fx(t.x, t.y, '+🦠🦠', '#9c4'); log(`<b>Agonised Churning :</b> ${ulabel(x)} transmet 2 infections à ${ulabel(t)}.`); }
   } else {
     const en = foes(x).sort((a, b) => edge(x, a) - edge(x, b))[0]; if(!en || edge(x, en) <= 1) return;
     let go = true;
-    if(!isAI(x.side)) go = !!await ask('Vile Craving', [{label:'Avancer', value:1}, {label:'Non', value:0}], `${x.name} : retirer 2 infections et avancer de ${Math.min(4, x.move/2)}″ vers ${en.name} ?`);
+    if(!isAI(x.side)) go = !!await askFor(x.side,'Vile Craving', [{label:'Avancer', value:1}, {label:'Non', value:0}], `${x.name} : retirer 2 infections et avancer de ${Math.min(4, x.move/2)}″ vers ${en.name} ?`);
     if(go){ abilityFx('craving',en,x); x.inf -= 2; const m = hungerStep(x, en, Math.min(4, x.move/2)); log(`<b>Vile Craving :</b> ${ulabel(x)} avance de ${m.toFixed(1)}″ vers ${ulabel(en)}.`); }
   }
 }

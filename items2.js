@@ -60,14 +60,14 @@ function itemsWeaponMods(att, tgt, w, melee, o){
 // Naamahrite Scourge : la cible choisit d'ajouter Ignore Armour (Touche légère → Sans effet) ou le porteur gagne 1 Péché
 async function itemsScourgeChoice(att, tgt){
   if(isAI(tgt.side)) return armTotal(tgt) >= 0;
-  return !!await ask('Naamahrite Scourge', [{label:'Ajouter Ignore Armour (Touche légère = sans effet)', value:1}, {label:`Non : ${att.name} gagne 1 Péché`, value:0}], 'As the Tyrant Made Us : choisissez pour la blessure sur ' + tgt.name + '.');
+  return !!await askFor(tgt.side,'Naamahrite Scourge', [{label:'Ajouter Ignore Armour (Touche légère = sans effet)', value:1}, {label:`Non : ${att.name} gagne 1 Péché`, value:0}], 'As the Tyrant Made Us : choisissez pour la blessure sur ' + tgt.name + '.');
 }
 
 // ---------- Tir : Gattling (Excruciate), 40-Bore Ring Gun, Parasite Grenades ----------
 async function itemsShootWid(u, wid){
   const w = WEAPONS[wid];
   if(w && /Fiendbound Gattling/.test(w.n) && WEAPONS.x_gattling_exc && (u.kw.has('strong') || friends(u).some(f => edge(u, f) <= 1))){
-    const go = isAI(u.side) ? true : await ask('Excruciate', [{label:'Excruciate (Automatic 2 + Reload)', value:1}, {label:'Tir normal', value:0}], 'Le modèle est Strong ou au contact d’un ami : le tir gagne AUTOMATIC 2 et RELOAD.');
+    const go = isAI(u.side) ? true : await askFor(u.side,'Excruciate', [{label:'Excruciate (Automatic 2 + Reload)', value:1}, {label:'Tir normal', value:0}], 'Le modèle est Strong ou au contact d’un ami : le tir gagne AUTOMATIC 2 et RELOAD.');
     if(go){ log(`<small>${u.name} excruciate sa Gattling Gun : Automatic 2, Reload.</small>`); return 'x_gattling_exc'; }
   }
   return wid;
@@ -120,7 +120,7 @@ async function itemsPreDeploy(){
     }
     for(const f of G.units.filter(u => u.side === s && hasIt(u, /^Iron Maiden Flail$/) && !u.dead)){
       const w = G.units.find(u => u.side === s && u.def.n === 'Wretched' && !u.dead && !u.freed); if(!w) continue;
-      let go = true; if(!isAI(s)) go = !!await ask('Iron Maiden Flail', [{label:`Écraser ${w.name} dans le fléau`, value:1}, {label:'Non', value:0}], 'Crushed Inside : un Wretched est retiré de la bande ; les attaques du fléau ont Ignore Armour et rapportent du Péché.');
+      let go = true; if(!isAI(s)) go = !!await askFor(s,'Iron Maiden Flail', [{label:`Écraser ${w.name} dans le fléau`, value:1}, {label:'Non', value:0}], 'Crushed Inside : un Wretched est retiré de la bande ; les attaques du fléau ont Ignore Armour et rapportent du Péché.');
       if(go){ w.dead = true; w.freed = true; w.placed = false; f.crushed = true; log(`<b>Crushed Inside :</b> ${ulabel(w)} est écrasé dans le fléau de ${ulabel(f)}.`); }
     }
   }
@@ -131,7 +131,7 @@ async function itemsPostDeploy(){
   const quarters = [{x:0, y:0, w:BW/2, h:BH/2, n:'haut-gauche'}, {x:BW/2, y:0, w:BW/2, h:BH/2, n:'haut-droite'}, {x:0, y:BH/2, w:BW/2, h:BH/2, n:'bas-gauche'}, {x:BW/2, y:BH/2, w:BW/2, h:BH/2, n:'bas-droite'}];
   for(const s of [0, 1]){
     if(!G.units.some(u => u.side === s && u.smokeHolder && !u.dead)) continue;
-    const i = isAI(s) ? Math.floor(Math.random()*4) : await ask('Smokescreen', quarters.map((q, k) => ({label:q.n, value:k})), 'Swathed in Smoke : choisissez le quart du champ de bataille couvert de fumée (-1D aux tirs dont la ligne de vue le traverse).');
+    const i = isAI(s) ? Math.floor(Math.random()*4) : await askFor(s,'Smokescreen', quarters.map((q, k) => ({label:q.n, value:k})), 'Swathed in Smoke : choisissez le quart du champ de bataille couvert de fumée (-1D aux tirs dont la ligne de vue le traverse).');
     G.smoke = {rect:quarters[i]}; log(`<b>Smokescreen :</b> le quart ${quarters[i].n} est couvert de fumée.`);
   }
 }
@@ -168,7 +168,7 @@ async function itemsRun2(u, key){
     if(isAI(u.side) || tg.length === 1) return go(tg[0]); G.mode = {type:'pick', hint:'Cliquez sur l’ennemi à étrangler (1″).', targets:tg, cb:go}; return; }
   if(key === 'ex:it:fate'){ const tg = foes(u).filter(e => edge(u, e) <= 6); if(!tg.length) return; u.astraUsed = true; note(u, 'Tempt Fate');
     const go = async t => {
-      const bet = isAI(t.side) ? pick(['<', '=', '>']) : await ask('Tempt Fate', [{label:'Moins de 7', value:'<'}, {label:'Exactement 7', value:'='}, {label:'Plus de 7', value:'>'}], `${SETUP[t.side].name} : pariez sur le résultat de 2D6 (cible : ${t.name}).`);
+      const bet = isAI(t.side) ? pick(['<', '=', '>']) : await askFor(t.side,'Tempt Fate', [{label:'Moins de 7', value:'<'}, {label:'Exactement 7', value:'='}, {label:'Plus de 7', value:'>'}], `${SETUP[t.side].name} : pariez sur le résultat de 2D6 (cible : ${t.name}).`);
       const a = d6(), b = d6(), s = a + b, ok = bet === '<' ? s < 7 : bet === '>' ? s > 7 : s === 7;
       log(`<b>Tempt Fate :</b> pari « ${bet === '<' ? 'moins de 7' : bet === '>' ? 'plus de 7' : '7'} », 2D6 = ${a}+${b} = ${s} → ${ok ? 'gagné' : 'perdu'}.`);
       if(bet === '='){ if(ok){ t.bless++; fx(t.x, t.y, '+✨', '#ffd'); } else { gainSin(u, 3, 'Tempt Fate'); t.down = true; fx(t.x, t.y, 'À terre', '#fa4'); } }
@@ -189,7 +189,7 @@ async function itemsRendAt(u, px, py){
   const touched = [u, ...alive().filter(m => m !== u && near(m))];
   const sinMods = friends(u).concat([u]).filter((m, i, a) => a.indexOf(m) === i && (m.sin || 0) > 0), pool = sinMods.reduce((s, m) => s + m.sin, 0);
   if(!pool){ log('<small>Rend the World : aucun marqueur de Péché ami à retirer.</small>'); return; }
-  const n = isAI(u.side) ? Math.min(pool, Math.max(1, touched.length)) : await ask('Rend the World', spendButtons(Math.min(pool, 6)), 'Combien de marqueurs de Péché retirer (un D6 par marqueur) ?');
+  const n = isAI(u.side) ? Math.min(pool, Math.max(1, touched.length)) : await askFor(u.side,'Rend the World', spendButtons(Math.min(pool, 6)), 'Combien de marqueurs de Péché retirer (un D6 par marqueur) ?');
   if(!n){ log('<small>Rend the World : aucun dé lancé.</small>'); return; }
   let left = n; sinMods.forEach(m => { const k = Math.min(m.sin, left); m.sin -= k; left -= k; });
   const dice = Array.from({length:n}, d6).sort((a, b) => b - a); log(`<b>Rend the World :</b> ${ulabel(u)} retire ${n} Péché → D6 : ${dice.join(', ')}.`);
@@ -236,7 +236,7 @@ async function itemsVomitAt(u, px, py){
   const dx = px - u.x, dy = py - u.y, len = Math.hypot(dx, dy) || 1, L = Math.min(8, len), ex = u.x + dx/len*L, ey = u.y + dy/len*L;
   const touched = alive().filter(m => { if(m === u) return false; const t = clamp(((m.x - u.x)*(ex - u.x) + (m.y - u.y)*(ey - u.y))/(L*L), 0, 1); return Math.hypot(m.x - (u.x + (ex - u.x)*t), m.y - (u.y + (ey - u.y)*t)) <= m.r; });
   G.shots.push({ax:u.x, ay:u.y, bx:ex, by:ey, t:0, line:true}); await sleep(G.fast ? 0 : 400);
-  let bonus = 0; if((u.inf || 0) >= 2){ const go = isAI(u.side) ? true : await ask('Vile Ferment', [{label:'Retirer 2 infections (+1 modificateur de blessure)', value:1}, {label:'Non', value:0}], 'Torrent of Bile : renforcer le jet de bile.'); if(go){ u.inf -= 2; bonus = 1; } }
+  let bonus = 0; if((u.inf || 0) >= 2){ const go = isAI(u.side) ? true : await askFor(u.side,'Vile Ferment', [{label:'Retirer 2 infections (+1 modificateur de blessure)', value:1}, {label:'Non', value:0}], 'Torrent of Bile : renforcer le jet de bile.'); if(go){ u.inf -= 2; bonus = 1; } }
   log(`<b>Torrent of Bile :</b> ${ulabel(u)} vomit sur ${touched.length} modèle(s)${bonus ? ' (Vile Ferment +1)' : ''}.`);
   for(const m of touched){ if(m.dead) continue; await injuryRoll(u, m, {n:'Vomitus', t:'r', kw:[], injD:0, injM:bonus}, {}); }
 }
@@ -245,7 +245,7 @@ async function itemsBlessings(){
   for(const s of [0, 1]){
     if(!G.units.some(u => u.side === s && u.blessingsB && !u.dead)) continue;
     const names = (typeof STRAINS !== 'undefined' ? STRAINS : []).map(x => x.n);
-    const k = isAI(s) || !names.length ? 'Hellfly Host' : await ask('Blessings of Beelzebub', names.map(n => ({label:n, value:n})), 'Favoured Strain : les modèles qui ont cette Strain gagnent son effet Favoured (Hellfly Host : Undead Fortitude).');
+    const k = isAI(s) || !names.length ? 'Hellfly Host' : await askFor(s,'Blessings of Beelzebub', names.map(n => ({label:n, value:n})), 'Favoured Strain : les modèles qui ont cette Strain gagnent son effet Favoured (Hellfly Host : Undead Fortitude).');
     log(`<b>Blessings of Beelzebub :</b> ${SETUP[s].name} favorise la Strain « ${k} ».`);
     if(k === 'Hellfly Host') G.units.filter(u => u.side === s && u.noUF).forEach(u => { u.noUF = false; });
   }

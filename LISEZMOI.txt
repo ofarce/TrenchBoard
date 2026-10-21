@@ -2,6 +2,8 @@ Trench Crusade - vue 3D jouable
 
 Lancer : double-cliquer sur index.html (Chrome, Edge ou Firefox recents). Aucun serveur ni installation requis.
 
+Multijoueur Internet (experimental) : bouton « Jouer en ligne ». Deux humains, connexion WebRTC par invitation et reponse a copier-coller. L'hote prepare les deux bandes et le terrain ; chaque joueur controle ensuite sa bande. Scenarios pris en charge : Escarmouche et Claim the Battlefield. Certains reseaux necessitent un relais TURN. Guide, reconnexion et limites : docs/WEBRTC.md.
+
 - Les portraits des pions et le logo viennent du site Trench Companion : il faut une connexion internet pour les voir
   (le jeu fonctionne sans, avec des initiales a la place).
 - Three.js est embarque (dossier libs/). Les modeles 3D sont embarques dans models3d/ (charges a la demande).

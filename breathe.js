@@ -152,10 +152,10 @@ function breatheSpecials(u){
 async function breatheSpecial(u,key){
   if(!isBreathe() || u.dead || u.down || G.phase!=='play')return;
   const melee=key.startsWith('breathe:melee:'),placing=key==='breathe:place';
-  if(melee){const wid=key.slice('breathe:melee:'.length),cs=breatheCloudTargets(u,wid,true);if(!cs.length)return;const c=cs.length===1?cs[0]:await ask('Choisir un nuage',cs.map(c=>({label:'Nuage '+c.id,value:c})));return breatheAttackCloud(u,wid,c,true);}
+  if(melee){const wid=key.slice('breathe:melee:'.length),cs=breatheCloudTargets(u,wid,true);if(!cs.length)return;const c=cs.length===1?cs[0]:await askFor(u.side,'Choisir un nuage',cs.map(c=>({label:'Nuage '+c.id,value:c})));return breatheAttackCloud(u,wid,c,true);}
   const bs=G.bunkers.filter(b=>!b.destroyed && (placing?u.demoCharge && !u.used.breathePlace && rectDist(u.x,u.y,breatheBunkerRect(b))<=u.r+.05:breatheHasCharge(b,u) && !u.used.breatheDetonate));
   if(!bs.length)return;
-  const b=bs.length===1||isAI(u.side)?bs[0]:await ask('Choisir un bunker',bs.map(b=>({label:'Bunker '+b.id,value:b})));
+  const b=bs.length===1||isAI(u.side)?bs[0]:await askFor(u.side,'Choisir un bunker',bs.map(b=>({label:'Bunker '+b.id,value:b})));
   if(placing){u.demoCharge=false;u.used.breathePlace=true;b.chargeOwners=b.chargeOwners || [];b.chargeOwners.push(u.id);b.chargeOwner=u.id;note(u,'Place Demo Charge');log(`${ulabel(u)} pose une charge sur le bunker ${b.id}.`);}
   else {
     u.used.breatheDetonate=true;note(u,'Detonate Demo Charge');b.destroyed=true;b.destroyedTurn=G.turn;
@@ -212,7 +212,7 @@ function breatheDraw(){
 }
 async function breatheDeclareDeep(side){
   if(!isBreathe() || G.phase!=='play' || G.busy || breatheDeedCompleted('deep',side))return;
-  const ok=await ask('Deep Breaths',[{label:'Confirmer le Haut Fait',value:true},{label:'Annuler',value:false}],`${SETUP[side].name} : un modèle ami a-t-il provoqué la mise hors de combat d’un ennemi en le déplaçant à 6″ d’un nuage ? Cette déclaration couvre les effets de déplacement résolus manuellement.`);
+  const ok=await askFor(side,'Deep Breaths',[{label:'Confirmer le Haut Fait',value:true},{label:'Annuler',value:false}],`${SETUP[side].name} : un modèle ami a-t-il provoqué la mise hors de combat d’un ennemi en le déplaçant à 6″ d’un nuage ? Cette déclaration couvre les effets de déplacement résolus manuellement.`);
   if(ok)breatheAward('deep',side);refresh();
 }
 // Une charge posée peut être déclenchée hors de l'activation de son porteur.

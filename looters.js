@@ -76,16 +76,16 @@ async function lootersSetupDeployment(){
   lootersRenderCards();await sleep(G.fast?120:350);
   for(const side of draw)await lootersFlipCards([side],false);
   log(`<b>Initiative de déploiement :</b> ${initial.map(x=>`${SETUP[x.side].name} ${lootersCardName(x.card)}`).join(' · ')}`);
-  if(draw.some(side=>!isAI(side)))await ask('Initiative de déploiement',[{label:'Continuer',value:true}],initial.map((x,i)=>`${i+1}. ${SETUP[x.side].name} : ${lootersCardName(x.card)}`).join('<br>'));
+  if(draw.some(side=>!isAI(side)))await askFor(0,'Initiative de déploiement',[{label:'Continuer',value:true}],initial.map((x,i)=>`${i+1}. ${SETUP[x.side].name} : ${lootersCardName(x.card)}`).join('<br>'));
   G.looterZones={};const freeZones=lootersSpacedZones(count);
-  for(const side of draw){let zone;if(isAI(side))zone=freeZones[freeZones.length-1];else zone=await ask(`${SETUP[side].name} : choisir une zone`,freeZones.map(i=>({label:`Zone ${i+1}`,value:i})),`Choisissez votre zone de déploiement de 6″ × 12″ parmi les zones les plus espacées.`);G.looterZones[side]=zone;freeZones.splice(freeZones.indexOf(zone),1);}
+  for(const side of draw){let zone;if(isAI(side))zone=freeZones[freeZones.length-1];else zone=await askFor(side,`${SETUP[side].name} : choisir une zone`,freeZones.map(i=>({label:`Zone ${i+1}`,value:i})),`Choisissez votre zone de déploiement de 6″ × 12″ parmi les zones les plus espacées.`);G.looterZones[side]=zone;freeZones.splice(freeZones.indexOf(zone),1);}
   G.crates=[];G.looterDeployOrder=draw;
   for(const side of draw){
     const units=G.units.filter(u=>u.side===side),maxFront=Math.floor(units.length/2);let front=Math.max(1,maxFront);const vanguard=[];
     if(isAI(side)){units.sort((a,b)=>(b.cost||0)-(a.cost||0));vanguard.push(...units.slice(0,front));}
     else{
-      front=Number(await ask(`${SETUP[side].name} : avant-garde`,Array.from({length:maxFront},(_,i)=>({label:`${i+1} modèle(s) en avant-garde`,value:i+1})),`Choisissez 1 à ${maxFront} modèles pour l’avant-garde. Les autres seront en réserve.`));
-      const remaining=units.slice();for(let i=0;i<front;i++){const id=Number(await ask(`Choisir l’avant-garde (${i+1}/${front})`,remaining.map(u=>({label:u.name,value:u.id})),`Sélectionnez un modèle.`));const j=remaining.findIndex(u=>u.id===id);if(j>=0)vanguard.push(...remaining.splice(j,1));}
+      front=Number(await askFor(side,`${SETUP[side].name} : avant-garde`,Array.from({length:maxFront},(_,i)=>({label:`${i+1} modèle(s) en avant-garde`,value:i+1})),`Choisissez 1 à ${maxFront} modèles pour l’avant-garde. Les autres seront en réserve.`));
+      const remaining=units.slice();for(let i=0;i<front;i++){const id=Number(await askFor(side,`Choisir l’avant-garde (${i+1}/${front})`,remaining.map(u=>({label:u.name,value:u.id})),`Sélectionnez un modèle.`));const j=remaining.findIndex(u=>u.id===id);if(j>=0)vanguard.push(...remaining.splice(j,1));}
     }
     const chosen=new Set(vanguard.map(u=>u.id));units.forEach(u=>{u.reserve=!chosen.has(u.id);});
     log(`${SETUP[side].name} : ${front} modèle(s) en avant-garde, ${units.length-front} en réserve.`);
@@ -114,7 +114,7 @@ async function lootersEndActivation(u){
   if(u.dead||u.down){crate.state='ground';crate.carrier=null;u.carryingCrate=null;crate.x=u.x;crate.y=u.y;return;}
   const z=lootersZone(u.side),escape=u.x-u.r>=z.x0&&u.x+u.r<=z.x1&&u.y-u.r>=z.y0&&u.y+u.r<=z.y1;
   const nearby=alive(u.side).filter(f=>f!==u&&edge(u,f)<=1),choices=[{label:'Déposer la caisse',value:'drop'},...nearby.map(f=>({label:`Passer à ${f.name}`,value:`pass:${f.id}`})),{label:'Détruire (+2 VP)',value:'destroy'},{label:'Piller les fournitures (+1 VP)',value:'supplies'}];if(escape)choices.unshift({label:'S’échapper avec la caisse (+3 VP)',value:'escape'});
-  const value=isAI(u.side)?(escape?'escape':'drop'):await ask('Fin d’activation — caisse',choices,`${SETUP[u.side].name}, choisissez le sort de la caisse portée par ${u.name}.`);
+  const value=isAI(u.side)?(escape?'escape':'drop'):await askFor(u.side,'Fin d’activation — caisse',choices,`${SETUP[u.side].name}, choisissez le sort de la caisse portée par ${u.name}.`);
   if(value==='escape'){crate.state='escaped';crate.points=3;crate.scoredBy=u.side;u.looterScore=(u.looterScore||0)+3;u.escaped=true;u.placed=false;log(`${ulabel(u)} s’échappe avec la caisse : +3 VP.`);if(G.crates.filter(c=>c.state==='escaped'&&c.scoredBy===u.side).length>=2)completeLooterDeed('supply',u.side);}
   else if(value==='drop'){crate.state='ground';lootersPlaceDroppedCrate(u,crate);log(`${ulabel(u)} dépose la caisse.`);}
   else if(value.startsWith('pass:')){const other=G.units.find(f=>f.id===Number(value.slice(5)));if(other){other.carryingCrate=crate.id;crate.carrier=other.id;crate.state='carried';log(`${ulabel(u)} passe la caisse à ${ulabel(other)}.`);}}

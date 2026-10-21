@@ -111,7 +111,7 @@ function pilPreRoll(u){
 }
 async function pilReroll(u, mod, o, r, res){
   if(!hasAb(u, 'Eye of God') || res !== 'fail' || o.noReroll) return null;
-  if(!isAI(u.side)){ const y = await ask('Eye of God', [{label:'Relancer', value:1}, {label:'Garder l\'échec', value:0}], 'Relance : si un dé relancé fait 1, l\'échec est maintenu, l\'Observer tombe et son activation s\'arrête.'); if(!y) return null; }
+  if(!isAI(u.side)){ const y = await askFor(u.side,'Eye of God', [{label:'Relancer', value:1}, {label:'Garder l\'échec', value:0}], 'Relance : si un dé relancé fait 1, l\'échec est maintenu, l\'Observer tombe et son activation s\'arrête.'); if(!y) return null; }
   const r2 = roll2(mod); const res2 = r2.total >= 12 ? 'crit' : r2.total >= 7 ? 'success' : 'fail';
   log(`${ulabel(u)} Eye of God : relance ${diceHTML(r2)} = ${r2.total}`);
   if(r2.dice.includes(1)){ log(`<b class="fail">Un dé fait 1 : l'Observer tombe !</b>`); u.down = true; fx(u.x, u.y, 'À terre', '#fa4'); return {r:r2, res:'fail', fell:true}; }
@@ -165,7 +165,7 @@ async function pilRedirect(att, v, w){
   if(!c) return v;
   let yes;
   if(isAI(v.side)) yes = c.blood < 4 && !c.down;
-  else yes = await ask('Pilgrim Bodyguard', [{label:`${c.name} encaisse`, value:1}, {label:`${v.name} encaisse`, value:0}], `${v.name} est touché : ${c.name} (à 1'') peut prendre la blessure à sa place.`);
+  else yes = await askFor(v.side,'Pilgrim Bodyguard', [{label:`${c.name} encaisse`, value:1}, {label:`${v.name} encaisse`, value:0}], `${v.name} est touché : ${c.name} (à 1'') peut prendre la blessure à sa place.`);
   if(!yes) return v;
   log(`<b>${c.name}</b> s'interpose et encaisse le coup destiné à ${v.name}.`); fx(c.x, c.y, 'Bodyguard', '#9cf'); return c;
 }
@@ -207,7 +207,7 @@ async function pilFollowers(u, set){   // Faithful Followers
   const m = alive(u.side).find(f => f !== u && !f.acted && !f.down && !set.includes(f) && hasAb(f, 'Faithful Followers') && edge(u, f) <= 1);
   if(!m) return;
   let yes = true;
-  if(!isAI(u.side)) yes = await ask('Faithful Followers', [{label:`Activer aussi ${m.name}`, value:1}, {label:'Non', value:0}], `${m.name} est à 1'' de ${u.name} : les deux modèles agissent ensemble, dans l'ordre voulu.`);
+  if(!isAI(u.side)) yes = await askFor(u.side,'Faithful Followers', [{label:`Activer aussi ${m.name}`, value:1}, {label:'Non', value:0}], `${m.name} est à 1'' de ${u.name} : les deux modèles agissent ensemble, dans l'ordre voulu.`);
   if(yes) set.push(m);
 }
 
@@ -221,15 +221,15 @@ async function pilGameStart(){
       if(!cand.length) continue;
       let v = null;
       if(isAI(s)) v = cand.sort((a, b) => a.cost - b.cost)[0];
-      else { const i = await ask('Broken on the Wheel', [...cand.map((c, i) => ({label:`${c.name} (${c.cost})`, value:i + 1})), {label:'Personne', value:0}], `Sacrifier un pilier de la bande sur la roue de ${sh.name} ? (retiré définitivement de la partie)`); v = i ? cand[i - 1] : null; }
+      else { const i = await askFor(s,'Broken on the Wheel', [...cand.map((c, i) => ({label:`${c.name} (${c.cost})`, value:i + 1})), {label:'Personne', value:0}], `Sacrifier un pilier de la bande sur la roue de ${sh.name} ? (retiré définitivement de la partie)`); v = i ? cand[i - 1] : null; }
       if(!v) continue;
       v.dead = true; v.freed = true; sh.wheel = true; sh.arm = 0; sh.neg.delete('shrapnel'); sh.kw.delete('tough');
       log(`<b>${v.name}</b> est brisé sur la roue de ${ulabel(sh)} : le Shrine encaisse à sa place.`);
     }
     // Martyrdom Pills / Sacrificial Lamb
     for(const u of alive(s)){
-      if(hasItem(u, 'Martyrdom Pills')){ const y = isAI(s) ? true : await ask('Martyrdom Pills', [{label:'Avaler', value:1}, {label:'Garder', value:0}], `${u.name} avale-t-il ses pilules ? (Negate Fear et -1 dé de blessure subie pour la partie)`); if(y){ u.pills = true; u.kw.add('negateFear'); log(`${ulabel(u)} avale ses Martyrdom Pills.`); } }
-      if(hasItem(u, 'Sacrificial Lamb')){ const y = isAI(s) ? true : await ask('Sacrificial Lamb', [{label:'Sacrifier', value:1}, {label:'Garder', value:0}], `${u.name} sacrifie-t-il l'agneau ? (le premier marqueur de sang reçu est ignoré)`); if(y){ u.lamb = true; log(`${ulabel(u)} s'oint du sang de l'agneau.`); } }
+      if(hasItem(u, 'Martyrdom Pills')){ const y = isAI(s) ? true : await askFor(s,'Martyrdom Pills', [{label:'Avaler', value:1}, {label:'Garder', value:0}], `${u.name} avale-t-il ses pilules ? (Negate Fear et -1 dé de blessure subie pour la partie)`); if(y){ u.pills = true; u.kw.add('negateFear'); log(`${ulabel(u)} avale ses Martyrdom Pills.`); } }
+      if(hasItem(u, 'Sacrificial Lamb')){ const y = isAI(s) ? true : await askFor(s,'Sacrificial Lamb', [{label:'Sacrifier', value:1}, {label:'Garder', value:0}], `${u.name} sacrifie-t-il l'agneau ? (le premier marqueur de sang reçu est ignoré)`); if(y){ u.lamb = true; log(`${ulabel(u)} s'oint du sang de l'agneau.`); } }
     }
   }
 }
@@ -239,7 +239,7 @@ async function pilTurnStart(){
     const l = alive(s); if(!l.length) continue;
     let t;
     if(isAI(s)) t = l.slice().sort((a, b) => (b.kw.has('elite') - a.kw.has('elite')) || b.cost - a.cost)[0];
-    else { const i = await ask('Favour of the Lord', l.map((u, i) => ({label:u.name, value:i})), 'Début de tour : placez 1 marqueur de bénédiction sur un modèle de la bande.'); t = l[i]; }
+    else { const i = await askFor(s,'Favour of the Lord', l.map((u, i) => ({label:u.name, value:i})), 'Début de tour : placez 1 marqueur de bénédiction sur un modèle de la bande.'); t = l[i]; }
     t.bless++; log(`<b>Favour of the Lord :</b> ${ulabel(t)} reçoit une bénédiction.`); fx(t.x, t.y, '+✨', '#ffd');
   }
 }

@@ -81,7 +81,7 @@ const ironMoraleBonus = s => philosophyOn(s) ? 1 : 0;
 async function ironRedirect(att, v, w){
   if(!v.takwinSecret || v.dead) return v;
   const h = alive(v.side).find(x => x.def.n === 'Takwin Homunculus' && !x.dead && edge(v, x) <= 1); if(!h) return v;
-  let go = true; if(!isAI(v.side)) go = !!await ask('Secrets of Takwin', [{label:'Reporter sur le Homunculus', value:1}, {label:'Non', value:0}], `${v.name} est touché à 1″ de son Takwin Homunculus : appliquer la touche au Homunculus ?`);
+  let go = true; if(!isAI(v.side)) go = !!await askFor(v.side,'Secrets of Takwin', [{label:'Reporter sur le Homunculus', value:1}, {label:'Non', value:0}], `${v.name} est touché à 1″ de son Takwin Homunculus : appliquer la touche au Homunculus ?`);
   if(go){ log(`<b>Secrets of Takwin :</b> la touche est reportée sur ${ulabel(h)}.`); return h; }
   return v;
 }
@@ -107,7 +107,7 @@ async function ironRun(u, key){
     if(!tg.length){ log('<small>School of Medicine : rien à soigner.</small>'); return; }
     const go = async t => {
       const opts = []; if(t.blood >= 1 || t.inf >= 1) opts.push({label:'Retirer 2 sang / 1 infection', value:'heal'}); if(t.down && t !== u || t.down) opts.push({label:'Relever', value:'up'});
-      const c = isAI(u.side) ? opts[opts.length - 1].value : (opts.length > 1 ? await ask('School of Medicine', opts, t.name) : opts[0].value);
+      const c = isAI(u.side) ? opts[opts.length - 1].value : (opts.length > 1 ? await askFor(u.side,'School of Medicine', opts, t.name) : opts[0].value);
       if(c === 'up'){ t.down = false; fx(t.x, t.y, 'Debout', '#8f8'); log(`${ulabel(u)} relève ${ulabel(t)} (School of Medicine).`); }
       else if(t.inf > 0 && t.blood < 2){ t.inf--; fx(t.x, t.y, '-🦠', '#8f8'); log(`${ulabel(u)} retire 1 infection de ${ulabel(t)}.`); }
       else { const n = Math.min(2, t.blood); t.blood -= n; fx(t.x, t.y, '-🩸', '#8f8'); log(`${ulabel(u)} retire ${n} marqueur(s) de sang de ${ulabel(t)}.`); }
@@ -127,12 +127,12 @@ async function ironPreDeploy(){
       for(let i = 0; i < 2; i++){
         const c = cands(); if(!c.length) break; let pickU;
         if(isAI(s)) pickU = c.sort((a, b) => b.cost - a.cost)[0];
-        else { const v = await ask(`Cartography and Geography (${i + 1}/2)`, [...c.slice(0, 10).map((u, j) => ({label:u.name, value:j})), {label:'Terminer', value:-1}], 'Choisissez un modèle (base 32 mm ou moins) qui devient Infiltrator pour cette partie.'); if(v < 0) break; pickU = c[v]; }
+        else { const v = await askFor(s,`Cartography and Geography (${i + 1}/2)`, [...c.slice(0, 10).map((u, j) => ({label:u.name, value:j})), {label:'Terminer', value:-1}], 'Choisissez un modèle (base 32 mm ou moins) qui devient Infiltrator pour cette partie.'); if(v < 0) break; pickU = c[v]; }
         pickU.kw.add('infiltrator'); log(`<b>Cartography and Geography :</b> ${ulabel(pickU)} devient Infiltrator.`);
       }
     }
     for(const u of G.units.filter(u => u.side === s && u.secretPaths && !u.dead)){
-      let go = true; if(!isAI(s)) go = !!await ask('Secret Paths', [{label:`Utiliser Secret Paths (${u.name})`, value:1}, {label:'Non', value:0}], 'L’Assassin n’est pas déployé et ne peut pas être activé au tour 1 ; à partir du tour 2 il entre en contact avec un bord, à plus de 8″ des ennemis.');
+      let go = true; if(!isAI(s)) go = !!await askFor(s,'Secret Paths', [{label:`Utiliser Secret Paths (${u.name})`, value:1}, {label:'Non', value:0}], 'L’Assassin n’est pas déployé et ne peut pas être activé au tour 1 ; à partir du tour 2 il entre en contact avec un bord, à plus de 8″ des ennemis.');
       if(go){ u.reserve = true; u.spPending = true; u.placed = false; log(`<b>Secret Paths :</b> ${ulabel(u)} entrera en jeu au tour 2.`); }
     }
   }
@@ -150,8 +150,8 @@ async function ironTurnStart(){
   if(G.turn === 1){
     for(const s of [0, 1]){
       const al = G.units.find(u => u.side === s && u.chemistry && !u.dead); if(!al) continue;
-      const kw = isAI(s) ? pick(['fire', 'gas', 'shrapnel']) : await ask('Elemental Obstacle', [{label:'Fire', value:'fire'}, {label:'Gas', value:'gas'}, {label:'Shrapnel', value:'shrapnel'}], 'Chemistry and Alchemy : choisissez le mot-clé de Dangerous Terrain (x) de l’obstacle (2″ × 6″, placé au plus près du centre).');
-      const horiz = isAI(s) ? Math.random() < .5 : !!await ask('Orientation', [{label:'Horizontal (6″ × 2″)', value:1}, {label:'Vertical (2″ × 6″)', value:0}], 'Orientation de l’Elemental Obstacle.');
+      const kw = isAI(s) ? pick(['fire', 'gas', 'shrapnel']) : await askFor(s,'Elemental Obstacle', [{label:'Fire', value:'fire'}, {label:'Gas', value:'gas'}, {label:'Shrapnel', value:'shrapnel'}], 'Chemistry and Alchemy : choisissez le mot-clé de Dangerous Terrain (x) de l’obstacle (2″ × 6″, placé au plus près du centre).');
+      const horiz = isAI(s) ? Math.random() < .5 : !!await askFor(s,'Orientation', [{label:'Horizontal (6″ × 2″)', value:1}, {label:'Vertical (2″ × 6″)', value:0}], 'Orientation de l’Elemental Obstacle.');
       const w = horiz ? 6 : 2, h = horiz ? 2 : 6; let best = null;
       for(let x = 1; x <= BW - w - 1; x += 1) for(let y = 1; y <= BH - h - 1; y += 1){
         const rect = {x, y, w, h};
