@@ -54,9 +54,9 @@ select{background:#2b271d;color:var(--tx);border:1px solid var(--bd);border-radi
 #looter-initiative{position:absolute;top:10px;left:10px;z-index:50;max-width:calc(100% - 20px);padding:9px;background:#17140fe8;border:1px solid #b79a55;border-radius:8px;pointer-events:none;box-sizing:border-box}
 #looter-initiative[hidden]{display:none}#looter-initiative>strong{display:block;font:600 12px sans-serif;color:#ead7a3;margin-bottom:8px}.initiative-row{display:flex;gap:7px;flex-wrap:wrap}.initiative-item{width:58px;text-align:center;perspective:500px}.initiative-item>span{display:block;margin-top:5px;font:10px sans-serif;color:var(--band-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.initiative-card{position:relative;width:46px;height:65px;margin:auto;transform-style:preserve-3d;transition:transform .4s ease;transform:rotateY(0deg);border-radius:5px;box-shadow:0 2px 6px #0008}.initiative-front,.initiative-back{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;border-radius:5px;border:2px solid #dbc99b;font:bold 22px Georgia,serif;box-sizing:border-box}.initiative-front{background:#fff8e9;color:#202126}.initiative-front.red{color:#b42f32}.initiative-back{transform:rotateY(180deg);color:#ead7a3;background:repeating-linear-gradient(45deg,#343d58 0 4px,#252d43 4px 8px)}.face-down .initiative-card{transform:rotateY(180deg)}.initiative-item.active .initiative-card{box-shadow:0 0 0 3px var(--band-color),0 0 16px var(--band-color)}
 @media(prefers-reduced-motion:reduce){.initiative-card{transition:none}}
-.looter-crate-badge{position:absolute;left:0;top:0;z-index:20000;pointer-events:none;white-space:nowrap;font:bold 12px sans-serif;color:#fff2b3;background:#241b08eb;border:2px solid #ffd34d;border-radius:5px;padding:4px 7px;box-shadow:0 2px 8px #000;text-shadow:0 1px 2px #000}
+.looter-crate-badge{position:absolute;left:0;top:0;z-index:2;pointer-events:none;white-space:nowrap;font:bold 12px sans-serif;color:#fff2b3;background:#241b08eb;border:2px solid #ffd34d;border-radius:5px;padding:4px 7px;box-shadow:0 2px 8px #000;text-shadow:0 1px 2px #000}
 .looter-crate-badge::after{content:'';position:absolute;top:100%;left:50%;height:16px;border-left:2px solid #ffd34d;filter:drop-shadow(0 1px 2px #000)}
-#badges{position:absolute;left:0;top:0;pointer-events:none;overflow:hidden;display:none}
+#badges{z-index:1;position:absolute;left:0;top:0;pointer-events:none;overflow:hidden;display:none}
 .b3{position:absolute;left:0;top:0;border-radius:50%;border:3px solid #4cd964;background:#222;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
 .b3 img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 20%}
 .b3 .ini{position:relative}
@@ -124,7 +124,13 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
 .dport.hand{opacity:1;transform:translateY(-6px);cursor:default}
 .dport.hand i{color:var(--gold);font-weight:700}
 .dport.hand .dimg{box-shadow:0 0 0 3px var(--gold),0 0 14px 2px rgba(240,190,70,.8)}
-#dice{min-height:84px}.dl{color:var(--mut);font-size:12px}
+#hover[hidden]{display:none}#hover{position:absolute;top:10px;left:10px;z-index:60;width:350px;max-width:calc(100% - 20px);max-height:48vh;overflow:auto;background:var(--pn);border:1px solid var(--gold);border-radius:6px;padding:8px;box-shadow:0 4px 14px #0008;pointer-events:none}
+#dicebox{grid-column:1/-1;min-width:0;background:var(--pn);border:1px solid var(--bd);border-radius:6px;padding:10px}
+#dicebox h3{margin:0 0 8px;color:var(--gold);font-size:14px}#dicebox h3 small{font-weight:400;color:var(--mut);font-size:11px;margin-left:12px}
+#dice{--roll-row-height:54px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:calc(3 * var(--roll-row-height) + 12px);min-height:54px}
+.dice-entry{flex:0 0 var(--roll-row-height);height:var(--roll-row-height);min-height:0;display:flex;align-items:center;gap:12px;width:100%;padding:6px 8px;border:1px solid var(--bd);border-radius:5px;background:#191710;overflow-x:auto;overflow-y:hidden;white-space:nowrap}
+.dice-entry .dice-context,.dice-entry .dice-resolution{display:contents}.dice-entry>*{flex-shrink:0}.dice-entry h4{flex-shrink:0;margin:0;color:var(--gold);font-size:13px}.dice-participants{flex-shrink:0;font-size:12px}.dice-entry .dl{order:2}.dice-entry .dice-results{order:3}.dice-entry .dtot{order:4;flex-shrink:0}.dice-entry .dout{order:5;flex-shrink:0}.dice-effect{order:6;flex-shrink:0;font-size:12px}.dice-modifiers{order:7}.dice-mods{display:flex;gap:10px;list-style:none;font-size:12px;color:var(--mut);margin:0;padding:0}.dice-mods li::before{content:'· ';color:var(--gold)}.dice-empty{color:var(--mut)}.dl{flex-shrink:0;color:var(--mut);font-size:12px}
+.dice-results{display:flex;flex-wrap:nowrap;flex-shrink:0;gap:5px;margin:0}.dice-results .die{flex:0 0 26px;width:26px;height:26px;line-height:24px;margin:0}.dice-results .die:not(.k){color:#b3ab9b;background:#322e26}
 .dice3d{display:flex;flex-wrap:wrap;gap:10px;margin:8px 4px 4px;perspective:420px}.dtot{font-size:15px}.dout{font-weight:700}
 .die3{--hd:14px;display:inline-block;width:28px;height:28px;position:relative;animation:dieHop .9s cubic-bezier(.3,.6,.5,1) both}
 .die3 .cube{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(var(--ry));animation:dieRoll .9s cubic-bezier(.2,.7,.3,1) both}
@@ -219,17 +225,16 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
 </section>
 
 <section id="game" class="hidden">
-  <div id="boardwrap"><div id="looter-initiative" hidden aria-label="Cartes d’initiative"></div><canvas id="cv"></canvas></div>
+  <div id="boardwrap"><div id="hover" hidden aria-label="Profil de la figurine survolée"></div><div id="looter-initiative" hidden aria-label="Cartes d’initiative"></div><canvas id="cv"></canvas></div>
   <aside>
     <div id="status"></div>
     <div id="deeds"></div>
     <div id="panel"></div>
-    <div id="dice"></div>
     <div id="acthelpbox"><button id="acttoggle" class="mini" onclick="toggleActHelp()" title="Déplier ou replier la description des actions">▸ Description des actions</button><div id="acthelp" class="hidden-help"></div></div>
-    <div id="hover"></div>
     <div id="histbox"><h4>Dernières activations <small>(survolez une ligne pour repérer le pion)</small></h4><div id="hist"></div></div>
     <div id="log"></div>
   </aside>
+  <section id="dicebox" aria-label="Lancers de dés"><h3>Lancers de dés <small>Dés clairs : retenus · dés sombres : écartés</small></h3><div id="dice" role="log" aria-live="polite" aria-relevant="additions"><p class="dice-empty">Les jets et leurs effets apparaîtront ici.</p></div></section>
 </section>
 
 <section id="scn" class="hidden">

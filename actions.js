@@ -95,19 +95,28 @@ async function doDashRoll(u){
 }
 async function doCharge(u, t){
   u.hidden = false; note(u, 'Charge sur ' + t.name);
-  let bonus = 0, nt = '', fixed12 = false;
+  let bonus = 0, nt = '', fixed12 = false, chargeDice = [], chargeKept = [], chargeSides = 6;
   if(typeof hasP === 'function' && hasP(u, 'Charge of Hatred')){
     fixed12 = true; nt = 'Charge of Hatred (Mvt 12)';
     const closest = foes(u).filter(e => hasLOS(u, e)).sort((a, b) => edge(u, a) - edge(u, b))[0];
-    if(closest && closest !== t){ const r = await successRoll(u, {risky:true, label:'Charge of Hatred'}); if(r === 'fail'){ u.used.move = true; return false; } }
+    if(closest && closest !== t){ const r = await successRoll(u, {risky:true, opp:t, label:'Charge of Hatred'}); if(r === 'fail'){ u.used.move = true; return false; } }
   } else if(!u.heavy){
-    if(u.bulky || (typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'hungeringthroneofgluttony' && u.kw.has('elite'))){ bonus = 1 + Math.floor(Math.random()*3); nt = 'D3'; }
-    else if(u.abil.has('shockCharge')){ const a = d6(), b = d6(); bonus = Math.max(a, b); nt = `2D6 (${a},${b}) garde le meilleur`; }
-    else { bonus = d6(); nt = 'D6'; }
+    if(u.bulky || (typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'hungeringthroneofgluttony' && u.kw.has('elite'))){ bonus = 1 + Math.floor(Math.random()*3); chargeSides = 3; chargeDice = chargeKept = [bonus]; nt = 'D3'; }
+    else if(u.abil.has('shockCharge')){ const a = d6(), b = d6(); bonus = Math.max(a, b); chargeDice = [a,b]; chargeKept = [bonus]; nt = `2D6 (${a},${b}) garde le meilleur`; }
+    else { bonus = d6(); chargeDice = chargeKept = [bonus]; nt = 'D6'; }
   } else nt = 'Lourd : aucun bonus';
   if(u.standing) bonus = Math.floor(bonus/2);
   const total = fixed12 ? 12 : Math.min(12, unitMove(u) + bonus);
   log(`${ulabel(u)} charge ${ulabel(t)} : ${unitMove(u)}'' + bonus ${nt} = <b>${total}''</b>`);
+  const chargeNotes = [`Mouvement : ${unitMove(u)}″`, nt];
+  if(u.standing) chargeNotes.push('Relèvement : bonus de charge divisé par 2, arrondi à l’inférieur');
+  chargeNotes.push(fixed12 ? 'Portée fixe : 12″' : `Bonus appliqué : +${bonus}″ ; portée plafonnée à 12″`);
+  const chargeCard = showDice('Charge', {dice:chargeDice, kept:chargeKept, total:chargeKept[0] || 0}, 'Déplacement en cours', '', {actor:u, target:t, sides:chargeSides, notes:chargeNotes, calculation:`Portée : ${total}″`, effect:'Recherche du chemin vers la cible…'});
+  const chargeResult = (ok, effect) => {
+    if(!chargeCard) return;
+    const result = chargeCard.querySelector('.dout'); result.textContent = ok ? 'Charge réussie' : 'Charge ratée'; result.className = `dout ${ok ? 'success' : 'fail'}`;
+    chargeCard.querySelector('.dice-effect').textContent = effect;
+  };
   fx(u.x, u.y - 1.5, `Charge ${total}''`, '#ffd');
   let R = reachOf(u, 99, 'charge', t),chargeTargets=[t];
   let best = -1, bd = Infinity;
@@ -131,7 +140,7 @@ async function doCharge(u, t){
     }
   }
   u.used.move = true; u.charged = true; u.fort = false;
-  if(best < 0){ log('<small>Aucun chemin de charge.</small>'); return false; }
+  if(best < 0){ chargeResult(false, 'Aucun chemin de charge légal'); log('<small>Aucun chemin de charge.</small>'); return false; }
   let path = pathTo(R, best), ok = bd <= total;
   if(!ok){
     // charge ratée : avance aussi loin que possible
@@ -145,6 +154,7 @@ async function doCharge(u, t){
   ok=(ok || u._lhpDone) && !u.dead && !u.down && chargeTargets.every(e=>!e.dead && edge(u,e)<=1.000001);
   if(ok && typeof itemsAfterCharge === 'function') await itemsAfterCharge(u);
   if(ok){u.trenchChargeTargets=chargeTargets.filter(inTrench).map(e=>e.id);log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);if(lootersActive())lootersOnCharge(u,chargeTargets);}
+  chargeResult(ok, `${bd.toFixed(1)}″ nécessaires · ${ok ? 'Au contact de ' + chargeTargets.map(e=>e.name).join(' et ') : u.dead ? 'Charge interrompue : hors de combat' : u.down ? 'Charge interrompue : à terre' : 'La cible n’est pas atteinte'}`);
   return ok;
 }
 // Après une charge réussie, on enchaîne directement sur l'action Combattre si elle est possible
@@ -383,7 +393,7 @@ function moraleTestBanner(side, summary, net, resolveEffect, forced){
       const roll=roll2(net),success=forced?forced==='success':roll.total>=7,wasAlreadyShaken=!!G.players[side]?.shaken&&G.turn>G.players[side].since,effect=resolveEffect(success);
       const result=success?'Réussite — la bande tient bon.':effect.includes('fuit')?'Échec — la bande fuit.':'Échec — la bande est ébranlée.';
       G.moraleDone=G.moraleDone||{};G.moraleDone[side]=true;if(wasAlreadyShaken&&!success)G.pendingFlee=side;
-      showDice(`Test de moral — ${SETUP[side].name}`,roll,result,success?'success':'fail');
+      showDice(`Test de moral — ${SETUP[side].name}`,roll,result,success?'success':'fail',{notes:[summary, `Moral : ${modStr(net)}`, ...(forced ? ['Résultat imposé par le scénario'] : [])],net,threshold:7,effect});
       log(`Test de moral — ${SETUP[side].name} : ${diceHTML(roll)} = ${roll.total} (7 requis) → <b class="${success?'success':'fail'}">${result}</b> <small>${effect}</small>`);
       banner.innerHTML=`<div class="morale-card"><div class="morale-kicker">RÉSULTAT DU TEST</div><h1 class="${success?'success':'fail'}">${success?'Réussite':'Échec'}</h1><div class="morale-dice">${diceHTML(roll)} <b>${roll.total}</b> <small>/ 7</small></div><p>${esc(effect)}</p></div>`;
       refresh();if(typeof layoutActiveBanners==='function')layoutActiveBanners();await sleep(2600);banner.classList.add('hidden');banner.replaceChildren();if(typeof layoutActiveBanners==='function')layoutActiveBanners();resolve({success,effect});

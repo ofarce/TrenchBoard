@@ -377,6 +377,8 @@ function setupPlayerSettings(){
 
 // ---------- Lancement ----------
 function newGame(roles){
+  $('#dice').innerHTML = '<p class="dice-empty">Les jets et leurs effets apparaîtront ici.</p>';
+  $('#hover').hidden = true;
   closeRotationControls();
   setBoardSize(['train','breathe','looters'].includes(SCN_CFG.id) ? 48 : 36);   // scénarios sur plateau de 48″
   for(const k in staticCache) delete staticCache[k];
@@ -663,6 +665,7 @@ function refresh(){
   deployBarRender();
   G.hoverAura = null; G.hoverWeapon = null; if(typeof SFX !== 'undefined' && typeof warTension === 'function') SFX.tension(warTension()); if(typeof hideTip === 'function') hideTip();   // le survol n'a plus de sens une fois le panneau reconstruit
   const deeds=$('#deeds');if(deeds){const open=!!deeds.querySelector('details:not(.vpd)[open]'),vpOpen=!!deeds.querySelector('details.vpd[open]');deeds.innerHTML=scenarioVPHTML(vpOpen)+claimDeedsHTML(open)+(typeof breatheRemoteHTML==='function'?breatheRemoteHTML():'');}
+  if(G.hover) updateHover();
   renderHist();
   lootersRenderCards();
   if(typeof scheduleGameSave==='function')scheduleGameSave();
@@ -1523,7 +1526,7 @@ function drawUnit(u){
 function evtPos(e){ const r = cv.getBoundingClientRect(); return {x:(e.clientX - r.left)/r.width*BW, y:(e.clientY - r.top)/r.height*BH}; }
 
 function updateHover(){
-  const u = unitAt(G.hover.x, G.hover.y), m = G.mode, cu = G.cur;
+  const u = G.hover ? unitAt(G.hover.x, G.hover.y) : null, m = G.mode, cu = G.cur;
   let h = '', ah = '';
   if(u && m && cu && G.act && !isAI(cu.side) && m.targets && m.targets.includes(u)){
     if(m.type === 'shoot') ah = attackPreview(cu, u, m.wid, {});
@@ -1532,6 +1535,7 @@ function updateHover(){
   }
   if(u) h = unitCard(u);
   if(h !== G._hh){ $('#hover').innerHTML = h; G._hh = h; }
+  $('#hover').hidden = !u;
   if(ah !== G._ah){ $('#acthelp').innerHTML = ah; G._ah = ah; }
 }
 function showHelp(){
@@ -1559,6 +1563,7 @@ window.addEventListener('DOMContentLoaded', () => {
   cv.addEventListener('click', e => { const p = evtPos(e); boardClick(p.x, p.y); });
   cv.addEventListener('contextmenu', e => { e.preventDefault(); boardRightClick(); });
   cv.addEventListener('mousemove', e => { if(!G) return; G.hover = evtPos(e); updateHover(); });
+  cv.addEventListener('mouseleave', () => { if(G){ G.hover = null; updateHover(); } });
   $('#hist').addEventListener('mouseover', e => { const r = e.target.closest('.hrow'); G && (G.hl = r ? +r.dataset.uid : null); });
   $('#hist').addEventListener('mouseleave', () => { if(G) G.hl = null; });
   $('#fast').addEventListener('change', () => { if(G) G.fast = $('#fast').checked; });

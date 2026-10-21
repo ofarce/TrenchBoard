@@ -97,6 +97,7 @@ function bind3d(){
     }
     if(!G) return; const p = pick(e); if(p){ G.hover = p; updateHover(); }
   });
+  el.addEventListener('mouseleave', () => { if(G){ G.hover = null; updateHover(); } });
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('wheel', e => { e.preventDefault(); R3.camGoal = null; R3.userCam = true; cam.dist = Math.max(16, Math.min(95, cam.dist*Math.exp(e.deltaY*0.0012))); }, {passive:false});
   el.addEventListener('dblclick', () => { cam.yaw = 0; cam.el = 0.95; R3.userCam = false; R3.needFit = true; R3.camGoal = null; });   // double-clic : recadre toute la table

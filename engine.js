@@ -240,9 +240,21 @@ function dice3dHTML(r){
     return '<span class="die3 ' + (k ? 'k' : '') + '" style="--rx:' + rx + 'deg;--ry:' + ry + 'deg;--sx:' + sx + 'deg;--sy:' + sy + 'deg;animation-delay:' + (n * 70) + 'ms"><span class="cube" style="animation-delay:' + (n * 70) + 'ms">' + faces + '</span></span>';
   }).join('') + '</div>';
 }
-function showDice(label, r, outcome, cls){
-  $('#dice').innerHTML = `<div class="dl">${label}</div>${dice3dHTML(r)}<div class="dtot">= <b>${r.total}</b></div><div class="dout ${cls||''}">${outcome}</div>`;
+function showDice(label, r, outcome, cls, detail = {}){
+  const el = $('#dice');
+  el.querySelector('.dice-empty')?.remove();
+  const card = document.createElement('article'); card.className = 'dice-entry';
+  const participant = u => u ? `${esc(u.name)} <small>(${esc((SETUP[u.side] || {}).name || '')})</small>` : '';
+  const modifier = detail.modifier || 0, total = detail.total ?? (r.total + modifier);
+  card.innerHTML = `<div class="dice-context"><h4>${esc(label)}</h4>${detail.actor ? `<div class="dice-participants"><b>${participant(detail.actor)}</b>${detail.target ? ` → <b>${participant(detail.target)}</b>` : ''}</div>` : ''}<div class="dice-effect">${esc(detail.effect || '')}</div></div>
+    <div class="dice-resolution"><div class="dl">${r.dice.length ? `${r.dice.length}D${detail.sides || 6} · ${r.kept.length} dés retenus` : 'Sans jet'}${detail.net != null ? ` · net ${esc(modStr(detail.net))} (${detail.net >= 0 ? 'meilleurs' : 'plus faibles'})` : ''}</div>
+    <div class="dice-results" aria-label="Tous les dés lancés">${diceHTML(r)}</div><div class="dtot">${detail.calculation ? esc(detail.calculation) : `${r.total}${modifier ? ` ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}` : ''} = <b>${total}</b>${detail.threshold ? ` <small>/ ${detail.threshold} requis</small>` : ''}`}</div>
+    <div class="dout ${cls||''}">${esc(outcome)}</div></div>
+    <div class="dice-modifiers">${detail.notes?.length ? `<ul class="dice-mods">${detail.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '<span class="dl">Aucun modificateur</span>'}</div>`;
+  el.prepend(card); el.scrollTop = 0;
+  while(el.children.length > 30) el.lastChild.remove();
   if(typeof SFX !== 'undefined' && SFX.dice) SFX.dice();
+  return card;
 }
 
 function ask(title, buttons, sub = ''){
@@ -268,7 +280,7 @@ function rollPenalties(u){
 }
 // Jet de réussite. opts: mod, risky, attack, opp(unité adverse : dépense de sang), label, noBless
 async function successRoll(u, o = {}){
-  let mod = (o.mod || 0), notes = [];
+  let mod = (o.mod || 0), notes = o.notes ? [...o.notes] : [`Profil / action : ${modStr(o.mod || 0)}`];
   const pen = rollPenalties(u); mod += pen.v; notes.push(...pen.notes);
   if(u.autoSuccess){ u.autoSuccess = false; log(`${ulabel(u)} ${o.label || 'jet'} : <b class="success">réussite automatique</b> (Charm of Acedia)`); return 'success'; }
   if(typeof courtPreRoll === 'function'){ const cr = await courtPreRoll(u, o); mod += cr.mod; notes.push(...cr.notes); if(cr.risky) o = Object.assign({}, o, {risky:true}); }
@@ -280,8 +292,8 @@ async function successRoll(u, o = {}){
   const spendable = (o.melee && G.hunger && G.hunger[u.side] === 'ruinous' && (u.inf || 0) >= 2) ? u.blood : bTot(u);   // Ruinous Masticating : infections non dépensables
   if(o.attack && spendable > 0 && !o.noBlood){
     let n = 0;
-    if(isAI(1-u.side)) n = spendable >= 4 ? 1 : 0;
-    else n = await ask(`Dépenser du sang de ${u.name} ?`, spendButtons(Math.min(spendable, (typeof hasP === 'function' && hasP(u, 'Morphean Mind')) ? 1 : 3)), `${u.name} porte ${u.blood} marqueur(s) de sang${u.inf ? ' et ' + u.inf + ' d\'infection' : ''} : chacun dépensé donne -1D à son jet.`);
+    if(isAI(o.opp ? o.opp.side : 1-u.side)) n = spendable >= 4 ? 1 : 0;
+    else n = await ask(`Dépenser du sang de ${esc(u.name)} ?`, spendButtons(Math.min(spendable, (typeof hasP === 'function' && hasP(u, 'Morphean Mind')) ? 1 : 3)), `${o.opp ? `<b>${esc(u.name)} → ${esc(o.opp.name)}</b> — ${esc(o.label || 'Attaque')}<br>` : ''}${esc(u.name)} porte ${u.blood} marqueur(s) de sang${u.inf ? ' et ' + u.inf + ' d\'infection' : ''} : chacun dépensé donne -1D à son jet.`);
     if(n){ bPay(u, n); mod -= n; notes.push(`sang -${n}D`); }
   }
   if(u.bless > 0){
@@ -294,14 +306,15 @@ async function successRoll(u, o = {}){
   const holder = alive(u.side).find(f => f.silver > 0);   // porteur de la Piece of Silver : la réserve de 3 dés sert à toute la bande tant qu'il est en jeu
   if(holder && r.total < 7){   // Piece of Silver : Luck of the Devil (un dé devient un 6)
     const use = isAI(u.side) ? true : await ask('Piece of Silver', [{label:`Utiliser un dé de chance (${holder.silver} restant${holder.silver > 1 ? 's' : ''})`, value:1}, {label:'Non', value:0}], 'Luck of the Devil : un des dés du jet est remplacé par un 6.');
-    if(use){ const lo = Math.min(...r.kept), ki = r.kept.indexOf(lo); r.kept[ki] = 6; const di = r.dice.indexOf(lo); if(di >= 0) r.dice[di] = 6; r.total = r.kept.reduce((a, b) => a + b, 0); G.lastRoll = r.total; holder.silver--; log(`<small>Piece of Silver : un dé devient un 6 (${holder.silver} restant${holder.silver > 1 ? 's' : ''}).</small>`); }
+    if(use){ const lo = Math.min(...r.kept), ki = r.kept.indexOf(lo); r.kept[ki] = 6; const di = r.dice.indexOf(lo); if(di >= 0) r.dice[di] = 6; r.total = r.kept.reduce((a, b) => a + b, 0); G.lastRoll = r.total; holder.silver--; notes.push('Piece of Silver : un dé remplacé par un 6'); log(`<small>Piece of Silver : un dé devient un 6 (${holder.silver} restant${holder.silver > 1 ? 's' : ''}).</small>`); }
   }
   const criticalThreshold=typeof prideCriticalThreshold==='function'?prideCriticalThreshold(u,o):12;
   let res = r.total >= criticalThreshold ? 'crit' : r.total >= 7 ? 'success' : 'fail', fell = false;
-  if(res === 'fail' && typeof pilReroll === 'function'){ showDice(`${u.name} — ${o.label || 'Jet de réussite'} [${modStr(mod)}]`, r, 'Échec', 'fail'); const rr = await pilReroll(u, mod, o, r, res); if(rr){ r = rr.r; res = rr.res; G.lastRoll = r.total; fell = !!rr.fell; } }
+  if(res === 'fail' && typeof pilReroll === 'function'){ const initialCard = showDice(`${u.name} — ${o.label || 'Jet de réussite'} [${modStr(mod)}]`, r, 'Échec — avant relance éventuelle', 'fail', {actor:u, target:o.opp, notes, net:mod, threshold:7}); const rr = await pilReroll(u, mod, o, r, res); if(rr){ notes.push('Relance de pèlerin'); r = rr.r; res = rr.res; G.lastRoll = r.total; fell = !!rr.fell; } else initialCard?.remove(); }
   if(res==='success' && r.total>=criticalThreshold)res='crit';
+  if(criticalThreshold !== 12) notes.push(`Seuil critique : ${criticalThreshold}+`);
   const txt = res === 'crit' ? 'RÉUSSITE CRITIQUE' : res === 'success' ? 'Réussite' : 'Échec';
-  showDice(`${u.name} — ${o.label || 'Jet de réussite'}${risky ? ' (risqué)' : ''} [${modStr(mod)}]`, r, txt, res);
+  showDice(`${u.name} — ${o.label || 'Jet de réussite'}${risky ? ' (risqué)' : ''} [${modStr(mod)}]`, r, txt, res, {actor:u, target:o.opp, notes, net:mod, threshold:7, effect:o.attack ? (res === 'fail' ? 'Attaque ratée' : `Touche${res === 'crit' ? ' critique' : ''} : résolution de la blessure`) : (risky && res === 'fail' && o.endOnFail !== false && !o.noEnd ? 'Échec risqué : fin d’activation (sauf protection).' : txt)});
   G.lastRollInfo = {r, res, txt, mod};
   log(`${ulabel(u)} ${o.label || 'jet'} ${modStr(mod)}${notes.length ? ' ('+notes.join(', ')+')' : ''} : ${diceHTML(r)} = ${r.total} → <b class="${res}">${res === 'fail' ? '✘' : '✔'} ${txt}</b>`);
   if(crucifixProtects && res === 'fail') G.fx.push({kind:'crucifix', x:u.x, y:u.y-u.r-1.2, t:0, started:Date.now(), duration:1500});
@@ -333,7 +346,7 @@ async function injuryRoll(att, t, w, o = {}){
     let injD = (w.injD || 0), notes = [];
     if(o.crit){ const a = (w.kw.includes('critical') || (o.melee && att.critMelee)) ? 2 : 1; injD += a; notes.push(`critique +${a}`); }
     if(o.melee && t.down){ injD += 1; notes.push('cible à terre +1'); }
-    if(o.extraInj){ injD += o.extraInj; }
+    if(o.extraInj){ injD += o.extraInj; notes.push(`Capacité / sacrement : ${modStr(o.extraInj)} de blessure`); }
     if(w.injD) notes.push(`arme ${w.injD > 0 ? '+' : ''}${w.injD}`);
     if(typeof hasAb === 'function' && hasAb(t, 'Undead Fortitude') && !t.noUF && !w.kw.includes('fire')){ injD -= 1; notes.push('Undead Fortitude -1'); }
     if(t.holySmoke){ injD -= 1; notes.push('Holy Smoke -1'); }
@@ -347,13 +360,16 @@ async function injuryRoll(att, t, w, o = {}){
     const ignore = w.kw.includes('ignoreArmour') || (w.kw.includes('despatch') && t.down);
     if(!ignore){ am = Math.max(-3, armTotal(t)); if(w.kw.includes('armourPiercing') || (att.apBullets && w.t === 'r')) am = Math.min(0, am+1); }
     let injM = (w.injM || 0) + am;
+    notes.push(ignore ? 'Armure ignorée' : `Armure (plafond −3, pénétration comprise) : ${am}`);
+    if(w.injM) notes.push(`Arme : ${w.injM > 0 ? '+' : ''}${w.injM} au total`);
+    if(w.kw.includes('deadly')) notes.push('Deadly : conserve 3 dés');
     if(w.n === 'Desidian Matchlock' && t.acted){ injM += 1; notes.push('Half-Cocked +1'); }
     if(w.n === 'Herodic Hammer' && o.melee && (t.cost || 0) < (att.cost || 0)){ injD += 1; notes.push('Beneath Me +1D'); }
     if(o.sawWire && (t.kw.has('elite') || t.r >= att.r)){ injD += 2; notes.push('De-Coronate +2D'); }
     if(o.melee && att.beastInj){ injD += 1; notes.push('Spirit of the Beast +1'); att.beastInj = false; }
     if(o.melee && att.devotees){ injM += att.devotees; notes.push(`Grail Devotee +${att.devotees}`); }
     if(w.ambush && !t.acted){ injM += 2; notes.push('Ambush +2'); }
-    if(typeof courtPreInjury === 'function') injM += await courtPreInjury(t);
+    if(typeof courtPreInjury === 'function'){ const cm = await courtPreInjury(t); injM += cm; if(cm) notes.push(`Protection goétique : ${cm > 0 ? '+' : ''}${cm} au total`); }
     if(typeof pilInjD === 'function') injD += pilInjD(att, t, w, o, notes);
     if(typeof exInjD === 'function') injD += exInjD(att, t, w, o, notes);
     // sang dépensé par l'attaquant
@@ -366,7 +382,7 @@ async function injuryRoll(att, t, w, o = {}){
       } else {
         const btn = spendButtons(Math.min(bTot(t), 6)).slice(0, Math.min(bTot(t), 6)+1);
         if(bTot(t) >= bbCost) btn.push({label:`Bloodbath (-${bbCost} sang, 3D6)`, value:-1});
-        const n = await ask(`Blessure sur ${t.name}`, btn, `Dépenser des marqueurs de sang de la cible : +1 dé de blessure chacun. Blessure ${w.n}, modif. ${injM}.`);
+        const n = await ask(`Blessure sur ${esc(t.name)}`, btn, `<b>${esc(att.name)} → ${esc(t.name)}</b> — ${esc(w.n)}<br>Dépenser des marqueurs de sang de la cible : +1 dé de blessure chacun. Blessure ${w.n}, modif. ${injM}.`);
         if(n === -1){ bloodbath = true; spent = bbCost; } else spent = n;
       }
       bPay(t, spent); if(spent && !bloodbath) { injD += spent; notes.push(`sang +${spent}`); }
@@ -378,7 +394,7 @@ async function injuryRoll(att, t, w, o = {}){
       if(n){ t.bless -= n; injD -= n; notes.push(`bénédiction -${n}`); }
     }
     let r;
-    if(bloodbath){ const dice = [d6(), d6(), d6()]; r = {dice, kept:dice, total:dice[0]+dice[1]+dice[2]}; notes.push('BLOODBATH 3D6'); }
+    if(bloodbath){ const dice = [d6(), d6(), d6()]; r = {dice, kept:dice, total:dice[0]+dice[1]+dice[2]}; notes.push(`BLOODBATH : ${spent} marqueurs dépensés, somme de 3D6 ; modificateurs de blessure ignorés`); }
     else if(w.torture){ const cnt = 1 + Math.abs(injD), dice = Array.from({length:cnt}, d6), sd = [...dice].sort((a, b) => a - b), kp = injD >= 0 ? sd.slice(-1) : sd.slice(0, 1); r = {dice, kept:kp, total:kp[0]}; notes.push('1D6 (Torture Instrument)'); }
     else r = roll2(injD, w.kw.includes('deadly'));
     const total = r.total + (bloodbath ? 0 : injM);
@@ -388,14 +404,15 @@ async function injuryRoll(att, t, w, o = {}){
     if(typeof courtPostInjury === 'function') out = await courtPostInjury(t, out);
     if(typeof pilPostInjury === 'function') out = await pilPostInjury(t, out);
     if(typeof exPostInjury === 'function') out = exPostInjury(t, out);
-    showDice(`Blessure sur ${t.name} [${modStr(injD)} ${injM >= 0 ? '+' : ''}${injM}]`, r, {none:'Sans effet', minor:'Touche légère', down:'À TERRE', ooa:'HORS DE COMBAT'}[out], out);
+    if(out !== _raw) notes.push(`Protection : ${_raw} → ${out}`);
+    const injuryCard = showDice(`Blessure — ${w.n}`, r, {none:'Sans effet', minor:'Touche légère', down:'À TERRE', ooa:'HORS DE COMBAT', minorDown:'Touche légère et à terre'}[out] || out, out, {actor:att, target:t, notes, net:bloodbath ? null : injD, modifier:bloodbath ? 0 : injM, total, effect:'Résolution des effets…'});
     if(!G.fast) await sleep(1000);   // les dés de blessure roulent avant que le résultat ne s'applique
     log(`↳ Blessure ${ulabel(t)} : ${diceHTML(r)} ${bloodbath ? '' : (injM ? (injM > 0 ? '+' : '')+injM : '')} = <b>${total}</b> → <b class="${out}">${out === 'none' ? '✘' : '✔'} ${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}</b>${notes.length ? ' <small>('+notes.join(', ')+')</small>' : ''}`);
     if((out === 'minor' || out === 'down') && typeof SFX !== 'undefined' && Math.random() < (out === 'down' ? 0.85 : 0.5)) setTimeout(() => SFX.pain(voiceOf(t)), 140);   // cri de blessure
     if(o.melee && typeof SFX !== 'undefined'){ if(out === 'none') SFX.clang(); else SFX.flesh(t.kw.has('demonic') || !!(att && att.kw && att.kw.has('demonic'))); }   // acier contre acier / lame dans la chair
     rollTag(t, `🩸 Blessure ${diceTxt(r)}${bloodbath || !injM ? '' : (injM > 0 ? ' +' : ' ') + injM} = ${total} → ${{none:'Sans effet', minor:'Touche légère', down:'À terre', ooa:'Hors de combat'}[out]}`, out);
     { const lab = {none:['Sans effet', '#bbb'], minor:['Touche légère', '#ffd24a'], down:['À TERRE', '#ff9a3c'], ooa:['HORS DE COMBAT', '#ff4a4a']}[out]; if(out !== 'ooa') fx(t.x, t.y - t.r - 1.1, `${total} · ${lab[0]}`, lab[1], {dy:-1.3, spd:0.006}); }
-    const b0 = bTot(t),bloodBefore=t.blood, wasDead=t.dead;
+    const b0 = bTot(t),bloodBefore=t.blood, wasDead=t.dead, wasDown=t.down, toughBefore=t.toughUsed;
     G.infPlace = !!(w.kw.includes('infection') || (o.melee && att.infMelee));
     try { await applyInjury(t, out, att); } finally { G.infPlace = false; }
     if(typeof itemsAfterWeaponInjury === 'function') await itemsAfterWeaponInjury(att, t, w);
@@ -412,6 +429,16 @@ async function injuryRoll(att, t, w, o = {}){
       }
     }
     if(typeof courtAfterBlood==='function')await courtAfterBlood(att,t,Math.max(0,bTot(t)-b0),out,w,{...o,bloodPlaced:Math.max(0,t.blood-bloodBefore)});
+    const effects = [];
+    const bloodDelta = t.blood - bloodBefore, infDelta = bTot(t) - t.blood - (b0 - bloodBefore);
+    if(bloodDelta) effects.push(`${bloodDelta > 0 ? '+' : ''}${bloodDelta} marqueur(s) de sang`);
+    if(infDelta) effects.push(`${infDelta > 0 ? '+' : ''}${infDelta} marqueur(s) d’infection`);
+    if(t.dead && !wasDead) effects.push('Hors de combat');
+    else if(t.down && !wasDown) effects.push('Mis à terre');
+    else if(t.down) effects.push('Reste à terre');
+    if(t.toughUsed && !toughBefore) effects.push('Tough : hors de combat remplacé par à terre');
+    if(!t.down && out === 'down') effects.push('Protection : reste debout');
+    if(injuryCard) injuryCard.querySelector('.dice-effect').textContent = effects.join(' · ') || 'Aucun changement d’état';
     return out;
   } finally {game.attackContext=previousAttack;if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation();}
 }
@@ -577,7 +604,7 @@ async function resolveAttack(att, tgt, wid, o = {}){
     const verb = melee ? 'attaque' : (w.t === 'g' ? 'lance' : 'tire sur');
     log(`${ulabel(att)} ${verb} ${ulabel(tgt)} — ${w.n} <small>(${notes.join(', ')})</small>`);
     if(w.kw.includes('flamethrower')){ res = 'success'; log('<small>Lance-flammes : touche automatiquement.</small>'); }
-    else { G.lastRollInfo = null; res = await successRoll(att, {mod, risky:w.kw.includes('risky') || (melee && tgt.anqa), attack:true, melee, label:`Attaque (${w.n})`, noBlood:att.abil.has('absFaith') && !melee, noEnd:!(G.act && G.act.set.includes(att))}); }
+    else { G.lastRollInfo = null; res = await successRoll(att, {mod, risky:w.kw.includes('risky') || (melee && tgt.anqa), attack:true, melee, opp:tgt, notes, label:`Attaque (${w.n})`, noBlood:att.abil.has('absFaith') && !melee, noEnd:!(G.act && G.act.set.includes(att))}); }
     if(!G.fast && !w.kw.includes('flamethrower')) await sleep(1000);   // d'abord les dés : on les laisse rouler et s'arrêter
     { const li = G.lastRollInfo; rollTag(tgt, li ? `🎯 Toucher ${diceTxt(li.r)} = ${li.r.total} → ${res === 'fail' ? '✘' : '✔'} ${li.txt}` : '🎯 Touche automatique', res === 'fail' ? 'fail' : res, true); }
     const shotKind = att.kw.has('demonic') ? 'red' : att.kw.has('blackGrail') ? 'green' : shotgunVariant(w); let shotHeard = false;
