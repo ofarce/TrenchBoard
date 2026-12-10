@@ -183,12 +183,19 @@ function fireteamBaseLimit(fkey){
   return /fidaiofalamut/.test(fkey) ? 1 : 2;
 }
 const isMamlukFaris = (fkey, entry) => /mamluk faris/i.test((FACTIONS[fkey].units.find(u => u.id === entry.t) || {}).n || '');
-function fireteamLimit(fkey, roster=[]){
+// Fireteams ordinaires (règle de faction, + Mamluk Faris)
+function fireteamRegularLimit(fkey, roster=[]){
   const base = fireteamBaseLimit(fkey);
   const hasFaris = roster.some(e => isMamlukFaris(fkey, e));
   if(!base) return hasFaris ? 1 : 0;
   return Math.min(3, base + (hasFaris ? 1 : 0));
 }
+// Red Brigade, Loyal Hound (v1.1) : 2 Fireteams « chien + non-chien » en plus des Fireteams de New Antioch
+const houndTeams = fkey => fkey === 'fc_newantioch_fv_redbrigade' ? 2 : 0;
+const FT_LETTERS = 'ABCDE';
+function fireteamLimit(fkey, roster=[]){ return fireteamRegularLimit(fkey, roster) + houndTeams(fkey); }
+const isHoundTeam = (fkey, roster, ft) => !!ft && houndTeams(fkey) > 0 && FT_LETTERS.indexOf(ft) >= fireteamRegularLimit(fkey, roster);
+const isDogEntry = e => /Dog$/.test(e.t || '');
 
 // Actions spéciales d'un modèle : {n, desc} pour chaque capacité de type « Action » du compendium
 function actionAbilities(def){

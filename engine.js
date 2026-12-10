@@ -123,7 +123,7 @@ function hasFullLOS(a,b){return testModelSight(a,b,true);}
 // Les cratères suivent leur contour visible, et non les coins de leur emprise carrée.
 const inCrater = (u,c) => ((u.x-c.x-c.w/2)/(c.w/2))**2 + ((u.y-c.y-c.h/2)/(c.h/2))**2 <= 1;
 function inCover(a, t){
-  if(t.fort || t.dugIn) return true;
+  if(t.fort || t.dugIn || t.coverKw) return true;
   if(!hasFullLOS(a,t))return true;
   const points=modelSightPoints(t);
   const trenches=G.terrain.filter(o=>o.k==='trench' && o.cover);
@@ -355,6 +355,8 @@ async function injuryRoll(att, t, w, o = {}){
     if(o.extraInj){ injD += o.extraInj; notes.push(`Capacité / sacrement : ${modStr(o.extraInj)} de blessure`); }
     if(w.injD) notes.push(`arme ${w.injD > 0 ? '+' : ''}${w.injD}`);
     if(typeof hasAb === 'function' && hasAb(t, 'Undead Fortitude') && !t.noUF && !w.kw.includes('fire')){ injD -= 1; notes.push('Undead Fortitude -1'); }
+    if(t.amalgam){ injD -= 2; notes.push('Corpulent -2'); }
+    if(att && att.whipSoft && att.side === t.side){ injD -= 1; notes.push('Whip of God -1'); }
     if(t.holySmoke){ injD -= 1; notes.push('Holy Smoke -1'); }
     if(t.abil.has('levitate') && w.kw.includes('gas')){ injD -= 1; notes.push('Abiotic Life -1'); }
     if(typeof hasP === 'function'){
@@ -461,6 +463,7 @@ async function injuryRoll(att, t, w, o = {}){
 async function applyInjury(t, out, att){
   if(lootersActive()&&(out==='down'||out==='ooa'||out==='minorDown'))lootersDropCarrier(t);
   if((out === 'down' || out === 'ooa' || out === 'minorDown') && t.carry && typeof trainDrop === 'function') trainDrop(t);   // Armoured Train : le porteur lâche sa caisse
+  if(out === 'ooa' && G.judgeDown){ out = 'down'; log(`<small>Divine Judgement : le Hors de combat de ${t.name} devient À terre.</small>`); }
   if(out === 'minor'){ await giveBlood(att, t, 1); }
   else if(out === 'down' || (out === 'ooa' && t.kw.has('tough') && !t.toughUsed)){
     if(out === 'ooa'){ t.toughUsed = true; log(`<small>${t.name} est Tough : le premier Hors de combat devient À terre.</small>`); }
@@ -473,6 +476,8 @@ async function applyInjury(t, out, att){
     if(typeof burstModel3d==='function')burstModel3d(t);
     t.dead = true; timedFx('deathBurst',t.x,t.y,{r:t.r},G.fast?450:850); if(typeof wretchedOOA === 'function') wretchedOOA(t); fx(t.x, t.y, '☠ HORS DE COMBAT', '#f44'); log(`<b class="ooa">☠ ${t.name} est hors de combat !</b>`);
     if(G.act && G.act.set.includes(t)) endAct();
+    // Absorb (Amalgam) : -1 sang quand un modèle à 1″ est mis Hors de combat ; TOUGH rechargé si la victime avait un socle de 40 mm ou plus
+    for(const a of alive().filter(a => a.amalgam && a !== t && edge(a, t) <= 1)){ if(a.blood > 0){ a.blood--; log(`<small>Absorb : ${a.name} retire 1 marqueur de sang.</small>`); } if(t.r * 2 * 25.4 >= 39.5 && a.toughUsed){ a.toughUsed = false; log(`<small>Absorb : ${a.name} pourra de nouveau utiliser TOUGH.</small>`); } }
     await sleep(G.fast ? 0 : 150);
   }
 }
@@ -502,6 +507,10 @@ function attackMods(att, tgt, w, melee, o = {}){
     if(/leviathanshoal/.test(SETUP[att.side].fid)){ const n = Math.min(3, alive().filter(o => o !== att && o.blood >= 1 && edge(att, o) <= 1).length); if(n) add(n, 'Feeding Frenzy'); }
     if(att.def.n === 'Choir Wretched' && alive(att.side).some(c => /^(Drowned Chorister|Leviathal Chorus Chorister)$/.test(c.def.n) && edge(att, c) <= 8)) add(1, 'A Wretched Chorus');
     if(w.kw.includes('block')) {}
+    // Glory Lost (Yoke Fiend, v1.1) : +1 dé en mêlée si les Yoke Fiends amis portent au moins 3 Péchés au total
+    if(/^Yoke Fiend/.test(att.def.n) && alive(att.side).filter(f => /^Yoke Fiend/.test(f.def.n)).reduce((a, f) => a + (f.sin || 0), 0) >= 3) add(1, 'Glory Lost');
+    // Overwhelming Horde (Grail Thralls) / Gluttonous Horde (Ravenous) : +1 dé par autre ami à 3″ de l'attaquant
+    if(att.def.abilList.some(a => /^(Overwhelming|Gluttonous) Horde/i.test(a[0]))){ const n = friends(att).filter(f => !f.down && edge(att, f) <= 3).length; if(n) add(n, 'Horde'); }
     if(att.charged && (tgt.kw.has('block') || tgt.blockItem || [...tgt.melee, ...tgt.ranged].some(id => (WEAPONS[id]?.kw || []).includes('block')))) add(-1, 'Parade');
   } else {
     const iv = w.invert ? -1 : 1;
@@ -510,6 +519,7 @@ function attackMods(att, tgt, w, melee, o = {}){
     if(alive(tgt.side).some(f => f.urn && (f === tgt || edge(f, tgt) <= 3))) add(-1, 'Urn of Bitter Ashes');
     if(edge(att, tgt) > w.range/2 && !w.kw.includes('ignoreLong')){ if(w.kw.includes('shotgun')) m.push('longue portée : -1 dé de blessure (Shotgun)'); else add(-1*iv, 'longue portée'); }
     if(tgt.abil.has('stealth')) add(-1, 'Stealth');
+    if(tgt.tapeworm && edge(att, tgt) <= w.range/2) add(-1, 'Tapeworm Throng');
     if(att.aim) add(att.aim, 'visée');
     if(/expeditionaryforc/.test(SETUP[att.side].fid) && /^(Lieutenant|Yeoman|Survivor Yeoman)$/.test(att.def.n) && w.t === 'r' && !w.kw.includes('heavy') && edge(att, tgt) <= w.range/2) add(1, 'Short-Range Marksmanship');
     if(G.hunger && G.hunger[tgt.side] === 'spasmodic' && (tgt.inf || 0) >= 2) add(-1, 'Spasmodic Wretching');
@@ -526,7 +536,6 @@ function attackProfile(att, tgt, wid, o = {}){
   let mod = stat + v; const notes = [`profil ${modStr(stat)}`, ...m];
   if(o.offhand && !att.kw.has('ignoreOffhandWeapon')){ mod -= 1; notes.push('main faible -1D'); }
   if(o.bonus){ mod += o.bonus; notes.push(`bonus +${o.bonus}D`); }
-  if(att.sac && !melee && att.sac.k === 'guided'){ mod += 1; notes.push('sacrement Guided Path +1D'); }
   if(!melee && att.items && att.items.includes('Restraining Muzzle')){ mod += 1; notes.push('Restraining Muzzle +1D'); }
   return {mod, notes, risky:w.kw.includes('risky'), auto:w.kw.includes('flamethrower')};
 }
@@ -622,6 +631,7 @@ async function resolveAttack(att, tgt, wid, o = {}){
   try {
     const melee = !!o.melee; let w = WEAPONS[wid];
     if(att.sac && !melee && att.sac.k === 'wrath' && !w.blast && !w.kw.includes('flamethrower')) w = Object.assign({}, w, {blast:2, kw:[...w.kw, 'shrapnel']});
+    if(att.sac && !melee && att.sac.k === 'guided') w = Object.assign({}, w, {kw:[...new Set([...w.kw, 'ignoreCover', 'ignoreLong'])]});   // v1.1 : Bullet of the Guided Path
     if(typeof itemsWeaponMods === 'function') w = itemsWeaponMods(att, tgt, w, melee, o);   // Ember, Pernach, Lying Knife, Iron Maiden Flail…
     if(!melee && w.t === 'r' && !w.blast && !w.kw.includes('fire') && typeof hasIt === 'function' && hasIt(att, /^Incendiary Ammunition$/)){   // Incendiary Ammunition (Ammunition Fire) : actif pendant toute la partie ; « Consumable » ne joue qu'en campagne (l'objet est perdu après)
       w = Object.assign({}, w, {kw:[...w.kw, 'fire']});

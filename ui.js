@@ -228,7 +228,7 @@ function rowHTML(s, i, e){
   };
   const ups = def.up.filter(u => !u.rule).map(mkUp).join(' ') + (def.up.some(u => u.rule) ? `<details class="ruleups"><summary>Règles de faction (${def.up.filter(u => u.rule).length})</summary>${def.up.filter(u => u.rule).map(mkUp).join(' ')}</details>` : '');
   const ftLimit = fireteamLimit(fkey, S.roster);
-  const ft = ftLimit ? `<select data-s="${s}" data-i="${i}" data-f="ft">${opt('', 'Sans Fireteam', e.ft)}${ftLimit >= 1 ? opt('A', 'Fireteam A', e.ft) : ''}${ftLimit >= 2 ? opt('B', 'Fireteam B', e.ft) : ''}${ftLimit >= 3 ? opt('C', 'Fireteam C', e.ft) : ''}</select>` : '';
+  const ft = ftLimit ? `<select data-s="${s}" data-i="${i}" data-f="ft">${opt('', 'Sans Fireteam', e.ft)}${[...FT_LETTERS].slice(0, ftLimit).map(k => opt(k, 'Fireteam ' + k + (isHoundTeam(fkey, S.roster, k) ? ' (Loyal Hound)' : ''), e.ft)).join('')}</select>` : '';
   const meleeLocked = lock.includes('melee');
   return `<div class="row">
     <div class="rn">${def.img ? `<img class="timg" src="${IMG_BASE}${def.img}" alt="" data-initials="${portraitInitials(def.n)}" loading="lazy" onerror="imageFallback(this)">` : ''}<b>${def.n}</b> <span class="c">${def.merc ? def.glory + ' G' : entryCost(fkey, e) + ' d.'}</span> <button class="x" data-act="del" data-s="${s}" data-i="${i}">✕</button></div>

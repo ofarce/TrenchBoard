@@ -24,6 +24,8 @@ const PIL_PASSIVE_EQ = new Set(['Minenhelm']);
     if(!PIL_RX.test(k)) continue; const F = FACTIONS[k];
     if(isSacredAffliction(k))ownArm(F);
     (F.units || []).forEach(d => {
+      // Blood of the Lamb (Cavalcade, v1.1) : jusqu'à 1 Stigmatic Nun peut avoir STRONG pour 5 ducats
+      if(/cavalcadeofthetenthplague/.test(k) && d.n === 'Stigmatic Nun' && !d.up.some(u => u.n === 'Blood of the Lamb')) d.up.push({n:'Blood of the Lamb', c:5, lim:1, kws:['strong'], eqs:[], text:'La Stigmatic Nun gagne STRONG (1 seule par bande).'});
       if(/knightsofsaintlazarus/.test(k) && d.n === 'Leper Knight' && !d.up.some(u => u.n === 'Zealot Strength')) d.up.push({n:'Zealot Strength', c:5, lim:3, kws:['strong'], eqs:[], text:'Le modèle gagne Strong.'});
       const seen = new Set();
       d.up = (d.up || []).filter(x => { if(/Res+ur+ection/i.test(x.n) || seen.has(x.n)) return false; seen.add(x.n); if(x.n === 'Zealot Strength' && !x.kws.includes('strong')) x.kws = [...x.kws, 'strong']; return true; });   // la résurrection en Martyr Penitent est une règle de campagne
@@ -60,7 +62,7 @@ const PIL_PASSIVE_EQ = new Set(['Minenhelm']);
     'Blessed Stigmata':'Chaque marqueur de sang retiré par REGENERATE donne 1 marqueur de bénédiction à la Nonne.',
     'Broken on the Wheel':'Avant le déploiement, un Trench Pilgrim / Prisonnier est sacrifié : le Shrine a Armure 0, sans Tough/Negate Shrapnel, Down = touche légère, premier Hors de combat annulé ; ensuite profil normal.',
     'Symphony of Slaughter':'Le Shrine attaque avec la Catherine Wheel puis la Bonebreaker Mace (main faible).',
-    'Divine Judgement':'Action (jet risqué). Réussite : +1 marqueur de sang (2 si BLACK GRAIL/DEMONIC/HERETIC) sur un ennemi à 24\'\' sans ligne de vue.',
+    'Divine Judgement':'Action : attaque à distance de 18\'\' sans ligne de vue (FIRE, IGNORE COVER, IGNORE LONG RANGE) ; un Hors de combat devient À terre.',
     'Dignified Conduct':'Ne peut pas faire de Dash.',
     'Iron Fists':'Attaque de mêlée sans arme avec CLEAVE 2 ; main faible pour la seconde attaque.',
     'Faithful Followers':'Quand tu actives un modèle à 1\'\' du Moine, tu peux activer aussi le Moine (actions dans l\'ordre voulu).',
@@ -171,7 +173,7 @@ async function pilRedirect(att, v, w){
 function pilAttackMod(att, tgt, w, melee){   // modificateurs de dés d'attaque
   let v = 0; const m = [];
   if(hasAb(tgt, 'Temporal Fuge')){ v -= 1; m.push('Temporal Fuge -1D'); }
-  if(melee && w === WEAPONS.unarmed && hasAb(att, 'Feeble Flailing')){ v -= 1; m.push('Feeble Flailing -1D'); }
+  if(melee && w === WEAPONS.unarmed && hasAb(att, 'Feeble Flailing') && !hasItem(att, 'Minenhelm')){   /* Minenhelm Slam (v1.1) : pas de malus */ v -= 1; m.push('Feeble Flailing -1D'); }
   return {v, m};
 }
 function pilDashBonus(u){
@@ -180,6 +182,9 @@ function pilDashBonus(u){
   if(hasAb(u, 'Agile')) b++;
   if(alive(u.side).some(f => (hasItem(f, 'Musical Instrument') || hasItem(f, 'Bells of Warding')) && (f === u || edge(u, f) <= 4))) b++;
   return b;
+}
+function mehteranDash(u){   // Mehterân (Janissaries, v1.1) : +1 dé de plus au Dash à 4″ d'un Musical Instrument ami
+  return (hasAb(u, 'Mehterân') || (u.ups || []).includes('Janissary Veteran')) && alive(u.side).some(f => (f.items || []).includes('Musical Instrument') && (f === u || edge(u, f) <= 4)) ? 1 : 0;
 }
 function pilRegen(u, n){ if(n > 0 && hasAb(u, 'Blessed Stigmata')){ gainBless(u, n); log(`<small>Blessed Stigmata : ${u.name} gagne ${n} bénédiction(s).</small>`); } }
 const pilMoraleBonus = s => { const n = G.players[s].whip || 0; G.players[s].whip = 0; return n; };
@@ -252,7 +257,7 @@ function pilSpecials(u){
   if(hasAb(u, 'Day of His Wrath')) add('pl:wrath', 'Day of His Wrath', 'Jet risqué. Réussite : blessure IGNORE ARMOUR sur un ennemi à 3\'\' (+1 dé de blessure si critique).');
   if(hasAb(u, 'Enforced Orthodoxy')) add('pl:orth', 'Enforced Orthodoxy', 'Jet risqué +1D. Réussite : tous les alliés à terre à 8\'\' se relèvent sans coût de mouvement.');
   if(hasAb(u, 'Whip of God')) add('pl:whip', 'Whip of God (fouetter un allié)', 'Attaque de mêlée contre un allié à 1\'\'. Si l\'allié est mis H.d.C., +1 dé au prochain test de moral de la bande.', !!u.used.fight || !!u.shotNonAssault);
-  if(hasAb(u, 'Divine Judgement')) add('pl:judge', 'Divine Judgement', 'Jet risqué. Réussite : +1 marqueur de sang (2 si BLACK GRAIL/DEMONIC/HERETIC) sur un ennemi à 24\'\', sans ligne de vue.');
+  if(hasAb(u, 'Divine Judgement')) add('pl:judge', 'Divine Judgement', 'Attaque à distance de 18\'\' sans ligne de vue (FIRE, IGNORE COVER, IGNORE LONG RANGE) ; un Hors de combat devient À terre.');
   if(hasAb(u, 'Voice of God')) add('pl:voice', 'Voice of God', 'Jet risqué. Réussite : un modèle (ami ou ennemi) non activé est activé immédiatement ; l\'activation de l\'Observer s\'arrête.');
   if(hasItem(u, 'Martyrdom Device') && !u.deviceUsed) add('pl:mart', 'Trigger Martyrdom Device', `Détonation : blessure sur tous les modèles à 3'' (+1 dé à 1'') amis et ennemis. Le prisonnier lance 4D6${hasItem(u, 'Minenhelm') ? ' (Minenhelm : il meurt automatiquement et +1 dé de blessure supplémentaire)' : ''}.`);
   if(hasItem(u, 'Piston Legs')) add('pl:grind', 'Grind to Dust', 'Attaque de mêlée sans arme contre un ennemi à terre à 1\'\' dont le socle fait 32 mm ou moins.', !!u.used.fight);
@@ -307,16 +312,19 @@ async function pilWhip(u, t){
   u.used.fight = true; u.fought = true; u.fort = false; note(u, 'Whip of God : ' + t.name);
   log(`${ulabel(u)} fouette ${ulabel(t)} (Whip of God).`);
   abilityFx('whip',u,t);
-  await resolveAttack(u, t, u.melee[0], {melee:true});
+  // v1.1 : on peut ajouter -1 dé de blessure à l'attaque contre l'allié
+  const soft = isAI(u.side) ? true : await askFor(u.side, 'Whip of God', [{label:'-1 dé de blessure', value:true}, {label:'Attaque normale', value:false}], 'Ajouter -1 dé de blessure à cette attaque ?');
+  u.whipSoft = !!soft; try { await resolveAttack(u, t, u.melee[0], {melee:true}); } finally { u.whipSoft = false; }
   if(t.dead){ G.players[u.side].whip = (G.players[u.side].whip || 0) + 1; log(`<small>Un D6 est mis de côté : +1 dé au prochain test de moral.</small>`); }
 }
 async function pilJudge(u){
   u.used['pl:judge'] = true; note(u, 'Divine Judgement');
-  const res = await successRoll(u, {risky:true, label:'Divine Judgement'}); if(res === 'fail') return;
-  const tg = foes(u);
-  const apply = async t => { const n = kwAny(t, /^(blackGrail|demonic|heretic)$/i) ? 2 : 1; abilityFx('judgement',u,t); await giveBlood(u, t, n); log(`${ulabel(u)} juge ${ulabel(t)} : +${n} marqueur(s) de sang.`); };
+  // v1.1 : attaque à distance de 18″, FIRE, IGNORE COVER, IGNORE LONG RANGE, sans ligne de vue ; un Hors de combat devient À terre
+  const tg = foes(u).filter(e => edge(u, e) <= 18 && !isHidden(e));
+  if(!tg.length){ log('<small>Divine Judgement : aucun ennemi à 18″.</small>'); return; }
+  const apply = async t => { u.used.shoot = true; abilityFx('judgement',u,t); G.judgeDown = true; try { await resolveAttack(u, t, 'x_judgement', {}); } finally { G.judgeDown = false; } };
   if(isAI(u.side)) return apply(tg.sort((a, b) => b.cost - a.cost)[0]);
-  G.mode = {type:'pick', hint:'Cliquez sur l\'ennemi jugé (24\'\', sans ligne de vue).', targets:tg.filter(e => edge(u, e) <= 24), cb:apply};
+  G.mode = {type:'pick', hint:'Cliquez sur l\'ennemi jugé (18\'\', sans ligne de vue).', targets:tg, cb:apply};
 }
 async function pilVoice(u){
   u.used['pl:voice'] = true; note(u, 'Voice of God');
@@ -331,8 +339,8 @@ async function pilMartyrdom(u){
   u.deviceUsed = true; u.used['pl:mart'] = true; note(u, 'Martyrdom Device');
   const mine = hasItem(u, 'Minenhelm');
   log(`<b>💥 ${u.name} déclenche son Martyrdom Device !</b>`); G.blastFx = {x:u.x, y:u.y, r:3, t:0};
-  const vic = alive().filter(o => o !== u && edge(u, o) <= 3);
-  for(const o of vic){ if(o.dead) continue; const near = edge(u, o) <= 1; await injuryRoll(u, o, {n:'Martyrdom Device', kw:[], injD:(near ? 1 : 0) + (near && mine ? 1 : 0), injM:0}, {}); }
+  const vic = alive().filter(o => o !== u && edge(u, o) <= 3 && hasLOS(u, o));   // v1.1 : ligne de vue requise, attaque SHRAPNEL
+  for(const o of vic){ if(o.dead) continue; const near = edge(u, o) <= 1; await injuryRoll(u, o, {n:'Martyrdom Device', kw:['shrapnel'], injD:(near ? 1 : 0) + (near && mine ? 1 : 0), injM:0}, {}); }
   if(mine){ u.dead = true; fx(u.x, u.y, '☠ Martyr', '#f44'); log(`<b class="ooa">☠ ${u.name} est tué (Minenhelm).</b>`); }
   else { const dice = [d6(), d6(), d6(), d6()], total = dice.reduce((a, b) => a + b, 0), out = injuryTable(total); log(`↳ Blessure ${ulabel(u)} : 4D6 = ${total} → <b class="${out}">${out}</b>`); await applyInjury(u, out, u); }
   if(u.dead && hasAb(u, 'Awaited')){ u.freed = true; log('<small>Awaited : ne compte pas dans les pertes pour le moral.</small>'); }

@@ -74,6 +74,8 @@ function eff(fkey, e){
 }
 // Ces armes sont portées comme alternatives, sans attaque de main faible.
 const alternativeMelee = x => !!x.melee2 && ((x.shield && x.shield !== 'none' && WEAPONS[x.melee1]?.hands === 1 && WEAPONS[x.melee2]?.hands === 1) || (!(x.def.fixed || {}).melee2 && !x.def.kw.includes('ignoreOffhandWeapon') && x.def.fixed?.melee !== 'atonebell' && (WEAPONS[x.melee1]?.hands === 2 || WEAPONS[x.melee2]?.hands === 2)));
+const meleeDrill = def => (def.abilList || []).some(a => /^(Assault Drill|Reiver Legacy)/i.test(a[0]));
+const reiverLegacy = def => (def.abilList || []).some(a => /^Reiver Legacy/i.test(a[0]));
 function entryCost(fkey, e){
   const x = eff(fkey, e), def = x.def, A = FACTIONS[fkey].arm, f = def.fixed || {};
   if(def.merc) return 0;
@@ -90,6 +92,7 @@ function entryCost(fkey, e){
   (e.eq || []).forEach(id => { if(!(f.equip || []).includes(id)) c += price('equip', id); });
   (e.ups || []).forEach(n => { const u = def.up.find(u => u.n === n); if(u) c += u.c; });
   if(e.leg){ const u = def.up.find(u => /legionnaire/i.test(u.n)); if(u && !(e.ups || []).includes(u.n)) c += u.c; }
+  if(e.ft && !isDogEntry(e) && typeof isHoundTeam === 'function' && isHoundTeam(fkey, (SETUP.find(S => S.fid === fkey && S.roster.includes(e)) || {roster:[]}).roster, e.ft)) c += 5;   // Loyal Hound : le binôme non-chien paie aussi 5
   return c;
 }
 function validate(side){
@@ -98,6 +101,7 @@ function validate(side){
     const def = unitDef(S.fid, e.t); if(!def){ errs.push(`Modèle inconnu : ${e.t}`); return; }
     const x = eff(S.fid, e), isElite = def.kw.includes('elite') || x.kw.includes('elite'); const f = def.fixed || {};
     total += entryCost(S.fid, e); glory += def.glory || 0;
+    (e.ups || []).forEach(n => { const u = def.up.find(u => u.n === n); if(u && u.g) glory += u.g; });   // améliorations payées en gloire (Devouring Jaws)
     ['ranged', 'melee1', 'melee2', 'gren', 'armour', 'shield'].forEach(fld => { const cat = fld.replace(/\d/, ''), id = e[fld]; if(id){ const it = findItem(S.fid, cat === 'melee' ? 'melee' : cat, id); if(it && it.glory) glory += it.c; } });
     (e.eq || []).forEach(id => { const it = findItem(S.fid, 'equip', id); if(it && it.glory && !(isPapal(S.fid) && id === CRUCIFIX_ID)) glory += it.c; }); counts[def.id] = (counts[def.id] || 0) + 1; if(isElite) elite++;
     const chk = (cat, id, locked) => {
@@ -116,18 +120,21 @@ function validate(side){
     (e.ups || []).forEach(n => { const u = def.up.find(u => u.n === n); if(u && u.lim && !(n === 'Swiss Guard' && def.n === 'Lieutenant')){ ulim[n] = (ulim[n] || 0) + 1; if(ulim[n] > u.lim) errs.push(`${n} : limite ${u.lim}`); } });
     const isSaint = /^Desecrated Saint/.test(def.n);
     const w1 = WEAPONS[x.melee1], w2 = WEAPONS[x.melee2], strong = def.kw.includes('strong') || x.kw.includes('strong');
-    if(w2 && !alternativeMelee(x) && !isSaint && !f.melee2 && f.melee !== 'atonebell' && (!w1 || w1.hands !== 1 || w2.hands !== 1) && !def.kw.includes('ignoreOffhandWeapon')) errs.push(`${def.n} : 2 armes de mêlée = deux armes à 1 main`);
+    // Assault Drill (Shock Troopers) : ignore HEAVY pour 1 arme de mêlée ; Reiver Legacy (Alba) : idem, et une arme de mêlée à 2 mains se manie à 1 main
+    const drill = meleeDrill(def), reiver = reiverLegacy(def), oneHand = w => !!w && (w.hands === 1 || (reiver && w.hands === 2 && !(w.kw || []).includes('cumbersome')));
+    if(w2 && !alternativeMelee(x) && !isSaint && !f.melee2 && f.melee !== 'atonebell' && (!oneHand(w1) || !oneHand(w2)) && !def.kw.includes('ignoreOffhandWeapon')) errs.push(`${def.n} : 2 armes de mêlée = deux armes à 1 main`);
     const sh = x.shield !== 'none' ? x.shield : '';
     // Mains (v1.1, p. 33-36) : STRONG manie une arme de mêlée à 2 mains comme à 1 main, sauf CUMBERSOME ; la baïonnette ne compte pas parmi les armes de mêlée
     const kwOf = w => w ? (w.kw || []) : [], isBayonet = id => /bayonet/i.test(id || '') || /baïonnette|bayonet/i.test(WEAPONS[id]?.n || '');
-    const twoHanded = w => !!w && w.hands === 2 && !(strong && !kwOf(w).includes('cumbersome'));
+    const twoHanded = w => !!w && w.hands === 2 && !((strong || reiver) && !kwOf(w).includes('cumbersome'));
     const wr = WEAPONS[x.ranged], wr2 = WEAPONS[e.ranged2], freeMelee = isSaint || f.melee2 || f.melee === 'atonebell' || def.kw.includes('ignoreOffhandWeapon');
     if(sh && twoHanded(w1) && !kwOf(w1).includes('shieldCombo')) errs.push(`${def.n} : bouclier impossible avec ${w1.n}`);
     if(sh && wr && wr.hands === 2 && !kwOf(wr).includes('shieldCombo') && !f.ranged && !f.shield) errs.push(`${def.n} : bouclier impossible avec ${wr.n} (arme à 2 mains sans Shield Combo)`);
+    if(sh === 'heavyballistic' && !['machine', 'celtic'].includes(x.armour)) errs.push(`${def.n} : Heavy Ballistic Shield réservé aux modèles en Machine Armour`);
     if(sh && wr2) errs.push(`${def.n} : bouclier + 2 armes à distance impossible`);
     if(sh && w2 && !freeMelee && !isBayonet(x.melee1) && !isBayonet(x.melee2)) errs.push(`${def.n} : bouclier + 2 armes de mêlée impossible`);
     if(w1 && w2 && !freeMelee && !isBayonet(x.melee1) && !isBayonet(x.melee2) && (twoHanded(w1) || twoHanded(w2))) errs.push(`${def.n} : une arme de mêlée à 2 mains exclut une autre arme de mêlée`);
-    if(!strong){ const heavy = [x.ranged, e.ranged2, x.melee1, x.melee2, e.melee3, x.gren].filter(id => id && WEAPONS[id] && (WEAPONS[id].kw || []).includes('heavy')).length; if(heavy > 1) errs.push(`${def.n} : un seul objet Lourd`); }
+    if(!strong){ const hv = [x.ranged, e.ranged2, x.melee1, x.melee2, e.melee3, x.gren].filter(id => id && WEAPONS[id] && (WEAPONS[id].kw || []).includes('heavy')); const heavy = hv.length - (drill && hv.some(id => WEAPONS[id].t === 'm') ? 1 : 0); if(heavy > 1) errs.push(`${def.n} : un seul objet Lourd`); }
     // HELD (v1.1, p. 26) : chaque objet tenu occupe une main ; le reste ne peut être qu'une arme à 1 main ou un bouclier, jamais d'arme à 2 mains (grenades permises)
     const held = [...x.equip].filter(id => (findItem(S.fid, 'equip', id)?.kw || []).includes('held')).length;
     if(held){
@@ -139,12 +146,13 @@ function validate(side){
     if(e.ft) (counts['ft' + e.ft] = (counts['ft' + e.ft] || 0) + 1);
   });
   const demonic = S.roster.filter(e => { const d = unitDef(S.fid, e.t); return d && d.kw.includes('demonic'); }).length;
-  buildable(S.fid).forEach(d => { const c = counts[d.id] || 0; const mx = d.maxByDemonic ? Math.max(0,demonic-(S.fid==='fc_courtofthesevenheadedserpent_fv_cathedraofpride'?1:0)) : d.max; if(c < d.min) errs.push(`${d.n} : minimum ${d.min}`); if(c > mx) errs.push(`${d.n} : maximum ${mx}${d.maxByDemonic ? ' (pas plus que de modèles Démoniaques)' : ''}`); });
-  const gpCount = {}; S.roster.forEach(e => { const d = unitDef(S.fid, e.t); if(!d) return; const extra = (e.eq || []).some(id => /koraktor/.test(id)) ? 1 : 0; const n = (e.gp || []).length;
+  buildable(S.fid).forEach(d => { const c = counts[d.id] || 0; const mx = d.maxByDemonic ? Math.max(0,demonic-(S.fid==='fc_courtofthesevenheadedserpent_fv_cathedraofpride'?1:0)) : (d.n === 'Artillery Witch' && (S.budget || BUDGET) >= 1000 ? Math.max(d.max, 2) : d.max); if(c < d.min) errs.push(`${d.n} : minimum ${d.min}`); if(c > mx) errs.push(`${d.n} : maximum ${mx}${d.maxByDemonic ? ' (pas plus que de modèles Démoniaques)' : ''}`); });
+  const gpCount = {}; S.roster.forEach(e => { const d = unitDef(S.fid, e.t); if(!d) return; const extra = (e.eq || []).some(id => /koraktor/.test(id)) ? 1 : 0; const n = (e.gp || []).filter(g => !(g === 'Burning Inferno' && d.n === 'Sorcerer')).length;   /* Burning Inferno inné : hors quota */
     const baseMax = (d.gmax || 0) + extra, blackHeartSlot = !baseMax && !extra && (e.gp || []).some(g => normName(g) === normName('Black Heart')), maxPowers = baseMax + (blackHeartSlot ? 1 : 0);
     if(n > maxPowers) errs.push(`${d.n} : ${n} pouvoirs goétiques (max ${maxPowers})`);
     (e.gp || []).forEach(g => { const p = (FACTIONS[S.fid].goetic || []).find(q => q.n === g); if(!p){ errs.push(`${d.n} : pouvoir « ${g} » indisponible`); return; } if(!goeticFor(S.fid, d).some(q => q.n === g) && !extra) errs.push(`${d.n} : « ${g} » non autorisé`); gpCount[g] = (gpCount[g] || 0) + 1; if(p.lim && gpCount[g] > p.lim) errs.push(`${g} : limite ${p.lim}`); }); });
   mercsOf(S.fid).forEach(d => { if((counts[d.id] || 0) > d.max) errs.push(`${d.n} (mercenaire) : maximum ${d.max}`); });
+  if(/hungeringthroneofgluttony/.test(S.fid)){ const n = S.roster.filter(e => /^(Hell Knight|Sin Eater of Gluttony)$/.test((unitDef(S.fid, e.t) || {}).n)).length; if(n > 3) errs.push(`Hell Knights et Sin Eaters of Gluttony : 3 au total (${n})`); }   // v1.1 : limite 0-3 partagée
   if(/court/.test(S.fid) && !/blackklismos/.test(S.fid) && !S.roster.some(e => /^(Praetor|Sorcerer)$/.test(e.t))) errs.push('Nobles of the Court : la bande doit inclure un Praetor ou un Sorcerer');
   if(typeof pilValidate === 'function') pilValidate(S, errs);
   if(typeof exValidate === 'function') exValidate(S, errs);
@@ -153,7 +161,7 @@ function validate(side){
   if(typeof itemsValidate === 'function') itemsValidate(S, errs);
   if(typeof prideValidate==='function')prideValidate(S,errs);
   if(elite > 6) errs.push('Maximum 6 Élites');
-  ['A', 'B', 'C'].forEach(k => { const c = counts['ft' + k]; if(c && c !== 2) errs.push(`Fireteam ${k} : doit contenir exactement 2 modèles`); });
+  [...FT_LETTERS].forEach(k => { const c = counts['ft' + k]; if(c && c !== 2) errs.push(`Fireteam ${k} : doit contenir exactement 2 modèles`); });
   // Les Legionnaires restent dans le total des modèles pouvant recevoir l'amélioration (Raiders compris).
   const legion = S.roster.filter(e => e.leg).length, troopers = S.roster.filter(e => {
     const def = unitDef(S.fid, e.t);
@@ -182,13 +190,14 @@ function makeUnit(side, e, id, nameCount){
   const gren = x.gren ? [x.gren] : [];
   const arm = ARMOURS[x.armour] || ARMOURS.none, sh = SHIELDS[x.shield] || SHIELDS.none;
   const neg = new Set(def.neg || []); (arm.negate || []).forEach(k => neg.add(k)); x.equip.forEach(k => { const q = EQUIP[k]; if(q && q.neg) neg.add(q.neg); });
-  const strong = kw.has('strong'); let heavy = false;
-  [...ranged, ...melee, ...gren].forEach(w => { if(WEAPONS[w] && WEAPONS[w].kw.includes('heavy') && !strong && !neg.has('heavy')) heavy = true; });
+  const strong = kw.has('strong'); let heavy = false, drillFree = meleeDrill(def);
+  [...ranged, ...melee, ...gren].forEach(w => { if(WEAPONS[w] && WEAPONS[w].kw.includes('heavy') && !strong && !neg.has('heavy')){ if(drillFree && WEAPONS[w].t === 'm'){ drillFree = false; return; } heavy = true; } });   // Assault Drill / Reiver Legacy : 1 arme de mêlée HEAVY ignorée
   const items = []; const itName = (cat, id) => { const it = id && findItem(fkey, cat, id); if(it) items.push(it.n); };
   itName('ranged', x.ranged); itName('ranged', e.ranged2); itName('melee', x.melee1); itName('melee', x.melee2); itName('melee', e.melee3); itName('gren', x.gren); itName('armour', x.armour); itName('shield', x.shield === 'none' ? '' : x.shield);
   x.equip.forEach(id => { const it = findItem(fkey, 'equip', id); if(it) items.push(it.n); else items.push(id); });
   const powers = new Set(); abNames.forEach(n => { if(/GOETIC \(/i.test(ABILITY_FULL[n] || '')) powers.add(pn(n)); });
   (e.gp || []).forEach(n => powers.add(pn(n)));
+  if(def.n === 'Sorcerer' && /courtofthesevenheadedserpent/.test(fkey)) powers.add(pn('Burning Inferno'));   // v1.1 : inné
   const u = {
     items, powers, chooseMelee:alternativeMelee(x), sin:0, fly:def.fly, id, side, def, tid:def.id, name:def.n + (nameCount > 1 ? ' ' + nameCount : ''), cost:def.merc ? (def.glory || 3) * 40 : entryCost(fkey, e),
     x:0, y:0, r:Math.max(def.base, 20)/25.4/2, move:def.move, rD:def.r + (e.leg === 'r' ? 1 : 0), mD:def.m + (e.leg === 'm' ? 1 : 0), arm:def.arm, aMod:arm.mod, sMod:sh.mod,
@@ -202,6 +211,7 @@ function makeUnit(side, e, id, nameCount){
   const carried = [itemOf('armour', x.armour), itemOf('shield', x.shield), ...[...x.equip].map(id => itemOf('equip', id))].filter(Boolean);
   u.impervious = (itemOf('armour', x.armour)?.kw?.includes('impervious') ? arm.mod : 0) + (itemOf('shield', x.shield)?.kw?.includes('impervious') ? sh.mod : 0);
   if(carried.some(it => (it.kw || []).includes('block'))) u.blockItem = true;
+  if(carried.some(it => (it.kw || []).includes('cover'))) u.coverKw = true;   // COVER (Heavy Ballistic Shield) : le modèle a toujours les modificateurs de couvert
   if(carried.some(it => (it.kw || []).includes('leader'))) u.flagLeader = true;
   u.blessedStart = carried.reduce((n, it) => n + ((it.kw || []).map(k => /^blessed(\d+)$/.exec(k)).find(Boolean)?.[1] | 0) + (/^holy relic$/i.test(it.n) ? 1 : 0), 0);
   if(typeof pilMakeUnit === 'function') pilMakeUnit(u, e);
@@ -229,7 +239,7 @@ const PRESET_NAMES = {
     ["Heretic Raider",{"ups":["Infiltrator"],"gren":"gasg","ranged":"pistol"}]],
   "fc_courtofthesevenheadedserpent":[
     ["Praetor",{"melee1":"malebranche","gp":["Slavemaster","Raining Blood"]}],
-    ["Sorcerer",{"gp":["Burning Inferno","Raining Blood"]}],
+    ["Sorcerer",{"gp":["Raining Blood"]}],
     ["Hell Knight",{"melee1":"torture"}],
     ["Hell Knight",{"ups":["Corpse Candles"],"melee1":"gsword"}],
     ["Yoke Fiend",{"ranged":"x_fiendbound_gattling_gun"}],

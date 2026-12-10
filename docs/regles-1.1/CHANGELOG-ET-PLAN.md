@@ -490,7 +490,54 @@ Plan d'origine :
 - Trench Warfare : corriger puis réactiver, ou le laisser désactivé.
 - Renommer « Claim the Battlefield » en « Claim No Man's Land ».
 
-### Étape 5 — Capacités de faction (XL, à découper par faction)
+### Étape 5 — Capacités de faction (XL, à découper par faction) — fait en grande partie
+
+Réalisé (`RULES_VERSION` 1.1-tc.5) :
+
+- **New Antioch** :
+  - *Alba* : *Reiver Legacy* remplace *Assault Drill* chez les Shock Troopers (une arme HEAVY de mêlée tolérée, deux armes de mêlée possibles) ;
+  - *Red Brigade* : 2 Fireteams « Loyal Hound » en plus, chacune avec exactement un chien portant *Loyal Hound*, et +5 ducats pour son binôme ;
+  - *Heavy Ballistic Shield* : réservé à la Machine Armour ou à la Celtic Armour, mot-clé COVER simulé (`u.coverKw` lu par `inCover`) ;
+  - *Abyssinia* : déjà conforme (le Holy Warrior n'a plus *God is With Us!*).
+- **Hérétiques** :
+  - *Sarcophagus Mine* : Trigger sans jet ;
+  - deuxième *Artillery Witch* quand le seuil est d'au moins 1000 ducats ;
+  - accès aux Naval Raiders déjà conforme.
+- **Graal noir** :
+  - *Grail Strains* (Bolgias Gut avec action Burst et interruption, Hellfly Host, Leech Grip, Tapeworm Throng) : 1 par Grail Thrall, 2 à 1000 ducats ; Bereaved : Hellfly Host seulement ;
+  - *Overwhelming Horde* / *Gluttonous Horde* : +1 dé par autre ami à 3″ (et CRITICAL à mains nues pour les Ravenous) ;
+  - *Amalgam* : Gluttonous Arsenal imposé (Mêlée/16″, AUTOMATIC 3, CLEAVE 3, infection en mêlée), sans STRONG, UNPROMOTABLE ; *Absorb*, *Corpulent* (-2 dés), *Trample* (action), *Unstoppable* (pas de frappe gratuite des socles de 32 mm ou moins), *Bombardment Horde* (20) ; Machine Gun « Amalgam only » retiré ;
+  - *Great Hunger* : Strains réservées par profil (Hellfly Host aux Ravenous, Papillal Hide aux Ravenous et Hounds…), *Devouring Jaws* à 2 gloire (ELITE), *Unholy Gut* à 40 ducats requis pour Vomitus.
+- **Mercenaires** :
+  - *Witchburner* : 6 gloire, mêlée +2, ELITE, FEAR, TOUGH, NEGATE FIRE, NEGATE DIFFICULT TERRAIN ; *Divine Judgement* devient une attaque à distance de 18″ sans ligne de vue (FIRE, IGNORE COVER, IGNORE LONG RANGE) dont le Hors de combat devient À terre ; *Elitist* (seuls les ELITE frappent sa retraite) ; *Found Guilty* seulement contre une bande Fallen, aussi pour Divine Judgement ;
+  - *Observer* : 5 gloire ; *Scripture Guardian* : tir +2, *Unmaking* doublé sur critique, IGNORE COVER ;
+  - *Goetic Warlock* : *Necrotic Gaze* double le sang de la cible (1 si aucun), sans NEGATE FIRE, Flaying Iron Claws à 2 mains INNATE ;
+  - *Sin Eater* : *Mulch*, choix entre Swinging Blow et Crushing Blow (+2 au modificateur) ;
+  - *Mamluk Faris* : IGNORE OFF-HAND WEAPON ;
+  - *Bullet of the Guided Path* : IGNORE COVER et IGNORE LONG RANGE au lieu de +1 dé.
+- **Pèlerins et Sultanat** :
+  - *Martyrdom Device* : ligne de vue requise, attaque SHRAPNEL ; *Minenhelm Slam* supprime le -1 dé de Feeble Flailing ;
+  - *Whip of God* : -1 dé de blessure au choix ;
+  - *Blood of the Lamb* (Cavalcade) : une Stigmatic Nun peut prendre STRONG pour 5 ducats ;
+  - *Mehterân* remplace *Counter-Charge* (Janissaries, Dervishes, Fāris, Janissary Officers) ; *Janissary Veteran* (+5) pour le Yüzbaşı et le Silahdar ;
+  - *Living Battering Ram* (Brazen Bull) après une charge réussie ;
+  - *Sandstorm* à 12″ était déjà en place.
+- **Cour** :
+  - les sorts d'une bande de la Cour se paient uniquement en Péchés (plus de sang) ;
+  - *Burning Inferno* inné et gratuit pour le Sorcerer, hors quota de pouvoirs ; ARMOUR PIERCING à 2 Péchés, IGNORE ARMOUR seulement à 3 ;
+  - *Beacon of Corruption* (Praetor), *Totemic* (Desecrated Saint), *Glory Lost* (Yoke Fiends) ;
+  - *Hateful* retiré : seule l'Iron Curule of Wrath garde la charge obligatoire (*Wrathful*, sans exclusion DEMONIC / BLACK GRAIL) ;
+  - action *Torture* (Torture Instrument) à la place de *Torturer* : réussite = +1 Péché, cible À terre sans jet de blessure ;
+  - *Left-Hand Path* : seulement pendant un Move ou un Dash, sans contact préalable avec un décor, redéploiement à 24″ au plus ; l'IA ne l'utilise plus ;
+  - Gluttony : limite 0-3 partagée entre Hell Knights et Sin Eaters of Gluttony ; Wrath : aiguillons des Pit Locusts à FIRE.
+- **Tests** : nouvelle page `tools/faction-rules-check.html` (37 contrôles) ; `preset-check` (Cour à 685 ducats, Great Hunger à 698) et `pride-check` (+1 Péché du Beacon) mis à jour. Toutes les pages passent ; parties IA contre IA Cour contre Graal noir et Sultanat contre Pèlerins sans erreur.
+- **Reporté** :
+  - Cour : les six règles de Yoke Fiend par trône (Greedy, Lustful, Envious, Gluttonous, Slothful…) et les capacités de Saint par trône, *Relentless*, *Goaded Forth*, *Aura of Sin*, *Blessing of the Serpent Moon* achetable, Sorcerer LEADER, Non Pavebo, Vetiti Voluptas, Omnia Devoranda, coûts des sorts de trône ; refaire `docs/HIGH-CATHEDRA-PRIDE-AUDIT.md` ;
+  - Mercenaires : paiement des sorts du Goetic Warlock (*Goetic Magick*) et *Goetic Portal* sans jet, *Disturbing Presence*, *Barbed Embrace* (sang à l'activation), *Devour the Guilty* / *Purge* du Sin Eater, options d'armement du Mamluk Faris, Spear of the Synod, achat d'armes de mêlée du Scripture Guardian, *Dignified Conduct* complet ;
+  - Pèlerins : *Path of Righteousness* (dépend d'une règle de Dash forcé absente) ;
+  - Graal noir : *Curse on Creation* (campagne), Torrent of Bile et Vile Ferment de Vomitus.
+
+Plan d'origine :
 
 1. **Cour** (L à XL) : paiement en Péchés, Burning Inferno, Beacon of Corruption, Totemic, Glory Lost, action Torture, Left-Hand Path, puis les six règles de Yoke Fiend et les pouvoirs par trône. `docs/HIGH-CATHEDRA-PRIDE-AUDIT.md` est à refaire ensuite.
 2. **Mercenaires** (M) : Witchburner, Scripture Guardian, Goetic Warlock, Sin Eater, Mamluk Faris.

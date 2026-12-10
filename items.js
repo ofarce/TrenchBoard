@@ -43,9 +43,10 @@ function itemsActivationStart(x){
   if(!x.crown) return;
   foes(x).filter(e => edge(x, e) <= 1).forEach(e => { e.inf = Math.min(6, (e.inf || 0) + 1); fx(e.x, e.y, '+🦠', '#9c4'); log(`<small>Locus of Despair : ${e.name} reçoit 1 marqueur d'infection.</small>`); });
 }
-// Gavel of Justice : +1 marqueur de sang supplémentaire (2 sur Black Grail / Demonic / Heretic), même sans effet
+// Found Guilty (v1.1) : +1 marqueur de sang après le jet de blessure du Gavel of Justice ou de Divine Judgement, même sans effet, si la cible appartient à une bande Fallen
+const isFallenSide = s => /hereticlegion|hereticnaval|courtofthesevenheadedserpent|cultoftheblackgrail/.test((SETUP[s] || {}).fid || '');
 async function itemsAfterWeaponInjury(att, t, w){
-  if(w && w.n === 'Gavel of Justice' && !t.dead){ const n = (t.kw.has('blackGrail') || t.kw.has('demonic') || t.kw.has('heretic')) ? 2 : 1; await giveBlood(att, t, n); log(`<small>Found Guilty : +${n} marqueur(s) de sang sur ${t.name}.</small>`); }
+  if(w && /^(Gavel of Justice|Divine Judgement)$/.test(w.n) && !t.dead && isFallenSide(t.side)){ await giveBlood(att, t, 1); log(`<small>Found Guilty : +1 marqueur de sang sur ${t.name}.</small>`); }
 }
 
 // Wind Amulet : une fois par partie, +3'' de mouvement pour l'activation

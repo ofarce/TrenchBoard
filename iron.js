@@ -6,8 +6,15 @@ const SECRET_NAMES = ['Medicine', 'Cartography and Geography', 'Secrets of Takwi
 const isFidai = fid => /fidaiofalamut/.test(fid || ''), isHoW = fid => /houseofwisdom/.test(fid || ''), isDefenders = fid => /defendersoftheironwall/.test(fid || '');
 
 (function ironPatch(){
+  const MEHTERAN = ['Mehterân', 'Dash : +1 dé supplémentaire à 4″ d’un Musical Instrument ami (total +2).'];
   for(const k in FACTIONS){
     const F = FACTIONS[k];
+    // v1.1 : Mehterân remplace Counter-Charge (Janissaries, Dervishes, Fāris, Janissary Officers) ; Janissary Veteran (+5) pour le Yüzbaşı ; Living Battering Ram (Brazen Bull)
+    if(/ironsultanate/.test(k)) (F.units || []).forEach(d => {
+      if(d.abilList.some(a => /^Counter-Charge/i.test(a[0]))){ d.abilList = d.abilList.map(a => /^Counter-Charge/i.test(a[0]) ? MEHTERAN : a); d.txt = d.abilList.map(([n, t]) => n + ' — ' + t).join(' · '); }
+      if(/^(Yüzbaşı Captain|Silahdar)$/.test(d.n) && !d.up.some(x => x.n === 'Janissary Veteran')) d.up.push({n:'Janissary Veteran', c:5, lim:0, kws:[], eqs:[], text:'Gagne Mehterân : +1 dé de Dash supplémentaire à 4″ d’un Musical Instrument ami.'});
+      if(d.n === 'Brazen Bull' && !d.abilList.some(a => /Living Battering Ram/.test(a[0]))){ d.abilList.push(['Living Battering Ram', 'Après une charge réussie : jet de réussite par ennemi à 1″ (-1 dé si socle ≥ 40 mm) ; réussite = ennemi À terre.']); d.txt = d.abilList.map(([n, t]) => n + ' — ' + t).join(' · '); }
+    });
     if(isFidai(k)){
       // Art of Assassination : réservé aux Sultanate Assassins et Master Assassins ; Dervishes : Ignore Off-hand Weapon (à la place de Strong)
       (F.units || []).forEach(d => { if(!/^(Master Assassin|Sultanate Assassin)$/.test(d.n)) d.up = (d.up || []).filter(x => !ART_NAMES.includes(x.n)); });
@@ -208,4 +215,13 @@ async function ironBatteryShoot(u, b, t){
 async function ironAIBattery(u){
   const b = ironReadyBatteries(u)[0];
   if(b) await ironBatteryShoot(u, b, ironBatteryTargets(u, b).sort((a, c) => c.cost-a.cost)[0]);
+}
+
+// Living Battering Ram (Brazen Bull, v1.1) : après une charge réussie, chaque ennemi à 1″ est mis À terre sur un jet réussi (-1 dé si socle ≥ 40 mm)
+async function ironAfterCharge(u){
+  if(!hasAb(u, 'Living Battering Ram')) return;
+  for(const e of foes(u).filter(e => !e.down && !e.dead && edge(u, e) <= 1)){
+    const big = e.r * 2 * 25.4 >= 39.5, res = await successRoll(u, {mod:big ? -1 : 0, label:'Living Battering Ram'});
+    if(res !== 'fail' && !e.down){ e.down = true; e.fort = false; fx(e.x, e.y, 'À terre', '#fa4'); log(`${ulabel(u)} renverse ${ulabel(e)} (Living Battering Ram).`); }
+  }
 }

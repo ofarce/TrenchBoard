@@ -139,7 +139,7 @@ async function itemsPostDeploy(){
 // ---------- Actions spéciales ----------
 function itemsSpecials2(u){
   const o = [], enemyNear = foes(u).some(e => edge(u, e) <= 1);
-  if(u.def.n === 'Gregori Gula' && !u.used.shoot && !u.used['ex:it:vomit'] && !enemyNear) o.push({key:'ex:it:vomit', n:'Vomitus (Torrent of Bile)', tip:'Pas de jet de réussite : ligne de 8″, une blessure par modèle touché (amis compris). Vile Ferment : 2 infections = +1 modificateur.', used:false, coded:true});
+  if(u.def.n === 'Gregori Gula' && (u.ups || []).includes('Unholy Gut') && !u.used.shoot && !u.used['ex:it:vomit'] && !enemyNear) o.push({key:'ex:it:vomit', n:'Vomitus (Torrent of Bile)', tip:'Pas de jet de réussite : ligne de 8″, une blessure par modèle touché (amis compris). Vile Ferment : 2 infections = +1 modificateur.', used:false, coded:true});
   if(u.shark && !u.sharkUsed) o.push({key:'ex:it:frenzy', n:'Blood Frenzy (Shark Tooth)', tip:'Une fois par partie : si un modèle à 1″ a du sang, +1D à vos attaques de mêlée jusqu’à la fin de l’activation.', used:false, coded:true});
   if(u.wireAvail && !u.wireUsed && !u.used.fight && enemyNear) o.push({key:'ex:it:wire', n:'De-Coronate (Saw Wire)', tip:'Une fois par partie, à la place d’un Combat : +2 dés de blessure contre un Élite ou une base ≥ à la vôtre ; 2 Péchés si la cible est hors de combat.', used:false, coded:true});
   if(u.rope && !u.ropeUsed) o.push({key:'ex:it:rope', n:'Unsummon (Iscariot’s Rope)', tip:'Le modèle se met lui-même hors de combat.', used:false, coded:true});

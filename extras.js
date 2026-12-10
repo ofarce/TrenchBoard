@@ -66,7 +66,8 @@ const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers|papalsta
     }
     if(/kingdomofalba/.test(k)){
       ownArm(F);
-      F.arm.armour = F.arm.armour.map(i => i.id === 'reinf' ? Object.assign({}, i, {only:[...(i.only || []), 'Highland Lieutenant', 'Highland Mechanized Infantry']}) : i);
+      F.arm.armour = F.arm.armour.map(i => i.id === 'reinf' ? Object.assign({}, i, {only:[...(i.only || []), 'Highland Lieutenant', 'Highland Mechanized Infantry']}) : i);      // Highland Strength (v1.1) : les Shock Troopers remplacent Assault Drill par Reiver Legacy
+      (F.units || []).filter(d => /Shocktrooper$/.test(d.n)).forEach(d => { d.abilList = d.abilList.map(a => /^Assault Drill/i.test(a[0]) ? ['Reiver Legacy', 'Ignore l’effet du mot-clé HEAVY pour 1 arme de mêlée et peut manier une arme de mêlée à 2 mains comme une arme à 1 main.'] : a); });
     }
     // Eire Rangers : Fianna (Shocktroopers uniquement), Berserker (Lieutenant ou Fianna), Light Infantry (pas de Greatsword pour le Mechanized Heavy Infantry)
     if(/eirerangers/.test(k)){
@@ -85,7 +86,7 @@ const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers|papalsta
       if(!(d.n === 'Shocktrooper' || d.kw.includes('elite'))) d.up = (d.up || []).filter(x => x.n !== 'Chewa');
     });
     // Red Brigade : Loyal Hound (5, limite 2) — le chien peut former une Fireteam avec 1 modèle
-    if(k === 'fc_newantioch_fv_redbrigade') (F.units || []).filter(d => /Dog$/.test(d.n)).forEach(d => { d.up = d.up || []; if(!d.up.some(x => x.n === 'Loyal Hound')) d.up.push({n:'Loyal Hound', c:5, lim:2, kws:[], eqs:[], text:'Le chien peut former une Fireteam avec 1 modèle de la bande.', rule:true}); });
+    if(k === 'fc_newantioch_fv_redbrigade') (F.units || []).filter(d => /Dog$/.test(d.n)).forEach(d => { d.up = d.up || []; if(!d.up.some(x => x.n === 'Loyal Hound')) d.up.push({n:'Loyal Hound', c:5, lim:2, kws:[], eqs:[], text:'Le chien forme une Fireteam supplémentaire avec 1 modèle non-chien (qui paie aussi 5 ducats). Jusqu’à 2 Fireteams de ce type, en plus de celles de New Antioch.', rule:true}); });
     // Knights of Avarice : Corrupt Merchants, Preserve the Loot, Goetic Warlocks (mercenaires)
     if(k === 'fc_hereticlegion_fv_knightsofavarice'){
       ownArm(F);
@@ -161,9 +162,9 @@ function exPostInjury(t, out){
 }
 function exSpecials(u){
   const o = [];
-  if(hasAb(u, 'Torturer')) o.push({key:'ex:tort', n:'Torturer (attaquer un allié)', tip:'Attaque de mêlée contre un allié à 1″ qui n’est pas Démoniaque. Le Yoke Fiend ne peut pas attaquer de nouveau pendant cette activation.', used:!!u.used.fight || !!u.used['ex:tort'], coded:true});
+  if(u.melee.includes('torture') || (u.items || []).includes('Torture Instrument')) o.push({key:'ex:tort', n:'Torture', tip:'Torture Instrument (v1.1) : à la place d’un Fight, attaque de mêlée contre un allié à 1″ non Démoniaque. Réussite : +1 Péché pour le tortionnaire, la cible est mise À terre sans jet de blessure.', used:!!u.used.fight || !!u.used['ex:tort'], coded:true});
   if(hasAb(u, "Hegemon's Will")) o.push({key:'ex:cmd', n:"Command Bereaved (Hegemon's Will)", tip:'Retire des marqueurs d\'infection d\'ennemis ; pour chaque marqueur retiré, un Bereaved à 18\'\' (1 commande par tour et par Bereaved) exécute un Move, un Shoot, une Charge ou un Fight.', used:!!u.used['ex:cmd'], coded:true});
-  if(u.mine && !u.mineDone) o.push({key:'ex:mine', n:'Trigger (Sarcophagus Mine)', tip:'Jet risqué +1D. Réussite : le Sarcophagus Mine explose — tous les modèles à 3\'\' en vue (amis et ennemis) subissent une attaque à distance avec Éclats (+1 dé de blessure à 1\'\'), puis le porteur est mis Hors de combat. Détonation automatique si un ennemi finit un mouvement à 3\'\'.', used:!!u.used['ex:mine'], coded:true});
+  if(u.mine && !u.mineDone) o.push({key:'ex:mine', n:'Trigger (Sarcophagus Mine)', tip:'ACTION sans jet (v1.1) : le Sarcophagus Mine explose — tous les modèles à 3\'\' en vue (amis et ennemis) subissent une attaque à distance avec Éclats (+1 dé de blessure à 1\'\'), puis le porteur est mis Hors de combat. Détonation automatique si un ennemi finit un mouvement à 3\'\'.', used:!!u.used['ex:mine'], coded:true});
   if(typeof hungerSpecials === 'function') o.push(...hungerSpecials(u));
   if(typeof ironSpecials === 'function') o.push(...ironSpecials(u));
   if(typeof itemsSpecials === 'function') o.push(...itemsSpecials(u));
@@ -183,15 +184,23 @@ async function exRun(u, key){
   if(key.startsWith('ex:tr:')) return trainRun(u, key);
   if(key === 'ex:tort'){
     const tg = friends(u).filter(f => edge(u, f) <= 1 && !f.kw.has('demonic'));
-    if(!tg.length){ log('<small>Torturer : aucun allié non Démoniaque à 1″.</small>'); return; }
-    const go = async t => { u.used['ex:tort'] = true; u.used.fight = true; u.used.shoot = true; u.fought = true; u.fort = false; note(u, 'Torturer : ' + t.name); log(`${ulabel(u)} torture ${ulabel(t)} (Torturer).`); await resolveAttack(u, t, u.melee[0], {melee:true}); };
+    if(!tg.length){ log('<small>Torture : aucun allié non Démoniaque à 1″.</small>'); return; }
+    const go = async t => { u.used['ex:tort'] = true; u.used.fight = true; u.fought = true; u.fort = false; note(u, 'Torture : ' + t.name); log(`${ulabel(u)} torture ${ulabel(t)}.`);
+      const res = await successRoll(u, {mod:u.mD || 0, label:'Torture', attack:true}); if(res === 'fail') return;
+      if(typeof gainSin === 'function') gainSin(u, 1, 'Torture'); if(!t.down){ t.down = true; t.fort = false; fx(t.x, t.y, 'À terre', '#fa4'); log(`${ulabel(t)} est mis À terre (Torture).`); } };
     G.mode = {type:'pick', hint:'Cliquez sur l’allié à torturer (1″, non Démoniaque).', targets:tg, cb:go}; return;
   }
   if(key === 'ex:cmd') return exCommand(u);
-  if(key === 'ex:mine'){ u.used[key] = true; note(u, 'Sarcophagus Mine : Trigger'); const res = await successRoll(u, {mod:1, risky:true, label:'Trigger Sarcophagus Mine'}); if(res !== 'fail') await mineDetonate(u); }
+  if(key === 'ex:mine'){ u.used[key] = true; note(u, 'Sarcophagus Mine : Trigger'); await mineDetonate(u); }   // v1.1 : détonation sans jet
 }
-async function exAfterMove(u){   // interruption : un ennemi finit son mouvement à 3" d'un porteur de Sarcophagus Mine
+async function exAfterMove(u){   // interruption : un ennemi finit son mouvement à 3" d'un porteur de Sarcophagus Mine ou de Bolgias Gut
   if(u.dead) return;
+  for(const m of foes(u).filter(m => m.bolgias && !m.bolgiasDone && !m.dead && edge(m, u) <= 3)){
+    let go = true;
+    if(!isAI(m.side)) go = await askFor(m.side,'Bolgias Gut', [{label:'Éclater', value:1}, {label:'Non', value:0}], `${esc(u.name)} finit son mouvement à 3'' de ${esc(m.name)} : interrompre son activation et faire éclater le Bolgias Gut ?`);
+    else { const en = foes(m).filter(o => edge(m, o) <= 3).length, fr = friends(m).filter(o => edge(m, o) <= 3).length; go = en > 0 && en > fr; }
+    if(go){ await bolgiasBurst(m); if(u.dead && G.act && G.act.set.includes(u)) endAct(); }
+  }
   for(const m of foes(u).filter(m => m.mine && !m.mineDone && !m.dead && edge(m, u) <= 3)){
     let go = true;
     if(!isAI(m.side)) go = await askFor(m.side,'Sarcophagus Mine', [{label:'Détoner', value:1}, {label:'Non', value:0}], `${u.name} finit son mouvement à 3'' de ${m.name} : interrompre son activation et détoner ?`);
@@ -355,15 +364,21 @@ function exValidate(S, errs){
   if(!ftMax && S.roster.some(e => e.ft)) errs.push('Fireteams : aucune règle de faction ou capacité mercenaire ne les autorise');
   if(ftMax){
     const teams = [...new Set(S.roster.map(e => e.ft).filter(Boolean))].sort();
-    S.roster.forEach(e => { if(e.ft && 'ABC'.indexOf(e.ft) >= ftMax) errs.push(`Fireteam ${e.ft} : non autorisée pour cette bande`); });
+    S.roster.forEach(e => { if(e.ft && FT_LETTERS.indexOf(e.ft) >= ftMax) errs.push(`Fireteam ${e.ft} : non autorisée pour cette bande`); });
     if(teams.length > ftMax) errs.push(`Fireteams : maximum ${ftMax} pour cette bande (${teams.length} sélectionnées)`);
-    if(ftMax > ftBase){
-      const extraTeam = 'ABC'[ftBase];
+    if(fireteamRegularLimit(fid, S.roster) > ftBase){
+      const extraTeam = FT_LETTERS[ftBase];
       if(S.roster.some(e => e.ft === extraTeam) && !S.roster.some(e => e.ft === extraTeam && isMamlukFaris(fid, e)))
         errs.push(`Fireteam ${extraTeam} : le Mamluk Faris doit en faire partie`);
     }
   }
-  if(fid === 'fc_newantioch_fv_redbrigade') S.roster.forEach(e => { if(e.ft && /Dog$/.test(e.t) && !(e.ups || []).includes('Loyal Hound')) errs.push(`${e.t} : doit avoir Loyal Hound pour rejoindre une Fireteam`); });
+  if(fid === 'fc_newantioch_fv_redbrigade'){   // Loyal Hound v1.1 : un chien (avec Loyal Hound) et un non-chien par Fireteam de chien
+    S.roster.forEach(e => { if(!e.ft) return; const hound = isHoundTeam(fid, S.roster, e.ft);
+      if(isDogEntry(e) && !hound) errs.push(`${e.t} : un chien ne rejoint qu'une Fireteam Loyal Hound (${FT_LETTERS.slice(fireteamRegularLimit(fid, S.roster), ftMax).split('').join(' ou ')})`);
+      if(isDogEntry(e) && !(e.ups || []).includes('Loyal Hound')) errs.push(`${e.t} : doit avoir Loyal Hound pour rejoindre une Fireteam`); });
+    [...new Set(S.roster.filter(e => e.ft && isHoundTeam(fid, S.roster, e.ft)).map(e => e.ft))].forEach(ft => { const m = S.roster.filter(e => e.ft === ft);
+      if(m.filter(isDogEntry).length !== 1) errs.push(`Fireteam ${ft} (Loyal Hound) : exactement 1 chien et 1 non-chien`); });
+  }
   if(/eirerangers/.test(fid)) S.roster.forEach(e => { const d = unitDef(fid, e.t); if(!d) return; const x = eff(fid, e);
     if((e.ups || []).includes('Berserker')){ if(d.n === 'Shocktrooper' && !(e.ups || []).includes('Fianna')) errs.push('Berserker : un Shocktrooper doit être Fianna'); if(x.armour && x.armour !== 'none') errs.push(`${d.n} : un Berserker ne peut pas porter d'armure`); }
     if(!/^Mechanized Heavy Infantry$/.test(d.n)) [x.ranged, e.ranged2, x.melee1, x.melee2, e.melee3].forEach(id => { const w = id && WEAPONS[id]; if(w && (w.kw || []).includes('heavy') && id !== 'gsword' && !/Satchel/i.test(w.n)) errs.push(`${d.n} : Light Infantry — seul le Mechanized Heavy Infantry peut avoir ${w.n}`); }); });
@@ -407,3 +422,19 @@ async function exGameStart(){
 }
 if(typeof PIL_CODED !== 'undefined') PIL_CODED.add(normName("Hegemon's Will"));
 if(typeof PIL_CODED !== 'undefined') PIL_CODED.add(normName('Torturer'));
+
+// ===== Mercenaires v1.1 (Mercenaries Compendium) : profils, mots-clés et armes =====
+(function merc11Patch(){
+  WEAPONS.x_judgement = {n:'Divine Judgement', t:'r', range:18, hands:0, kw:['fire', 'ignoreCover', 'ignoreLong'], generic:true};
+  WEAPONS.x_crushing = Object.assign({}, WEAPONS.tenderizer, {n:'Tenderiser Maul (Crushing Blow)', injM:2, sweep:false});
+  if(WEAPONS.ironclaws) Object.assign(WEAPONS.ironclaws, {n:'Flaying Iron Claws', hands:2, kw:['critical', 'innate']});
+  const addKw = (d, ...k) => k.forEach(x => { if(!d.kw.includes(x)) d.kw.push(x); });
+  for(const k in FACTIONS) (FACTIONS[k].units || []).forEach(d => {
+    if(d.n === 'Witchburner' && d.merc){ d.glory = 6; d.m = 2; addKw(d, 'elite', 'fear', 'negateDifficultTerrain', 'negateFire', 'tough'); ['difficultterrain', 'fire'].forEach(n => { if(!d.neg.includes(n)) d.neg.push(n); }); }
+    if(d.n === 'Observer' && d.merc) d.glory = 5;
+    if(d.n === 'Scripture Guardian') d.r = 2;
+    if(d.n === 'Mamluk Faris') addKw(d, 'ignoreOffhandWeapon');
+    if(d.n === 'Goetic Warlock'){ d.kw = d.kw.filter(x => x !== 'negateFire'); d.neg = d.neg.filter(x => x !== 'fire');
+      d.abilList = d.abilList.map(a => /^Goetic Gaze/i.test(a[0]) ? ['Necrotic Gaze', 'Sort (coût 0) : attaque à distance de 24″ sur n’importe quel modèle, même au contact ; réussite : double ses marqueurs de sang (max 6), ou 1 s’il n’en a aucun.'] : a); }
+  });
+})();

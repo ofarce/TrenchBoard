@@ -1,0 +1,106 @@
+<!doctype html><meta charset="utf-8"><title>Capacités de faction v1.1 — tests</title><pre id="out">RUNNING</pre>
+<script>window.onerror=(m)=>document.getElementById('out').textContent='FAIL '+m;</script>
+<script src="../data.js"></script><script src="../weapons2.js"></script><script src="../factions.js"></script><script src="../compendium.js"></script><script src="../roster.js"></script><script src="../engine.js"></script><script src="../scenario.js"></script><script src="../actions.js"></script><script src="../court.js"></script><script src="../pilgrims.js"></script><script src="../extras.js"></script><script src="../hunger.js"></script><script src="../iron.js"></script><script src="../items.js"></script><script src="../items2.js"></script><script src="../pride.js"></script><script src="../train.js"></script><script src="../supply.js"></script><script src="../looters.js"></script><script src="../breathe.js"></script><script src="../ai-tactics.js"></script>
+<script>const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');</script>
+<script>
+// Étape 5 de docs/regles-1.1/CHANGELOG-ET-PLAN.md : capacités de faction v1.1 (Hérétiques, Graal noir, Mercenaires, Pèlerins, Sultanat, Cour).
+(async()=>{
+const checks=[],check=(v,m)=>{if(!v)throw Error(m);checks.push(m);document.getElementById('out').textContent='RUNNING '+checks.length+' '+m;};
+const real={successRoll,injuryRoll,resolveAttack};
+log=()=>{};fx=()=>{};refresh=()=>{};showDice=()=>null;rollTag=()=>{};focusBoth=async()=>{};lobBlast=async()=>{};slashFx=()=>{};abilityFx=()=>{};timedFx=()=>{};note=()=>{};
+let serial=0;
+function reset(f0='fc_newantioch',f1='fc_newantioch'){
+ setBoardSize(36);for(const k in staticCache)delete staticCache[k];
+ SETUP[0]={fid:f0,ai:true,name:'A',roster:[],budget:700};SETUP[1]={fid:f1,ai:true,name:'B',roster:[],budget:700};
+ G={scn:{id:'skirmish'},turn:1,phase:'play',terrain:[],terrainPieces:[],units:[],players:[{},{}],fx:[],shots:[],hist:[],vp:[0,0],deeds:{},fast:true,act:{done:false,set:[],hits:{}}};
+ successRoll=real.successRoll;injuryRoll=real.injuryRoll;resolveAttack=real.resolveAttack;
+}
+function unit(name,side=0,kit={},point={x:10,y:10}){
+ const entry=Object.assign(newEntry(name),kit),u=makeUnit(side,entry,serial++,1);Object.assign(u,point,{placed:true});G.units.push(u);return u;
+}
+const entry=(fid,name,kit={})=>Object.assign(newEntry(unitDef(fid,name).id),kit);
+try{
+ // ---------- Hérétiques ----------
+ reset('fc_hereticlegion');const HL='fc_hereticlegion';
+ SETUP[0].roster=[entry(HL,'Artillery Witch'),entry(HL,'Artillery Witch')];
+ check(validate(0).errs.some(e=>/Artillery Witch : maximum 1/.test(e)),'Artillery Witch : une seule sous 1000 ducats');
+ SETUP[0].budget=1000;check(!validate(0).errs.some(e=>/Artillery Witch : maximum/.test(e)),'Artillery Witch : une seconde à 1000 ducats');
+
+ // ---------- Graal noir ----------
+ const BG='fc_cultoftheblackgrail',GH='fc_cultoftheblackgrail_fv_thegreathunger';
+ const thrall=unitDef(BG,'Grail Thrall');
+ check(['Bolgias Gut','Hellfly Host','Leech Grip','Tapeworm Throng'].every(n=>thrall.up.some(u=>u.n===n)),'Grail Thralls : quatre Grail Strains');
+ reset(BG);SETUP[0].roster=[entry(BG,'Grail Thrall',{ups:['Leech Grip','Tapeworm Throng']})];
+ check(validate(0).errs.some(e=>/Grail Strains \(max 1\)/.test(e)),'Grail Strains : 1 par Thrall sous 1000');
+ SETUP[0].budget=1000;check(!validate(0).errs.some(e=>/Grail Strains/.test(e)),'Grail Strains : 2 par Thrall à 1000');
+ const am=unitDef(BG,'Amalgam');
+ check(am.fixed.ranged==='glutarsenal' && am.fixed.melee==='glutarsenalm' && !am.kw.includes('strong') && am.kw.includes('unpromotable'),'Amalgam : Gluttonous Arsenal imposé, sans STRONG');
+ check(am.abilList.some(a=>a[0]==='Absorb') && !am.abilList.some(a=>/Six-Armed/.test(a[0])),'Amalgam : Absorb remplace Six-Armed Monstrosity');
+ check(!Object.values(FACTIONS[BG].arm).flat().some(i=>/^Amalgam only$/i.test((i.r||'').trim())),'Machine Gun « Amalgam only » retiré');
+ reset(BG);let a=unit(am.id),e=unit('Yeoman',1,{}, {x:10,y:11.6});
+ check(a.amalgam && a.infMelee,'Amalgam : Putrid Spray (infection en mêlée)');
+ const hag=unitDef(GH,'Matagot Hag'),rav=unitDef(GH,'Ravenous');
+ check(!hag.up.some(u=>u.n==='Hellfly Host') && rav.up.some(u=>u.n==='Hellfly Host'),'Great Hunger : Hellfly Host réservé aux Ravenous');
+ const dj=hag.up.find(u=>u.n==='Devouring Jaws');check(dj && dj.c===0 && dj.g===2,'Devouring Jaws : 2 gloire, 0 ducat');
+ reset(GH);SETUP[0].roster=[entry(GH,'Matagot Hag',{ups:['Devouring Jaws']})];check(validate(0).glory>=2,'Devouring Jaws compté en gloire');
+ check(unitDef(GH,'Gregori Gula').up.some(u=>u.n==='Unholy Gut' && u.c===40),'Gregori Gula : Unholy Gut à 40 ducats');
+ // Leech Grip : 1 sang sur la retraite
+ reset(BG);const leech=unit('Grail Thrall',0,{ups:['Leech Grip']}),run=unit('Yeoman',1,{}, {x:10,y:11.2});
+ check(leech.mD===0,'Leech Grip : mêlée +0');await hungerOnRetreat(run);check(run.blood===1,'Leech Grip : 1 marqueur de sang à la retraite');
+
+ // ---------- Mercenaires ----------
+ const wb=unitDef('fc_newantioch','Witchburner');
+ check(wb.glory===6 && wb.m===2 && wb.kw.includes('tough') && wb.kw.includes('negateFire'),'Witchburner : 6 gloire, mêlée +2, TOUGH, NEGATE FIRE');
+ check(unitDef('fc_newantioch','Observer').glory===5,'Observer : 5 gloire');
+ check(WEAPONS.x_judgement.range===18 && WEAPONS.x_judgement.kw.includes('fire'),'Divine Judgement : attaque 18″ FIRE');
+ // Necrotic Gaze : double le sang
+ reset('fc_hereticlegion');successRoll=async()=>'success';
+ const wl=unit(unitDef('fc_hereticlegion','Goetic Warlock').id),gz=unit('Yeoman',1,{}, {x:10,y:20});gz.blood=2;
+ await doGaze(wl,gz);check(gz.blood===4,'Necrotic Gaze : 2 → 4 marqueurs de sang');
+ gz.blood=0;await doGaze(wl,gz);check(gz.blood===1,'Necrotic Gaze : 1 marqueur si aucun');
+ // Vengeful Scripture : critique, bonus par sang doublé
+ let last=null;injuryRoll=async(att,t,w)=>{last=w;};successRoll=async()=>'crit';gz.blood=3;
+ await doVengeful(wl,gz);check(last.injM===6 && last.kw.includes('ignoreArmour'),'Vengeful Scripture : critique, +2 par marqueur de sang');
+ // Found Guilty : seulement contre une bande Fallen
+ reset('fc_newantioch','fc_newantioch');const burner=unit(wb.id),loyal=unit('Yeoman',1,{}, {x:10,y:11});
+ await itemsAfterWeaponInjury(burner,loyal,{n:'Gavel of Justice'});check(loyal.blood===0,'Found Guilty : aucun effet contre une bande Faithful');
+ SETUP[1].fid='fc_hereticlegion';await itemsAfterWeaponInjury(burner,loyal,{n:'Gavel of Justice'});check(loyal.blood===1,'Found Guilty : +1 sang contre une bande Fallen');
+
+ // ---------- Pèlerins & Sultanat ----------
+ reset('fc_trenchpilgrim');let hits=[];injuryRoll=async(att,t,w)=>{hits.push([t,w]);};applyInjury=async()=>{};endAct=()=>{};
+ const pr=unit('Ecclesiastic Prisoner',0,{eq:['martyrdom device']}),near=unit('Yeoman',1,{}, {x:10,y:12});G.terrain=[{k:'wall',x:9,y:13,w:4,h:.5,height:3,cover:true}];
+ const hidden=unit('Yeoman',1,{}, {x:10,y:14.2});
+ await pilMartyrdom(pr);check(hits.length===1 && hits[0][0]===near && hits[0][1].kw.includes('shrapnel'),'Martyrdom Device : ligne de vue requise, attaque SHRAPNEL');void hidden;
+ const jan=unitDef('fc_ironsultanate','Janissary');check(jan.abilList.some(a=>a[0]==='Mehterân') && !jan.abilList.some(a=>/Counter-Charge/.test(a[0])),'Janissary : Mehterân remplace Counter-Charge');
+ check(unitDef('fc_ironsultanate','Yüzbaşı Captain').up.some(u=>u.n==='Janissary Veteran'),'Yüzbaşı : option Janissary Veteran');
+ reset('fc_ironsultanate');successRoll=async()=>'success';const bull=unit('Brazen Bull'),victim=unit('Yeoman',1,{}, {x:10,y:11.6});
+ await ironAfterCharge(bull);check(victim.down,'Living Battering Ram : ennemi à 1″ mis À terre');
+
+ // ---------- Cour ----------
+ const CT='fc_courtofthesevenheadedserpent';
+ reset(CT);const sorc=unit('Sorcerer');check(hasP(sorc,'Burning Inferno'),'Sorcerer : Burning Inferno inné');
+ SETUP[0].roster=[entry(CT,'Sorcerer',{gp:['Burning Inferno','Raining Blood']})];check(!validate(0).errs.some(e=>/pouvoirs goétiques/.test(e)),'Burning Inferno hors quota de pouvoirs');
+ // Paiement en Péchés seulement
+ reset(CT);const caster=unit('Sorcerer'),foe=unit('Yeoman',1,{}, {x:20,y:20});foe.blood=4;caster.sin=0;
+ check(poolTotal(caster)===0,'Cour : le sang des ennemis ne paie plus les sorts');caster.sin=2;check(poolTotal(caster)===2,'Cour : les Péchés paient les sorts');
+ // Beacon of Corruption et Totemic
+ reset(CT);const pr2=unit('Praetor');G.act.set=[pr2];await courtActivationStart(pr2);check(pr2.sin===1,'Praetor : Beacon of Corruption +1 Péché');
+ reset(CT);const saint=unit(unitDef(CT,'Desecrated Saint').id),yf=unit('Yoke Fiend',0,{}, {x:10,y:11.6});G.act.set=[yf];await courtActivationStart(yf);check(yf.sin===1,'Desecrated Saint : Totemic +1 Péché');void saint;
+ // Glory Lost
+ reset(CT);const y1=unit('Yoke Fiend'),y2=unit('Yoke Fiend',0,{}, {x:14,y:10}),tg=unit('Yeoman',1,{}, {x:10,y:11.6});
+ const base=attackProfile(y1,tg,y1.melee[0]||'unarmed',{melee:true}).mod;y2.sin=3;
+ check(attackProfile(y1,tg,y1.melee[0]||'unarmed',{melee:true}).mod===base+1,'Yoke Fiend : Glory Lost +1 dé à 3 Péchés');
+ // Hateful retiré hors Colère
+ reset(CT);const hf=unit('Yoke Fiend'),near2=unit('Yeoman',1,{}, {x:10,y:16});check(!hatefulTarget(hf),'Yoke Fiend : plus de charge Hateful hors Iron Curule of Wrath');void near2;
+ // Torture
+ reset(CT);successRoll=async()=>'success';const tor=unit('Yoke Fiend',0,{melee1:'torture'}),vic2=unit('Wretched',0,{}, {x:10,y:11.4});
+ G.mode=null;await exRun(tor,'ex:tort');if(G.mode && G.mode.cb) await G.mode.cb(vic2);
+ check(vic2.down && tor.sin===1,'Torture : cible À terre, +1 Péché');
+ // Left-Hand Path : plus pendant une charge
+ reset(CT);const hunter=unit('Hunter of the Left-Hand Path',0,{gp:['Left-Hand Path']});hunter._mm='charge';
+ check(await courtLHP(hunter,[[10,10],[11,10]])===false,'Left-Hand Path : pas pendant une Charge');
+
+ document.getElementById('out').textContent='PASS '+checks.length+' checks\n'+checks.join('\n');
+}catch(e){document.getElementById('out').textContent='FAIL '+e.stack+'\nPassed:\n'+checks.join('\n');}
+})();
+</script>

@@ -64,7 +64,7 @@ async function doMoveTo(u, k, R, mode){
     if(typeof hungerOnRetreat === 'function') await hungerOnRetreat(u);
     let skipHits = false; if(typeof offerSpell === 'function' && hasP(u, 'Shadow Walker')) skipHits = !!await offerSpell(u, 'Shadow Walker', 'les ennemis ne peuvent pas frapper pendant sa retraite.');
     if(typeof itemsOnRetreat === 'function' && !(await itemsOnRetreat(u))) return false;   // Takwin Anqā Bird
-    const adj = (skipHits || u.grandAnchorite) ? [] : engagedWith(u);   // Grand Anchorite : pas d'attaque de mêlée sur sa retraite ; v1.1 : un ennemi à terre frappe aussi (-1D)
+    const adj = (skipHits || u.grandAnchorite) ? [] : engagedWith(u).filter(e => !(u.amalgam && e.r * 2 * 25.4 <= 32.5) && !(u.def.n === 'Witchburner' && !e.kw.has('elite')));   /* Elitist (Witchburner) : seuls les ELITE frappent */   // Unstoppable (Amalgam) : pas de frappe gratuite des socles de 32 mm ou moins   // Grand Anchorite : pas d'attaque de mêlée sur sa retraite ; v1.1 : un ennemi à terre frappe aussi (-1D)
     for(const e of adj){
       if(u.dead || u.down) break;
       log(`${ulabel(e)} frappe ${ulabel(u)} pendant la retraite !`);
@@ -93,7 +93,7 @@ async function doDashRoll(u){
   let serenade = 0; if(typeof courtVar === 'function' && typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'fleshdivanoflust' && (u.sin || 0) > 0 && alive(u.side).some(f => f.horn)){ const go = isAI(u.side) ? true : await askFor(u.side,'Black Serenade', [{label:'Dépenser 1 Péché (+1D)', value:1}, {label:'Non', value:0}], 'Horn of Luxuria : +1D au jet de Dash.'); if(go){ u.sin--; serenade = 1; } }
   const fanfare0 = alive(u.side).some(f => (f === u || edge(u, f) <= 4) && (f.items || []).some(i => /^(Musical Instrument|Carnyx|Bagpipes)$/.test(i))) ? 1 : 0;
   const beastDash = typeof courtBeast === 'function' ? await courtBeast(u, 'dash') : 0;   // Spirit of the Beast
-  const fanfare = Math.max(fanfare0, angelic) + serenade + (u.cup ? 1 : 0) + beastDash;   // Fanfare (instrument 4'' / Angelic Instrument 8''), Black Serenade, Cup of Filth
+  const fanfare = Math.max(fanfare0, angelic) + serenade + (u.cup ? 1 : 0) + beastDash + (typeof mehteranDash === 'function' ? mehteranDash(u) : 0);   // Fanfare (instrument 4'' / Angelic Instrument 8''), Black Serenade, Cup of Filth
   const mod = fanfare + (u.thunder ? 1 : 0) + ((u.ups || []).includes('Rapid Assault') ? 1 : 0) + (/hereticnaval/.test(SETUP[u.side].fid) ? 1 : 0) + (typeof hasP === 'function' && hasP(u, 'Blind Rage') ? 1 : 0) + (typeof isCourt === 'function' && isCourt(u.side) && courtVar(u.side) === 'hungeringthroneofgluttony' && !u.kw.has('elite') ? 1 : 0);
   const pb = typeof pilDashBonus === 'function' ? pilDashBonus(u) : 0;
   let hd = 0; if(hasIt(u, /^Holy Diesel Engine$/)){ const go = isAI(u.side) ? u.blood < 3 : await askFor(u.side,'Holy Diesel Engine', [{label:'+2D (1 marqueur de sang)', value:1}, {label:'Non', value:0}], 'Advanced Design : +2D au jet de Dash, mais 1 marqueur de sang sur le modèle.'); if(go){ hd = 2; await giveBlood(null, u, 1); } }
@@ -176,6 +176,7 @@ async function doCharge(u, t){
   await execMove(u, path);
   ok=(ok || u._lhpDone) && !u.dead && !u.down && chargeTargets.every(e=>!e.dead && edge(u,e)<=1.000001);
   if(ok && typeof itemsAfterCharge === 'function') await itemsAfterCharge(u);
+  if(ok && typeof ironAfterCharge === 'function') await ironAfterCharge(u);
   if(ok){u.trenchChargeTargets=chargeTargets.filter(inTrench).map(e=>e.id);log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);if(lootersActive())lootersOnCharge(u,chargeTargets);}
   chargeResult(ok, `${bd.toFixed(1)}″ nécessaires · ${ok ? 'Au contact de ' + chargeTargets.map(e=>e.name).join(' et ') : u.dead ? 'Charge interrompue : hors de combat' : u.down ? 'Charge interrompue : à terre' : 'La cible n’est pas atteinte'}`);
   return ok;
@@ -261,7 +262,11 @@ async function doFight(u, t){
   const nearby = () => engagedWith(u);
   const attackWith = async (wid, off) => {
     const w = WEAPONS[wid];
-    if(w.sweep){ for(const e of nearby()){ if(u.dead || u.down) return; await resolveAttack(u, e, wid, {melee:true, offhand:off}); } return; }
+    if(w.sweep){   // Tenderiser Maul (Mulch) : Swinging Blow (1 attaque par ennemi à 1″) ou Crushing Blow (+2 au modificateur de blessure)
+      const en = nearby(); let crush = en.length === 1;
+      if(en.length > 1 && !isAI(u.side)) crush = await askFor(u.side, 'Mulch', [{label:'Swinging Blow', value:false}, {label:'Crushing Blow', value:true}], 'Swinging Blow : une attaque contre chaque ennemi à 1″. Crushing Blow : une attaque à +2 au modificateur de blessure.');
+      if(crush){ let t = en[0]; if(en.length > 1 && !isAI(u.side)){ const id = await askFor(u.side, 'Crushing Blow', en.map(e => ({label:e.name, value:e.id})), 'Cible du Crushing Blow'); t = en.find(e => e.id === id) || t; } if(t) await resolveAttack(u, t, 'x_crushing', {melee:true, offhand:off}); return; }
+      for(const e of en){ if(u.dead || u.down) return; await resolveAttack(u, e, wid, {melee:true, offhand:off}); } return; }
     const n = Math.max(w.cleave || 1, u.cleaveMelee || 0); let allHit = true, first = null;
     for(let i = 0; i < n; i++){
       if(u.dead || u.down) return;
@@ -291,9 +296,9 @@ const SPECIALS = {
   holdFire: {n:'Hold Your Fire!', abil:'holdFire', tip:'Désigne un ennemi en vue : l\'activation du Lieutenant s\'arrête et l\'adversaire doit activer ce modèle ensuite.'},
   sacrament:{n:'Ammunition Sacrament', abil:'sacrament', tip:'Jet risqué. Si réussi : un allié à 1\'\' en vue reçoit un sacrement jusqu\'à la fin de sa prochaine activation — Guided Path : +1D à ses tirs ; His Wrath : tirs avec Blast 2\'\' et Éclats ; His Word : +1 dé de blessure à ses tirs.'},
   hide:     {n:'Hide', abil:'hide', tip:'Jet risqué avec +1D. Si réussi : le modèle ne peut plus être ciblé par un tir ou une charge tant qu\'il n\'agit pas (déplacement, charge, tir) ou qu\'un ennemi n\'arrive pas à 1,5\'\'.'},
-  gaze:     {n:'Goetic Gaze', abil:'gaze', tip:'Jet de réussite. Si réussi : 1 marqueur de sang sur un ennemi à 24\'\' en vue (2 si critique).'},
+  gaze:     {n:'Necrotic Gaze', abil:'gaze', tip:'Jet de réussite. Si réussi : double les marqueurs de sang d\'un ennemi à 24\'\' en vue (max 6), ou 1 s\'il n\'en a aucun.'},
   portal:   {n:'Goetic Portal', abil:'portal', tip:'Jet risqué +1D. Si réussi : le Warlock se redéploie n\'importe où à 6\'\' (même à terre ou au contact).'},
-  vengeful: {n:'Vengeful Scripture', abil:'vengeful', tip:'Jet de réussite (+2D à moins de 9\'\', +1D sinon) sur un ennemi à 18\'\' en vue. Réussite : blessure avec +1 modificateur par marqueur de sang de la cible ; critique : ignore l\'armure et +1 dé de blessure.'},
+  vengeful: {n:'Vengeful Scripture', abil:'vengeful', tip:'Tir +2D sur un ennemi à 18\'\' en vue (ASSAULT, IGNORE COVER). Réussite : blessure avec +1 modificateur par marqueur de sang de la cible ; critique : ignore l\'armure, +1 dé de blessure, et le bonus par sang compte deux fois.'},
   treat:    {n:'Soigner (Medi-Kit)', eqs:'medi', tip:'Jet risqué (+2D pour un Combat Medic). Si réussi : retire 1 marqueur de sang d\'un modèle à 1\'\' (ou le vôtre), ou relève un allié à terre à 1\'\'.'},
 };
 // Liste des actions disponibles pour un modèle : codées + « manuelles » (effet à appliquer par le joueur)

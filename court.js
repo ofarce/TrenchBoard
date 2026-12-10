@@ -23,7 +23,7 @@ if(blackHeartTemplate) for(const k of FACTION_ORDER){
 (function(){
   for(const k of FACTION_ORDER){
     if(!COURT_RX.test(k)) continue; const F = FACTIONS[k]; F.goetic = F.goetic || [];
-    F.goetic.forEach(p => { if(p.cast && p.n === 'Greedy Hearts') p.n = 'Greedy Hearts (sort)'; });
+    F.goetic.forEach(p => { if(p.cast && p.n === 'Greedy Hearts') p.n = 'Greedy Hearts (sort)'; if(p.n === 'Burning Inferno'){ p.c = 0; p.innate = true; } });   // v1.1 : Burning Inferno inné et gratuit pour le Sorcerer
     COURT_EXTRA.forEach(p => { if(!F.goetic.some(q => q.n === p.n)) F.goetic.push(Object.assign({}, p)); });
     F.units.forEach(u => { if(u.n === 'Wretched') { u.max = 99; u.maxByDemonic = true; } });
     if(k === 'fc_courtofthesevenheadedserpent'){
@@ -82,10 +82,11 @@ async function courtBloodIntercept(src, t, n){
 // ================= Réserve et paiement des sorts =================
 // Les sorts se paient en marqueurs de sang retirés à des modèles non Démoniaques / non Black Grail (amis ou ennemis, n'importe où),
 // ou en marqueurs de Péché des modèles amis.
+// v1.1 : une bande de la Cour paie UNIQUEMENT en Péchés de modèles amis DEMONIC (Lust : tout modèle ami) ; les autres lanceurs gardent l'ancien paiement en sang.
 function goeticPool(caster){
-  const pool = [], lust = isCourt(caster.side) && courtVar(caster.side) === 'fleshdivanoflust';
+  const pool = [], court = isCourt(caster.side), lust = court && courtVar(caster.side) === 'fleshdivanoflust';
   alive().forEach(u => {
-    if(u.blood > 0 && !isDemonic(u) && !isBG(u)) pool.push({u, kind:'sang', n:u.blood});
+    if(!court && u.blood > 0 && !isDemonic(u) && !isBG(u)) pool.push({u, kind:'sang', n:u.blood});
     if((u.sin || 0) > 0 && u.side === caster.side && (isDemonic(u) || lust)) pool.push({u, kind:'péché', n:u.sin});
   });
   return pool;
@@ -103,7 +104,7 @@ function allocationModal(caster, cost, title){
     const pool = goeticPool(caster), take = pool.map(() => 0); const m = $('#modal'); m.classList.remove('hidden');
     const draw = () => {
       const sum = take.reduce((a, b) => a + b, 0);
-      m.innerHTML = `<div class="box wide"><h3>${title} — payer ${cost} marqueur(s)</h3><p>Retirez des marqueurs de sang (modèles non Démoniaques, amis ou ennemis) ou de Péché (modèles amis). <b>${sum} / ${cost}</b></p>
+      m.innerHTML = `<div class="box wide"><h3>${title} — payer ${cost} marqueur(s)</h3><p>${isCourt(caster.side) ? 'Retirez des marqueurs de Péché de modèles amis.' : 'Retirez des marqueurs de sang (modèles non Démoniaques, amis ou ennemis) ou de Péché (modèles amis).'} <b>${sum} / ${cost}</b></p>
         <div class="alloc">${pool.map((e, i) => `<div class="arow"><span style="color:${OWNER_COL[e.u.side]}">${e.u.name}</span> <small>${e.kind === 'sang' ? '🩸 sang' : '☠ péché'} (${e.n})</small><span><button data-i="${i}" data-d="-1">−</button> <b>${take[i]}</b> <button data-i="${i}" data-d="1">+</button></span></div>`).join('')}</div>
         <div class="btns"><button id="aAuto">Auto</button><button id="aOk" ${sum === cost ? '' : 'disabled'}>Payer</button><button id="aNo">Annuler</button></div></div>`;
       m.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i, d = +b.dataset.d; take[i] = clamp(take[i] + d, 0, pool[i].n); if(take.reduce((a, c) => a + c, 0) > cost) take[i] -= 1; draw(); });
@@ -196,12 +197,16 @@ async function courtActivationStart(u){
   const v = courtVar(u.side);
   if(typeof prideActivationStart==='function')prideActivationStart(u);
   u.cast = {}; u._omnia = false;
+  // v1.1 : Beacon of Corruption (Praetor : +1 Péché à chaque activation) ; Totemic (DEMONIC ami qui s'active à 1″ d'un Desecrated Saint : +1 Péché)
+  if(/^Praetor/.test(u.def.n)) gainSin(u, 1, 'Beacon of Corruption');
+  if(isDemonic(u) && !/^Desecrated Saint/.test(u.def.n) && friends(u).some(s => /^Desecrated Saint/.test(s.def.n) && edge(u, s) <= 1)) gainSin(u, 1, 'Totemic');
 }
 // Obligation de charger (Hateful) : renvoie la cible ou null
+// v1.1 : Hateful est retiré du Yoke Fiend de base ; seule la Colère garde la charge obligatoire (Wrathful), sans exclusion DEMONIC / BLACK GRAIL
 function hatefulTarget(u){
-  if(!u.abil.has('hateful') && !u.def.abilList.some(a => /Hateful/i.test(a[0]))) return null;
+  if(!(/^Yoke Fiend/.test(u.def.n) && isCourt(u.side) && courtVar(u.side) === 'ironcuruleofwrath')) return null;
   if(u.items.includes('Restraining Muzzle') || touching(u).length) return null;
-  const c = foes(u).filter(e => !isDemonic(e) && !isBG(e) && edge(u, e) <= 12 && hasLOS(u, e) && !isHidden(e)).sort((a, b) => edge(u, a) - edge(u, b))[0];
+  const c = foes(u).filter(e => edge(u, e) <= 12 && hasLOS(u, e) && !isHidden(e)).sort((a, b) => edge(u, a) - edge(u, b))[0];
   return c || null;
 }
 // Fin d'activation : Aura of Pride, Crown of Hellfire
@@ -224,7 +229,7 @@ const moraleSkipped = s => alive(s).some(u => hasP(u, 'Proud Defiance'));
 
 // ================= Sorts lancés par une action « Cast Spell » =================
 const CAST = {
-  'burning inferno':{target:'enemyLOS36', crates:true, async run(u, c, tgt){ if(tgt && tgt.alive === true && !tgt.def){ WEAPONS.x_burning_inferno = {n:'Burning Inferno', t:'r', range:36, blast:Math.max(1, c.cost), injD:0, kw:['scatter', 'fire', 'ignoreLong'], hands:0}; await infernoOnCache(u, tgt, WEAPONS.x_burning_inferno); return; } WEAPONS.x_burning_inferno = {n:'Burning Inferno', t:'r', range:36, blast:Math.max(1, c.cost), injD:0, kw:['scatter', 'fire', 'ignoreLong'], hands:0, infernoIA:true}; await resolveAttack(u, tgt, 'x_burning_inferno', {});   }},
+  'burning inferno':{target:'enemyLOS36', crates:true, async run(u, c, tgt){ if(tgt && tgt.alive === true && !tgt.def){ WEAPONS.x_burning_inferno = {n:'Burning Inferno', t:'r', range:36, blast:Math.max(1, c.cost), injD:0, kw:['scatter', 'fire', 'ignoreLong'], hands:0}; await infernoOnCache(u, tgt, WEAPONS.x_burning_inferno); return; } WEAPONS.x_burning_inferno = {n:'Burning Inferno', t:'r', range:36, blast:Math.max(1, c.cost), injD:0, kw:['scatter', 'fire', 'ignoreLong', ...(c.cost >= 2 ? ['armourPiercing'] : [])], hands:0, infernoIA:c.cost >= 3};   /* v1.1 : AP à 2 Péchés, IGNORE ARMOUR à 3 */ await resolveAttack(u, tgt, 'x_burning_inferno', {});   }},
   'slavemaster':{target:'friendYoke', async run(u, c, tgt){ const act = await askFor(u.side,'Slavemaster', [{label:'Move', value:'m'}, {label:'Shoot', value:'s'}, {label:'Fight', value:'f'}, {label:'Sacrifice', value:'x'}], 'Commande donnée à ' + tgt.name);
     if(act === 'x'){ tgt.dead = true; log(`${tgt.name} se sacrifie.`); fx(tgt.x, tgt.y, '☠', '#f44'); }
     else if(act === 's'){ const best = bestShotFor(tgt); if(best) await doShoot(tgt, best.wid, best.t); else log('<small>Aucune cible.</small>'); }
@@ -312,15 +317,18 @@ async function castSpell(u, key){
 }
 async function doGaze(u, t){
   abilityFx('gaze',u,t);
-  note(u, 'Goetic Gaze'); const res = await successRoll(u, {label:'Goetic Gaze', attack:true});
-  if(res !== 'fail') await giveBlood(u, t, res === 'crit' ? 2 : 1);
+  note(u, 'Necrotic Gaze'); const res = await successRoll(u, {label:'Necrotic Gaze', attack:true});
+  if(res === 'fail') return;
+  const b = t.blood || 0, add = b ? Math.min(6, b * 2) - b : 1;   // v1.1 : double les marqueurs de sang (max 6), 1 si aucun
+  if(add > 0) await giveBlood(u, t, add); log(`<small>Necrotic Gaze : ${t.name} passe de ${b} à ${t.blood} marqueur(s) de sang.</small>`);
 }
 async function doVengeful(u, t){
   abilityFx('scripture',u,t);
   note(u, 'Vengeful Scripture'); const near = edge(u, t) <= 9;
-  const res = await successRoll(u, {mod:near ? 2 : 1, label:'Vengeful Scripture', attack:true});
+  void near; const res = await successRoll(u, {mod:2, label:'Vengeful Scripture', attack:true});   // v1.1 : tir +2 dés
   if(res === 'fail') return;
-  await injuryRoll(u, t, {n:'Vengeful Scripture', kw:res === 'crit' ? ['ignoreArmour'] : [], injD:res === 'crit' ? 1 : 0, injM:t.blood}, {});
+  // Unmaking : +1 modificateur par marqueur de sang ; critique : IGNORE ARMOUR, +1 dé, et le bonus par sang compte deux fois
+  await injuryRoll(u, t, {n:'Vengeful Scripture', kw:res === 'crit' ? ['ignoreArmour', 'ignoreCover'] : ['ignoreCover'], injD:res === 'crit' ? 1 : 0, injM:(t.blood || 0) * (res === 'crit' ? 2 : 1)}, {});
 }
 async function doPortal(u, x, y){
   const d = Math.hypot(x - u.x, y - u.y); const st = getStatic(u.r);
@@ -353,6 +361,8 @@ async function aiCourt(u){
 // ---------- Objets de la Court : Unholy Relic, Arquebus (Batter), Bestial Skin Cloak, Chthonic Vessel ----------
 WEAPONS.x_arquebus_batter = {n:'Arquebus (Batter)', t:'m', hands:2, kw:[]};
 function courtItemsMakeUnit(u){
+  // Iron Curule of Wrath (v1.1) : les aiguillons des Pit Locusts ont FIRE à la place de SHRAPNEL
+  if(/ironcuruleofwrath/.test((SETUP[u.side] || {}).fid || '') && u.melee.includes('stingers')){ WEAPONS.stingersFire = WEAPONS.stingersFire || Object.assign({}, WEAPONS.stingers, {kw:['fire']}); u.melee = u.melee.map(id => id === 'stingers' ? 'stingersFire' : id); }
   if(hasIt(u, /^Unholy Relic$/)) u.kw.add('fear');                                              // l'objet donne le mot-clé Fear
   if(hasIt(u, /^Ch?thonic Vessel$/)) u.vessel = true;
   if(hasIt(u, /^Bestial Skin Cloak$/)) u.beastCloak = true;
@@ -398,6 +408,7 @@ function lhpCandidates(u, from, T, charging, target){
     if(st.blocked[k] || st.danger[k]) continue;
     const [cx, cy] = cellXY(k);
     if(!pieces.some(t => lhpContact(u, [cx, cy], t))) continue;   // au contact d'un autre décor
+    if(Math.hypot(cx - from[0], cy - from[1]) > 24) continue;      // v1.1 : à 24″ au plus
     if(G.units.some(o => o !== u && o.placed && !o.dead && !o.escaped && Math.hypot(cx - o.x, cy - o.y) < u.r + o.r - 0.05)) continue;
     if(charging){ if(Math.hypot(cx - target.x, cy - target.y) >= Math.hypot(from[0] - target.x, from[1] - target.y)) continue; }   // en charge : plus près de la cible qu'avant
     else if(foes(u).some(e => Math.hypot(cx - e.x, cy - e.y) - u.r - e.r <= 1)) continue;                                         // sinon : à plus de 1″ de tout ennemi
@@ -421,18 +432,17 @@ async function lhpTransit(u, dx, dy){
 // Retourne true si le sort a pris en charge la fin du mouvement
 async function courtLHP(u, path){
   if(u.lhpBusy || u.dead || !hasP(u, 'Left-Hand Path') || path.length < 2) return false;
-  const mode = u._mm || 'move', charging = mode === 'charge', target = charging ? u._mt : null;
-  if(charging && !target) return false;
+  const mode = u._mm || 'move', charging = false, target = null;
+  if(!/^(move|dash)/.test(mode)) return false;   // v1.1 : seulement pendant un Move ou un Dash (plus de Charge ni de Retreat)
   const costs = spellCosts(powerText('Left-Hand Path')) || [2]; if(!u.freeSpell && poolTotal(u) < costs[0]) return false;
   const touch = p => G.terrain.find(t => lhpContact(u, p, t));
   let i = -1, T = null;
-  // Le contact au départ compte aussi : un mouvement peut être fractionné.
-  for(let j = 0; j < path.length; j++){ const t = touch(path[j]); if(t){ i = j; T = t; break; } }
-  if(i < 0) return false;
+  // v1.1 : plus besoin d'avoir touché un décor ; le sort interrompt le mouvement dès son début.
+  i = 0; T = touch(path[0]) || null; void touch;
   const from = path[i], cells = lhpCandidates(u, from, T, charging, target); if(!cells.length) return false;
   let dest = null;
   if(isAI(u.side)){
-    if(!charging || !u._cf) return false;   // l'IA n'utilise le sort que pour réussir une charge qui échouerait
+    return false;   // l'IA n'utilise pas Left-Hand Path
     dest = cells.reduce((b, k) => { const [x, y] = cellXY(k), [bx, by] = cellXY(b); return Math.hypot(x - target.x, y - target.y) < Math.hypot(bx - target.x, by - target.y) ? k : b; }, cells[0]);
   } else {
     const c = await askFor(u.side,'Left-Hand Path ?', [{label:'Lancer Left-Hand Path', value:1}, {label:'Non', value:0}], `${u.name} touche un décor : interrompre le mouvement et se redéployer au contact d'un autre décor (${charging ? 'plus près de la cible' : 'à plus de 1″ des ennemis'}).<br><small>${powerText('Left-Hand Path').slice(0, 220)}</small>`);
