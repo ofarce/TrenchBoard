@@ -33,7 +33,7 @@ Object.assign(WEAPONS, {
   halberdgun:{n:'Halberd-Gun', t:'r', range:24, hands:2, injD:1, kw:['assault','block','cumbersome','heavy','shieldCombo']},
   gascenser:{n:'Gas Censer', t:'r', range:6, hands:1, blast:6, kw:['ignoreArmour','gas','reload','ignoreCover']},
   // ---- Grenades ----
-  demonic:{n:'Demonic Aura Grenade', t:'g', range:8, blast:3, kw:['ignoreCover','assault','ignoreArmour','scatter','fumble','deadly']},
+  demonic:{n:'Demonic Aura Grenade', t:'g', range:8, blast:3, deadlyLight:true, kw:['ignoreCover','assault','ignoreArmour','scatter','fumble']},   // Deadly Light : sang doublé, souffle sans ligne de vue
   holy:{n:'Holy Grenade', t:'g', range:8, blast:2, kw:['assault','fumble','ignoreCover','ignoreLong','shrapnel']},
   molotov:{n:'Molotov Cocktail', t:'g', range:6, injD:-1, critIgnoreArmour:'Liquid Fire', kw:['ignoreCover','ignoreLong','assault','fire','fumble']},
   parasite:{n:'Parasite Grenade', t:'g', range:8, kw:['ignoreCover','ignoreLong','assault']},

@@ -18,6 +18,7 @@ const SETUP = [
 let MULTIPLAYER = false;
 let PLAYER_COUNT = 3;
 let GLORY_LIMIT = 0;
+let CAMPAIGN = false;   // v1.1 : les objets de gloire de campagne ne sont permis qu'en partie de campagne
 
 // (constitution des bandes et création des modèles : voir roster.js)
 const alive = s => G.units.filter(u => !u.dead && !u.reserve && !u.escaped && (s === undefined || u.side === s));
@@ -338,6 +339,7 @@ async function giveBlood(src, t, n = 1){
   if(t.noBlood && !G.infPlace) return 0;   // Berserker
   if(typeof courtBloodIntercept === 'function' && src) n = await courtBloodIntercept(src, t, n);
   if(typeof pilBlood === 'function') n = await pilBlood(src, t, n);
+  if(!G.infPlace && G.attackContext && G.attackContext.deadlyLight && G.attackContext.attacker === src) n *= 2;
   if(G.infPlace){ const b = t.inf || 0; t.inf = Math.min(6, b + n); const pl = t.inf - b; if(pl > 0){ fx(t.x, t.y, '+🦠', '#9c4'); if(typeof claimOnBlood==='function') claimOnBlood(src, t, b, t.inf); } return pl; }   // Bloodletting : 6e marqueur de sang OU d'infection
   const b = t.blood; t.blood = Math.min(6, t.blood + n); const placed = t.blood - b; if(placed > 0) fx(t.x, t.y, '+🩸', '#e55');
   if(placed>0 && typeof claimOnBlood==='function')claimOnBlood(src,t,b,t.blood);
@@ -356,6 +358,9 @@ async function injuryRoll(att, t, w, o = {}){
     if(w.injD) notes.push(`arme ${w.injD > 0 ? '+' : ''}${w.injD}`);
     if(typeof hasAb === 'function' && hasAb(t, 'Undead Fortitude') && !t.noUF && !w.kw.includes('fire')){ injD -= 1; notes.push('Undead Fortitude -1'); }
     if(t.amalgam){ injD -= 2; notes.push('Corpulent -2'); }
+    if(w.n === 'Holy Grenade' && (t.kw.has('blackGrail') || t.kw.has('demonic'))){ injD += 1; notes.push('Spirit of Vengeance +1'); }
+    if(t.galero && w.blast){ injD -= 1; notes.push('Trenchant Galero -1'); }
+    if(t.galero && w.kw.includes('shrapnel') && typeof gainBless === 'function'){ gainBless(t, 1); notes.push('Trenchant Galero : +1 bénédiction'); }
     if(att && att.whipSoft && att.side === t.side){ injD -= 1; notes.push('Whip of God -1'); }
     if(t.holySmoke){ injD -= 1; notes.push('Holy Smoke -1'); }
     if(t.abil.has('levitate') && w.kw.includes('gas')){ injD -= 1; notes.push('Abiotic Life -1'); }
@@ -654,7 +659,6 @@ async function resolveAttack(att, tgt, wid, o = {}){
     else if(!melee){ await sleep(G.fast ? 0 : 150); }
     else { slashFx(att, tgt); await sleep(G.fast ? 0 : 300); }
     if(typeof SFX !== 'undefined'){ if(!melee && w.t === 'g') SFX.whoosh(); else if(!melee && !shotHeard) SFX.gun(shotKind); }
-    if(tgt.cruel && !tgt.acted && G.turn === 1) await giveBlood(att, tgt, 1);   // Cruel Helmet : Gruesome Weight
     if(w.n === 'Jaws of Iron' && res !== 'fail') att.jawsTarget = tgt.id;       // Snap Shut
     // FUMBLE (v1.1) : un jet d'attaque de 2 ou moins touche l'attaquant lui-même
     if(w.kw.includes('fumble') && res === 'fail' && G.lastRollInfo && G.lastRollInfo.r.total <= 2){ log(`<b class="fail">Fumble :</b> ${ulabel(att)} se touche avec ${w.n} !`); fx(att.x, att.y, 'Fumble !', '#fa4'); tgt = att; res = 'success'; }
@@ -687,7 +691,8 @@ async function resolveAttack(att, tgt, wid, o = {}){
       G.blastFx = {x:target.x, y:target.y, r:w.blast, t:0}; await sleep(G.fast ? 0 : 250);
       const ghost = {x:target.x, y:target.y, r:0};
       // v1.1 : tout modèle dans le rayon et en vue du point d'impact est touché, amis compris ; en plus, les amis du tireur à 1″ d'un ennemi touché
-      const inBlast = alive().filter(u => Math.hypot(u.x-target.x, u.y-target.y) - u.r <= w.blast && (u === tgt || hasLOS(ghost, u)));
+      const inBlast = alive().filter(u => Math.hypot(u.x-target.x, u.y-target.y) - u.r <= w.blast && (u === tgt || w.deadlyLight || hasLOS(ghost, u)));
+      if(w.deadlyLight) game.attackContext.deadlyLight = true;   // Deadly Light : le sang placé par ces jets de blessure est doublé
       const enemiesHit = inBlast.filter(u => u.side !== att.side);
       const friendsNear = alive(att.side).filter(u => !inBlast.includes(u) && enemiesHit.some(e => edge(e, u) <= 1));
       victims = [...new Set([...(res!=='fail'?[tgt]:[]), ...inBlast, ...friendsNear])];

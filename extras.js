@@ -129,7 +129,7 @@ function exMakeUnit(u, e){
   // Équipements qui modifient le mouvement : ailes (vol), Locust Gait, Thunderbolt of Alamut, Craven Vassalage
   { const own = n => (u.items || []).includes(n) || (e.ups || []).includes(n);
     if(own('Insect Wings') || own('Armour of the Fly')){ u.move = 8; u.fly = true; }
-    if(own('Ducal Winged Armour')){ u.move = 10; u.fly = true; }
+    if(own('Ducal Winged Armour')){ u.move = 10; u.fly = true; u.steadfast = true; u.kw.add('flying'); }   // Myrmidon Wings ; Standfast
     if(own('Locust Gait')){ u.move = 6; u.fly = true; }
     if(own('Craven Vassalage')){ u.move = 6; u.fly = true; u.r = 50 / 25.4 / 2; }
     if(own('Thunderbolt of Alamut')) u.move += 2; }
@@ -186,6 +186,7 @@ async function exRun(u, key){
     const tg = friends(u).filter(f => edge(u, f) <= 1 && !f.kw.has('demonic'));
     if(!tg.length){ log('<small>Torture : aucun allié non Démoniaque à 1″.</small>'); return; }
     const go = async t => { u.used['ex:tort'] = true; u.used.fight = true; u.fought = true; u.fort = false; note(u, 'Torture : ' + t.name); log(`${ulabel(u)} torture ${ulabel(t)}.`);
+      if(t.cruel && G.turn === 1 && !t.acted && typeof gainSin === 'function') gainSin(u, 1, 'Cruel Helmet');   // Gruesome Weight : +1 Péché même en cas d'échec
       const res = await successRoll(u, {mod:u.mD || 0, label:'Torture', attack:true}); if(res === 'fail') return;
       if(typeof gainSin === 'function') gainSin(u, 1, 'Torture'); if(!t.down){ t.down = true; t.fort = false; fx(t.x, t.y, 'À terre', '#fa4'); log(`${ulabel(t)} est mis À terre (Torture).`); } };
     G.mode = {type:'pick', hint:'Cliquez sur l’allié à torturer (1″, non Démoniaque).', targets:tg, cb:go}; return;

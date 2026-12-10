@@ -173,6 +173,17 @@ function validate(side){
   if(MULTIPLAYER && S.roster.length < 2) errs.push('The Looters nécessite au moins 2 modèles pour partager avant-garde et réserve.');
   const gloryCap = (Number(GLORY_LIMIT) || 0) + (isPapal(S.fid) ? GLORY_CAP_PAPAL : 0);
   if(gloryCap > 0 && glory > gloryCap) errs.push(`Gloire dépassée (${glory}/${gloryCap})${isPapal(S.fid) ? ' — Specialist Force' : ''}`);
+  if(!CAMPAIGN && !isPapal(S.fid)){   // v1.1 : objets de gloire de campagne réservés aux parties de campagne (les mercenaires restent permis)
+    const camp = new Set(); S.roster.forEach(e => {
+      ['ranged', 'ranged2', 'melee1', 'melee2', 'melee3', 'gren', 'armour', 'shield'].forEach(fld => { const id = e[fld]; if(!id) return; const it = findItem(S.fid, fld.replace(/\d/, ''), id); if(it && it.glory) camp.add(it.n); });
+      (e.eq || []).forEach(id => { const it = findItem(S.fid, 'equip', id); if(it && it.glory) camp.add(it.n); });
+    });
+    if(camp.size) errs.push(`Objets de gloire de campagne (${[...camp].join(', ')}) : cochez « Partie de campagne »`);
+  }
+  S.roster.forEach(e => {   // Ducal Winged Armour (v1.1) : seulement pour un modèle qui a déjà Battlefield Title ou Knighthood
+    const a = e.armour && findItem(S.fid, 'armour', e.armour); if(!a || a.n !== 'Ducal Winged Armour') return;
+    if(!(e.eq || []).some(id => { const it = findItem(S.fid, 'equip', id); return it && /^(Battlefield Title|Knighthood)$/.test(it.n); })) errs.push(`${(unitDef(S.fid, e.t) || {}).n} : Ducal Winged Armour exige Battlefield Title ou Knighthood`);
+  });
   if(S.roster.length < 3) errs.push('Au moins 3 modèles');
   return {total, errs, glory};
 }

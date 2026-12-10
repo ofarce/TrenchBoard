@@ -285,6 +285,9 @@ async function doFight(u, t){
   if(pistols.includes(first)){ const tg = (!t.dead && edge(u, t) <= 1.0) ? t : nearby()[0]; if(tg) await resolveAttack(u, tg, first, {pistolMelee:true}); }
   else await attackWith(ws[0], false);
   if(ws[1] && !u.dead && !u.down) await attackWith(ws[1], true);
+  // Sucked Dry (Armour of the Fly) : attaque de mêlée supplémentaire à +1 dé ; si elle touche, 1 marqueur de sang au lieu du jet de blessure
+  if(u.armourId === 'fly' && !u.dead && !u.down){ const tg = (!t.dead && edge(u, t) <= 1.0) ? t : nearby()[0];
+    if(tg){ const res = await successRoll(u, {mod:(u.mD || 0) + 1, label:'Sucked Dry', attack:true, opp:tg}); if(res !== 'fail'){ await giveBlood(u, tg, 1); log(`${ulabel(u)} draine ${ulabel(tg)} (Sucked Dry) : +1 marqueur de sang.`); } } }
 }
 
 // ---- Actions spéciales ----
@@ -495,7 +498,7 @@ async function moralePhase(){
     const wasShaken=P.shaken,net=(leader?1:0)+wb;
     const summary=`${bad}/${total} modèles à terre ou hors de combat. Seuil : 7+. ${leader?'+1 dé (Chef). ':''}${wb?`${wb>0?'+':''}${wb} dé(s) (Whip of God / Terreur du Grail).`:''}`;
     let flee=false;
-    await moraleTestBanner(s,summary,net,success=>{
+    const moraleOutcome=success=>{
       if(success){
         const vpBefore=G.vp[s];
         award('hold',s,'Hold Your Ground');
@@ -505,7 +508,12 @@ async function moralePhase(){
       }
       if(wasShaken){flee=true;log(`<b class="fail">${SETUP[s].name} s'enfuit !</b>`);return 'Déjà Ébranlée : la bande fuit et perd la partie.';}
       P.shaken=true;P.since=G.turn;log(`${SETUP[s].name} est Ébranlée : nouveau test de moral au prochain tour.`);return 'La bande est Ébranlée : elle refera un test de moral au prochain tour.';
-    });
+    };
+    // Great Banner of New Antioch (Rally to the Flag) : si le porteur est sur la table (même À terre), le test peut être une réussite ou une fuite au choix
+    const rally=alive(s).some(u=>u.greatBanner)?(isAI(s)?'ok':await askFor(s,'Rally to the Flag',[{label:'Réussite automatique',value:'ok'},{label:'Lancer le test',value:'roll'},{label:'Fuir',value:'flee'}],'Le Great Banner est sur la table : vous pouvez décider du résultat du test de moral.')):'roll';
+    if(rally==='ok'){log(`<b>Rally to the Flag :</b> ${SETUP[s].name} réussit son test de moral.`);moraleOutcome(true);}
+    else if(rally==='flee'){flee=true;log(`<b class="fail">${SETUP[s].name} choisit de fuir (Rally to the Flag).</b>`);}
+    else await moraleTestBanner(s,summary,net,moraleOutcome);
     G.moraleDone=G.moraleDone||{};G.moraleDone[s]=true;
     // Sounding the Retreat (v1.1) : après un test raté, le joueur peut fuir tout de suite (et perdre) au lieu de devenir Ébranlé
     if(!flee&&P.shaken&&P.since===G.turn&&!wasShaken&&!isAI(s)&&await askFor(s,'Sonner la retraite ?',[{label:'Rester Ébranlée',value:0},{label:'Sonner la retraite (fuir et perdre)',value:1}],'Test de moral raté. Sounding the Retreat : la bande peut fuir immédiatement au lieu de devenir Ébranlée.')){flee=true;log(`<b class="fail">${SETUP[s].name} sonne la retraite et quitte le champ de bataille.</b>`);}

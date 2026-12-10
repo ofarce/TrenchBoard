@@ -66,7 +66,7 @@ function decodeGameGraph(serialized){
 }
 function gameSessionState(){
   const game=G?{...G,layer:null,waitSelect:null,hover:null,hoverAura:null,hoverWeapon:null,lhpChoice:null,busy:false}:null;
-  return {version:1,rules:RULES_VERSION.id,rulesEdition:RULES_VERSION.edition,G:game,SETUP,SCN_CFG,MULTIPLAYER,PLAYER_COUNT,GLORY_LIMIT,DUCAT_LIMIT,fast:!!(G&&G.fast),savedAt:lastSavedAt};
+  return {version:1,rules:RULES_VERSION.id,rulesEdition:RULES_VERSION.edition,G:game,SETUP,SCN_CFG,MULTIPLAYER,PLAYER_COUNT,GLORY_LIMIT,CAMPAIGN,DUCAT_LIMIT,fast:!!(G&&G.fast),savedAt:lastSavedAt};
 }
 // Une sauvegarde sans version de règles date d'avant leur suivi : elle a été faite avec les règles 1.0.
 function saveRulesEdition(state){return (state&&state.rulesEdition)||'1.0';}
@@ -171,7 +171,7 @@ function applyGameSession(serialized,{resume=true,clearUndo=true}={}){
   const state=decodeGameGraph(serialized);
   if(!state||!state.G||!Array.isArray(state.SETUP))throw new Error('Sauvegarde de partie invalide.');
   SETUP.splice(0,SETUP.length,...state.SETUP);Object.assign(SCN_CFG,state.SCN_CFG||{});
-  MULTIPLAYER=!!state.MULTIPLAYER;PLAYER_COUNT=state.PLAYER_COUNT||SETUP.length;GLORY_LIMIT=state.GLORY_LIMIT||0;DUCAT_LIMIT=state.DUCAT_LIMIT||700;
+  MULTIPLAYER=!!state.MULTIPLAYER;PLAYER_COUNT=state.PLAYER_COUNT||SETUP.length;GLORY_LIMIT=state.GLORY_LIMIT||0;CAMPAIGN=!!state.CAMPAIGN;{const c=document.getElementById('campaignToggle');if(c)c.checked=CAMPAIGN;}DUCAT_LIMIT=state.DUCAT_LIMIT||700;
   lastSavedAt=state.savedAt||Date.now();
   G=state.G;G.busy=false;G.waitSelect=null;G.hover=null;G.reachCells=G.reachCells||[];
   if(G.scn.id==='trench'&&typeof trenchSecrets!=='undefined')trenchSecrets.set(G,new Set(G.trenchDuds||[]));

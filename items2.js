@@ -4,7 +4,7 @@
 // Objets déjà gérés par le moteur : on ne les propose pas en plus comme « action manuelle »
 (function itemsCoded(){
   if(typeof PIL_PASSIVE_EQ === 'undefined' || typeof EQ_INFO === 'undefined') return;
-  const rx = /Glorious Light|Laurels of the Supreme|Spoils of Lust|Horn of Luxuria|Petals of Blood Roses|Stolen Sentimentality|Shark Tooth|Al-inbiq|Fiendbound|Iron Maiden|Jaws of Iron|Lance of Asmoday|Naamahrite|Herodic|Queen.s Bones|Tawdry|Astr.galoi|Usurper|Iscariot|Brand of Moloch|Apollyon|Ruinous Pernach|Spear of Apollyon|Desidian|Lying Knife|Gluttonous Arsenal|Cloak of the Morningstar|40-Bore|Piece of Silver|Cup of Filth|Smokescreen|Red Banner|Great Banner|Tabot|Takwin Anq|Cruel Helmet|Jawed Bascinet|Lanx Ciborum|Shroud of Balak|Angelic Instrument|Grand Anchorite/i;
+  const rx = /Trenchant Galero|Writ of Absolution|Ducal Winged Armour|Glorious Light|Laurels of the Supreme|Spoils of Lust|Horn of Luxuria|Petals of Blood Roses|Stolen Sentimentality|Shark Tooth|Al-inbiq|Fiendbound|Iron Maiden|Jaws of Iron|Lance of Asmoday|Naamahrite|Herodic|Queen.s Bones|Tawdry|Astr.galoi|Usurper|Iscariot|Brand of Moloch|Apollyon|Ruinous Pernach|Spear of Apollyon|Desidian|Lying Knife|Gluttonous Arsenal|Cloak of the Morningstar|40-Bore|Piece of Silver|Cup of Filth|Smokescreen|Red Banner|Great Banner|Tabot|Takwin Anq|Cruel Helmet|Jawed Bascinet|Lanx Ciborum|Shroud of Balak|Angelic Instrument|Grand Anchorite/i;
   Object.keys(EQ_INFO).forEach(n => { if(rx.test(n)) PIL_PASSIVE_EQ.add(n); });
   Object.assign(WEAPONS, {x_saw_wire:{n:'Usurper’s Saw Wire', t:'m', hands:1, kw:[]}, x_gattling_exc:null});
   const g = Object.values(WEAPONS).find(w => w && /Fiendbound Gattling/.test(w.n)); if(g) WEAPONS.x_gattling_exc = Object.assign({}, g, {n:g.n + ' (Excruciate)', auto:2, kw:[...g.kw, 'reload']}); else delete WEAPONS.x_gattling_exc;
@@ -18,9 +18,10 @@ function itemsMakeUnit2(u, e){
   if(hasIt(u, /^Jawed Bascinet$/)) u.jawed = true;
   if(hasIt(u, /^Cloak of the Morningstar$/)) u.noForce = true;
   if(hasIt(u, /^Takwin Anq/)) u.anqa = true;
-  if(hasIt(u, /^Cruel Helmet$/)){ u.cruel = true; u.down = true; }
+  if(hasIt(u, /^Cruel Helmet$/)){ u.cruel = true; u.down = true; u.neg.add('shrapnel'); }   // Gruesome Weight : déployé À terre ; NEGATE SHRAPNEL
   if(hasIt(u, /^Red Banner$/)) u.redBanner = true;
   if(hasIt(u, /^Great Banner of New Antioch$/)) u.greatBanner = true;
+  if(hasIt(u, /^Trenchant Galero$/)){ u.galero = true; u.neg.add('fear'); u.neg.add('shrapnel'); u.kw.add('negateFear'); u.bless = Math.max(u.bless || 0, 1); }   // BLESSED (1), NEGATE FEAR, NEGATE SHRAPNEL
   if(hasIt(u, /^Tabot$/)) u.tabot = true;
   if(hasIt(u, /^Grand Anchorite$/)) u.grandAnchorite = true;
   if(hasIt(u, /^Shroud of Balak$/)) u.shroud = true;

@@ -213,7 +213,7 @@ function onlineApplyState(message) {
     if (!state?.G || state.SETUP?.length!==2 || !['claim','skirmish'].includes(state.G.scn?.id)) throw new Error('État réseau incompatible.');
     const previous=G, terrainKey=JSON.stringify(state.G.terrain),oldTerrainKey=previous?JSON.stringify(previous.terrain):null;
     G=state.G;SETUP.splice(0,SETUP.length,...state.SETUP);Object.assign(SCN_CFG,state.SCN_CFG);
-    MULTIPLAYER=false;PLAYER_COUNT=2;GLORY_LIMIT=state.GLORY_LIMIT;DUCAT_LIMIT=state.DUCAT_LIMIT;
+    MULTIPLAYER=false;PLAYER_COUNT=2;GLORY_LIMIT=state.GLORY_LIMIT;CAMPAIGN=!!state.CAMPAIGN;DUCAT_LIMIT=state.DUCAT_LIMIT;
     if (previous&&terrainKey===oldTerrainKey)G.layer=previous.layer;
     else for(const key in staticCache)delete staticCache[key];
     setBoardSize(36);

@@ -546,9 +546,29 @@ Plan d'origine :
 5. **New Antioch** (S à M) : Alba, Abyssinia, Loyal Hound, Heavy Ballistic Shield.
 6. **Hérétiques** (S) : Sarcophagus Mine, accès Naval Raiders.
 
-### Étape 6 — Objets de gloire (S à M)
+### Étape 6 — Objets de gloire (S à M) — fait en grande partie
 
-Trench Companion, quatre nouveaux objets, Cruel Helmet, Great Banner, Ducal Winged Armour. Ajouter une case « partie de campagne » qui conditionne l'accès aux objets de gloire.
+Réalisé (`RULES_VERSION` 1.1-tc.6) :
+
+- **Partie de campagne** : nouvelle case à l'écran des bandes (sauvegardée, relancée et transmise en ligne). Décochée par défaut : les objets de gloire de campagne sont alors refusés par la validation. Les mercenaires restent permis, et l'enveloppe de gloire des États pontificaux aussi. Les coûts des objets avaient déjà été corrigés à l'étape 1.
+- **Ducal Winged Armour** : exige Battlefield Title ou Knighthood sur le même modèle ; *Standfast* (À terre devient Touche légère) et mot-clé FLYING.
+- **Great Banner of New Antioch** : *Rally to the Flag* ; si le porteur est sur la table, même À terre, le test de moral peut être une réussite ou une fuite au choix (l'IA choisit la réussite).
+- **Cruel Helmet** : NEGATE SHRAPNEL ; *Gruesome Weight* donne +1 Péché au tortionnaire au tour 1 (action Torture), au lieu de +1 sang sur toute attaque.
+- **Demonic Aura Grenade** : *Deadly Light* (sang doublé, souffle sans ligne de vue) à la place de DEADLY. **Holy Grenade** : *Spirit of Vengeance* (+1 dé de blessure contre BLACK GRAIL / DEMONIC).
+- **Armour of the Fly** : *Sucked Dry*, attaque supplémentaire à +1 dé après un Fight ; si elle touche, 1 marqueur de sang.
+- **Nouveaux objets** :
+  - *Trenchant Galero* (Pèlerins, 3) : BLESSED (1), NEGATE FEAR, NEGATE SHRAPNEL, -1 dé contre les BLAST, +1 bénédiction avant un jet SHRAPNEL ;
+  - *Writ of Absolution* (Pèlerins, 3) : action *Words of Absolution*, qui fait détoner un Martyrdom Device à 8″ ; *Rhadamanthine Presence* (+1 dé au Dash des prisonniers) ;
+  - *Armoured Sanctum* (Pèlerins, 7) et *Altar of Torment* (Cour, 6) : dans les armureries avec leur texte ; leurs effets de décor ne sont pas simulés.
+- **Tests** : `faction-rules-check` passe à 48 contrôles. Toutes les pages passent ; une partie IA contre IA New Antioch contre Hérétiques, avec tests de moral, s'est déroulée sans erreur.
+- **Reporté** :
+  - *Trench Companion* : refonte des 5 objets « Trench Dog Ownership » en un objet à options (Loyal Beast, Guardian, Hellbeast, Martyrdom et Mercy Companion) ;
+  - décors déployables (Armoured Sanctum, Altar of Torment) ;
+  - Martyrdom Device Marker du Writ ;
+  - Enhanced Bullets (Masterwork Jezzail) et son renommage ;
+  - Book of Battle Prayers et Mark of Cain (non simulés).
+
+Plan d'origine : Trench Companion, quatre nouveaux objets, Cruel Helmet, Great Banner, Ducal Winged Armour. Ajouter une case « partie de campagne » qui conditionne l'accès aux objets de gloire.
 
 ### Étape 7 — Contenu nouveau (optionnel)
 

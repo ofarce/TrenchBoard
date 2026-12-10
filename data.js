@@ -3,7 +3,7 @@
 // À changer à chaque modification des données de règles (coûts, profils, armureries, effets).
 // Elle est enregistrée dans les sauvegardes et comparée entre l'hôte et l'invité en ligne.
 // edition : édition des règles officielles suivie ('1.1' depuis l'étape 1 du plan docs/regles-1.1).
-const RULES_VERSION = {id:'1.1-tc.5', edition:'1.1', label:'Règles 1.1 (compendiums officiels, déc. 2026)'};
+const RULES_VERSION = {id:'1.1-tc.6', edition:'1.1', label:'Règles 1.1 (compendiums officiels, déc. 2026)'};
 
 // ===== Données de jeu : armes, armures, équipements, factions =====
 // Sources : trench-companion.com/compendium (règles de base, Heretic Naval Raiders, New Antioch).

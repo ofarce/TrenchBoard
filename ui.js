@@ -364,7 +364,8 @@ function configurePlayers(){
 function setupPlayerSettings(){
   $('#multiplayerToggle').addEventListener('change',configurePlayers);$('#playerCount').addEventListener('change',configurePlayers);
   $('#ducatLimit').addEventListener('change',()=>{DUCAT_LIMIT=Math.max(100,Number($('#ducatLimit').value)||700);SETUP.forEach(S=>S.budget=DUCAT_LIMIT);renderPick();});
-  $('#gloryLimit').addEventListener('change',()=>{GLORY_LIMIT=Math.max(0,Number($('#gloryLimit').value)||0);renderPick();});configurePlayers();
+  $('#gloryLimit').addEventListener('change',()=>{GLORY_LIMIT=Math.max(0,Number($('#gloryLimit').value)||0);renderPick();});
+  $('#campaignToggle').addEventListener('change',()=>{CAMPAIGN=$('#campaignToggle').checked;renderPick();});configurePlayers();
 }
 
 // ---------- Lancement ----------
@@ -589,11 +590,11 @@ function restartGame(){
   d.innerHTML = '<div class="box" style="background:#26231e;border:1px solid #b9a36c;border-radius:10px;padding:18px 22px;max-width:380px;text-align:center"><h3 style="margin:0 0 8px">Recommencer la partie ?</h3><p style="margin:0 0 14px">La partie en cours sera abandonnée. Mêmes bandes, même scénario, nouveau terrain.</p><div class="btns"><button id="rsYes">↻ Recommencer</button> <button id="rsNo">Annuler</button></div></div>';
   document.body.append(d);
   d.querySelector('#rsNo').onclick = () => d.remove();
-  d.querySelector('#rsYes').onclick = () => { try { sessionStorage.setItem('tc_restart', JSON.stringify({SETUP:JSON.parse(JSON.stringify(SETUP)), SCN:JSON.parse(JSON.stringify(SCN_CFG)), fast:!!(G && G.fast),multi:MULTIPLAYER,count:SETUP.length,glory:GLORY_LIMIT,ducats:Number($('#ducatLimit').value)||700})); } catch(e) { d.remove(); alert('Impossible de mémoriser la partie pour la relancer.'); return; } location.reload(); };
+  d.querySelector('#rsYes').onclick = () => { try { sessionStorage.setItem('tc_restart', JSON.stringify({SETUP:JSON.parse(JSON.stringify(SETUP)), SCN:JSON.parse(JSON.stringify(SCN_CFG)), fast:!!(G && G.fast),multi:MULTIPLAYER,count:SETUP.length,glory:GLORY_LIMIT,campaign:CAMPAIGN,ducats:Number($('#ducatLimit').value)||700})); } catch(e) { d.remove(); alert('Impossible de mémoriser la partie pour la relancer.'); return; } location.reload(); };
 }
 window.addEventListener('load', async () => {   // reprise après « Recommencer »
   let r = null; try { r = sessionStorage.getItem('tc_restart'); sessionStorage.removeItem('tc_restart'); } catch(e) {} if(!r) return;
-  try { const d = JSON.parse(r); if(d.multi){$('#multiplayerToggle').checked=true;$('#playerCount').value=String(d.count||d.SETUP.length);$('#ducatLimit').value=String(d.ducats||700);$('#gloryLimit').value=String(d.glory||0);configurePlayers();} d.SETUP.forEach((s, i) => Object.assign(SETUP[i], s)); Object.assign(SCN_CFG, d.SCN); if(d.fast){ const f = document.getElementById('fast'); if(f) f.checked = true; } toScenario(); await startGame(); if(d.fast && G) G.fast = true; }
+  try { const d = JSON.parse(r); if(d.multi){$('#multiplayerToggle').checked=true;$('#playerCount').value=String(d.count||d.SETUP.length);$('#ducatLimit').value=String(d.ducats||700);$('#gloryLimit').value=String(d.glory||0);configurePlayers();} if(d.campaign){CAMPAIGN=true;$('#campaignToggle').checked=true;} d.SETUP.forEach((s, i) => Object.assign(SETUP[i], s)); Object.assign(SCN_CFG, d.SCN); if(d.fast){ const f = document.getElementById('fast'); if(f) f.checked = true; } toScenario(); await startGame(); if(d.fast && G) G.fast = true; }
   catch(e) { console.warn('Reprise impossible', e); }
 });
 function toScenario(){ $('#setup').classList.add('hidden'); $('#scn').classList.remove('hidden'); renderScenario(); window.scrollTo(0, 0); }

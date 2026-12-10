@@ -11,7 +11,7 @@ log=()=>{};fx=()=>{};refresh=()=>{};showDice=()=>null;rollTag=()=>{};focusBoth=a
 let serial=0;
 function reset(f0='fc_newantioch',f1='fc_newantioch'){
  setBoardSize(36);for(const k in staticCache)delete staticCache[k];
- SETUP[0]={fid:f0,ai:true,name:'A',roster:[],budget:700};SETUP[1]={fid:f1,ai:true,name:'B',roster:[],budget:700};
+ SETUP[0]={fid:f0,ai:true,name:'A',roster:[],budget:700};SETUP[1]={fid:f1,ai:true,name:'B',roster:[],budget:700};SETUP.length=2;
  G={scn:{id:'skirmish'},turn:1,phase:'play',terrain:[],terrainPieces:[],units:[],players:[{},{}],fx:[],shots:[],hist:[],vp:[0,0],deeds:{},fast:true,act:{done:false,set:[],hits:{}}};
  successRoll=real.successRoll;injuryRoll=real.injuryRoll;resolveAttack=real.resolveAttack;
 }
@@ -100,6 +100,25 @@ try{
  reset(CT);const hunter=unit('Hunter of the Left-Hand Path',0,{gp:['Left-Hand Path']});hunter._mm='charge';
  check(await courtLHP(hunter,[[10,10],[11,10]])===false,'Left-Hand Path : pas pendant une Charge');
 
+ // ---------- Étape 6 : objets de gloire ----------
+ reset('fc_newantioch');const NA='fc_newantioch';
+ SETUP[0].roster=[entry(NA,'Lieutenant',{eq:['great banner of new antioch']}),entry(NA,'Yeoman'),entry(NA,'Yeoman')];
+ CAMPAIGN=false;check(validate(0).errs.some(e=>/Partie de campagne/.test(e)),'objets de gloire refusés hors campagne');
+ CAMPAIGN=true;check(!validate(0).errs.some(e=>/Partie de campagne/.test(e)),'objets de gloire permis en campagne');
+ SETUP[0].roster[0]=entry(NA,'Lieutenant',{armour:'ducal'});check(validate(0).errs.some(e=>/Ducal Winged Armour exige/.test(e)),'Ducal Winged Armour : exige un titre');
+ SETUP[0].roster[0]=entry(NA,'Lieutenant',{armour:'ducal',eq:['battlefield title']});check(!validate(0).errs.some(e=>/Ducal Winged Armour exige/.test(e)),'Ducal Winged Armour : permise avec Battlefield Title');
+ const duc=unit('Lieutenant',0,{armour:'ducal'});check(duc.move===10 && duc.steadfast,'Ducal Winged Armour : 10″ en vol, Standfast');CAMPAIGN=false;
+ check(!WEAPONS.demonic.kw.includes('deadly') && WEAPONS.demonic.deadlyLight,'Demonic Aura Grenade : Deadly Light au lieu de DEADLY');
+ // Deadly Light : sang doublé
+ reset('fc_hereticlegion');const thrower=unit('Heretic Trooper'),dl=unit('Yeoman',1,{}, {x:10,y:14});G.attackContext={attacker:thrower,deadlyLight:true};
+ await giveBlood(thrower,dl,1);G.attackContext=null;check(dl.blood===2,'Deadly Light : sang doublé');
+ // Great Banner : Rally to the Flag
+ reset('fc_newantioch');const bearer=unit('Lieutenant',0,{eq:['great banner of new antioch']});[unit('Yeoman'),unit('Yeoman'),unit('Yeoman')].forEach(u=>u.dead=true);bearer.down=true;unit('Yeoman',1,{}, {x:20,y:30});
+ moraleTestBanner=async()=>{throw Error('test lancé');};check(bearer.greatBanner && await moralePhase()===-1 && !G.players[0].shaken,'Great Banner : réussite choisie sans jet');
+ // Cruel Helmet, Trenchant Galero
+ reset('fc_courtofthesevenheadedserpent');const cw=unit('Wretched',0,{eq:['cruel helmet']});check(cw.down && cw.neg.has('shrapnel'),'Cruel Helmet : déployé À terre, NEGATE SHRAPNEL');
+ reset('fc_trenchpilgrim');const gal=unit('Castigator',0,{eq:['trenchant galero']});check(gal.galero && gal.bless===1 && gal.neg.has('shrapnel') && gal.neg.has('fear'),'Trenchant Galero : BLESSED 1, NEGATE FEAR / SHRAPNEL');
+ check(FACTIONS.fc_trenchpilgrim.arm.equip.some(i=>i.n==='Writ of Absolution') && FACTIONS.fc_courtofthesevenheadedserpent.arm.equip.some(i=>i.n==='Altar of Torment') && FACTIONS.fc_trenchpilgrim.arm.equip.some(i=>i.n==='Armoured Sanctum'),'nouveaux objets dans les armureries');
  document.getElementById('out').textContent='PASS '+checks.length+' checks\n'+checks.join('\n');
 }catch(e){document.getElementById('out').textContent='FAIL '+e.stack+'\nPassed:\n'+checks.join('\n');}
 })();

@@ -181,6 +181,7 @@ function pilDashBonus(u){
   if(hasAb(u, 'Mad Dash')) b++;
   if(hasAb(u, 'Agile')) b++;
   if(alive(u.side).some(f => (hasItem(f, 'Musical Instrument') || hasItem(f, 'Bells of Warding')) && (f === u || edge(u, f) <= 4))) b++;
+  if(hasItem(u, 'Martyrdom Device') && !u.deviceUsed && alive(u.side).some(f => hasItem(f, 'Writ of Absolution') && edge(u, f) <= 8)) b++;   // Rhadamanthine Presence
   return b;
 }
 function mehteranDash(u){   // Mehterân (Janissaries, v1.1) : +1 dé de plus au Dash à 4″ d'un Musical Instrument ami
@@ -260,6 +261,7 @@ function pilSpecials(u){
   if(hasAb(u, 'Divine Judgement')) add('pl:judge', 'Divine Judgement', 'Attaque à distance de 18\'\' sans ligne de vue (FIRE, IGNORE COVER, IGNORE LONG RANGE) ; un Hors de combat devient À terre.');
   if(hasAb(u, 'Voice of God')) add('pl:voice', 'Voice of God', 'Jet risqué. Réussite : un modèle (ami ou ennemi) non activé est activé immédiatement ; l\'activation de l\'Observer s\'arrête.');
   if(hasItem(u, 'Martyrdom Device') && !u.deviceUsed) add('pl:mart', 'Trigger Martyrdom Device', `Détonation : blessure sur tous les modèles à 3'' (+1 dé à 1'') amis et ennemis. Le prisonnier lance 4D6${hasItem(u, 'Minenhelm') ? ' (Minenhelm : il meurt automatiquement et +1 dé de blessure supplémentaire)' : ''}.`);
+  if(hasItem(u, 'Writ of Absolution')) add('pl:writ', 'Words of Absolution', 'Jet de réussite. Réussite : un modèle à 8″ portant un Martyrdom Device inutilisé fait une action Detonate.', !!u.used['pl:writ'] || !alive(u.side).some(m => m !== u && hasItem(m, 'Martyrdom Device') && !m.deviceUsed && edge(u, m) <= 8));
   if(hasItem(u, 'Piston Legs')) add('pl:grind', 'Grind to Dust', 'Attaque de mêlée sans arme contre un ennemi à terre à 1\'\' dont le socle fait 32 mm ou moins.', !!u.used.fight);
   if(hasItem(u, 'Gas Censer')) add('pl:censer', 'Gas Censer (nuage)', 'À la place d\'un tir : tous les autres modèles à 6\'\' (amis et ennemis, sans ligne de vue) subissent une blessure de gaz. Recharge : fin d\'activation.', !!u.used.shoot);
   return out;
@@ -335,7 +337,7 @@ async function pilVoice(u){
   if(isAI(u.side)) return apply(tg.filter(x => x.side === u.side).sort((a, b) => b.cost - a.cost)[0] || tg[0]);
   G.mode = {type:'pick', hint:'Cliquez sur le modèle (ami ou ennemi) qui sera activé.', targets:tg, cb:apply};
 }
-async function pilMartyrdom(u){
+async function pilMartyrdom(u, remote = false){
   u.deviceUsed = true; u.used['pl:mart'] = true; note(u, 'Martyrdom Device');
   const mine = hasItem(u, 'Minenhelm');
   log(`<b>💥 ${u.name} déclenche son Martyrdom Device !</b>`); G.blastFx = {x:u.x, y:u.y, r:3, t:0};
@@ -344,7 +346,7 @@ async function pilMartyrdom(u){
   if(mine){ u.dead = true; fx(u.x, u.y, '☠ Martyr', '#f44'); log(`<b class="ooa">☠ ${u.name} est tué (Minenhelm).</b>`); }
   else { const dice = [d6(), d6(), d6(), d6()], total = dice.reduce((a, b) => a + b, 0), out = injuryTable(total); log(`↳ Blessure ${ulabel(u)} : 4D6 = ${total} → <b class="${out}">${out}</b>`); await applyInjury(u, out, u); }
   if(u.dead && hasAb(u, 'Awaited')){ u.freed = true; log('<small>Awaited : ne compte pas dans les pertes pour le moral.</small>'); }
-  endAct();
+  if(!remote) endAct();   // Words of Absolution : la détonation à distance ne termine pas l'activation du porteur du Writ
 }
 async function pilGrind(u){
   const tg = touching(u).filter(t => t.down && t.r * 2 * 25.4 <= 32.5);
@@ -368,6 +370,9 @@ async function pilRun(u, key){
     case 'pl:judge': return pilJudge(u);
     case 'pl:voice': return pilVoice(u);
     case 'pl:mart': return pilMartyrdom(u);
+    case 'pl:writ': { u.used['pl:writ'] = true; note(u, 'Words of Absolution'); const res = await successRoll(u, {label:'Words of Absolution'}); if(res === 'fail') return;
+      const tg = alive(u.side).filter(m => m !== u && hasItem(m, 'Martyrdom Device') && !m.deviceUsed && edge(u, m) <= 8); if(!tg.length) return;
+      const go = m => pilMartyrdom(m, true); if(isAI(u.side) || tg.length === 1) return go(tg[0]); G.mode = {type:'pick', hint:'Cliquez sur le porteur de Martyrdom Device à faire détoner (8″).', targets:tg, cb:go}; return; }
     case 'pl:grind': return pilGrind(u);
     case 'pl:censer': return pilCenser(u);
   }
