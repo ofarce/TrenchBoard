@@ -33,7 +33,7 @@ const isFidai = fid => /fidaiofalamut/.test(fid || ''), isHoW = fid => /houseofw
       }));
       const add = (cat, name, who) => (F.arm[cat] || []).filter(i => i.n === name).forEach(i => { i.only = [...new Set([...(i.only || []), ...who])]; });
       add('ranged', 'Alaybozan', ['Silahdar']);   // le Silahdar peut avoir un Alaybozan (Battlekit des Sappers)
-      (F.arm.equip || []).filter(i => /^(Anqa Guard|Explosive Charges)$/.test(i.n)).forEach(i => { i.only = ['Silahdar']; });
+      (F.arm.equip || []).filter(i => /^(Anqa Guard|Explosive Charges)$/.test(i.n)).forEach(i => { i.only = ['Silahdar', 'Sultanate Sapper']; });
       (F.arm.ranged || []).filter(i => i.n === 'Sultanate Grand Cannon').forEach(i => { i.only = ['Brazen Bull']; });   // donné à un Brazen Bull (batterie d'artillerie non gérée)
     }
   }

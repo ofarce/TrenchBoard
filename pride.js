@@ -45,7 +45,7 @@ function prideHeight(u){
 }
 function prideCheckLaurels(u){
   if(!u || u.dead || !u.prideLaurels || u.prideLaurelsUsed || !G.act?.set.includes(u))return;
-  if(foes(u).some(e=>prideHeight(u)-prideHeight(e)>=2 && hasLOS(u,e))){u.prideLaurelsUsed=true;u.bless++;log(`<small>All Are Beneath Me : ${u.name} reçoit 1 bénédiction.</small>`);}
+  if(foes(u).some(e=>prideHeight(u)-prideHeight(e)>=2 && hasLOS(u,e))){u.prideLaurelsUsed=true;gainBless(u);log(`<small>All Are Beneath Me : ${u.name} reçoit 1 bénédiction.</small>`);}
 }
 function prideOpenTerrain(u){
   if(G.terrain.some(t=>(t.diff||t.danger||t.k==='trench'||t.k==='bunkerFloor') && (t.k==='crater'?inCrater(u,t):inRect(u.x,u.y,t))))return false;
@@ -68,7 +68,7 @@ async function prideBurningShame(u){
   if(!isPride(u.side))return;
   const candidates=alive(1-u.side);if(!candidates.length)return;
   const target=isAI(1-u.side)?candidates.slice().sort((a,b)=>b.cost-a.cost)[0]:await askFor(1-u.side,'Burning Shame',[...candidates.map(t=>({label:t.name,value:t})),{label:'Ne pas placer de bénédiction',value:null}],'Choisissez le modèle de votre bande qui reçoit 1 bénédiction après cette retraite.');
-  if(target){target.bless++;log(`<small>Burning Shame : ${target.name} reçoit 1 bénédiction.</small>`);}
+  if(target){gainBless(target);log(`<small>Burning Shame : ${target.name} reçoit 1 bénédiction.</small>`);}
 }
 async function prideForcedAway(target,source,distance){
   if(target.noForce || target.dead)return 0;

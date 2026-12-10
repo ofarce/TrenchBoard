@@ -32,8 +32,8 @@ if(blackHeartTemplate) for(const k of FACTION_ORDER){
       ownArm(F);
       for(const c in F.arm){ const m = new Map(); F.arm[c].forEach(i => m.set(i.id, i)); F.arm[c] = [...m.values()]; }   // doublons de l'armurerie : la ligne la plus récente remplace l'ancienne
       F.arm.melee = F.arm.melee.map(i => i.id === 'malebranche' ? Object.assign({}, i, {c:35}) : i.id === 'torture' ? Object.assign({}, i, {c:10}) : i);
-      F.arm.ranged = F.arm.ranged.map(i => i.id === 'x_fiendbound_gattling_gun' ? Object.assign({}, i, {c:25}) : i);
-      F.arm.gren = F.arm.gren.map(i => i.id === 'x_jaws_of_iron' ? Object.assign({}, i, {c:10}) : i);
+      F.arm.ranged = F.arm.ranged.map(i => i.id === 'x_fiendbound_gattling_gun' ? Object.assign({}, i, {c:20}) : i);
+      F.arm.gren = F.arm.gren.map(i => i.id === 'x_jaws_of_iron' ? Object.assign({}, i, {c:5}) : i);
       const knight = F.units.find(d => d.n === 'Hell Knight');
       if(knight && !knight.up.some(u => u.n === 'Corpse Candles')) knight.up.push({n:'Corpse Candles', c:5, kws:[], eqs:[], text:'Option de la composition 1.1 ; effet à appliquer manuellement.'});
     }
@@ -217,7 +217,7 @@ async function courtGameStart(){
     if(!isCourt(s)) continue; const v = courtVar(s), mine = alive(s);
     if(v === 'hungeringthroneofgluttony'){ const top = [...mine].sort((a, b) => b.cost - a.cost)[0]; if(top) gainSin(top, 2, 'Conspicuous Consumption'); }
     for(const u of mine.filter(x=>hasP(x,'Forbidden Pleasures'))){const t=mine.filter(x=>!isDemonic(x)&&!x.wrath).sort((a,b)=>a.cost-b.cost)[0];if(t){const n=await giveBlood(u,t,3);if(n)log(`<small>Forbidden Pleasures : ${n} marqueur(s) de sang sur ${t.name}.</small>`);}}
-    mine.filter(u => hasP(u, 'Greedy Hearts')).forEach(u => { const n = foes(u).filter(e => e.cost >= 150).length; if(n){ u.bless += n; log(`<small>Greedy Hearts : ${n} bénédiction(s) pour ${u.name}.</small>`); } });
+    mine.filter(u => hasP(u, 'Greedy Hearts')).forEach(u => { const n = foes(u).filter(e => e.cost >= 150).length; if(n){ gainBless(u, n); log(`<small>Greedy Hearts : ${n} bénédiction(s) pour ${u.name}.</small>`); } });
   }
 }
 const moraleSkipped = s => alive(s).some(u => hasP(u, 'Proud Defiance'));
@@ -231,7 +231,7 @@ const CAST = {
     else if(act === 'f'){ const e = engagedWith(tgt)[0]; if(e) await resolveAttack(tgt, e, tgt.melee[0], {melee:true}); else log('<small>Aucun ennemi au contact.</small>'); }
     else if(act === 'm'){ const R = reachOf(tgt, tgt.move, 'move'); let bk = -1, bd = Infinity; const en = foes(tgt); for(let k = 0; k < GN*GN; k++){ if(!cellOK(tgt, R, k, tgt.move, 'move')) continue; const [cx, cy] = cellXY(k); const d = Math.min(...en.map(e => Math.hypot(cx - e.x, cy - e.y))); if(d < bd){ bd = d; bk = k; } } if(bk >= 0) await execMove(tgt, pathTo(R, bk)); } }},
   'exquisite pain':{target:'anyLOS', async run(u, c, tgt){ abilityFx('pain',u,tgt); const n=await giveBlood(u,tgt,c.cost);if(n)log(`${tgt.name} reçoit ${n} marqueur(s) de sang.`); }},
-  'what is yours is mine':{target:'anyLOS', async run(u, c, tgt){ abilityFx('transfer',tgt,u); if(tgt.blood > 0){ tgt.blood--; u.blood = Math.min(6, u.blood + 1); log(`${u.name} prend 1 marqueur de sang de ${tgt.name}.`); } else if(tgt.bless > 0){ tgt.bless--; u.bless++; log(`${u.name} prend 1 bénédiction de ${tgt.name}.`); } else log('<small>Rien à prendre.</small>'); }},
+  'what is yours is mine':{target:'anyLOS', async run(u, c, tgt){ abilityFx('transfer',tgt,u); if(tgt.blood > 0){ tgt.blood--; u.blood = Math.min(6, u.blood + 1); log(`${u.name} prend 1 marqueur de sang de ${tgt.name}.`); } else if(tgt.bless > 0){ tgt.bless--; gainBless(u); log(`${u.name} prend 1 bénédiction de ${tgt.name}.`); } else log('<small>Rien à prendre.</small>'); }},
   'dispassionate gaze':{target:'enemyLOS12', async run(u, c, tgt){ abilityFx('gaze',u,tgt); await giveBlood(u, tgt, tgt.acted ? 2 : 1); }},
   'raining blood':{target:'none', async run(u, c){ const n = c.sin; const cand = foes(u).filter(e => edge(u, e) <= 18).sort((a, b) => b.cost - a.cost).slice(0, n); cand.forEach(e=>abilityFx('blood',u,e)); for(const e of cand) await giveBlood(u, e, 1); log(`Raining Blood : ${cand.length} ennemi(s) touché(s).`); }},
   'coveted position':{target:'anyLOS12', async run(u, c, tgt){ abilityFx('swap',u,tgt); const a = {x:u.x, y:u.y}; u.x = tgt.x; u.y = tgt.y; tgt.x = a.x; tgt.y = a.y; log(`${u.name} échange sa place avec ${tgt.name}.`); }},
@@ -252,7 +252,7 @@ const isWretchedModel = u => /^(Wretched|Choir Wretched|Raider's Wretched)$/.tes
 function wretchedOOA(t){   // Dark Blessing
   if(!isWretchedModel(t)) return;
   const c = alive(t.side).filter(f => f.kw.has('elite') && f.kw.has('heretic')).sort((a, b) => edge(t, a) - edge(t, b))[0];
-  if(c){ c.bless++; log(`<small>Dark Blessing : ${c.name} reçoit une bénédiction.</small>`); fx(c.x, c.y, '+✨', '#ffd'); }
+  if(c){ gainBless(c); log(`<small>Dark Blessing : ${c.name} reçoit une bénédiction.</small>`); fx(c.x, c.y, '+✨', '#ffd'); }
 }
 function courtOnKill(att, t){   // Law of Hell : le Wretched qui tue un Élite est libéré
   if(isWretchedModel(att) && t.kw.has('elite')){ att.freed = true; att.dead = true; log(`<b>${att.name} gagne sa liberté (Law of Hell) et quitte la partie.</b>`); fx(att.x, att.y, 'Libre !', '#9f9'); }

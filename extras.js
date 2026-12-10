@@ -98,7 +98,7 @@ const isNA = fid => /^fc_newantioch/.test(fid) && !/prussia|eirerangers|papalsta
       if(w && !F.units.some(d => d.merc && d.n === 'Goetic Warlock')) F.units.push(Object.assign({}, w, {id:'Goetic Warlock (Mercenaire)', cost:0, glory:4, merc:true, min:0, max:2, sec:'Mercenaries'}));
     }
     // Infernal Gas Bomb (Artillery Witches of Mammon) : même zone d'effet que la Bombe infernale (Blast 3'')
-    if(WEAPONS.x_infernal_gas_bomb){ const gb = WEAPONS.x_infernal_gas_bomb; gb.blast = 3; gb.hands = 2; ['ignoreCover', 'ignoreLong'].forEach(x => { if(!gb.kw.includes(x)) gb.kw.push(x); }); }
+    if(WEAPONS.x_infernal_gas_bomb){ const gb = WEAPONS.x_infernal_gas_bomb; gb.blast = 3; gb.hands = 1; ['ignoreCover', 'ignoreLong'].forEach(x => { if(!gb.kw.includes(x)) gb.kw.push(x); }); }
     // Dirge of the Great Hegemon : Infested Carcasses (Hounds)
     if(/dirgeofthegreathegemon/.test(k)) (F.units || []).filter(d => /^Hounds of the Black Grail/.test(d.n)).forEach(d => { d.up = d.up || []; if(!d.up.some(x => x.n === 'Infested Carcasses')) d.up.push({n:'Infested Carcasses', c:5, lim:0, kws:[], eqs:[], text:'Les attaques de mêlée de ce Hound posent des marqueurs d\'infection.'}); });
     // Red Brigade : Fury of Saint Ernest, le Lieutenant peut avoir Gunslinger (5 ducats)

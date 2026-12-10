@@ -108,7 +108,7 @@ async function trainRun(u, key){
   if(key === 'ex:tr:hand'){ const fr = friends(u).filter(f => edge(u, f) <= 1 && !f.carry && !f.down); if(!fr.length) return; const go = async t => { trainHand(u, t); };
     if(isAI(u.side) || fr.length === 1) return go(fr[0]); G.mode = {type:'pick', hint:'Cliquez sur l’allié qui reçoit la caisse (1″).', targets:fr, cb:go}; return; }
   if(key === 'ex:tr:cdestroy'){ u.used[key] = true; const res = await successRoll(u, {label:'Détruire la caisse'}); if(res !== 'fail'){ T.destroyed[u.side]++; log(`<b>💥 ${ulabel(u)} détruit la caisse (+2 VP).</b>`); u.carry = null; G.vp = trainVP(); refresh(); } return; }
-  if(key === 'ex:tr:cdraw'){ u.used[key] = true; const res = await successRoll(u, {label:'Piller la caisse'}); if(res !== 'fail'){ T.drawn[u.side]++; u.bless++; fx(u.x, u.y, '+✨', '#ffd'); log(`<b>✨ ${ulabel(u)} pille la caisse : bénédiction (+1 VP).</b>`); u.carry = null; G.vp = trainVP(); refresh(); } return; }
+  if(key === 'ex:tr:cdraw'){ u.used[key] = true; const res = await successRoll(u, {label:'Piller la caisse'}); if(res !== 'fail'){ T.drawn[u.side]++; gainBless(u); fx(u.x, u.y, '+✨', '#ffd'); log(`<b>✨ ${ulabel(u)} pille la caisse : bénédiction (+1 VP).</b>`); u.carry = null; G.vp = trainVP(); refresh(); } return; }
 }
 async function trainOpenCrate(u){
   const T = G.train, ds = doorsNear(u, d => d.open && d.wagon.crates > 0), lc = looseNear(u); if(!ds.length && !lc.length) return;
@@ -119,7 +119,7 @@ async function trainOpenCrate(u){
   const res = await successRoll(u, {label:choice === 'destroy' ? 'Détruire la caisse' : 'Piller la caisse'});
   if(res === 'fail') return; take();
   if(choice === 'destroy'){ T.destroyed[u.side]++; log(`<b>💥 ${ulabel(u)} détruit une caisse (+2 VP).</b>`); fx(u.x, u.y, 'Détruite !', '#f94'); }
-  else { T.drawn[u.side]++; u.bless++; fx(u.x, u.y, '+✨', '#ffd'); log(`<b>✨ ${ulabel(u)} pille une caisse : bénédiction (+1 VP).</b>`); }
+  else { T.drawn[u.side]++; gainBless(u); fx(u.x, u.y, '+✨', '#ffd'); log(`<b>✨ ${ulabel(u)} pille une caisse : bénédiction (+1 VP).</b>`); }
   G.vp = trainVP(); refresh();
 }
 // pose la caisse à 1″ du modèle, sans contact avec un autre modèle

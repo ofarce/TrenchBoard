@@ -29,46 +29,46 @@ const expected = {
   "fc_newantioch_fv_expeditionaryforcedofabyssinia": 700,
   "fc_trenchpilgrim": 700,
   "fc_cf_processionofthesacredaffliction": 720,
-  "fc_newantioch": 700,
-  "fc_newantioch_fv_papalstatesinterventionforce": 500,
+  "fc_newantioch": 690,
+  "fc_newantioch_fv_papalstatesinterventionforce": 490,
   "fc_trenchpilgrim_fv_warpilgimageofsaintmethodius": 700,
   "fc_trenchpilgrim_fv_cavalcadeofthetenthplague": 700,
-  "fc_ironsultanate": 700,
+  "fc_ironsultanate": 698,
   "fc_ironsultanate_fv_fidaiofalamut": 700,
-  "fc_ironsultanate_fv_houseofwisdom": 700,
+  "fc_ironsultanate_fv_houseofwisdom": 698,
   "fc_ironsultanate_fv_defendersoftheironwall": 700,
   "fc_hereticlegion": 700,
   "fc_hereticlegion_fv_trenchghosts": 700,
   "fc_cf_hereticnavalraiders": 700,
-  "fc_cultoftheblackgrail": 700,
-  "fc_cultoftheblackgrail_fv_dirgeofthegreathegemon": 700,
+  "fc_cultoftheblackgrail": 699,
+  "fc_cultoftheblackgrail_fv_dirgeofthegreathegemon": 685,
   "fc_cultoftheblackgrail_fv_thegreathunger": 700,
   "fc_cf_hereticnavalraiders_fv_leviathanshoal": 700,
   "fc_cf_processionofthesacredaffliction_fv_theknightsofsaintlazarus": 700,
-  "fc_cf_processionofthesacredaffliction_fv_processionoftheblessedflock": 700,
+  "fc_cf_processionofthesacredaffliction_fv_processionoftheblessedflock": 699,
   "fc_cf_hereticnavalraiders_fv_drownedchoir": 700,
   "fc_courtofthesevenheadedserpent": 700,
-  "fc_hereticlegion_fv_knightsofavarice": 700
+  "fc_hereticlegion_fv_knightsofavarice": 699
 };
 const expectedRows = {
   fc_cf_hereticnavalraiders_fv_drownedchoir:[123,108,100,40,40,47,40,31,65,50,56],
-  fc_courtofthesevenheadedserpent:[170,100,110,117,65,55,50,33],
-  fc_hereticlegion_fv_knightsofavarice:[168,121,132,128,125,26],
-  fc_cultoftheblackgrail_fv_dirgeofthegreathegemon:[122,125,80,50,50,55,45,40,68,65],
+  fc_courtofthesevenheadedserpent:[170,110,110,117,55,55,50,33],
+  fc_hereticlegion_fv_knightsofavarice:[168,146,132,128,125],
+  fc_cultoftheblackgrail_fv_dirgeofthegreathegemon:[122,125,85,55,55,60,50,68,65],
   fc_cultoftheblackgrail_fv_thegreathunger:[137,88,65,140,45,45,40,40,40,60],
   fc_cf_hereticnavalraiders_fv_leviathanshoal:[108,118,115,105,50,50,44,56,54],
   fc_cf_processionofthesacredaffliction_fv_theknightsofsaintlazarus:[132,94,80,79,72,80,53,55,55],
-  fc_cf_processionofthesacredaffliction_fv_processionoftheblessedflock:[124,70,66,110,135,35,30,30,45,55],
-  fc_trenchpilgrim_fv_warpilgimageofsaintmethodius:[132,205,73,74,95,52,49,20],
-  fc_trenchpilgrim_fv_cavalcadeofthetenthplague:[117,83,140,65,59,62,52,47,55,20],
-  fc_ironsultanate:[130,95,94,77,75,59,40,40,35,55],
+  fc_cf_processionofthesacredaffliction_fv_processionoftheblessedflock:[124,70,65,110,135,35,30,30,45,55],
+  fc_trenchpilgrim_fv_warpilgimageofsaintmethodius:[142,205,73,84,95,52,49],
+  fc_trenchpilgrim_fv_cavalcadeofthetenthplague:[127,83,140,75,69,62,52,47,45],
+  fc_ironsultanate:[145,87,94,77,65,60,40,40,35,55],
   fc_ironsultanate_fv_fidaiofalamut:[150,150,110,63,65,42,42,45,33],
-  fc_ironsultanate_fv_houseofwisdom:[122,95,75,70,65,60,82,42,49,40],
-  fc_ironsultanate_fv_defendersoftheironwall:[119,85,85,60,62,59,50,35,35,110],
+  fc_ironsultanate_fv_houseofwisdom:[117,95,75,70,65,60,85,42,49,40],
+  fc_ironsultanate_fv_defendersoftheironwall:[120,85,85,60,60,60,50,35,35,110],
   fc_hereticlegion:[105,77,130,150,55,42,47,40,28,26],
   fc_hereticlegion_fv_trenchghosts:[170,75,105,60,60,50,40,40,100],
   fc_cf_hereticnavalraiders:[115,115,100,115,75,60,56,36,28],
-  fc_cultoftheblackgrail:[160,107,75,73,75,60,25,25,25,25,25,25]
+  fc_cultoftheblackgrail:[160,107,75,72,75,60,25,25,25,25,25,25]
 };
 const results = [];
 (async () => {
@@ -84,7 +84,7 @@ try {
       if(e.ups.some(n => !def.up.some(u => u.n === n))) throw Error(`Amélioration inconnue : ${fid} / ${e.t}`);
     }
     if(/kingdomofalba/.test(fid) && eff(fid, roster[0]).armour !== 'celtic') throw Error('Armure celtique absente');
-    if(isPapal(fid) && (result.glory !== 10 || eff(fid, roster[1]).armour !== 'machine')) throw Error('Composition papale incorrecte');
+    if(isPapal(fid) && (result.glory !== 11 || eff(fid, roster[1]).armour !== 'machine')) throw Error('Composition papale incorrecte');
     results.push(`${FACTIONS[fid].name} : ${roster.length} modèles, ${result.total} ducats${expectedErrors.length ? ' (dépassement attendu)' : ''}`);
   }
   const choir = 'fc_cf_hereticnavalraiders_fv_drownedchoir';
@@ -121,7 +121,10 @@ try {
   if(!pilgrim.chooseMelee) throw Error('Baïonnette et gourdin doivent être des alternatives');
   const grail = 'fc_cultoftheblackgrail';
   SETUP[0] = {fid:grail, roster:presetRoster(grail), ai:true};
-  const guard = makeUnit(0, SETUP[0].roster[3], 3, 1);
+  // v1.1 : bouclier + 2 armes de mêlée est refusé à la composition ; en jeu, le bouclier empêche toujours la seconde attaque
+  const guardEntry = Object.assign({}, SETUP[0].roster[3], {melee2:'knife'});
+  SETUP[0].roster = [guardEntry]; if(!validate(0).errs.some(x => /bouclier \+ 2 armes de mêlée/.test(x))) throw Error('Bouclier + 2 armes de mêlée doit être refusé');
+  const guard = makeUnit(0, guardEntry, 3, 1);
   if(!guard.chooseMelee) throw Error('Le bouclier doit empêcher une seconde attaque');
   const originalResolve = resolveAttack, hits = [];
   resolveAttack = async (u,t,w,o) => { hits.push({w,offhand:o.offhand}); return 'hit'; };

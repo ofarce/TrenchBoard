@@ -74,7 +74,7 @@ async function itemsShootWid(u, wid){
 }
 async function itemsAfterShot(u, wid, target, results){
   const w = WEAPONS[wid];
-  if(w && /40-Bore/.test(w.n) && results.length === 2 && results.every(r => r === 'hit') && !u.dead){ u.bless++; fx(u.x, u.y, '+✨', '#ffd'); log(`<small>Coin Song : ${u.name} reçoit une bénédiction.</small>`); }
+  if(w && /40-Bore/.test(w.n) && results.length === 2 && results.every(r => r === 'hit') && !u.dead){ gainBless(u); fx(u.x, u.y, '+✨', '#ffd'); log(`<small>Coin Song : ${u.name} reçoit une bénédiction.</small>`); }
   if(wid === 'parasite' && results[0] === 'hit' && target && !target.dead){   // Terrifying Hallucinations : la cible est déplacée de 3'' vers l'ami ennemi le plus proche de l'attaquant
     const src = friends(u).filter(f => f !== u).sort((a, b) => edge(target, a) - edge(target, b))[0] || u;
     const m = hungerStep(target, src, 3); log(`<small>Parasite Grenade : ${target.name} est déplacé de ${m.toFixed(1)}″ (hallucinations).</small>`);
@@ -108,7 +108,7 @@ function itemsRisky(u){   // Lanx : jets risqués pour les ennemis à 8'' (non B
   return !u.kw.has('blackGrail') && !u.kw.has('demonic') && foes(u).some(f => f.lanx && !f.dead && edge(f, u) <= 8);
 }
 // Tabot : bénédiction quand une action retire du sang / de l'infection d'un ami
-function itemsOnRemoved(side){ alive(side).filter(f => f.tabot).forEach(f => { f.bless++; fx(f.x, f.y, '+✨', '#ffd'); log(`<small>Virtuous Rewards : ${f.name} reçoit une bénédiction.</small>`); }); }
+function itemsOnRemoved(side){ alive(side).filter(f => f.tabot).forEach(f => { gainBless(f); fx(f.x, f.y, '+✨', '#ffd'); log(`<small>Virtuous Rewards : ${f.name} reçoit une bénédiction.</small>`); }); }
 
 // ---------- Avant / après le déploiement : Cup of Filth, Iron Maiden Flail, Smokescreen ----------
 async function itemsPreDeploy(){
@@ -171,7 +171,7 @@ async function itemsRun2(u, key){
       const bet = isAI(t.side) ? pick(['<', '=', '>']) : await askFor(t.side,'Tempt Fate', [{label:'Moins de 7', value:'<'}, {label:'Exactement 7', value:'='}, {label:'Plus de 7', value:'>'}], `${SETUP[t.side].name} : pariez sur le résultat de 2D6 (cible : ${t.name}).`);
       const a = d6(), b = d6(), s = a + b, ok = bet === '<' ? s < 7 : bet === '>' ? s > 7 : s === 7;
       log(`<b>Tempt Fate :</b> pari « ${bet === '<' ? 'moins de 7' : bet === '>' ? 'plus de 7' : '7'} », 2D6 = ${a}+${b} = ${s} → ${ok ? 'gagné' : 'perdu'}.`);
-      if(bet === '='){ if(ok){ t.bless++; fx(t.x, t.y, '+✨', '#ffd'); } else { gainSin(u, 3, 'Tempt Fate'); t.down = true; fx(t.x, t.y, 'À terre', '#fa4'); } }
+      if(bet === '='){ if(ok){ gainBless(t); fx(t.x, t.y, '+✨', '#ffd'); } else { gainSin(u, 3, 'Tempt Fate'); t.down = true; fx(t.x, t.y, 'À terre', '#fa4'); } }
       else { gainSin(u, 1, 'Tempt Fate'); if(!ok){ t.down = true; fx(t.x, t.y, 'À terre', '#fa4'); } } };
     if(isAI(u.side)) return go(tg.sort((a, b) => b.cost - a.cost)[0]); G.mode = {type:'pick', hint:'Cliquez sur l’ennemi visé (6″).', targets:tg, cb:go}; return; }
   if(key === 'ex:it:alin'){ u.used[key] = true; note(u, "Ilm al-Mizan"); const res = await successRoll(u, {risky:true, label:"'Ilm al-Mizan"}); if(res === 'fail') return;
@@ -207,8 +207,8 @@ async function itemsRendAt(u, px, py){
 (function itemsLot3(){
   ['x_lance_of_asmoday', 'x_desidian_matchlock'].forEach(id => { const w = WEAPONS[id]; if(w && w.t === 'm'){ w.t = 'r'; w.range = id === 'x_lance_of_asmoday' ? 18 : 12; } });   // armes à distance rangées par erreur avec la mêlée
   WEAPONS.x_fly_limbs = {n:'Many-Legged Form', t:'m', hands:1, kw:[], cleave:4, generic:true};
-  WEAPONS.x_rocket = {n:'Rocket-Propelled Grenade', t:'r', range:24, hands:1, kw:['consumable'], generic:true};   // profil non fourni par les données : portée 24'', un seul tir
-  WEAPONS.x_vomitus = {n:'Vomitus', t:'r', range:8, hands:1, kw:[], generic:true};
+  WEAPONS.x_rocket = {n:'Rocket-Propelled Grenade', t:'r', range:36, hands:1, injD:1, kw:['consumable','ignoreArmour','reload'], generic:true};   // profil v1.1 (Digital Rulebook p. 73) : 36'', +1 dé de blessure, Ignore Armour, Reload ; un seul tir
+  WEAPONS.x_vomitus = {n:'Vomitus', t:'r', range:8, hands:1, injM:1, kw:['assault', 'infection'], generic:true};
 })();
 
 function itemsMakeUnit3(u, e){
@@ -238,7 +238,7 @@ async function itemsVomitAt(u, px, py){
   G.shots.push({ax:u.x, ay:u.y, bx:ex, by:ey, t:0, line:true}); await sleep(G.fast ? 0 : 400);
   let bonus = 0; if((u.inf || 0) >= 2){ const go = isAI(u.side) ? true : await askFor(u.side,'Vile Ferment', [{label:'Retirer 2 infections (+1 modificateur de blessure)', value:1}, {label:'Non', value:0}], 'Torrent of Bile : renforcer le jet de bile.'); if(go){ u.inf -= 2; bonus = 1; } }
   log(`<b>Torrent of Bile :</b> ${ulabel(u)} vomit sur ${touched.length} modèle(s)${bonus ? ' (Vile Ferment +1)' : ''}.`);
-  for(const m of touched){ if(m.dead) continue; await injuryRoll(u, m, {n:'Vomitus', t:'r', kw:[], injD:0, injM:bonus}, {}); }
+  for(const m of touched){ if(m.dead) continue; await injuryRoll(u, m, {n:'Vomitus', t:'r', kw:['assault', 'infection'], injD:0, injM:1 + bonus}, {}); }
 }
 // Blessings of Beelzebub : choisir une Strain ; les modèles qui l'ont gagnent l'effet Favoured (seul Hellfly Host existe dans cette version)
 async function itemsBlessings(){

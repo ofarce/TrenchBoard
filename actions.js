@@ -14,7 +14,8 @@ function rangedState(u, wid){
   const w = WEAPONS[wid];
   if(touching(u).length) return 'Au contact';
   if(w.kw.includes('heavy') && !heavyNegated(u) && (u.used.move || u.used.dash || u.charged)) return 'Arme Lourde : pas après un Move / Dash / Charge / Retraite';   // HEAVY : tir et déplacement s'excluent dans les deux sens
-  if(w.t === 'g' ? u.used.throw : u.used.shoot) return w.t === 'g' ? 'Grenade déjà lancée' : 'Déjà tiré';
+  const burst = w.quickBursts && u.used.smgShots === 1;   // Quick Bursts (Submachine Gun) : un second Shoot si les deux utilisent le SMG
+  if(w.t === 'g' ? u.used.throw : (u.used.shoot && !burst)) return w.t === 'g' ? 'Grenade déjà lancée' : 'Déjà tiré';
   if(!w.kw.includes('assault') && (u.charged || u.fought)) return 'Pas après Charge/Combat';
   if(u.shotNonAssault && false) return '';
   return '';
@@ -28,6 +29,15 @@ function validShootTargets(u, wid){
 }
 
 // ---- Déplacements ----
+// Terrain dangereux (v1.1) : jet risqué quand le modèle y entre ou y est activé ; échec = jet de blessure, puis fin de l'activation
+const inDanger = u => !!getStatic(u.r, u.fly, u.negDiff).danger[cellIdx(u.x, u.y)];
+async function dangerousTerrain(u){
+  const res = await successRoll(u, {risky:true, label:'Terrain dangereux', noEnd:true});
+  if(res !== 'fail') return false;
+  fx(u.x, u.y, 'Empêtré !', '#fa4');
+  await injuryRoll(u, u, {n:'Terrain dangereux', t:'terrain', kw:[], injD:0, injM:0}, {noBlood:true});
+  endAct(); return true;
+}
 async function execMove(u, path){
   u.fort = false; u.dugIn = false;   // Dug In : le couvert du Shovel se perd dès que le modèle quitte sa position de départ
   if(typeof courtLHP === 'function' && await courtLHP(u, path)) return;   // Left-Hand Path : le sort peut interrompre et téléporter le mouvement
@@ -36,9 +46,8 @@ async function execMove(u, path){
   if(di > 0){
     await animatePath(u, path.slice(0, di+1));
     if(u.dead || u.down)return;
-    log(`${ulabel(u)} entre dans des barbelés…`);
-    const res = await successRoll(u, {risky:true, label:'Barbelés', noEnd:true});
-    if(res === 'fail'){ await giveBlood(u, u, 1); u.down = true; fx(u.x, u.y, 'Empêtré !', '#fa4'); endAct(); return; }
+    log(`${ulabel(u)} entre dans un terrain dangereux…`);
+    if(await dangerousTerrain(u)) return;
     await animatePath(u, path.slice(di));
   } else await animatePath(u, path);
   if(typeof exAfterMove === 'function') await exAfterMove(u);
@@ -55,11 +64,11 @@ async function doMoveTo(u, k, R, mode){
     if(typeof hungerOnRetreat === 'function') await hungerOnRetreat(u);
     let skipHits = false; if(typeof offerSpell === 'function' && hasP(u, 'Shadow Walker')) skipHits = !!await offerSpell(u, 'Shadow Walker', 'les ennemis ne peuvent pas frapper pendant sa retraite.');
     if(typeof itemsOnRetreat === 'function' && !(await itemsOnRetreat(u))) return false;   // Takwin Anqā Bird
-    const adj = (skipHits || u.grandAnchorite) ? [] : engagedWith(u).filter(e => !e.down);   // Grand Anchorite : pas d'attaque de mêlée sur sa retraite
+    const adj = (skipHits || u.grandAnchorite) ? [] : engagedWith(u);   // Grand Anchorite : pas d'attaque de mêlée sur sa retraite ; v1.1 : un ennemi à terre frappe aussi (-1D)
     for(const e of adj){
       if(u.dead || u.down) break;
       log(`${ulabel(e)} frappe ${ulabel(u)} pendant la retraite !`);
-      await resolveAttack(e, u, e.melee[0], {melee:true, bonus:(e.ghost ? -1 : 0) + (/eirerangers/.test(SETUP[u.side].fid) ? -1 : 0)});   // Hit-and-Run Tactics : -1D contre un Éire qui bat en retraite
+      await freeStrike(e, u, {bonus:(e.ghost ? -1 : 0) + (/eirerangers/.test(SETUP[u.side].fid) ? -1 : 0)});   // Hit-and-Run Tactics : -1D contre un Éire qui bat en retraite
     }
     u.used.move = true;
     if(u.dead || u.down){ return true; }
@@ -93,8 +102,22 @@ async function doDashRoll(u){
   if(res !== 'fail' && typeof hasAb === 'function' && (hasAb(u, 'Slow') || u.ghost)) u.slowDash = true;
   return res !== 'fail';
 }
+// SKIRMISHER (v1.1) : la cible d'une charge peut esquiver de D3″ avant le mouvement de charge (ici en ligne droite, à l'opposé du chargeur)
+async function skirmishDodge(t, u){
+  if(!t.kw.has('skirmisher') || t.down || t.dead) return;
+  if(!isAI(t.side) && !await askFor(t.side, `${esc(t.name)} : esquiver ?`, [{label:'Esquiver de D3″', value:1}, {label:'Rester', value:0}], `SKIRMISHER : ${esc(t.name)} est la cible d'une charge de ${esc(u.name)}.`)) return;
+  const d = 1 + Math.floor(Math.random() * 3), ang = Math.atan2(t.y - u.y, t.x - u.x), st = getStatic(t.r, t.fly, t.negDiff);
+  let moved = 0;
+  for(let s2 = 0.25; s2 <= d + 1e-6; s2 += 0.25){
+    const nx = t.x + Math.cos(ang) * 0.25, ny = t.y + Math.sin(ang) * 0.25;
+    if(nx - t.r < 0 || ny - t.r < 0 || nx + t.r > BW || ny + t.r > BH || st.blocked[cellIdx(nx, ny)] || alive().some(o => o !== t && Math.hypot(nx - o.x, ny - o.y) < t.r + o.r) || foes(t).some(e => e !== u && Math.hypot(nx - e.x, ny - e.y) - t.r - e.r <= 1)) break;
+    t.x = nx; t.y = ny; moved += 0.25;
+  }
+  log(`${ulabel(t)} esquive la charge (Skirmisher, D3 = ${d}) : ${moved}'' parcourus.`); fx(t.x, t.y, 'Esquive', '#9cf');
+}
 async function doCharge(u, t){
   u.hidden = false; note(u, 'Charge sur ' + t.name);
+  await skirmishDodge(t, u);
   let bonus = 0, nt = '', fixed12 = false, chargeDice = [], chargeKept = [], chargeSides = 6;
   if(typeof hasP === 'function' && hasP(u, 'Charge of Hatred')){
     fixed12 = true; nt = 'Charge of Hatred (Mvt 12)';
@@ -105,11 +128,11 @@ async function doCharge(u, t){
     else if(u.abil.has('shockCharge')){ const a = d6(), b = d6(); bonus = Math.max(a, b); chargeDice = [a,b]; chargeKept = [bonus]; nt = `2D6 (${a},${b}) garde le meilleur`; }
     else { bonus = d6(); chargeDice = chargeKept = [bonus]; nt = 'D6'; }
   } else nt = 'Lourd : aucun bonus';
-  if(u.standing) bonus = Math.floor(bonus/2);
+  if(u.standing) bonus = bonus/2;   // v1.1 : les fractions de distance sont conservées
   const total = fixed12 ? 12 : Math.min(12, unitMove(u) + bonus);
   log(`${ulabel(u)} charge ${ulabel(t)} : ${unitMove(u)}'' + bonus ${nt} = <b>${total}''</b>`);
   const chargeNotes = [`Mouvement : ${unitMove(u)}″`, nt];
-  if(u.standing) chargeNotes.push('Relèvement : bonus de charge divisé par 2, arrondi à l’inférieur');
+  if(u.standing) chargeNotes.push('Relèvement : bonus de charge divisé par 2');
   chargeNotes.push(fixed12 ? 'Portée fixe : 12″' : `Bonus appliqué : +${bonus}″ ; portée plafonnée à 12″`);
   const chargeCard = showDice('Charge', {dice:chargeDice, kept:chargeKept, total:chargeKept[0] || 0}, 'Déplacement en cours', '', {actor:u, target:t, sides:chargeSides, notes:chargeNotes, calculation:`Portée : ${total}″`, effect:'Recherche du chemin vers la cible…'});
   const chargeResult = (ok, effect) => {
@@ -164,20 +187,19 @@ async function chainFight(u){
   else { G.mode = {type:'fight', targets:eng}; G.reachCells = []; log('<small>Charge réussie : choisissez la cible du combat.</small>'); }
 }
 async function doShoot(u, wid, t){
-  const w = WEAPONS[wid]; (w.t === 'g' ? u.used.throw = true : u.used.shoot = true); u.hidden = false; note(u, (w.t === 'g' ? 'Lancer ' : 'Tir ') + w.n + ' → ' + t.name);
+  const w = WEAPONS[wid];
+  if(w.t !== 'g') u.used.smgShots = w.quickBursts && (!u.used.shoot || u.used.smgShots === 1) ? (u.used.smgShots || 0) + 1 : 2;
+  (w.t === 'g' ? u.used.throw = true : u.used.shoot = true); u.hidden = false; note(u, (w.t === 'g' ? 'Lancer ' : 'Tir ') + w.n + ' → ' + t.name);
   if(!w.kw.includes('assault')) u.shotNonAssault = true;
   let target = t;
-  const near = friends(u).filter(f => edge(f, t) <= 1.0 && edge(u, f) <= w.range + 1e-6);   // un allié hors de portée ne peut pas être visé
-  if(near.length){
-    const r = d6();
-    log(`Tir dans une mêlée : D6 = ${r} ${r <= 3 ? '→ <b class="fail">doit viser un allié</b>' : '→ cible ennemie autorisée'}`);
-    if(r <= 3) target = pick(near);
-  }
   const swid = (typeof itemsShootWid === 'function') ? await itemsShootWid(u, wid) : wid, w2 = WEAPONS[swid], results = [];
   const n = w2.auto || 1;
-  for(let i = 0; i < n && !target.dead && !u.dead; i++){
-    if(i > 0) await sleep(G.fast ? 0 : 120);
-    results.push(await resolveAttack(u, target, swid, {}));
+  // AUTOMATIC (X) : chaque attaque refait le choix de cible (ennemi à 6″ de la première cible) et le test de tir dans une mêlée
+  for(let i = 0, aim = t; i < n && !u.dead; i++){
+    if(i > 0){ await sleep(G.fast ? 0 : 120); aim = await nextAutoTarget(u, swid, t, aim, i); if(!aim) break; }
+    const tg = await meleeShotTarget(u, w2, aim);
+    if(!tg){ results.push('miss'); continue; }
+    target = tg; results.push(await resolveAttack(u, tg, swid, {}));
     if(u.down || u.dead) break;
   }
   if(typeof exAfterShot === 'function') await exAfterShot(u, wid, target);
@@ -186,6 +208,45 @@ async function doShoot(u, wid, t){
   if(w.kw.includes('heavy') && !heavyNegated(u)) u.hevShot = true;
   if(w2.kw.includes('reload') && !u.dead){ log('<small>Rechargement : fin de l\'activation.</small>'); endAct(); }
   u.aim = u.aim; // la visée dure toute l'activation
+}
+// Tir dans une mêlée (v1.1) : si un ami du tireur est à 1″ de la cible, D6 ; sur 1-3 le tireur doit viser un de ces amis, en vue et à portée ; s'il n'y en a aucun, l'attaque échoue
+async function meleeShotTarget(u, w, t){
+  const engaged = friends(u).filter(f => edge(f, t) <= 1.0);
+  if(!engaged.length) return t;
+  const r = d6();
+  if(r >= 4){ log(`Tir dans une mêlée : D6 = ${r} → cible ennemie autorisée`); return t; }
+  const ok = engaged.filter(f => edge(u, f) <= w.range + 1e-6 && hasLOS(u, f));
+  if(!ok.length){ log(`Tir dans une mêlée : D6 = ${r} → <b class="fail">aucun allié visable : l'attaque échoue</b>`); fx(t.x, t.y, 'Raté', '#aaa'); return null; }
+  const f = (ok.length === 1 || isAI(u.side)) ? [...ok].sort((a, b) => (a.cost || 0) - (b.cost || 0))[0] : await askFor(u.side, 'Tir dans une mêlée', ok.map(x => ({label:x.name, value:x})), `D6 = ${r} : le tir doit viser un allié au contact de ${esc(t.name)}.`);
+  log(`Tir dans une mêlée : D6 = ${r} → <b class="fail">doit viser ${esc(f.name)}</b>`);
+  return f;
+}
+// Cible de l'attaque AUTOMATIC suivante : la même ou un autre ennemi visible et à portée, à 6″ de la première cible
+async function nextAutoTarget(u, wid, first, cur, i){
+  const cands = validShootTargets(u, wid).filter(e => e === first || edge(e, first) <= 6);
+  if(!cands.length) return null;
+  const keep = cands.includes(cur) ? cur : null;
+  if(isAI(u.side) || cands.length === 1) return keep || [...cands].sort((a, b) => edge(a, first) - edge(b, first))[0];
+  return askFor(u.side, `Tir ${i + 1} de ${esc(u.name)}`, cands.map(e => ({label:`${e.name}${e === keep ? ' (même cible)' : ''}${e.down ? ' — à terre' : ''}`, value:e})), 'AUTOMATIC : chaque tir peut viser un ennemi différent à 6″ de la première cible.');
+}
+// Free strike (v1.1) : quand un modèle quitte le contact (1″) d'un ennemi, celui-ci l'attaque avec l'arme de mêlée de son choix ; CLEAVE (X) donne X attaques
+const meleeScore = id => { const w = WEAPONS[id] || {}; return 2 * (w.dice || 0) + 2 * (w.injD || 0) + (w.injM || 0) + 1.5 * ((w.cleave || 1) - 1) + (w.kw || []).filter(k => /critical|deadly|ignoreArmour/.test(k)).length; };
+const pistolsOf = u => (u.ranged || []).filter(id => (WEAPONS[id]?.kw || []).includes('pistol'));
+async function freeStrike(e, u, o = {}){
+  if(e.noAtk || !e.melee || !e.melee.length) return;
+  const opts = [...e.melee, ...pistolsOf(e)];
+  let wid = e.melee[0];
+  if(opts.length > 1) wid = isAI(e.side) ? (e.melee[0] === 'unarmed' && pistolsOf(e).length ? pistolsOf(e)[0] : [...e.melee].sort((a, b) => meleeScore(b) - meleeScore(a))[0]) : await askFor(e.side, `Frappe gratuite de ${esc(e.name)}`, opts.map(id => ({label:WEAPONS[id].n + (WEAPONS[id].t === 'r' ? ' (tir à 1″)' : ''), value:id})), `${esc(u.name)} quitte le contact : une attaque avec l'arme choisie (un pistolet tire une fois).`);
+  if(WEAPONS[wid].t === 'r'){ if(!u.dead && !u.down) await resolveAttack(e, u, wid, Object.assign({}, o, {pistolMelee:true})); return; }
+  const w = WEAPONS[wid], n = w.sweep ? 1 : Math.max(w.cleave || 1, e.cleaveMelee || 0);
+  for(let i = 0; i < n; i++){ if(u.dead || u.down || e.dead) break; await resolveAttack(e, u, wid, Object.assign({melee:true}, o)); }
+}
+// Cible de l'attaque suivante (Cleave) : l'humain choisit parmi les ennemis au contact, l'IA garde sa cible tant qu'elle est debout
+async function nextMeleeTarget(u, t, cands, i){
+  if(!cands.length) return null;
+  const keep = (!t.dead && edge(u, t) <= 1.0) ? t : null;
+  if(i === 0 || cands.length < 2 || isAI(u.side)) return keep || pick(cands);
+  return askFor(u.side, `Attaque ${i + 1} de ${esc(u.name)}`, cands.map(e => ({label:`${e.name}${e === keep ? ' (même cible)' : ''}${e.down ? ' — à terre' : ''}`, value:e})), 'CLEAVE : chaque attaque peut viser un ennemi différent au contact.');
 }
 async function doFight(u, t){
   if(u.noAtk){ log(`<small>${u.name} n'a aucune arme et ne peut pas attaquer.</small>`); return; }
@@ -204,7 +265,7 @@ async function doFight(u, t){
     const n = Math.max(w.cleave || 1, u.cleaveMelee || 0); let allHit = true, first = null;
     for(let i = 0; i < n; i++){
       if(u.dead || u.down) return;
-      let tg = (!t.dead && edge(u, t) <= 1.0) ? t : pick(nearby().length ? nearby() : [null]);
+      const tg = await nextMeleeTarget(u, t, nearby(), i);
       if(!tg) break;
       if(i === 0) first = tg;
       const ik = wid === 'x_fly_limbs' && i === 3 && allHit && tg === first && tg.r*2*25.4 <= 32.5;   // Beelzebub's Embrace : 4 touches sur une cible de 32 mm ou moins
@@ -213,7 +274,11 @@ async function doFight(u, t){
     }
   };
   if(u.def.abilList.some(x => /Annihilator/i.test(x[0]))){ for(const wid of ws){ if(u.dead || u.down) return; await attackWith(wid, false); } return; }
-  await attackWith(ws[0], false);
+  // PISTOL (v1.1) : une attaque à distance unique contre un ennemi au contact, à la place d'une attaque de mêlée
+  const pistols = pistolsOf(u); let first = ws[0];
+  if(pistols.length) first = isAI(u.side) ? (ws[0] === 'unarmed' ? pistols[0] : ws[0]) : await askFor(u.side, `Attaque de ${esc(u.name)}`, [{label:WEAPONS[ws[0]].n, value:ws[0]}, ...pistols.map(id => ({label:`${WEAPONS[id].n} (tir à 1″)`, value:id}))], 'PISTOL : un pistolet peut tirer une fois sur un ennemi au contact à la place d\'une attaque de mêlée.');
+  if(pistols.includes(first)){ const tg = (!t.dead && edge(u, t) <= 1.0) ? t : nearby()[0]; if(tg) await resolveAttack(u, tg, first, {pistolMelee:true}); }
+  else await attackWith(ws[0], false);
   if(ws[1] && !u.dead && !u.down) await attackWith(ws[1], true);
 }
 
@@ -248,7 +313,7 @@ async function specialRoll(u, key, mod = 0){
   u.used[key] = true; note(u, SPECIALS[key].n); const res = await successRoll(u, {mod, risky:true, label:SPECIALS[key].n});
   return res !== 'fail';
 }
-async function applyGod(u, t){ t.bless++; timedFx('blessing', t.x, t.y); fx(t.x, t.y, '+✨', '#ffd'); log(`${ulabel(t)} reçoit une bénédiction.`); }
+async function applyGod(u, t){ gainBless(t); timedFx('blessing', t.x, t.y); fx(t.x, t.y, '+✨', '#ffd'); log(`${ulabel(t)} reçoit une bénédiction.`); }
 async function applyTreat(u, t){
   if(t.down){ t.down = false; timedFx('heal', t.x, t.y); log(`${ulabel(t)} est relevé par ${ulabel(u)}.`); fx(t.x, t.y, 'Debout', '#8f8'); }
   else if(t.blood > 0){ t.blood--; timedFx('heal', t.x, t.y); log(`${ulabel(u)} soigne ${ulabel(t)} : -1 sang.`); fx(t.x, t.y, '-🩸', '#8f8'); if(typeof itemsOnRemoved === 'function') itemsOnRemoved(u.side); }
@@ -306,6 +371,8 @@ async function runActivation(u){
   if(isAI(u.side) && typeof focusCamera === 'function') focusCamera(u);   // l'adversaire joue : la caméra le suit
   log(`<hr>▶ Activation de ${ulabel(u)}${set.length > 1 ? ' + ' + ulabel(set[1]) + ' (Fireteam)' : ''}`);
   if(typeof hatefulTarget === 'function'){ for(const x of set){ const ht = hatefulTarget(x); if(ht){ log(`${ulabel(x)} est <b>Hateful</b> : il doit charger ${ulabel(ht)}.`); await doCharge(x, ht); const e = touching(x); if(e.length && !x.used.fight && !x.shotNonAssault && !x.dead) await doFight(x, e[0]); } } }
+  for(const x of set){ if(G.act.done) break; if(!x.dead && inDanger(x)){ x.used.danger = true; log(`${ulabel(x)} est activé dans un terrain dangereux…`); await dangerousTerrain(x); } }
+  if(G.act.done) return completeActivation();
   if(isAI(u.side)){ await sleep(G.fast ? 0 : 1000); await aiRun(set); }   // une seconde de pause : la caméra se cale et on voit qui va jouer
   else await new Promise(res => { G.act.resolve = res; refresh(); });
   return completeActivation();
@@ -372,10 +439,11 @@ const sideDead = s => alive(s).length === 0 && !(G.scn.id!=='breathe' && typeof 
 
 async function initiativePhase(){
   if(lootersActive()){lootersDrawOrder();await lootersFlipCards(G.initiativeCards.map(x=>x.side),false);return;}
-  const a = alive(0).length, b = alive(1).length; let first;
+  const standing = s => alive(s).filter(u => !u.down).length;   // v1.1 : on ne compte ni les modèles à terre ni les hors de combat
+  const a = standing(0), b = standing(1); let first;
   if(a !== b) first = a < b ? 0 : 1;
   else { const ra = d6(), rb = d6(); log(`Égalité : D6 ${ra} vs ${rb}`); first = ra === rb ? Math.floor(Math.random()*2) : ra > rb ? 0 : 1; }
-  log(`<b>Initiative : ${SETUP[first].name}</b> (bande la moins nombreuse)`);
+  log(`<b>Initiative : ${SETUP[first].name}</b> (moins de modèles debout : ${a} contre ${b})`);
   if(typeof isCourt === 'function' && isCourt(first) && courtVar(first) === 'silkbedofsloth' && !isAI(first)){ const give = await askFor(first,'Morphean Mind', [{label:'Garder l\'initiative', value:0}, {label:'Donner l\'initiative à l\'adversaire', value:1}], 'Règle de la Silk Bed of Sloth.'); if(give) first = 1 - first; }
   if(isAI(first)) G.init = first;
   else G.init = (await askFor(first,`${SETUP[first].name} a l'initiative`, [{label:'Activer en premier', value:first}, {label:'Activer en second', value:1-first}], 'Choisissez qui active le premier modèle.')) ;
@@ -416,7 +484,7 @@ async function moralePhase(){
     let roll = false;
     if(P.shaken && G.turn > P.since) roll = true; else if(!P.shaken && needs) roll = true;
     if(!roll){G.moraleDone=G.moraleDone||{};G.moraleDone[s]=true;continue;}
-    const leader = alive(s).some(u => u.kw.has('leader') && !u.down);
+    const leader = alive(s).some(u => (u.kw.has('leader') || u.flagLeader) && !u.down);   // LEADER du profil ou d'un objet (Troop Flag, bannières)
     const wb = (typeof pilMoraleBonus === 'function' ? pilMoraleBonus(s) : 0) + (/kingdomofalba/.test(SETUP[s].fid) ? 1 : 0) + (typeof ironMoraleBonus === 'function' ? ironMoraleBonus(s) : 0) + (typeof itemsMoraleBonus === 'function' ? itemsMoraleBonus(s) : 0) + (/cultoftheblackgrail/.test(SETUP[1 - s].fid) && !/court|cultoftheblackgrail/.test(SETUP[s].fid) ? -1 : 0);
     const wasShaken=P.shaken,net=(leader?1:0)+wb;
     const summary=`${bad}/${total} modèles à terre ou hors de combat. Seuil : 7+. ${leader?'+1 dé (Chef). ':''}${wb?`${wb>0?'+':''}${wb} dé(s) (Whip of God / Terreur du Grail).`:''}`;
@@ -430,9 +498,11 @@ async function moralePhase(){
         return `La bande tient bon.${deedText}`;
       }
       if(wasShaken){flee=true;log(`<b class="fail">${SETUP[s].name} s'enfuit !</b>`);return 'Déjà Ébranlée : la bande fuit et perd la partie.';}
-      P.shaken=true;P.since=G.turn;log(`${SETUP[s].name} est Ébranlée (tous ses jets sont Risqués).`);return 'La bande est Ébranlée ; tous ses jets deviennent risqués.';
+      P.shaken=true;P.since=G.turn;log(`${SETUP[s].name} est Ébranlée : nouveau test de moral au prochain tour.`);return 'La bande est Ébranlée : elle refera un test de moral au prochain tour.';
     });
     G.moraleDone=G.moraleDone||{};G.moraleDone[s]=true;
+    // Sounding the Retreat (v1.1) : après un test raté, le joueur peut fuir tout de suite (et perdre) au lieu de devenir Ébranlé
+    if(!flee&&P.shaken&&P.since===G.turn&&!wasShaken&&!isAI(s)&&await askFor(s,'Sonner la retraite ?',[{label:'Rester Ébranlée',value:0},{label:'Sonner la retraite (fuir et perdre)',value:1}],'Test de moral raté. Sounding the Retreat : la bande peut fuir immédiatement au lieu de devenir Ébranlée.')){flee=true;log(`<b class="fail">${SETUP[s].name} sonne la retraite et quitte le champ de bataille.</b>`);}
     if(flee){if(lootersActive()){G.units.filter(u=>u.side===s&&!u.dead).forEach(u=>{u.dead=true;u.reserve=false;});G.pendingFlee=null;if(firstFlee<0)firstFlee=s;continue;}return s;}
   }
   return firstFlee;
@@ -463,6 +533,7 @@ async function playGame(){
 async function startPostDeployment(){
   if(typeof ironDeployBatteries === 'function') ironDeployBatteries();
   G.phase = 'play';G.deploymentSaveReady=false;
+  G.units.filter(u => u.blessedStart && !u.blessedDone && !u.dead).forEach(u => { u.blessedDone = true; const n = gainBless(u, u.blessedStart); if(n) log(`<small>Blessed : ${u.name} reçoit ${n} bénédiction(s) au déploiement.</small>`); });   // BLESSED (X), Holy Relic
   if(typeof courtGameStart === 'function') await courtGameStart();
   if(typeof pilGameStart === 'function') await pilGameStart();
   if(typeof exGameStart === 'function') await exGameStart();
@@ -778,4 +849,4 @@ async function turnBanner(){
   await sleep(G.fast ? 50 : 2300); b.classList.add('hidden'); b.classList.remove('turn');if(typeof layoutActiveBanners==='function')layoutActiveBanners();
 }
 
-const canRetreat = u => !u.prideful && (typeof exCanRetreat !== 'function' || exCanRetreat(u)) && (typeof pilCanRetreat !== 'function' || pilCanRetreat(u)) && !engagedWith(u).some(e => e.def.abilList.some(a => /Barbed Embrace/i.test(a[0])));
+const canRetreat = u => !u.prideful && (typeof exCanRetreat !== 'function' || exCanRetreat(u)) && (typeof pilCanRetreat !== 'function' || pilCanRetreat(u)) && !engagedWith(u).some(e => e.def.abilList.some(a => /Barbed Embrace/i.test(a[0])) || (e.ranged || []).some(id => WEAPONS[id]?.chain));   // Deadly Embrace (Tormentor Chain)

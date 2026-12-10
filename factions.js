@@ -14,7 +14,8 @@ const KWMAP = {assault:'assault', heavy:'heavy', ignoreArmour:'ignoreArmour', ig
   cumbersome:'cumbersome', block:'block', shieldCombo:'shieldCombo', armourPiercing:'armourPiercing', flamethrower:'flamethrower', reload:'reload', risky:'risky', deadly:'deadly', pistol:'pistol', bayonetLug:'lug', infectionMarker:'infection', infectionMarkers:'infection',
   shotgun:'shotgun', held:'held', impervious:'impervious', deployable:'deployable', cover:'cover', fumble:'fumble', skirmisher:'skirmisher', consumable:'consumable'};
 // Modificateurs chiffrés écrits dans les mots-clés d'une ligne d'armurerie ou de kit, sous la forme « Nom:valeur » :
-//   Dice:+1  Injury Dice:+1  Injury Modifier:+2  Cleave:2  Automatic:3  Blast:2   (exemple : Heavy+Critical+Injury Dice:+1)
+//   Dice:1  Injury Dice:1  Injury Dice:-1  Injury Modifier:2  Cleave:2  Automatic:3  Blast:2   (exemple : Heavy+Critical+Injury Dice:1)
+//   Sans signe « + » : il sépare les mots-clés.
 // Ils ne s'appliquent qu'aux armes sans profil dans data.js / weapons2.js ; pour les autres, corriger le profil dans ces fichiers.
 const WEAPON_MOD_FIELDS = {'dice':'dice', 'injury dice':'injD', 'injury modifier':'injM', 'cleave':'cleave', 'automatic':'auto', 'blast':'blast'};
 function weaponMod(token){
@@ -39,7 +40,7 @@ function ensureArmour(name){ const id = 'xa_' + normName(name).replace(/ /g, '_'
 function ensureShield(name){ const id = 'xs_' + normName(name).replace(/ /g, '_'); if(!SHIELDS[id]) SHIELDS[id] = {n:name, mod:-1, generic:true}; return id; }
 
 function itemFrom(cat, name, cost, lim, restrict, range, hands, kws){
-  const it = {n:name, c:+String(cost).replace('~', ''), lim:+lim || 0, r:restrict || '', est:/^~/.test(String(cost))};
+  const it = {n:name, c:+String(cost).replace('~', ''), lim:+lim || 0, r:restrict || '', est:/^~/.test(String(cost)), kw:(kws || '').split('+').filter(t => t && !weaponMod(t)).map(camel)};   // mots-clés de la ligne (HELD, LEADER, IMPERVIOUS…)
   const R = restrict || '';
   it.elite = /elite/i.test(R);
   const neg = /^not (.*?) only/i.exec(R); if(neg) it.not = neg[1].split(',').map(s => s.trim());

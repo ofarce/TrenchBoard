@@ -1,0 +1,105 @@
+<!doctype html><meta charset="utf-8"><title>Règles de base v1.1 — tests</title><pre id="out">RUNNING</pre>
+<script>window.onerror=(m)=>document.getElementById('out').textContent='FAIL '+m;</script>
+<script src="../data.js"></script><script src="../weapons2.js"></script><script src="../factions.js"></script><script src="../compendium.js"></script><script src="../roster.js"></script><script src="../engine.js"></script><script src="../scenario.js"></script><script src="../actions.js"></script><script src="../court.js"></script><script src="../pilgrims.js"></script><script src="../extras.js"></script><script src="../hunger.js"></script><script src="../iron.js"></script><script src="../items.js"></script><script src="../items2.js"></script><script src="../pride.js"></script><script src="../train.js"></script><script src="../supply.js"></script><script src="../looters.js"></script><script src="../breathe.js"></script><script src="../ai-tactics.js"></script>
+<script>const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');   // défini par unitpanel.js dans le jeu</script>
+<script>
+// Étape 2 de docs/regles-1.1/CHANGELOG-ET-PLAN.md : règles de base v1.1 (moral, initiative, sang et bénédictions, Bloodbath, plafond d'armure,
+// terrain dangereux, frappes gratuites, tir dans une mêlée, Automatic, Blast, Scatter). Les deux camps sont joués par l'IA : aucune question n'est posée.
+(async()=>{
+ let seed=9157;const seeded=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};Math.random=seeded;
+ const results=[],check=(v,m)=>{if(!v)throw Error(m);results.push(m);};
+ log=()=>{};fx=()=>{};refresh=()=>{};queueDeedBanner=()=>{};note=()=>{};showDice=(label,r,out,cls,d)=>{lastDice={label,r,out,d};return null;};
+ let lastDice=null;
+ SETUP[0]={fid:'fc_newantioch',name:'A',ai:true};SETUP[1]={fid:'fc_newantioch',name:'B',ai:true};
+ const real={successRoll,injuryRoll,resolveAttack};
+ function unit(side,x,y,extra={}){return {id:Math.random(),side,x,y,r:.5,placed:true,dead:false,down:false,blood:0,bless:0,used:{},kw:new Set(),neg:new Set(),items:[],ranged:[],gren:[],melee:['sword'],abil:new Set(),arm:0,aMod:0,sMod:0,def:{n:'Test',abilList:[]},name:'Test'+side,cost:50,...extra};}
+ function reset(){setBoardSize(36);G={scn:{id:'test',layout:'nml'},terrain:[],phase:'play',units:[],vp:[0,0],deeds:{},turn:1,fast:true,act:null,fx:[],shots:[],players:[{shaken:false,since:0},{shaken:false,since:0}]};}
+ try{
+  // Moral et initiative
+  reset();const a1=unit(0,5,5),a2=unit(0,6,5,{down:true}),a3=unit(0,7,5,{down:true}),b1=unit(1,5,30),b2=unit(1,6,30);G.units=[a1,a2,a3,b1,b2];
+  await initiativePhase();check(G.init===0,'initiative : seuls les modèles debout comptent (1 contre 2)');
+  G.players[0].shaken=true;check(!rollPenalties(a1).risky && rollPenalties(a1).v===0,'bande Ébranlée : aucun jet risqué ni malus');
+  // Bénédictions
+  a1.bless=5;check(gainBless(a1,3)===1 && a1.bless===6,'bénédictions plafonnées à 6');
+  // Dés
+  const r4=roll2(1,4);check(r4.dice.length===5 && r4.kept.length===4,'roll2 : 4 dés gardés (Bloodbath Deadly)');
+  check(roll2(0,true).kept.length===3 && roll2(-1).kept.length===2,'roll2 : Deadly 3 dés, normal 2');
+  // Bloodbath : dés et modificateurs appliqués, 4D6 avec Deadly, malus total plafonné à -3
+  reset();let att=unit(0,5,5),tgt=unit(1,5,6,{blood:6,arm:-4});G.units=[att,tgt];
+  await injuryRoll(att,tgt,{n:'Test Deadly',t:'m',kw:['deadly'],injD:0,injM:0},{melee:true});
+  check(lastDice.r.kept.length===4,'Bloodbath Deadly : 4D6 additionnés');
+  check(lastDice.d.modifier===-3 && lastDice.d.total===lastDice.r.total-3,'Bloodbath : modificateur appliqué, plafonné à -3');
+  check(tgt.blood<=2,'Bloodbath : 6 marqueurs dépensés');
+  reset();att=unit(0,5,5,{almoner:true});tgt=unit(1,5,6,{blood:2,down:true});G.units=[att,tgt];
+  await injuryRoll(att,tgt,{n:'Test',t:'m',kw:[],injD:0,injM:0},{melee:true,bbCost:2});
+  check(lastDice.r.kept.length===3 && /BLOODBATH/.test(lastDice.d.notes.join(' ')),'Bloodbath : coût jamais sous 2 (Plague Almoner)');
+  reset();att=unit(0,5,5);tgt=unit(1,5,6,{arm:-4});G.units=[att,tgt];
+  await injuryRoll(att,tgt,{n:'AP',t:'r',kw:['armourPiercing'],injD:0,injM:0},{});
+  check(lastDice.d.modifier===-3,'Armour Piercing sur armure -4 : -3 (plafond après pénétration)');
+  // Sang dépensé sur un jet qui n'est pas une attaque
+  reset();att=unit(0,5,5,{blood:4});G.units=[att,unit(1,20,20)];
+  await successRoll(att,{label:'Dash',risky:true,noEnd:true});
+  check(att.blood===3 && /sang -1D/.test(lastDice.d.notes.join(' ')),'sang dépensé par l\'adversaire sur un jet hors attaque');
+  // Terrain dangereux : échec = jet de blessure sans sang, fin d'activation
+  reset();let hits=[];att=unit(0,5,5);G.units=[att];G.act={set:[att],done:false};
+  successRoll=async()=>'fail';injuryRoll=async(a,t,w,o)=>{hits.push({w,o});};
+  check(await dangerousTerrain(att)===true && hits.length===1 && hits[0].o.noBlood && G.act.done,'terrain dangereux raté : jet de blessure et fin d\'activation');
+  successRoll=real.successRoll;injuryRoll=real.injuryRoll;
+  // Frappe gratuite : meilleure arme, Cleave, attaquant à terre
+  reset();let calls=[];const e=unit(1,5,6,{down:true,melee:['sword','claws']}),runner=unit(0,5,5);G.units=[e,runner];
+  resolveAttack=async(a,t,wid,o)=>{calls.push({a,wid,o});return 'miss';};
+  await freeStrike(e,runner,{bonus:-1});check(calls.length===2 && calls.every(c=>c.wid==='claws' && c.o.melee && c.o.bonus===-1),'frappe gratuite : arme choisie, Cleave 2, ennemi à terre');
+  // Tir dans une mêlée : D6 1-3 sans ami visable = attaque ratée ; ami à portée = visé
+  reset();const sh=unit(0,2,2),foe=unit(1,20,20),pal=unit(0,20.9,20);G.units=[sh,foe,pal];
+  Math.random=()=>0.1;check(await meleeShotTarget(sh,{range:12},foe)===null,'tir dans une mêlée : 1-3 et ami hors de portée → raté');
+  check(await meleeShotTarget(sh,{range:36},foe)===pal,'tir dans une mêlée : 1-3 → l\'ami au contact est visé');
+  Math.random=()=>0.9;check(await meleeShotTarget(sh,{range:12},foe)===foe,'tir dans une mêlée : 4-6 → cible ennemie');Math.random=seeded;
+  // Automatic : la cible suivante peut changer si la première tombe
+  const foe2=unit(1,24,20);G.units.push(foe2);foe.dead=true;
+  check(await nextAutoTarget(sh,'gl',foe,foe,1)===foe2,'Automatic : nouvelle cible à 6″ de la première');
+  // Blast : tous les modèles du rayon, amis compris, plus les amis à 1″ d'un ennemi touché
+  reset();calls=[];const bl=unit(0,2,18),c=unit(1,20,18),inR=unit(0,21.5,18),near=unit(0,20,16.6),out=unit(1,26,18);G.units=[bl,c,inR,near,out];
+  successRoll=async()=>'success';injuryRoll=async(a,t)=>{calls.push(t);};resolveAttack=real.resolveAttack;
+  await resolveAttack(bl,c,'gl',{});check(calls.includes(c) && calls.includes(inR) && calls.includes(near) && !calls.includes(out),'Blast : ami du rayon touché, ennemi hors rayon épargné');
+  successRoll=real.successRoll;injuryRoll=real.injuryRoll;
+  // Scatter : l'adversaire (IA) choisit une direction ; le point reste à la bonne distance
+  reset();const sc=unit(0,2,18),st=unit(1,18,18),own=unit(1,21,18),mine=unit(0,15,18);G.units=[sc,st,own,mine];
+  const p=await scatterPoint(sc,st,{blast:2,n:'Test'},3);
+  check(p && Math.abs(Math.hypot(p.x-st.x,p.y-st.y)-3)<0.01 && Math.hypot(p.x-own.x,p.y-own.y)>Math.hypot(p.x-mine.x,p.y-mine.y),'Scatter : déviation choisie par l\'adversaire, vers le tireur');
+  // ---- Étape 3 : mots-clés, armes et équipement ----
+  reset();const gun=unit(0,2,18,{rD:0}),far=unit(1,12,18);G.units=[gun,far];
+  check(!attackMods(gun,far,WEAPONS.shotgun,false).m.some(x=>/longue portée -1D/.test(x)),'Shotgun : pas de -1D à longue portée');
+  await injuryRoll(gun,far,WEAPONS.shotgun,{});check(lastDice.d.net===-1 && /Shotgun longue portée/.test(lastDice.d.notes.join(' ')),'Shotgun : -1 dé de blessure à longue portée');
+  far.x=6;await injuryRoll(gun,far,WEAPONS.hshotgun,{});check(lastDice.d.net===2,'Heavy Shotgun : Tungsten Shot +1 à courte portée');
+  check(attackMods(gun,far,WEAPONS.flail,true,{offhand:true}).v===attackMods(gun,far,WEAPONS.flail,true).v-1,'Flail : Unwieldy en main faible');
+  reset();att=unit(0,5,5);tgt=unit(1,5,6,{arm:-1,sMod:-1,impervious:-1});G.units=[att,tgt];
+  await injuryRoll(att,tgt,{n:'IA',t:'m',kw:['ignoreArmour'],injD:0,injM:0},{melee:true});check(lastDice.d.modifier===-1,'Impervious : le bouclier reste malgré Ignore Armour');
+  await injuryRoll(att,tgt,WEAPONS.sniper,{crit:true});check(lastDice.d.modifier===-1 && /Bull's Eye/.test(lastDice.d.notes.join(' ')),'Bull\'s Eye : critique, armure ignorée (sauf Impervious)');
+  // Fumble : jet de 2 → l'attaquant se touche
+  reset();calls=[];const thrower=unit(0,5,5),ft=unit(1,9,5);G.units=[thrower,ft];
+  successRoll=async()=>{G.lastRollInfo={r:{dice:[1,1],kept:[1,1],total:2},res:'fail',txt:'Échec',mod:0};G.lastRoll=2;return 'fail';};injuryRoll=async(a,t)=>{calls.push(t);};
+  await resolveAttack(thrower,ft,'inc',{});check(calls.length===1 && calls[0]===thrower,'Fumble : la grenade touche le lanceur');
+  // Dangerous : l'Anti-Tank Hammer donne 1 sang à son porteur quand il touche
+  successRoll=async()=>'success';calls=[];thrower.x=ft.x-1;await resolveAttack(thrower,ft,'atank',{melee:true});check(thrower.blood===1,'Anti-Tank Hammer : Dangerous');
+  successRoll=real.successRoll;injuryRoll=real.injuryRoll;
+  // Quick Bursts
+  reset();const smgU=unit(0,2,2,{ranged:['smg']});G.units=[smgU,unit(1,10,2)];smgU.used={shoot:true,smgShots:1};
+  check(rangedState(smgU,'smg')==='','Quick Bursts : second tir au SMG');smgU.used.smgShots=2;check(rangedState(smgU,'smg')==='Déjà tiré','Quick Bursts : pas de troisième tir');
+  // Pistolet en frappe gratuite pour un modèle sans arme de mêlée
+  reset();calls=[];const gunner=unit(1,5,6,{melee:['unarmed'],ranged:['pistol']}),leaver=unit(0,5,5);G.units=[gunner,leaver];
+  resolveAttack=async(a,t,wid,o)=>{calls.push({wid,o});return 'miss';};await freeStrike(gunner,leaver,{});
+  check(calls.length===1 && calls[0].wid==='pistol' && calls[0].o.pistolMelee,'PISTOL : tir à 1″ en frappe gratuite');resolveAttack=real.resolveAttack;
+  // Skirmisher : la cible recule de D3″ à l'opposé du chargeur
+  reset();const sk=unit(1,18,18,{kw:new Set(['skirmisher'])}),ch=unit(0,12,18);G.units=[sk,ch];
+  await skirmishDodge(sk,ch);check(sk.x>=19 && sk.x<=21 && Math.abs(sk.y-18)<1e-6,'Skirmisher : esquive de D3″');
+  // Composition : bouclier + arme à distance à 2 mains, HELD, deux armes de mêlée dont une à 2 mains
+  const fid='fc_newantioch',vErr=o=>{SETUP[0]={fid,roster:[Object.assign(newEntry('Shocktrooper'),o)],budget:9999};return validate(0).errs.join(' ; ');};
+  check(/bouclier impossible avec/.test(vErr({ranged:'bolt',shield:'trench'})),'bouclier + fusil à 2 mains sans Shield Combo refusé');
+  check(!/bouclier/.test(vErr({ranged:'shotgun',shield:'trench'})),'bouclier + fusil à pompe (Shield Combo) accepté');
+  check(/une arme de mêlée à 2 mains exclut/.test(vErr({melee1:'gsword',melee2:'knife'})),'arme de mêlée à 2 mains + seconde arme refusée');
+  const flag=(FACTIONS[fid].arm.equip||[]).find(i=>(i.kw||[]).includes('held'));
+  if(flag)check(/HELD/.test(vErr({ranged:'bolt',eq:[flag.id]})),`HELD (${flag.n}) : pas d'arme à 2 mains`);
+  document.getElementById('out').textContent='PASS '+results.length+' checks\n'+results.join('\n');
+ }catch(err){document.getElementById('out').textContent='FAIL '+err.message+'\n'+(err.stack||'')+'\n\nOK:\n'+results.join('\n');}
+})();
+</script>

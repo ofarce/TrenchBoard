@@ -10,10 +10,10 @@ function keywordLabel(key){return (UNIT_RULE_HELP[key]||[])[0]||(KW_SHORT[key]||
 
 const UNIT_RULE_HELP = {
   elite:['Élite','Cette figurine est une unité d’élite. Son mot-clé peut être vérifié dans les règles de bande et de scénario ; il ne donne pas à lui seul un bonus universel.'],
-  leader:['Chef','Cette figurine est le chef de bande. Certaines règles de moral et capacités de bande utilisent sa présence ou sa proximité.'],
-  tough:['Résistant','La règle Résistant modifie la résolution des blessures selon le profil et les règles appliquées à cette figurine. Consultez aussi les marqueurs de sang affichés sur sa fiche.'],
-  strong:['Fort','Mot-clé utilisé par certaines armes, capacités et règles de bande. Son effet dépend de la règle qui le cite.'],
-  fear:['Peur','Les ennemis concernés subissent le malus de peur prévu par les règles lorsqu’ils combattent cette figurine.'],
+  leader:['Chef','Tant qu’elle est debout, la bande a +1D à ses tests de moral.'],
+  tough:['Résistant','Le premier résultat Hors de combat de la partie devient À terre. Consultez aussi les marqueurs de sang affichés sur sa fiche.'],
+  strong:['Fort','Ignore les effets de Lourd, et peut manier une arme de mêlée à 2 mains comme une arme à 1 main (sauf Encombrant).'],
+  fear:['Peur','Les ennemis sans Peur ni Anti-peur ont -1D à leurs attaques de mêlée contre cette figurine. Elle ignore aussi la Peur.'],
   negateFear:['Anti-peur','Cette figurine ignore les effets de Peur.'],
   infiltrator:['Infiltrateur','Règle de déploiement spéciale : les conditions de visibilité et de distance ennemie s’appliquent au placement initial. Certains scénarios interdisent l’infiltration.'],
   fireteam:['Fireteam','Membre d’une équipe de tir. Les règles New Antioch peuvent permettre de coordonner les attaques des figurines portant ce mot-clé.'],
@@ -26,9 +26,9 @@ const UNIT_RULE_HELP = {
   negateFire:['Negate Fire','Cette figurine ignore les effets du mot-clé Feu.'],
 };
 const STATE_RULE_HELP = {
-  down:['À terre','La figurine est au sol : ses déplacements et ses combats sont affectés. Elle se relève au début de sa prochaine activation selon les règles en vigueur.'],
-  blood:['Marqueurs de sang','Les marqueurs de sang peuvent être dépensés selon les règles de blessure et capacités de la bande. Les règles de la bande précisent aussi les effets d’un excès de sang.'],
-  bless:['Bénédictions','Marqueurs de bénédiction conservés par cette figurine. Leur dépense ou leur effet dépend de la capacité qui les a accordés.'],
+  down:['À terre','-1D à ses jets ; +1 dé de blessure aux attaques de mêlée contre elle ; son activation s’arrête aussitôt. Elle se relève au début de sa prochaine activation avec la moitié de son mouvement (et de son bonus de charge).'],
+  blood:['Marqueurs de sang','6 au maximum. À chaque jet de réussite de cette figurine, l’adversaire peut en dépenser (-1D chacun) ; sur un jet de blessure contre elle, +1 dé de blessure chacun, ou un Bloodbath.'],
+  bless:['Bénédictions','6 au maximum. Chacune dépensée donne +1D à un jet de réussite ou -1 dé de blessure à un jet de blessure contre elle.'],
   inf:['Infection','Marqueurs d’infection. Ils représentent l’effet persistant des armes ou capacités infectieuses et sont résolus par les règles correspondantes.'],
   sin:['Péché','Marqueurs de Péché utilisés par la Court of the Seven-Headed Serpent, notamment pour payer certains pouvoirs goétiques.'],
   fort:['Retranché','La figurine a été fortifiée. Le marqueur indique qu’un effet de Fortify ou équivalent est actif.'],

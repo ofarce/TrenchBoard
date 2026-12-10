@@ -315,7 +315,7 @@ Réalisé (non commité) :
 - **Version des règles** : `RULES_VERSION` dans `data.js` (`1.0-tc.2`, édition 1.0). Enregistrée dans les sauvegardes ; une sauvegarde d'une autre édition affiche un avertissement avant chargement. Échangée à la connexion en ligne : des versions différentes interrompent la connexion avec un message.
 - **Doublons d'armurerie** fusionnés au chargement (`dedupeArmoury`, `factions.js`) : même objet et même restriction → la ligne la plus récente remplace l'ancienne. 560 lignes fusionnées ; seules 21 changent une valeur : Incendiary Grenades passent de 15 à 10 dans 19 armureries (valeur v1.1), Malebranche Sword et Serpent Assault Gun dans la Cour (déjà forcés par `court.js`).
 - **Restrictions « X only »** : `profileMatches` (`roster.js`) remplace le filtre par préfixe : nom exact au singulier ou au pluriel, alias de profils renommés (`PROFILE_ALIASES`), mot-clé, puis préfixe comme avant. Les restrictions sans profil passent de 39 à 17, toutes légitimes (profil absent de la variante). Accès rétablis : Hull Drill et Tartarus Claws (Abyssal Commando), Hellbound Soul Contract (Heretic Raider), Reinforced Armour (Anointed Heretic Raiders), armures d'Alba et d'Abyssinie (Highland Lieutenant, Mechanized Infantry).
-- **Mots-clés** : `KWMAP` porte désormais SHOTGUN, HELD, IMPERVIOUS, DEPLOYABLE, COVER, FUMBLE, SKIRMISHER, CONSUMABLE (texte d'aide « effet non simulé »). Les armes sans profil propre acceptent des modificateurs chiffrés dans leurs mots-clés : `Dice:+1`, `Injury Dice:+1`, `Injury Modifier:+2`, `Cleave:2`, `Automatic:3`, `Blast:2`.
+- **Mots-clés** : `KWMAP` porte désormais SHOTGUN, HELD, IMPERVIOUS, DEPLOYABLE, COVER, FUMBLE, SKIRMISHER, CONSUMABLE (texte d'aide « effet non simulé »). Les armes sans profil propre acceptent des modificateurs chiffrés dans leurs mots-clés : `Dice:1`, `Injury Dice:1` (ou `-1`), `Injury Modifier:2`, `Cleave:2`, `Automatic:3`, `Blast:2` — sans signe « + », qui sépare les mots-clés.
 - **Contrôles** : `tools/rules-checks.js`, partagé par `tools/verify-rules.js` (Node) et `tools/rules-check.html` (navigateur, avec les correctifs de faction). Il ajoute aux contrôles structurels : offres dupliquées, restrictions sans profil, mots-clés déclarés mais absents du profil d'arme, et comparaison avec `tools/rules-reference.js` (21 valeurs v1.1 relues dans les PDF ; 7 écarts restants, à corriger à l'étape 1).
 - Le choix de la source de vérité reste à faire : pour les armes ayant un profil dans `data.js` / `weapons2.js`, c'est là qu'il se corrige ; les mots-clés du scrape ne sont qu'un signal de contrôle.
 - Node.js n'est pas installé sur cette machine : `tools/verify-rules.js` n'a pas été exécuté ; la page navigateur l'a été (0 erreur).
@@ -330,7 +330,32 @@ Plan d'origine :
 - Ajouter à `tools/verify-rules.js` une table de référence coût / profil par faction, pour que chaque étape suivante soit vérifiable. Installer Node.js.
 - Prévoir un numéro de version de règles dans les sauvegardes (`persistence.js`) et dans la poignée de main en ligne (`online.js`), pour refuser proprement une partie 1.0 contre un hôte 1.1.
 
-### Étape 1 — Données de faction (M à L)
+### Étape 1 — Données de faction (M à L) — fait
+
+Réalisé (non commité) : 185 éditions de données relues dans les PDF, par quatre relevés indépendants, puis validées automatiquement (texte d'origine exact, aucun conflit entre relevés). `RULES_VERSION` passe à `1.1-tc.1`, édition 1.1.
+
+- **Fichiers modifiés** : `scrape/comp2.txt`, `extra.txt`, `merc.txt` et `court3.txt`, puis `compendium.js` régénéré. Côté code : `data.js` et `weapons2.js` (profils d'arme), `items2.js` (Vomitus, RPG), `court.js` (prix forcés 20 / 5), `iron.js` (Anqā Guard et Explosive Charges ouverts aux Sappers), `extras.js` (Gas Bomb à 1 main), `pilgrims.js` (TOUGH de Blood of the Lamb retiré) et `engine.js` (Sandstorm 12″).
+- **New Antioch** : Machine Gun 40 dans toutes les variantes, Combat Engineer tir +1 / mêlée +0, Heavy Ballistic Shield restreint, Sniper Rifle de Prusse limite 2, STRONG retiré aux Highland Shocktroopers, God is With Us! retiré au Holy Warrior, Infiltrator retiré au Yeoman papal.
+- **Pèlerins et Sultanat** :
+  - War Prophet 90, Stigmatic Nun 60, Martyrdom Device 25, Communicant 5 gloire, Lazarist Prophet obligatoire ;
+  - Anchorite : bonus de la Catherine Wheel et de la Bonebreaker Mace, NEGATE SHRAPNEL ;
+  - Yüzbaşı et Silahdar 75, Brazen Bull 115, Machine Gun 40, Alaybozan 10, Halberd-Gun 30 limite 2, Incendiary 10, Iron Wall Kalkan réservé au Brazen Bull ;
+  - Grand Cannon, M.U.R.A.D. et Flame Cannon corrigés.
+- **Hérétiques et Graal** : Machine Gun 40 (50 chez les Naval Raiders, comme dans leur PDF), Tarnished Armour 50, Artillery Witch 0-1, bonus des armes du War Wolf, Bombe et Mine infernales à 1 main, Amalgam 150 (5″, +1 mêlée, -1 armure, sans STRONG), Broken Crown 20, Bereaved 35.
+- **Cour** :
+  - Sorcerer 85, Yoke Fiend 35, Desecrated Saint mêlée +2 ;
+  - Jaws of Iron -1 dé de blessure, Hell Knight de Sloth tir +1 ;
+  - bonus des armes de variantes, Esau's Bargain 5, Iscariot's Rope 2.
+- **Mercenaires** : Witchburner 6 gloire (mêlée +2, mots-clés v1.1), Observer 5, Scripture Guardian tir +2, NEGATE FIRE retiré au Goetic Warlock, kit de l'Anti-Tank Hunter, Tenderiser Maul.
+- **Gloire** : Book of Battle Prayers 4, Great Banner 6, Smokescreen 4, Mobile Grand Cannon 8, Armour of the Fly 8, RPG, Masterwork Jezzail, Holy Grenade et Demonic Aura Grenade.
+- **Mots-clés** : LIMITED POTENTIAL, UNPROMOTABLE, IGNORE OFF-HAND WEAPON, SHOTGUN et HELD ajoutés aux profils concernés (affichage ; la campagne ne les lit pas encore).
+- **Compositions par défaut** : neuf d'entre elles dépassaient 700 ducats après les hausses de coût et ont été allégées d'un équipement ou d'un modèle secondaire. La composition papale totalise 11 de gloire, avec la Witchburner à 6. Les totaux attendus de `tools/preset-check.html` sont mis à jour.
+- **Contrôle** : `tools/rules-reference.js` passe de 21 à 59 valeurs officielles. `tools/rules-check.html` donne 0 erreur et 0 écart. Ses 19 avertissements sont des restrictions qui visent un profil absent de la variante, ce qui est légitime. Les cinq pages de test passent et une partie par défaut se lance sans erreur.
+- **Sans Node** : `python3 tools/build.py` régénère `compendium.js` à l'identique de `node build.js`.
+- **Reporté** (renommages, suppressions, nouveautés, effets à coder, valeurs contradictoires entre PDF) : voir [A9](annexes/A9-etape1-reporte.md). Les renommages officiels (Prusse, profils) n'ont pas été faits : ils casseraient les sauvegardes et les alias de restriction, et relèvent de l'étape 7.
+
+Plan d'origine :
+
 
 Tout ce qui est marqué € ou S aux sections 3.5 à 3.10 : coûts, profils, limites, restrictions, renommages, suppressions. Aucune logique de jeu touchée.
 
@@ -341,7 +366,38 @@ Tout ce qui est marqué € ou S aux sections 3.5 à 3.10 : coûts, profils, lim
 - Mercenaires : coûts, profils, mots-clés.
 - Objets de gloire : 5 coûts, RPG, Masterwork Jezzail, grenades.
 
-### Étape 2 — Règles de base à fort impact (L)
+### Étape 2 — Règles de base à fort impact (L) — fait
+
+Réalisé (non commité ; `RULES_VERSION` passe à `1.1-tc.2`). Les numéros renvoient à l'annexe A1.
+
+- **Moral (T2, T3)** : une bande Ébranlée n'a plus de jets risqués ; l'exception Philosophy, devenue sans objet, est retirée. Après un test raté, un joueur humain peut sonner la retraite : la bande fuit et perd au lieu de devenir Ébranlée.
+- **Initiative (T1)** : seuls les modèles debout sont comptés.
+- **Sang (J1, J2)** :
+  - l'adversaire peut dépenser les marqueurs de sang du modèle à **chaque** jet de réussite (Dash, actions spéciales, terrain…), sans plafond ;
+  - la question va à l'adversaire, ce qui corrige le destinataire en ligne ;
+  - l'IA garde son sang pour les blessures, sauf sur un jet risqué.
+- **Bénédictions (J3, J4)** : plus de plafond de 3 par jet ; maximum 6 par modèle, via la fonction `gainBless` qui remplace tous les gains.
+- **Bloodbath (B1-B3)** : 3D6 additionnés, 4D6 avec Deadly. Les dés et modificateurs de blessure s'appliquent, et le défenseur peut dépenser ses bénédictions. Le coût minimum est de 2.
+- **Plafond d'armure (B4)** : le malus total, après tous les +/-, est plafonné à -3 ; Armour Piercing s'applique sur l'armure brute.
+- **Terrain dangereux (M3)** : jet risqué en y entrant **ou en y étant activé**. L'échec donne un jet de blessure, puis la fin de l'activation ; l'annulation de la sélection est alors impossible.
+- **Frappes gratuites (M6)** : `freeStrike` choisit l'arme (choix de l'IA ou question au joueur), applique Cleave, et un ennemi à terre frappe aussi (-1D).
+- **Tir dans une mêlée (S2)** : D6 dès qu'un ami du tireur est à 1″ de la cible. Sur 1-3, le tireur choisit un de ces amis, en vue et à portée ; sinon, l'attaque est ratée. Le test est refait à chaque tir d'une rafale.
+- **Automatic et Cleave (S3, C2)** : chaque tir peut changer de cible (ennemi à 6″ de la première), et chaque attaque Cleave aussi (ennemi au contact). Le joueur choisit ; l'IA garde sa cible.
+- **Blast (S7)** : tous les modèles du rayon et en vue du point d'impact sont touchés, amis compris, ainsi que les amis à 1″ d'un ennemi touché.
+- **Scatter (S8)** : l'adversaire choisit la direction parmi 8 ; sans ligne de vue entre le nouveau point et la cible, l'attaque est ratée.
+- **Relèvement (M8)** : le bonus de charge est divisé par 2 sans arrondi.
+- **Textes d'aide** : D1-D3 et D5-D9 (aide des règles, mots-clés, état et profil d'unité).
+- **Tests** : nouvelle page `tools/core-rules-check.html` (19 contrôles). Les 5 autres pages passent, et une partie IA contre IA va jusqu'au bout sans erreur (Bloodbath observé en jeu).
+- **Non faits, à reprendre plus tard** :
+  - viser un **point** vide avec Blast : tout le pipeline d'attaque suppose une figurine ciblée ;
+  - frappes gratuites sur les **déplacements forcés** (Puppet Master, chaîne) ;
+  - jet de terrain dangereux des **volants** à l'arrivée (M11) ;
+  - dépense de sang adverse sur la blessure due au terrain dangereux (blessure sans attaquant) ;
+  - J5, actions imposées hors activation sans marqueurs.
+- **Constat hors étape** : la bannière de test de moral attend un clic même quand l'IA joue les deux camps.
+
+Plan d'origine :
+
 
 Dans cet ordre, chacune isolée et testable :
 
@@ -356,7 +412,43 @@ Dans cet ordre, chacune isolée et testable :
 
 Mettre à jour `ai-tactics.js` en même temps : l'IA dépense sang et bénédictions selon les anciens plafonds.
 
-### Étape 3 — Mots-clés et objets génériques, validation du roster (M)
+### Étape 3 — Mots-clés et objets génériques, validation du roster (M) — fait
+
+Réalisé (`RULES_VERSION` 1.1-tc.3) :
+
+- **Mots-clés** (`engine.js`, `actions.js`) :
+  - SHOTGUN : à longue portée, -1 dé de blessure au lieu de -1 dé de succès ;
+  - PISTOL : en combat ou en frappe gratuite, un tir unique sur l'ennemi au contact à la place d'une attaque de mêlée (l'IA ne l'utilise que sans arme de mêlée) ;
+  - FUMBLE (grenades frag, gaz, incendiaire, Molotov, Holy) : un jet de 2 ou moins touche le lanceur ;
+  - IMPERVIOUS : le malus de l'armure ou du bouclier concerné reste face à Ignore Armour ;
+  - SKIRMISHER : esquive de D3″ avant la charge, en ligne droite à l'opposé du chargeur (simplification), toujours acceptée par l'IA ;
+  - BLOCK : porté par le modèle, une arme ou un objet ;
+  - les mots-clés des objets d'armurerie sont désormais conservés (`factions.js`, `it.kw`).
+- **Armes** :
+  - Submachine Gun : Quick Bursts (un second Shoot si les deux utilisent le SMG) ;
+  - Anti-Tank Hammer : +1 dé de blessure, Dangerous (1 marqueur de sang au porteur quand il touche) ;
+  - Sniper : Bull's Eye ; Incendiary et Molotov : Liquid Fire (un critique ignore l'armure) ;
+  - Heavy Shotgun : Tungsten Shot (+1 dé de blessure à courte portée) ;
+  - Flail : Unwieldy (pas de +1D en main faible) ;
+  - Tormentor Chain : Deadly Embrace (pas de retraite), cible de plus de 40 mm non tirée, 1 seul marqueur pour NEGATE SHRAPNEL.
+- **Équipements** :
+  - Troop Flag et bannières LEADER : comptent comme chef pour le moral ;
+  - BLESSED (X) et Holy Relic : bénédictions reçues au déploiement ;
+  - Infernal Brand : NEGATE FIRE ;
+  - Dum-Dum Bullets : CRITICAL sur les armes à distance compatibles (pas BLAST, FIRE, GAS, SHRAPNEL) ;
+  - Martyrdom Pills : Risky Dose (Bloodbath à 1 marqueur de moins), socle de 32 mm au plus ;
+  - Field Shrine, Mountaineer Kit et Tracer Bullets : marqués « effet manuel » dans la composition.
+- **Composition** (`roster.js`) :
+  - bouclier : refusé avec une arme à 2 mains sans Shield Combo, mêlée ou distance, avec 2 armes à distance, avec 2 armes de mêlée (la baïonnette n'en est pas une) ;
+  - une arme de mêlée à 2 mains exclut une seconde arme de mêlée ; STRONG ne rend pas une arme CUMBERSOME utilisable à 1 main ;
+  - HEAVY compte aussi la 2ᵉ arme à distance et la 3ᵉ arme de mêlée ;
+  - HELD : avec un objet tenu, une seule arme à 1 main ou un bouclier, jamais d'arme à 2 mains (grenades permises) ;
+  - limite de gloire inchangée (0 = illimitée) ;
+  - compositions par défaut Corpse Guard et Lazarist Castigator corrigées (seconde arme de mêlée retirée).
+- **Tests** : `tools/core-rules-check.html` passe à 35 contrôles ; `preset-check` adapté (bouclier + 2 armes refusé). Toutes les pages passent ; partie IA contre IA jouée sans erreur jusqu'au tour 3.
+- **Reporté** : choix de l'arme pour Dum-Dum (appliqué à toutes), direction libre de l'esquive Skirmisher, effets de Field Shrine / Mountaineer Kit / Tracer Bullets.
+
+Plan d'origine :
 
 - SHOTGUN, PISTOL en mêlée, FUMBLE, IMPERVIOUS, SKIRMISHER, HELD.
 - Submachine Gun, Anti-Tank Hammer, Sniper, Heavy Shotgun, Flail, Tormentor Chain.

@@ -14,5 +14,6 @@ Multijoueur Internet (experimental) : bouton « Jouer en ligne ». Deux humains,
 - Apres la partie, « Voir le replay » anime ensemble les deplacements des figurines. Lecture / pause, stop et vitesse ×1 / ×2 / ×4 sont disponibles.
 - Le « Guide de prise en main » s'ouvre uniquement quand le joueur clique sur son bouton.
 - Le jeu, les regles et les modeles 3D embarques restent utilisables hors ligne. Les portraits en ligne sont remplaces par des initiales si necessaire.
-- Regenerer les donnees de factions : node build.js (necessite Node.js ; dossier scrape/). Outils de conversion STL->GLB : dossier tools/.
+- Regenerer les donnees de factions : node build.js, ou python3 tools/build.py sans Node.js (meme resultat ; dossier scrape/). Outils de conversion STL->GLB : dossier tools/.
+- Tester les regles de base v1.1 (moral, sang, Bloodbath, tir dans une melee, Blast...) : tools/core-rules-check.html (meme serveur local).
 - Verifier la coherence des regles embarquees apres une mise a jour : ouvrir tools/rules-check.html via un serveur local (python3 -m http.server, puis http://localhost:8000/tools/rules-check.html), ou node tools/verify-rules.js (sans les correctifs de faction). Valeurs officielles v1.1 de reference : tools/rules-reference.js. Version des regles embarquees : RULES_VERSION dans data.js.

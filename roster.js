@@ -118,9 +118,24 @@ function validate(side){
     const w1 = WEAPONS[x.melee1], w2 = WEAPONS[x.melee2], strong = def.kw.includes('strong') || x.kw.includes('strong');
     if(w2 && !alternativeMelee(x) && !isSaint && !f.melee2 && f.melee !== 'atonebell' && (!w1 || w1.hands !== 1 || w2.hands !== 1) && !def.kw.includes('ignoreOffhandWeapon')) errs.push(`${def.n} : 2 armes de mêlée = deux armes à 1 main`);
     const sh = x.shield !== 'none' ? x.shield : '';
-    if(sh && w1 && w1.hands === 2 && !(w1.kw || []).includes('shieldCombo') && !strong) errs.push(`${def.n} : bouclier impossible avec ${w1.n}`);
-    if(sh && w2 && !alternativeMelee(x)) errs.push(`${def.n} : bouclier + 2 armes de mêlée impossible`);
-    if(!strong){ const heavy = [x.ranged, x.melee1, x.melee2, x.gren].filter(id => id && WEAPONS[id] && (WEAPONS[id].kw || []).includes('heavy')).length; if(heavy > 1) errs.push(`${def.n} : un seul objet Lourd`); }
+    // Mains (v1.1, p. 33-36) : STRONG manie une arme de mêlée à 2 mains comme à 1 main, sauf CUMBERSOME ; la baïonnette ne compte pas parmi les armes de mêlée
+    const kwOf = w => w ? (w.kw || []) : [], isBayonet = id => /bayonet/i.test(id || '') || /baïonnette|bayonet/i.test(WEAPONS[id]?.n || '');
+    const twoHanded = w => !!w && w.hands === 2 && !(strong && !kwOf(w).includes('cumbersome'));
+    const wr = WEAPONS[x.ranged], wr2 = WEAPONS[e.ranged2], freeMelee = isSaint || f.melee2 || f.melee === 'atonebell' || def.kw.includes('ignoreOffhandWeapon');
+    if(sh && twoHanded(w1) && !kwOf(w1).includes('shieldCombo')) errs.push(`${def.n} : bouclier impossible avec ${w1.n}`);
+    if(sh && wr && wr.hands === 2 && !kwOf(wr).includes('shieldCombo') && !f.ranged && !f.shield) errs.push(`${def.n} : bouclier impossible avec ${wr.n} (arme à 2 mains sans Shield Combo)`);
+    if(sh && wr2) errs.push(`${def.n} : bouclier + 2 armes à distance impossible`);
+    if(sh && w2 && !freeMelee && !isBayonet(x.melee1) && !isBayonet(x.melee2)) errs.push(`${def.n} : bouclier + 2 armes de mêlée impossible`);
+    if(w1 && w2 && !freeMelee && !isBayonet(x.melee1) && !isBayonet(x.melee2) && (twoHanded(w1) || twoHanded(w2))) errs.push(`${def.n} : une arme de mêlée à 2 mains exclut une autre arme de mêlée`);
+    if(!strong){ const heavy = [x.ranged, e.ranged2, x.melee1, x.melee2, e.melee3, x.gren].filter(id => id && WEAPONS[id] && (WEAPONS[id].kw || []).includes('heavy')).length; if(heavy > 1) errs.push(`${def.n} : un seul objet Lourd`); }
+    // HELD (v1.1, p. 26) : chaque objet tenu occupe une main ; le reste ne peut être qu'une arme à 1 main ou un bouclier, jamais d'arme à 2 mains (grenades permises)
+    const held = [...x.equip].filter(id => (findItem(S.fid, 'equip', id)?.kw || []).includes('held')).length;
+    if(held){
+      const inHand = [x.ranged, e.ranged2, x.melee1, x.melee2].filter(id => id && id !== 'unarmed' && WEAPONS[id] && !isBayonet(id));
+      if(inHand.some(id => WEAPONS[id].hands === 2)) errs.push(`${def.n} : objet tenu (HELD) incompatible avec une arme à 2 mains`);
+      else if(inHand.length + (sh ? 1 : 0) > (held >= 2 ? 0 : 1)) errs.push(`${def.n} : objet tenu (HELD) : une seule arme à 1 main ou un bouclier`);
+    }
+    if((e.eq || []).some(id => /martyrdom pills/i.test(findItem(S.fid, 'equip', id)?.n || '')) && def.base > 32) errs.push(`${def.n} : Martyrdom Pills réservées aux socles de 32 mm au plus`);
     if(e.ft) (counts['ft' + e.ft] = (counts['ft' + e.ft] || 0) + 1);
   });
   const demonic = S.roster.filter(e => { const d = unitDef(S.fid, e.t); return d && d.kw.includes('demonic'); }).length;
@@ -182,6 +197,13 @@ function makeUnit(side, e, id, nameCount){
     used:{}, charged:false, fought:false, aim:0, standing:false, hevShot:false, legion:!!e.leg,
   };
   def.kw.forEach(k => { const m = /^regen(\d+)$/.exec(k); if(m) u.regen = +m[1]; });
+  // Mots-clés portés par les objets (v1.1) : IMPERVIOUS (malus conservé contre Ignore Armour), BLOCK, LEADER (Troop Flag, bannières), BLESSED (X)
+  const itemOf = (cat, id) => id && id !== 'none' ? findItem(fkey, cat, id) : null;
+  const carried = [itemOf('armour', x.armour), itemOf('shield', x.shield), ...[...x.equip].map(id => itemOf('equip', id))].filter(Boolean);
+  u.impervious = (itemOf('armour', x.armour)?.kw?.includes('impervious') ? arm.mod : 0) + (itemOf('shield', x.shield)?.kw?.includes('impervious') ? sh.mod : 0);
+  if(carried.some(it => (it.kw || []).includes('block'))) u.blockItem = true;
+  if(carried.some(it => (it.kw || []).includes('leader'))) u.flagLeader = true;
+  u.blessedStart = carried.reduce((n, it) => n + ((it.kw || []).map(k => /^blessed(\d+)$/.exec(k)).find(Boolean)?.[1] | 0) + (/^holy relic$/i.test(it.n) ? 1 : 0), 0);
   if(typeof pilMakeUnit === 'function') pilMakeUnit(u, e);
   if(typeof exMakeUnit === 'function') exMakeUnit(u, e);
   if(hasP(u, 'Body of Gold')){ u.kw.add('golem'); u.kw.delete('tough'); }
@@ -210,7 +232,7 @@ const PRESET_NAMES = {
     ["Sorcerer",{"gp":["Burning Inferno","Raining Blood"]}],
     ["Hell Knight",{"melee1":"torture"}],
     ["Hell Knight",{"ups":["Corpse Candles"],"melee1":"gsword"}],
-    ["Yoke Fiend",{"ranged":"x_fiendbound_gattling_gun","eq":["restraining muzzle"]}],
+    ["Yoke Fiend",{"ranged":"x_fiendbound_gattling_gun"}],
     ["Yoke Fiend",{"ranged":"x_fiendbound_gattling_gun"}],
     ["Yoke Fiend",{"melee1":"hammer","gren":"x_jaws_of_iron"}],
     ["Wretched",{"melee1":"polearm","ranged":"pistol"}]],
@@ -219,8 +241,7 @@ const PRESET_NAMES = {
     ["Heretic Chorister",{"melee1":"club","eq":["mountaineer kit","standard of mammon"],"armour":"tarnished"}],
     ["Anointed Heavy Infantry",{"ranged":"siegejez","melee1":"polearm"}],
     ["Anointed Heavy Infantry",{"ranged":"gasgl","melee1":"club"}],
-    ["Artillery Witches of Mammon",{"armour":"std","shield":"trench"}],
-    ["Wretched",{"melee1":"knife"}]],
+    ["Artillery Witches of Mammon",{"armour":"std","shield":"trench"}]],
   "fc_cultoftheblackgrail_fv_dirgeofthegreathegemon":[
     ["Executor",{"armour":"std","melee1":"plague","ranged":"putrid"}],
     ["Plague Knight",{"armour":"std","ranged":"viscera"}],
@@ -229,7 +250,6 @@ const PRESET_NAMES = {
     ["Bereaved",{"ranged":"putrid"}],
     ["Bereaved",{"ranged":"infested","gren":"gasg"}],
     ["Bereaved",{"ranged":"infested"}],
-    ["Bereaved",{"gren":"gasg"}],
     ["Corpse Guard",{"shield":"trench","melee1":"club"}],
     ["Herald of Beelzebub",{"ranged":"infested"}]],
   "fc_cultoftheblackgrail_fv_thegreathunger":[
@@ -266,7 +286,7 @@ const PRESET_NAMES = {
   "fc_cf_processionofthesacredaffliction_fv_processionoftheblessedflock":[
     ["Lazarist Prophet",{"armour":"holyicon","melee1":"sword"}],
     ["Lazarist Castigator",{"melee1":"flail","armour":"std"}],
-    ["Lazarist Castigator",{"melee1":"gflail","melee2":"knife"}],
+    ["Lazarist Castigator",{"melee1":"gflail"}],
     ["Lazarist Communicant of the Flock",{"melee1":"hammer"}],
     ["Lazarist Communicant of the Flock",{"melee1":"atank"}],
     ["Ecclesiastic Prisoner",{"ranged":"blunderbuss","shield":"trench"}],
@@ -281,8 +301,7 @@ const PRESET_NAMES = {
     ["Stigmatic Nun (War Pilgrimage of Saint Methodius)",{"armour":"std","melee1":"sword","gren":"warcross"}],
     ["Trench Pilgrim",{"ups":["Zealot Strength"],"ranged":"mg","melee1":"club","eq":["iron capirote"]}],
     ["Trench Pilgrim",{"ranged":"bolt","melee1":"x_bayonet","melee2":"club","eq":["iron capirote"]}],
-    ["Trench Pilgrim",{"ranged":"shotgun","melee1":"x_bayonet","eq":["iron capirote"]}],
-    ["Ecclesiastic Prisoner",{}]],
+    ["Trench Pilgrim",{"ranged":"shotgun","melee1":"x_bayonet","eq":["iron capirote"]}]],
   "fc_trenchpilgrim_fv_cavalcadeofthetenthplague":[
     ["War Prophet (Cavalcade of the Tenth Plague)",{"melee1":"hammer","armour":"std","eq":["iron capirote","sacrificial lamb"]}],
     ["Castigator",{"ups":["Zealot Strength"],"melee1":"hammer","ranged":"pistol","eq":["iron capirote","sacrificial lamb"]}],
@@ -292,14 +311,13 @@ const PRESET_NAMES = {
     ["Trench Pilgrim",{"ups":["Zealot Strength"],"ranged":"punt","eq":["iron capirote"]}],
     ["Trench Pilgrim",{"ranged":"shotgun","eq":["iron capirote","sacrificial lamb"]}],
     ["Trench Pilgrim",{"ranged":"bolt","eq":["iron capirote"]}],
-    ["Ecclesiastic Prisoner",{"eq":["martyrdom device"]}],
-    ["Ecclesiastic Prisoner",{}]],
+    ["Ecclesiastic Prisoner",{"eq":["martyrdom device"]}]],
   "fc_ironsultanate":[
     ["Yüzbaşı Captain",{"melee1":"halberdgun","armour":"reinf"}],
-    ["Jabirean Alchemist",{"ranged":"jezzail","gren":"inc","armour":"std","melee1":"club"}],
+    ["Jabirean Alchemist",{"ranged":"jezzail","gren":"inc","armour":"std"}],
     ["Janissary",{"ranged":"siegejez","melee1":"sword","eq":["combat helmet"]}],
     ["Janissary",{"melee1":"hammer","gren":"frag","eq":["combat helmet"]}],
-    ["Lion of Jabir",{"ups":["Fierce and Brave"],"eq":["wind amulet"]}],
+    ["Lion of Jabir",{"ups":["Fierce and Brave"]}],
     ["Sultanate Sapper",{"ranged":"alaybozan"}],
     ["Azeb",{"ups":["Skirmisher"],"ranged":"jezzail","eq":["alchemical ammunition"]}],
     ["Azeb",{"ups":["Skirmisher"],"ranged":"jezzail","eq":["alchemical ammunition"]}],
@@ -322,16 +340,16 @@ const PRESET_NAMES = {
     ["Takwin Homunculus",{"ups":["Wings"]}],
     ["Lion of Jabir",{"ups":["Fierce and Brave"]}],
     ["Lion of Jabir",{}],
-    ["Fāris",{"melee1":"halberdgun","eq":["iron capirote"]}],
+    ["Fāris",{"melee1":"halberdgun"}],
     ["Azeb",{"ups":["Kavass"],"melee1":"polearm","eq":["combat helmet"]}],
     ["Azeb",{"ups":["Kavass"],"melee1":"sword","shield":"trench","eq":["combat helmet"]}],
     ["Azeb",{"ranged":"ashotgun"}]],
   "fc_ironsultanate_fv_defendersoftheironwall":[
-    ["Silahdar",{"ranged":"siegejez","melee1":"sword","armour":"std"}],
+    ["Silahdar",{"ranged":"siegejez","armour":"std"}],
     ["Janissary Officer",{"ranged":"siegejez"}],
     ["Janissary Officer",{"ranged":"siegejez"}],
     ["Sultanate Grand Cannon",{}],
-    ["Sultanate Sapper",{"ranged":"alaybozan","eq":["alchemical ammunition"]}],
+    ["Sultanate Sapper",{"ranged":"alaybozan"}],
     ["Sultanate Sapper",{"ranged":"alaybozan"}],
     ["Sultanate Sapper",{}],
     ["Azeb",{"ranged":"jezzail","eq":["alchemical ammunition"]}],
@@ -372,7 +390,7 @@ const PRESET_NAMES = {
     ["Lord of Tumors",{"melee1":"beelzaxe"}],
     ["Plague Knight",{"ups":["Knight Companion of the Fly"],"armour":"std","melee1":"plague","shield":"blackgrail"}],
     ["Corpse Guard",{"ranged":"putrid"}],
-    ["Corpse Guard",{"melee1":"plague","shield":"trench","melee2":"knife"}],
+    ["Corpse Guard",{"melee1":"plague","shield":"trench"}],
     ["Herald of Beelzebub",{"ups":["Maddening Buzz"],"ranged":"infested"}],
     ["Hounds of the Black Grail",{"ups":["Infested Carcasses"]}],
     ["Grail Thrall",{}],
@@ -435,8 +453,7 @@ const PRESET_NAMES = {
     ["Trench Pilgrim",{"ranged":"punt","melee1":"club","eq":["iron capirote"]}],
     ["Trench Pilgrim",{"ups":["Zealot Strength"],"melee1":"hammer","eq":["iron capirote"]}],
     ["Trench Pilgrim",{"ranged":"shotgun","melee1":"x_bayonet","gren":"molotov","eq":["iron capirote"]}],
-    ["Ecclesiastic Prisoner",{"eq":["martyrdom device"]}],
-    ["Ecclesiastic Prisoner",{}]],
+    ["Ecclesiastic Prisoner",{"eq":["martyrdom device"]}]],
   "fc_cf_processionofthesacredaffliction":[
     ["Lazarist Prophet",{"armour":"holyicon","shield":"holyicon","melee1":"sword"}],
     ["Lazarist Castigator",{"ups":["Wrath of God"],"melee1":"atank"}],

@@ -3,7 +3,7 @@
 // Les règles spéciales non modélisées restent affichées en texte uniquement.
 Object.assign(WEAPONS, {
   // ---- Distance ----
-  alaybozan:{n:'Alaybozan', t:'r', range:12, hands:2, kw:['shrapnel','shieldCombo']},
+  alaybozan:{n:'Alaybozan', t:'r', range:12, hands:2, kw:['shotgun','shrapnel','shieldCombo']},
   arquebus:{n:'Arquebuse', t:'r', range:18, hands:2, kw:['cumbersome']},
   autocannon:{n:'Auto Cannon', t:'r', range:48, hands:2, auto:3, injD:1, kw:['heavy']},
   blackspot:{n:'Black Spot Rifle', t:'r', range:18, hands:2, dice:1, injD:-1, kw:['assault','shieldCombo','infection']},
@@ -11,35 +11,35 @@ Object.assign(WEAPONS, {
   bowalamut:{n:'Bow of Alamut', t:'r', range:40, hands:2, kw:['assault','critical','ignoreArmour']},
   bowlethe:{n:'Bow of Lethe', t:'r', range:24, hands:1, kw:['assault']},   // Special Ammunition : +2 dés de blessure OU Ignore Armour, au choix avant le jet de blessure (voir resolveAttack)
   belcher:{n:'Corruption Belcher', t:'r', range:8, hands:2, kw:['flamethrower','ignoreArmour','gas']},
-  flamecannon:{n:'Flame Cannon', t:'r', range:12, hands:2, kw:['ignoreArmour','fire','heavy','flamethrower']},
+  flamecannon:{n:'Flame Cannon', t:'r', range:12, hands:1, kw:['assault','ignoreArmour','fire','heavy','flamethrower']},
   gasgl:{n:'Gas Grenade Launcher', t:'r', range:36, hands:2, blast:3, injD:-1, kw:['ignoreCover','ignoreArmour','gas','heavy']},
   infested:{n:'Infested Rifle', t:'r', range:18, hands:2, kw:['armourPiercing']},
   jezzail:{n:'Jezzail', t:'r', range:18, hands:2, kw:[]},
   locust:{n:'Locust Spitter', t:'r', range:18, hands:2, injD:-1, kw:['ignoreArmour']},
-  murad:{n:'M.U.R.A.D Bombard', t:'r', range:36, hands:1, blast:3, kw:['scatter','heavy']},
-  mjezzail:{n:'Masterworks Jezzail', t:'r', range:36, hands:2, dice:1, injD:1, kw:['critical']},
+  murad:{n:'M.U.R.A.D Bombard', t:'r', range:36, hands:1, dice:1, blast:3, kw:['scatter','heavy']},
+  mjezzail:{n:'Masterworks Jezzail', t:'r', range:36, hands:2, dice:1, kw:['critical']},
   mgrandcannon:{n:'Mobile Sultanate Grand Cannon', t:'r', range:48, hands:1, injD:2, kw:['ignoreArmour','heavy']},
   musket:{n:'Mousquet', t:'r', range:18, hands:2, injD:-1, kw:[]},
   ophidian:{n:'Ophidian Rifle', t:'r', range:30, hands:2, kw:['heavy']},
-  punt:{n:'Punt Gun', t:'r', range:18, hands:2, dice:1, injD:1, kw:['shrapnel','heavy']},
-  putrid:{n:'Putrid Shotgun', t:'r', range:12, hands:2, dice:1, kw:['assault','shieldCombo','infection']},
+  punt:{n:'Punt Gun', t:'r', range:18, hands:2, dice:1, injD:1, kw:['shotgun','shrapnel','heavy']},
+  putrid:{n:'Putrid Shotgun', t:'r', range:12, hands:2, dice:1, kw:['shotgun','assault','shieldCombo','infection']},
   cannonade:{n:'Sacred Cannonade', t:'r', range:48, hands:1, injD:2, kw:['ignoreArmour','heavy']},
   serpent:{n:'Serpent Assault Gun', t:'r', range:36, hands:2, auto:2, kw:['assault','gas','heavy']},
   siegejez:{n:'Siege Jezzail', t:'r', range:30, hands:2, injD:1, kw:['heavy']},
-  grandcannon:{n:'Sultanate Grand Cannon', t:'r', range:48, hands:2, injD:2, kw:['ignoreArmour','heavy']},
+  grandcannon:{n:'Sultanate Grand Cannon', t:'r', range:48, hands:1, injM:2, kw:['ignoreArmour','heavy','deployable']},
   tormchain:{n:'Tormentor Chain', t:'r', range:10, hands:1, kw:['ignoreCover','ignoreLong','assault','shrapnel']},
   mortar:{n:'Trench Mortar', t:'r', range:36, hands:2, blast:3, injD:1, kw:['ignoreCover','scatter','fire','heavy']},
   viscera:{n:'Viscera Cannon', t:'r', range:24, hands:2, dice:2, kw:['heavy']},
-  halberdgun:{n:'Halberd-Gun', t:'r', range:24, hands:2, kw:['assault','block','cumbersome']},
+  halberdgun:{n:'Halberd-Gun', t:'r', range:24, hands:2, injD:1, kw:['assault','block','cumbersome','heavy','shieldCombo']},
   gascenser:{n:'Gas Censer', t:'r', range:6, hands:1, blast:6, kw:['ignoreArmour','gas','reload','ignoreCover']},
   // ---- Grenades ----
-  demonic:{n:'Demonic Aura Grenade', t:'g', range:8, blast:3, kw:['ignoreCover','assault','ignoreArmour','scatter','deadly']},
-  holy:{n:'Holy Grenade', t:'g', range:8, blast:2, kw:['assault','shrapnel']},
-  molotov:{n:'Molotov Cocktail', t:'g', range:6, injD:-1, kw:['ignoreCover','ignoreLong','assault','fire']},
+  demonic:{n:'Demonic Aura Grenade', t:'g', range:8, blast:3, kw:['ignoreCover','assault','ignoreArmour','scatter','fumble','deadly']},
+  holy:{n:'Holy Grenade', t:'g', range:8, blast:2, kw:['assault','fumble','ignoreCover','ignoreLong','shrapnel']},
+  molotov:{n:'Molotov Cocktail', t:'g', range:6, injD:-1, critIgnoreArmour:'Liquid Fire', kw:['ignoreCover','ignoreLong','assault','fire','fumble']},
   parasite:{n:'Parasite Grenade', t:'g', range:8, kw:['ignoreCover','ignoreLong','assault']},
   warcross:{n:'War-Cross', t:'g', range:8, kw:['ignoreLong','assault']},
   // ---- Mêlée ----
-  atank:{n:'Anti-Tank Hammer', t:'m', hands:2, kw:['critical','ignoreArmour','risky']},
+  atank:{n:'Anti-Tank Hammer', t:'m', hands:2, injD:1, dangerous:true, kw:['critical','ignoreArmour','risky']},
   assdagger:{n:"Assassin's Dagger", t:'m', hands:1, injM:1, kw:['critical']},
   atonebell:{n:'Atonement Bell', t:'m', hands:1, kw:[]},
   bayonet:{n:'Baïonnette', t:'m', hands:2, kw:['cumbersome','shieldCombo']},
@@ -48,7 +48,7 @@ Object.assign(WEAPONS, {
   coinhammer:{n:'Coin Hammer', t:'m', hands:2, injD:1, kw:['heavy']},
   jawbone:{n:"Donkey's Jawbone", t:'m', hands:1, injD:2, kw:[]},
   exeaxe:{n:"Executioner's Axe", t:'m', hands:2, injD:2, cleave:2, kw:['critical']},
-  flail:{n:'Fléau / Scourge', t:'m', hands:1, dice:1, kw:[]},
+  flail:{n:'Fléau / Scourge', t:'m', hands:1, dice:1, unwieldy:true, kw:[]},
   khanjar:{n:'Golden Khanjar', t:'m', hands:1, injM:1, cleave:2, kw:[]},
   gflail:{n:'Great Flail / Scourge', t:'m', hands:2, dice:1, injD:1, kw:['cumbersome','heavy']},
   headtaker:{n:'Head Taker', t:'m', hands:1, kw:[]},
@@ -117,7 +117,7 @@ Object.assign(NAME2ID, {
 Object.assign(WEAPONS, {
   stingers:{n:'Aiguillons (Poison Stingers)', t:'m', hands:0, cleave:2, kw:['shrapnel']},
   ironclaws:{n:'Griffes de fer (Iron Clawed Hands)', t:'m', hands:0, cleave:2, kw:['critical']},
-  tenderizer:{n:'Tenderizer Maul', t:'m', hands:2, sweep:true, kw:['cumbersome']},
+  tenderizer:{n:'Tenderizer Maul', t:'m', hands:2, injM:1, sweep:true, kw:['heavy']},
 });
 WEAPONS.headtaker.ambush = true; WEAPONS.torture.torture = true; WEAPONS.ophidian.invert = true; WEAPONS.bowlethe.ammo = true;
 Object.assign(NAME2ID, {'tenderizer maul':'tenderizer', 'tenderiser maul':'tenderizer', 'poison stingers':'stingers', 'iron clawed hands':'ironclaws'});

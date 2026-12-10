@@ -34,7 +34,6 @@ const PIL_PASSIVE_EQ = new Set(['Minenhelm']);
         if(/^Ecclesiastic Prisoner(?: \(Sacred Affliction\))?$/.test(d.n))d.fixed.equip=(d.fixed.equip||[]).filter(id=>normName(id)!=='iron capirote');
       }
       if((WRATH_ON[k] || []).includes(d.n) && !d.up.some(x => x.n === 'Wrath of God')) d.up.push(Object.assign({}, WRATH));
-      if(/cavalcadeofthetenthplague/.test(k) && d.n === 'Castigator' && !d.kw.includes('tough')) d.kw.push('tough');   // Blood of the Lamb
     });
     if(isSacredAffliction(k))(F.arm.ranged||[]).filter(i=>/punt gun/i.test(i.n)).forEach(i=>i.lim=1);
     ['equip'].forEach(c => (F.arm[c] || []).forEach(i => { if(i.n === 'Blessed Millstone' && i.only && !i.only.includes('Leper-Pilgrims')) i.only = [...i.only, 'Leper-Pilgrims']; }));   // les Leper-Pilgrims sont les Trench Pilgrims de cette bande
@@ -153,7 +152,7 @@ async function pilAfterInjury(att, t, placed, out, w, o){
   if(t.dead && att.side !== t.side){
     if(att.millstone){ att.millstone = false; att.move += 2; log(`<b>${att.name} est libéré de sa Blessed Millstone</b> (Mvt +2'').`); }
     if(hasAb(att, 'Knightly Code')){
-      if(t.kw.has('elite')){ att.bless++; abilityFx('blessing',att,att); log(`${ulabel(att)} : Knightly Code → +1 bénédiction.`); }
+      if(t.kw.has('elite')){ gainBless(att); abilityFx('blessing',att,att); log(`${ulabel(att)} : Knightly Code → +1 bénédiction.`); }
       else { const c = [att, ...friends(att).filter(f => edge(att, f) <= 3)].filter(f => f.blood > 0).sort((a, b) => b.blood - a.blood)[0]; if(c){ c.blood--; abilityFx('heal',att,c); log(`${ulabel(att)} : Knightly Code → -1 sang sur ${ulabel(c)}.`); } }
     }
   }
@@ -182,7 +181,7 @@ function pilDashBonus(u){
   if(alive(u.side).some(f => (hasItem(f, 'Musical Instrument') || hasItem(f, 'Bells of Warding')) && (f === u || edge(u, f) <= 4))) b++;
   return b;
 }
-function pilRegen(u, n){ if(n > 0 && hasAb(u, 'Blessed Stigmata')){ u.bless += n; log(`<small>Blessed Stigmata : ${u.name} gagne ${n} bénédiction(s).</small>`); } }
+function pilRegen(u, n){ if(n > 0 && hasAb(u, 'Blessed Stigmata')){ gainBless(u, n); log(`<small>Blessed Stigmata : ${u.name} gagne ${n} bénédiction(s).</small>`); } }
 const pilMoraleBonus = s => { const n = G.players[s].whip || 0; G.players[s].whip = 0; return n; };
 
 async function pilActivationStart(x){
@@ -240,7 +239,7 @@ async function pilTurnStart(){
     let t;
     if(isAI(s)) t = l.slice().sort((a, b) => (b.kw.has('elite') - a.kw.has('elite')) || b.cost - a.cost)[0];
     else { const i = await askFor(s,'Favour of the Lord', l.map((u, i) => ({label:u.name, value:i})), 'Début de tour : placez 1 marqueur de bénédiction sur un modèle de la bande.'); t = l[i]; }
-    t.bless++; log(`<b>Favour of the Lord :</b> ${ulabel(t)} reçoit une bénédiction.`); fx(t.x, t.y, '+✨', '#ffd');
+    gainBless(t); log(`<b>Favour of the Lord :</b> ${ulabel(t)} reçoit une bénédiction.`); fx(t.x, t.y, '+✨', '#ffd');
   }
 }
 
