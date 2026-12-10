@@ -8,9 +8,9 @@ const SCENARIOS_ALL = {
   looters:{name:'The Looters',turns:'4 tours',txt:'Multijoueur : 3 à 8 bandes, avant-garde et réserve, caisses de ravitaillement et initiative par cartes.'},
   breathe:{name:"Don't Breathe",turns:'5–6 tours',txt:'Plateau 48″ × 48″. Six tranchées, quatre bunkers, douze mines à gaz (quatre leurres). Déploiement 6 défenseurs / 6+D3 attaquants, renforts D3 par tour. Nuages explosifs, charges de démolition des Élites attaquantes. Score des tranchées chaque tour, +2 VP par bunker détruit ; en fin de partie +4 VP par bunker contrôlé et +1 VP par Haut Fait.'},
   supply:{name:'Supply Raid', turns:'4 tours', txt:'Scénario du compendium : 6 caisses de ravitaillement à détruire (attaquant) ou protéger (défenseur). Déploiement limité à 6 modèles (6+D3 pour l\'attaquant), le reste arrive en renforts à chaque tour. Fin de partie : attaquant 1 VP par caisse détruite, défenseur 2 VP par caisse intacte, 1 VP par ennemi hors de combat. Glorious Deeds (+1 VP chacun) : Daring Raid, Rampage, Hold Your Ground, Stop Them!, Save the Supplies. Anciennement non gérées pour l\'instant.'},
-  train:{name:'Armoured Train', turns:'5 tours', txt:'Scénario du compendium : un train blindé déraillé (plateau 48″×48″, remblais, pont, 3 wagons). Déverrouillez les wagons, portez, détruisez ou pillez les caisses de ravitaillement ; 3 VP par caisse emportée hors du plateau, 2 par caisse détruite, 1 par caisse pillée, +1 par Haut Fait. Une batterie (Grand Cannon) trône sur le wagon central. Infiltrateurs interdits.'},
-  claim:{name:"Claim No Man's Land", turns:'4 tours', txt:'Scénario du compendium : 5 objectifs (ruines) sur un terrain de 36"×36", zones de déploiement de 6" sur les côtés gauche et droit. 2 VP par objectif contrôlé à chaque fin de tour. Infiltrateurs interdits. Victoire immédiate si l\'adversaire n\'a plus de modèles ou fuit. Hauts Faits : +1 VP dès leur accomplissement.'},
-  trench:{name:'Trench Warfare', turns:'4-5 tours', txt:'Scénario officiel du compendium. Trois tranchées de 8"+ devant le défenseur ; l\'attaquant (bande la plus nombreuse) doit les prendre. Points de victoire à chaque fin de tour (tranchées) + Glorious Deeds ; infiltrateurs autorisés. Fin aléatoire après le tour 4.'},
+  train:{name:'Armoured Train', turns:'5 tours', txt:'Scénario du compendium : un train blindé déraillé (plateau 48″×48″, remblais, pont, 3 wagons). Déverrouillez les wagons, portez, détruisez ou pillez les caisses de ravitaillement ; 3 VP par caisse emportée hors du plateau, 2 par caisse détruite, 1 par caisse pillée, +1 par Haut Fait. Une batterie (Grand Cannon) trône sur le wagon central. Infiltrateurs : zone de déploiement + 6″.'},
+  claim:{name:"Claim No Man's Land", turns:'4 tours', txt:'Scénario du compendium : 5 objectifs (ruines) sur un terrain de 36"×36", zones de déploiement de 6" sur les côtés gauche et droit. 2 VP par objectif contrôlé (plus de modèles sur ou dans la ruine que l\'adversaire) à chaque fin de tour. Infiltrateurs : zone de déploiement + 6″. Victoire immédiate si l\'adversaire n\'a plus de modèles ou fuit. Hauts Faits : +1 VP dès leur accomplissement.'},
+  trench:{name:'Trench Warfare', turns:'5-6 tours', txt:'Scénario officiel du compendium. Trois tranchées de 8"+ devant le défenseur ; l\'attaquant (bande la plus nombreuse) doit les prendre. Points de victoire à chaque fin de tour (tranchées) + Glorious Deeds ; infiltrateurs autorisés. Fin aléatoire après le tour 5.'},
   skirmish:{name:'Escarmouche libre', turns:'6 tours', txt:'Sans objectif : victoire immédiate si la bande adverse est anéantie ou s\'enfuit, sinon la bande qui a mis hors de combat le plus de ducats ennemis gagne au bout de 6 tours.'},
 };
 const SCENARIOS = {looters:SCENARIOS_ALL.looters,breathe:SCENARIOS_ALL.breathe, train:SCENARIOS_ALL.train, supply:SCENARIOS_ALL.supply, claim:SCENARIOS_ALL.claim, skirmish:SCENARIOS_ALL.skirmish, trench:SCENARIOS_ALL.trench};
@@ -299,15 +299,15 @@ function terrainPlacementError(p, ignoreId = null){
   if(existing.some(q => Math.hypot(Math.max(0,p.x-q.x-q.w,q.x-p.x-p.w),Math.max(0,p.y-q.y-q.h,q.y-p.y-p.h))<3)) return 'Gardez au moins 3″ entre les éléments.';
   return '';
 }
-// Décompte pour l'objectif o : modèles posés sur la ruine (centre dans la ruine) et modèles sur ou à 1" de la ruine, par camp
+// Décompte pour l'objectif o : modèles sur ou dans la ruine (socle qui touche son emprise), par camp
+const onClaimRuin = (u, o, p = u) => inRect(p.x, p.y, {x:o.x - u.r, y:o.y - u.r, w:o.w + 2*u.r, h:o.h + 2*u.r});
 function claimCounts(o){
-  const on = s => alive(s).filter(u => inRect(u.x, u.y, o)).length, near = s => alive(s).filter(u => inRect(u.x, u.y, {x:o.x - 1 - u.r, y:o.y - 1 - u.r, w:o.w + 2 + 2*u.r, h:o.h + 2 + 2*u.r})).length;
-  return {on:[on(0), on(1)], near:[near(0), near(1)]};
+  const on = s => alive(s).filter(u => onClaimRuin(u, o)).length;
+  return {on:[on(0), on(1)]};
 }
-function claimControl(o){   // règle : plus de modèles amis sur, dans ou à 1" de la ruine que d'ennemis ; mais un camp seul sur la ruine la contrôle
+function claimControl(o){   // v1.1 (p. 79) : plus de modèles amis sur (ou dans) la pièce de terrain que d'ennemis ; égalité = personne
   const c = claimCounts(o), a = c.on[0], b = c.on[1];
-  if(a && !b) return 0; if(b && !a) return 1;
-  const na = c.near[0], nb = c.near[1]; return na > nb ? 0 : nb > na ? 1 : -1;
+  return a > b ? 0 : b > a ? 1 : -1;
 }
 // Relier les sections par un arbre de boyaux, sans créer de nouveaux objectifs.
 function trenchConnections(sections,width=1.35){
@@ -331,29 +331,29 @@ function trenchConnections(sections,width=1.35){
   return out;
 }
 function scenarioTrenches(defSide,zones){
-  const top=zones[defSide]==='t',y=top?8.5:BH-8.5-1.8;
-  const sections=[[2,9],[13.5,9.5],[25.5,8.5]].map(([x,w])=>({k:'trench',x,y,w,h:1.8,cover:true,sec:true}));
+  const top=zones[defSide]==='t',y=top?8.5:BH-8.5-4;
+  const sections=[[2,9],[13.5,9.5],[25.5,8.5]].map(([x,w])=>({k:'trench',x,y,w,h:4,cover:true,sec:true}));   // v1.1 : 4″ de large
   return [...sections,...trenchConnections(sections)];
 }
 const trenchSections=()=>G.terrain.filter(t=>t.sec);
 const inTrench=u=>G.terrain.some(t=>t.k==='trench' && inRect(u.x,u.y,t));
 
 const CLAIM_DEEDS = {
-  sniper:{name:'Sniper',description:'Mettre hors de combat un ennemi Élite avec une attaque à distance soumise aux modificateurs de longue portée et de couvert.'},
   lord:{name:'Lord of War',description:'Un même modèle met deux ennemis différents hors de combat avec des attaques de mêlée pendant un même tour.'},
-  cast:{name:'Cast Them Down',description:'Un modèle ami provoque la chute d’un ennemi d’une hauteur d’au moins 3″.',manual:true},
-  blood:{name:'Bloodletting',description:'Une attaque amie place le sixième marqueur de sang sur un ennemi.'},
+  blood:{name:'Bloodletting',description:'Une attaque amie place le sixième marqueur de sang ou d’infection sur un ennemi.'},
   hold:{name:'Hold Your Ground',description:'Être la première bande de la partie à réussir un test de moral.',exclusive:true},
   bravery:{name:'Suicidal Bravery',description:'Un modèle réussit à charger deux ennemis avec le même mouvement de charge.'},
   resist:{name:'Resist and Bite',description:'Un modèle qui a commencé son activation à terre met un ennemi hors de combat durant cette activation.'}
 };
+// v1.1 (p. 78) : chaque Haut Fait ne s'accomplit qu'une fois par partie, par le premier joueur qui en remplit la condition
+const deedTaken=(scn,key)=>!!(G && G.deeds && [0,1].some(s=>G.deeds[`${scn}:${s}:${key}`]));
 const claimDeedKey=(key,side)=>`claim:${side}:${key}`;
 function claimDeedCompleted(key,side){return !!(G.deeds && G.deeds[claimDeedKey(key,side)]);}
 function completeClaimDeed(key,side){
   const deed=CLAIM_DEEDS[key];
   if(!G || G.scn.id!=='claim' || G.phase!=='play' || !deed || ![0,1].includes(side))return false;
   G.deeds=G.deeds || {};
-  if(claimDeedCompleted(key,side) || deed.exclusive && G.deeds['claim:holdWinner']!==undefined)return false;
+  if(deedTaken('claim',key))return false;
   G.deeds[claimDeedKey(key,side)]={turn:G.turn};
   if(deed.exclusive)G.deeds['claim:holdWinner']=side;
   G.vp[side]++;
@@ -371,7 +371,7 @@ function award(key, side, text){
   if(G.scn.id==='claim'){return completeClaimDeed(key,side);}
   if(G.scn.id==='train'){return completeTrainDeed(key,side);}
   if(G.scn.id==='supply'){return completeSupplyDeed(key,side);}
-  if(G.scn.id !== 'trench' || G.phase !== 'play' || G.deeds[`trench:${side}:${key}`] || key==='hold' && G.deeds.trenchHold !== undefined) return;
+  if(G.scn.id !== 'trench' || G.phase !== 'play' || deedTaken('trench',key)) return;
   G.deeds[`trench:${side}:${key}`] = {side, text}; if(key==='hold') G.deeds.trenchHold=side;
   log(`<b class="crit">★ Glorious Deed — ${text}</b> : +1 VP en fin de partie pour ${SETUP[side].name}`); fx(BW/2, BH/2, '★ ' + text, '#ffe14a');
 }
@@ -382,7 +382,6 @@ function noteKill(att, t, w, o){
   if(G.scn.id==='supply'){ if(G.phase==='play' && att.side!==t.side && att.side===G.defender && inDefenderZone(t)) completeSupplyDeed('stop', att.side); return; }
   if(G.scn.id==='claim'){
     if(G.phase!=='play' || att.side===t.side)return;
-    if(!o.melee && ['r','g'].includes(w.t) && t.kw.has('elite') && o.long && o.cover)completeClaimDeed('sniper',att.side);
     if(o.melee){
       G.claimMeleeKills=G.claimMeleeKills || {};
       const key=`${G.turn}:${att.id}`,kills=G.claimMeleeKills[key] || (G.claimMeleeKills[key]=new Set());
@@ -428,10 +427,10 @@ function trenchSetupMines(){
   G.trenchMines=Array.from({length:12},(_,i)=>({id:i+1,x:a.x+(i%6+.5)*a.w/6,y:a.y+(Math.floor(i/6)+.5)*a.h/2,removed:false,revealed:false}));
 }
 async function trenchChooseDuds(){
-  const duds=new Set();
-  while(duds.size<4){
+  const duds=new Set(), n=G.scn.id==='trench'?6:4;   // v1.1 : 6 leurres en Trench Warfare, 4 en Don't Breathe
+  while(duds.size<n){
     const choices=G.trenchMines.filter(m=>!duds.has(m.id)).map(m=>({label:`Mine ${m.id}`,value:m.id}));
-    const id=isAI(G.defender)?pick(choices).value:await askFor(G.defender,`Défenseur : leurre secret ${duds.size+1}/4`,choices,'L’attaquant doit détourner le regard. Les quatre leurres restent secrets jusqu’au déclenchement.');
+    const id=isAI(G.defender)?pick(choices).value:await askFor(G.defender,`Défenseur : leurre secret ${duds.size+1}/${n}`,choices,'L’attaquant doit détourner le regard. Les leurres restent secrets jusqu’au déclenchement.');
     duds.add(id);
   }
   G.trenchDuds=[...duds];trenchSecrets.set(G,duds);

@@ -1,20 +1,19 @@
 'use strict';
 // ===== Scénario Armoured Train : train blindé déraillé sur un plateau de 48" × 48" =====
-// Le train occupe une colonne centrale : remblai (12"×19"), pont (12"×10"), remblai ; trois wagons ; une batterie (Sultanate Grand Cannon) sur le toit du wagon central.
+// Le train occupe une colonne centrale : remblai (12"×20"), pont (12"×8"), remblai ; trois wagons ; une batterie (Sultanate Grand Cannon) sur le toit du wagon central.
 
 const isTrain = () => !!(G && G.scn && G.scn.id === 'train');
 const TRAIN_SIZE = 48, TRAIN_X0 = 18, TRAIN_COLW = 12;
 const WAGON_X = 22, WAGON_W = 4;                           // wagons de 4″ × 8″ posés sur les remblais et le pont
-const EMB_H = 5, WAGON_H = 1.73, SLOPE_W = 6;   // plateau de 12″ à 5″ de haut ; talus de 6″ de chaque côté, en dehors de l'empreinte (terrain difficile)                           // remblai et tablier à 5″ de haut ; hauteur de la caisse des wagons
+const EMB_H = 5, WAGON_H = 1.73, SLOPE_W = 6;   // plateau de 12″ à 5″ de haut ; talus de 6″ de chaque côté, en dehors de l'empreinte (terrain dégagé en v1.1)                           // remblai et tablier à 5″ de haut ; hauteur de la caisse des wagons
 const crateId = (() => { let n = 0; return () => ++n; })();
 
 const TRAIN_DEEDS = {
-  stone:{name:'No Stone Left Unturned', description:'Un modèle ami déverrouille deux wagons différents.'},
+  stone:{name:'No Stone Left Unturned', description:'Un même modèle ami déverrouille deux wagons différents.'},
   run:{name:'Supply Run', description:'Deux modèles amis s’échappent avec une caisse (le second est crédité).'},
-  koth:{name:'King of the Hill', description:'Un modèle ami termine 3 tours consécutifs sur un remblai ou le pont, à 3″ d’un wagon.'},
+  koth:{name:'King of the Hill', description:'Un modèle ami termine 3 activations consécutives sur un remblai ou le pont, à 3″ d’un wagon.'},
   line:{name:'Over the Enemy Line', description:'Un modèle ami s’échappe avec une caisse alors qu’il est entièrement dans la zone de déploiement ennemie.'},
-  meat:{name:'Meat Grinder', description:'Un modèle ami met 3 ennemis hors de combat avec des tirs de la batterie.'},
-  hold:{name:'Hold Your Ground', description:'Être la première bande de la partie à réussir un test de moral.', exclusive:true},
+  meat:{name:'Meat Grinder', description:'Un modèle ami met un ennemi hors de combat avec un tir de la batterie.'},
 };
 const trainDeedKey = (key, side) => `train:${side}:${key}`;
 const trainDeedCompleted = (key, side) => !!(G.deeds && G.deeds[trainDeedKey(key, side)]);
@@ -22,7 +21,7 @@ function completeTrainDeed(key, side){
   const deed = TRAIN_DEEDS[key];
   if(!isTrain() || !deed || ![0, 1].includes(side)) return false;
   G.deeds = G.deeds || {};
-  if(trainDeedCompleted(key, side) || (deed.exclusive && G.deeds['train:holdWinner'] !== undefined)) return false;
+  if(deedTaken('train', key)) return false;
   G.deeds[trainDeedKey(key, side)] = {turn:G.turn}; if(deed.exclusive) G.deeds['train:holdWinner'] = side;
   log(`<b class="crit">★ Haut Fait — ${deed.name}</b> : ${SETUP[side].name} +1 VP. <small>${deed.description}</small>`);
   if(typeof queueDeedBanner === 'function') queueDeedBanner(deed, side);
@@ -40,11 +39,11 @@ function trainTerrain(){
   const addPiece = (parts, meta) => { parts.forEach(p => T.push(Object.assign({pieceId:pid}, p))); const x = Math.min(...parts.map(t => t.x)), y = Math.min(...parts.map(t => t.y));
     pieces[pid] = Object.assign({x, y, w:Math.max(...parts.map(t => t.x + t.w)) - x, h:Math.max(...parts.map(t => t.y + t.h)) - y, turn:0}, meta); pid++; };
   // remblais, pont, wagons (le train ne peut pas être modifié)
-  [[0, 'Remblai 1'], [29, 'Remblai 2']].forEach(([y0, name]) => {
-    addPiece([{k:'embank', x:TRAIN_X0, y:y0, w:TRAIN_COLW, h:19}], {kind:'train', name});
-    addPiece([{k:'slope', x:TRAIN_X0 - SLOPE_W, y:y0, w:SLOPE_W, h:19, diff:true, dir:-1}, {k:'slope', x:TRAIN_X0 + TRAIN_COLW, y:y0, w:SLOPE_W, h:19, diff:true, dir:1}], {kind:'train', name:'Talus'});   // pente douce : terrain difficile
+  [[0, 'Remblai 1'], [28, 'Remblai 2']].forEach(([y0, name]) => {
+    addPiece([{k:'embank', x:TRAIN_X0, y:y0, w:TRAIN_COLW, h:20}], {kind:'train', name});
+    addPiece([{k:'slope', x:TRAIN_X0 - SLOPE_W, y:y0, w:SLOPE_W, h:20, dir:-1}, {k:'slope', x:TRAIN_X0 + TRAIN_COLW, y:y0, w:SLOPE_W, h:20, dir:1}], {kind:'train', name:'Talus'});   // pente douce : terrain difficile
   });
-  addPiece([{k:'bridge', x:TRAIN_X0, y:19, w:TRAIN_COLW, h:10}], {kind:'train', name:'Pont'});
+  addPiece([{k:'bridge', x:TRAIN_X0, y:20, w:TRAIN_COLW, h:8}], {kind:'train', name:'Pont'});
   const wagons = [{id:0, y:4, h:8}, {id:1, y:20, h:8}, {id:2, y:36, h:8}].map(w => ({id:w.id, x:WAGON_X, y:w.y, w:WAGON_W, h:w.h, crates:null, doors:[{open:false, x:WAGON_X, y:w.y + w.h/2}, {open:false, x:WAGON_X + WAGON_W, y:w.y + w.h/2}], unlockedBy:null}));
   wagons.forEach(w => addPiece([{k:'wagon', x:w.x, y:w.y, w:w.w, h:w.h, open:true, cover:true, wid:w.id}], {kind:'train', name:'Wagon'}));
   addPiece([{k:'battery', x:23, y:23, w:2, h:2, block:true, nolos:true}], {kind:'train', name:'Gun Battery'});   // socle de 50 mm : terrain infranchissable, ne masque pas la vue
@@ -73,6 +72,8 @@ const looseNear = u => (G.train.loose || []).filter(c => nearPoint(u, c));
 const onEmbankOrBridge = u => trainLevel(u) && G.terrain.some(t => (t.k === 'embank' || t.k === 'bridge') && inRect(u.x, u.y, t));
 const nearWagon = (u, d = 3) => G.train.wagons.some(w => rectDist(u.x, u.y, w) - u.r <= d);
 const touchesEdge = u => u.x - u.r <= 0.6 || BW - u.x - u.r <= 0.6 || u.y - u.r <= 0.6 || BH - u.y - u.r <= 0.6;
+// v1.1 : Escape exige le contact d'un bord du plateau situé dans une zone de déploiement (l'une ou l'autre)
+const escapeEdge = (u, p = u) => touchesEdge({x:p.x, y:p.y, r:u.r}) && [0, 1].some(s => { const z = zoneOf(s); return rectDist(p.x, p.y, {x:z.x0, y:z.y0, w:z.x1 - z.x0, h:z.y1 - z.y0}) <= u.r; });
 const whollyInZone = (u, s) => { const z = zoneOf(s); return u.x - u.r >= z.x0 - 0.01 && u.x + u.r <= z.x1 + 0.01 && u.y - u.r >= z.y0 - 0.01 && u.y + u.r <= z.y1 + 0.01; };
 // batterie : se trouve sur le toit du wagon central, utilisable par tout modèle à 1″
 const nearBattery = u => G.train && trainLevel(u) && Math.hypot(u.x - G.train.battery.x, u.y - G.train.battery.y) - u.r - G.train.battery.r <= 1;
@@ -80,10 +81,10 @@ const nearBattery = u => G.train && trainLevel(u) && Math.hypot(u.x - G.train.ba
 // ---------- Actions ----------
 function trainSpecials(u){
   const o = []; if(!isTrain() || !G.train) return o; const eng = touching(u).length;
-  if(u.carry){ if(touchesEdge(u)) o.push({key:'ex:tr:escape', n:'S’échapper avec la caisse', tip:'Le modèle est au contact d’un bord : il quitte le plateau avec la caisse.', used:false, coded:true});
-    o.push({key:'ex:tr:drop', n:'Lâcher la caisse', tip:'La caisse est posée à 1″ du modèle.', used:false, coded:true});
-    if(friends(u).some(f => edge(u, f) <= 1 && !f.carry && !f.down)) o.push({key:'ex:tr:hand', n:'Passer la caisse à un allié', tip:'À un ami à 1″.', used:false, coded:true});
-    o.push({key:'ex:tr:cdestroy', n:'Détruire la caisse (jet)', tip:'Jet de réussite : la caisse est détruite.', used:!!u.used['ex:tr:cdestroy'], coded:true}, {key:'ex:tr:cdraw', n:'Piller la caisse (jet)', tip:'Jet de réussite : bénédiction et caisse vidée.', used:!!u.used['ex:tr:cdraw'], coded:true});
+  if(u.carry){   // v1.1 : le porteur ne peut que Move, Retreat, Drop Crate ou Escape
+    if(escapeEdge(u)) o.push({key:'ex:tr:escape', n:'S’échapper avec la caisse', tip:'ACTION : le modèle touche un bord du plateau situé dans une zone de déploiement ; il quitte la partie avec la caisse.', used:false, coded:true});
+    if(!eng){ o.push({key:'ex:tr:drop', n:'Lâcher la caisse', tip:'ACTION : la caisse est posée à 1″ du modèle. Met fin à l’activation. Impossible au contact d’un ennemi.', used:false, coded:true});
+      if(friends(u).some(f => edge(u, f) <= 1 && !f.carry && !f.down)) o.push({key:'ex:tr:hand', n:'Lâcher la caisse pour un allié', tip:'ACTION Drop Crate : la caisse est donnée à un ami à 1″. Met fin à l’activation.', used:false, coded:true}); }
     return o; }
   if(!eng && doorsNear(u, d => !d.open).length) o.push({key:'ex:tr:unlock', n:'Unlock Wagon', tip:'Un modèle à 1″ d’une porte verrouillée : jet de réussite ; D3 caisses derrière la première porte ouverte.', used:!!u.used['ex:tr:unlock'], coded:true});
   if(!eng && (doorsNear(u, d => d.open && d.wagon.crates > 0).length || looseNear(u).length)) o.push({key:'ex:tr:open', n:'Open Crate', tip:'Porter la caisse, la détruire ou la piller (sans jet pour ouvrir).', used:!!u.used['ex:tr:open'], coded:true});
@@ -97,18 +98,18 @@ async function trainRun(u, key){
     const res = await successRoll(u, {label:'Unlock Wagon'}); if(res === 'fail') return;
     const d = ds[0]; d.open = true; const w = d.wagon;
     if(w.crates === null){ w.crates = d3(); log(`<b>🔓 ${ulabel(u)} déverrouille le wagon ${w.id + 1} : ${w.crates} caisse(s) à l'intérieur.</b>`); } else log(`<b>🔓 ${ulabel(u)} ouvre la seconde porte du wagon ${w.id + 1}.</b>`);
-    fx(d.x, d.y, '🔓', '#9f9'); T.unlocked[u.side].add(w.id); if(T.unlocked[u.side].size >= 2) completeTrainDeed('stone', u.side);
+    fx(d.x, d.y, '🔓', '#9f9'); T.unlocked[u.side].add(w.id); T.unlockedBy = T.unlockedBy || {}; const mine = T.unlockedBy[u.id] || (T.unlockedBy[u.id] = new Set()); mine.add(w.id); if(mine.size >= 2) completeTrainDeed('stone', u.side);   // même modèle
     return;
   }
   if(key === 'ex:tr:open') return trainOpenCrate(u);
   if(key === 'ex:tr:battery'){ const real = trainBatteryTargets(u); if(!real.length){ log('<small>Batterie : aucune cible en vue.</small>'); return; }
     G.mode = {type:'shoot', wid:'gunbattery', targets:real, battery:true}; G.hint = 'Cliquez sur la cible de la batterie.'; return; }
-  if(key === 'ex:tr:drop'){ trainDrop(u); return; }
+  if(key === 'ex:tr:drop'){ trainDrop(u); endAct(); return; }
   if(key === 'ex:tr:escape') return trainEscape(u);
-  if(key === 'ex:tr:hand'){ const fr = friends(u).filter(f => edge(u, f) <= 1 && !f.carry && !f.down); if(!fr.length) return; const go = async t => { trainHand(u, t); };
+  if(key === 'ex:tr:hand'){ const fr = friends(u).filter(f => edge(u, f) <= 1 && !f.carry && !f.down); if(!fr.length) return; const go = async t => { trainHand(u, t); endAct(); };
     if(isAI(u.side) || fr.length === 1) return go(fr[0]); G.mode = {type:'pick', hint:'Cliquez sur l’allié qui reçoit la caisse (1″).', targets:fr, cb:go}; return; }
-  if(key === 'ex:tr:cdestroy'){ u.used[key] = true; const res = await successRoll(u, {label:'Détruire la caisse'}); if(res !== 'fail'){ T.destroyed[u.side]++; log(`<b>💥 ${ulabel(u)} détruit la caisse (+2 VP).</b>`); u.carry = null; G.vp = trainVP(); refresh(); } return; }
-  if(key === 'ex:tr:cdraw'){ u.used[key] = true; const res = await successRoll(u, {label:'Piller la caisse'}); if(res !== 'fail'){ T.drawn[u.side]++; gainBless(u); fx(u.x, u.y, '+✨', '#ffd'); log(`<b>✨ ${ulabel(u)} pille la caisse : bénédiction (+1 VP).</b>`); u.carry = null; G.vp = trainVP(); refresh(); } return; }
+  if(key === 'ex:tr:cdestroy'){ if(u.carry) return; u.used[key] = true; const res = await successRoll(u, {label:'Détruire la caisse'}); if(res !== 'fail'){ T.destroyed[u.side]++; log(`<b>💥 ${ulabel(u)} détruit la caisse (+2 VP).</b>`); u.carry = null; G.vp = trainVP(); refresh(); } return; }
+  if(key === 'ex:tr:cdraw'){ if(u.carry) return; u.used[key] = true; const res = await successRoll(u, {label:'Piller la caisse'}); if(res !== 'fail'){ T.drawn[u.side]++; gainBless(u); fx(u.x, u.y, '+✨', '#ffd'); log(`<b>✨ ${ulabel(u)} pille la caisse : bénédiction (+1 VP).</b>`); u.carry = null; G.vp = trainVP(); refresh(); } return; }
 }
 async function trainOpenCrate(u){
   const T = G.train, ds = doorsNear(u, d => d.open && d.wagon.crates > 0), lc = looseNear(u); if(!ds.length && !lc.length) return;
@@ -134,7 +135,7 @@ function trainDrop(u, silent){
 }
 function trainHand(u, t){ if(!u.carry) return; t.carry = u.carry; u.carry = null; log(`${ulabel(u)} passe la caisse à ${ulabel(t)}.`); }
 function trainEscape(u){
-  if(!u.carry || !touchesEdge(u)) return; const T = G.train, enemy = 1 - u.side, over = whollyInZone(u, enemy);
+  if(!u.carry || !escapeEdge(u)) return; const T = G.train, enemy = 1 - u.side, over = whollyInZone(u, enemy);
   u.carry = null; u.escaped = true; T.escaped[u.side]++; fx(u.x, u.y, '📦 Évadé !', '#9f9'); log(`<b>🏃 ${ulabel(u)} s'échappe avec une caisse (+3 VP).</b>`);
   T.runners = T.runners || [0, 0]; T.runners[u.side]++; if(T.runners[u.side] >= 2) completeTrainDeed('run', u.side);
   if(over) completeTrainDeed('line', u.side);
@@ -142,22 +143,20 @@ function trainEscape(u){
 }
 // Fin d'activation d'un modèle qui porte une caisse : lâcher, passer, détruire, piller ou s'échapper
 async function trainEndActivation(u){
-  if(!isTrain() || !u.carry || u.dead || u.escaped) return;
-  if(touchesEdge(u)){ trainEscape(u); return; }                       // au contact d'un bord : il s'échappe
-  if(isAI(u.side)){ if(typeof aiTrainEnd==='function')await aiTrainEnd(u); return; }
-  const c = await askFor(u.side,`${u.name} porte une caisse`, [{label:'Garder la caisse', value:'keep'}, {label:'Lâcher', value:'drop'}, ...(friends(u).some(f => edge(u, f) <= 1 && !f.carry && !f.down) ? [{label:'Passer à un allié', value:'hand'}] : []), {label:'Détruire (jet)', value:'destroy'}, {label:'Piller (jet)', value:'draw'}], 'Fin d’activation : que fait le porteur de la caisse ?');
-  if(c === 'drop') trainDrop(u); else if(c === 'hand'){ const fr = friends(u).filter(f => edge(u, f) <= 1 && !f.carry && !f.down); trainHand(u, fr[0]); }
-  else if(c === 'destroy') await trainRun(u, 'ex:tr:cdestroy'); else if(c === 'draw') await trainRun(u, 'ex:tr:cdraw');
+  if(!isTrain() || u.dead || u.escaped) return;
+  // King of the Hill : activations consécutives terminées sur un remblai ou le pont, à 3″ d'un wagon
+  const K = G.train.koth; if(!u.down && onEmbankOrBridge(u) && nearWagon(u, 3)){ K[u.id] = (K[u.id] || 0) + 1; if(K[u.id] >= 3) completeTrainDeed('koth', u.side); } else K[u.id] = 0;
+  if(!u.carry) return;
+  if(isAI(u.side) && typeof aiTrainEnd === 'function') await aiTrainEnd(u);   // l'IA utilise ici l'action qu'elle n'a pas dépensée (Escape ou Drop Crate vers un relais)
 }
 
 // ---------- Hauts Faits liés aux combats et aux tours ----------
 function trainOnKill(att, t, w){
   if(!isTrain() || att.side === t.side) return;
-  if(w && w.battery){ const k = G.train.batteryKills; k[att.id] = (k[att.id] || 0) + 1; if(k[att.id] >= 3) completeTrainDeed('meat', att.side); }
+  if(w && w.battery){ const k = G.train.batteryKills; k[att.id] = (k[att.id] || 0) + 1; completeTrainDeed('meat', att.side); }
 }
 function trainScoreTurn(){
-  if(!isTrain()) return; const K = G.train.koth;
-  alive().forEach(u => { if(onEmbankOrBridge(u) && nearWagon(u, 3)){ K[u.id] = (K[u.id] || 0) + 1; if(K[u.id] >= 3) completeTrainDeed('koth', u.side); } else K[u.id] = 0; });
+  if(!isTrain()) return;
   G.vp = trainVP(); log(`<b>Points de victoire (projection) — ${SETUP[0].name} ${G.vp[0]} : ${G.vp[1]} ${SETUP[1].name}</b>`);
 }
 // le porteur lâche la caisse quand il tombe, est mis hors de combat ou est la cible d'une attaque de mêlée

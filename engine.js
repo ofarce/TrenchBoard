@@ -338,7 +338,7 @@ async function giveBlood(src, t, n = 1){
   if(t.noBlood && !G.infPlace) return 0;   // Berserker
   if(typeof courtBloodIntercept === 'function' && src) n = await courtBloodIntercept(src, t, n);
   if(typeof pilBlood === 'function') n = await pilBlood(src, t, n);
-  if(G.infPlace){ const b = t.inf || 0; t.inf = Math.min(6, b + n); const pl = t.inf - b; if(pl > 0) fx(t.x, t.y, '+🦠', '#9c4'); return pl; }
+  if(G.infPlace){ const b = t.inf || 0; t.inf = Math.min(6, b + n); const pl = t.inf - b; if(pl > 0){ fx(t.x, t.y, '+🦠', '#9c4'); if(typeof claimOnBlood==='function') claimOnBlood(src, t, b, t.inf); } return pl; }   // Bloodletting : 6e marqueur de sang OU d'infection
   const b = t.blood; t.blood = Math.min(6, t.blood + n); const placed = t.blood - b; if(placed > 0) fx(t.x, t.y, '+🩸', '#e55');
   if(placed>0 && typeof claimOnBlood==='function')claimOnBlood(src,t,b,t.blood);
   return placed;

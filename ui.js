@@ -73,19 +73,11 @@ function claimDeedsHTML(open=false){
   const loot=lootersActive(),sup=G.scn.id==='supply',trn=G.scn.id==='train',T=loot?LOOTER_DEEDS:G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:trn?TRAIN_DEEDS:G.scn.id==='trench'?TRENCH_DEEDS:G.scn.id==='breathe'?BREATHE_DEEDS:null,done=(k,s)=>loot?!!G.deeds[`looters:${s}:${k}`]:G.scn.id==='breathe'?breatheDeedCompleted(k,s):G.scn.id==='trench'?!!G.deeds[`trench:${s}:${k}`]:sup?supplyDeedCompleted(k,s):trn?trainDeedCompleted(k,s):claimDeedCompleted(k,s);
   if(!T || G.phase==='terrain')return '';
   const keys=Object.keys(T),counts=SETUP.map((_,side)=>keys.filter(key=>done(key,side)).length);
-  return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts.map((n,s)=>`${SETUP[s].name} ${n}`).join(' · ')}</summary><p><small>${loot||['trench','breathe'].includes(G.scn.id)?'+1 VP en fin de partie':'+1 VP immédiatement'}, une fois par Haut Fait et par bande. ${G.scn.id==='breathe'?'':'Hold Your Ground est réservé à la première bande qui le réalise.'}</small></p>${keys.map(key=>{
+  return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts.map((n,s)=>`${SETUP[s].name} ${n}`).join(' · ')}</summary><p><small>${loot||['trench','breathe'].includes(G.scn.id)?'+1 VP en fin de partie':'+1 VP immédiatement'}. Chaque Haut Fait ne s’accomplit qu’une fois par partie, par la première bande qui le réalise.</small></p>${keys.map(key=>{
     const d=T[key],states=SETUP.map((S,side)=>`<span style="color:${OWNER_COL[side]}">${deedText(S.name)} : ${done(key,side)?'✓ +1 VP':'—'}</span>`).join(' · ');
     const manual=G.scn.id==='breathe' && key==='deep'?`<p>Pour les déplacements résolus manuellement :</p>${[0,1].map(side=>`<button onclick="breatheDeclareDeep(${side})" ${G.phase!=='play' || G.busy || breatheDeedCompleted('deep',side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:d.manual?`<p>Déclaration manuelle : les hauteurs et chutes ne sont pas simulées.</p>${[0,1].map(side=>`<button onclick="recordClaimFall(${side})" ${G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted(key,side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:'';
     return `<div class="deed-row" data-deed="${key}"><b>${d.name}</b><p>${d.description}</p><div class="deed-states">${states}</div>${manual}</div>`;
   }).join('')}</details>`;
-}
-async function recordClaimFall(side){
-  if(!G || G.scn.id!=='claim' || G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted('cast',side))return;
-  const game=G;G.busy=true;refresh();
-  try{
-    const yes=await askFor(side,'Cast Them Down',[{label:'Confirmer la chute ≥ 3″',value:true},{label:'Annuler',value:false}],`${deedText(SETUP[side].name)} : un modèle ami a-t-il provoqué la chute d’un ennemi d’une hauteur d’au moins 3″ ? Ce fait est déclaré manuellement car les hauteurs ne sont pas simulées.`);
-    if(yes && G===game)completeClaimDeed('cast',side);
-  }finally{if(G===game){G.busy=false;refresh();}}
 }
 
 // ---------- Composition des bandes ----------
@@ -387,16 +379,16 @@ function newGame(roles){
   G.attacker = roles.attacker; G.defender = roles.defender;
   if(SCN_CFG.id==='looters')G.looterZones=lootersSpacedZones(SETUP.length);
   G.scn = {id:SCN_CFG.id, layout:SCN_CFG.layout};
-  const claim = SCN_CFG.id === 'claim' || SCN_CFG.id === 'train', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';   // claim : infiltrateurs interdits (Claim No Man's Land, Armoured Train)
+  const claim = SCN_CFG.id === 'claim' || SCN_CFG.id === 'train', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';   // claim : infiltrateurs en « déploiement normal » (zone + 6″, v1.1 p. 77) (Claim No Man's Land, Armoured Train)
   const selectedZone=roles.defenderZone || SCN_CFG.zone;
   const dz = selectedZone === 'top' ? A : selectedZone === 'bottom' ? B : (Math.random() < .5 ? A : B); G.zones = {[G.defender]:dz, [G.attacker]:dz === A ? B : A};
-  G.vp = SETUP.map(()=>0); G.deeds = {}; G.maxTurns = G.scn.id==='looters'?4:G.scn.id==='breathe'?6:(G.scn.id === 'trench' || G.scn.id === 'train') ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;G.multiplayer=MULTIPLAYER;G.moraleDone={};G.pendingFlee=null;
+  G.vp = SETUP.map(()=>0); G.deeds = {}; G.maxTurns = G.scn.id==='looters'?4:(G.scn.id==='breathe'||G.scn.id==='trench')?6:G.scn.id === 'train' ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;G.multiplayer=MULTIPLAYER;G.moraleDone={};G.pendingFlee=null;
   resetDeedBanners();
   generateGameTerrain();
   let id = 0;
   SETUP.forEach((S,s) => {
     const tot = {}, seen = {}; S.roster.forEach(e => tot[e.t] = (tot[e.t]||0) + 1);
-    S.roster.forEach(e => { seen[e.t] = (seen[e.t]||0) + 1; const u = makeUnit(s, e, id++, tot[e.t] > 1 ? seen[e.t] : 1); if(claim){ u.kw.delete('infiltrator'); u.flanking = false; } G.units.push(u); });
+    S.roster.forEach(e => { seen[e.t] = (seen[e.t]||0) + 1; const u = makeUnit(s, e, id++, tot[e.t] > 1 ? seen[e.t] : 1); if(claim){ if(u.kw.has('infiltrator')) u.infNormal = true; u.flanking = false; } G.units.push(u); });
   });
   if(typeof itemsSpawnDogs === 'function') itemsSpawnDogs();
   if(G.scn.id==='breathe')for(const u of G.units)u.demoCharge=u.side===G.attacker && u.kw.has('elite') || (u.items||[]).some(i=>/Demo Charges?/i.test(i));   // Trench Dog Ownership
@@ -625,8 +617,8 @@ function renderScenario(){
       <div class="${over ? 'bad' : 'okm'}" style="font-size:12px">Défenseur actuel : ${SETUP[roles.defender].name} — ${dc} d. ${over ? '→ réduisez cette bande' : '→ conforme'}</div>` : ''}
       <div class="plab">${c.id === 'claim' || c.id === 'supply' || c.id === 'train' ? 'Zone de déploiement de ' + SETUP[roles.defender].name + (c.id === 'supply' ? ' (défenseur)' : '') : 'Zone du défenseur / premier joueur'}</div><select id="ozone"><option value="rand" ${c.zone === 'rand' ? 'selected' : ''}>Aléatoire</option><option value="top" ${c.zone === 'top' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À gauche' : 'En haut'}</option><option value="bottom" ${c.zone === 'bottom' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À droite' : 'En bas'}</option></select>
       ${c.id === 'supply' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : autorisés · L\'attaquant (bande la plus nombreuse) déploie en premier ; le défenseur place la 1re caisse.</div>' : ''}
-      ${c.id === 'train' ? '<div class="okm" style="font-size:12px">Durée : 5 tours · Plateau 48″ × 48″ · Infiltrateurs : interdits · Le plus gros effectif déploie en premier.</div>' : ''}
-      ${c.id === 'claim' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : interdits (déploiement normal) · Le plus gros effectif déploie en premier.</div>' : ''}
+      ${c.id === 'train' ? '<div class="okm" style="font-size:12px">Durée : 5 tours · Plateau 48″ × 48″ · Infiltrateurs : déploiement normal (zone + 6″) · Le plus gros effectif déploie en premier.</div>' : ''}
+      ${c.id === 'claim' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : déploiement normal (zone + 6″) · Le plus gros effectif déploie en premier.</div>' : ''}
     </div>`;
   $('#scnStart').disabled = over;
   $('#scnStart').title = over ? 'Réduisez la bande du défenseur' : '';
@@ -680,7 +672,7 @@ function panelHTML(){
   if(G.markerPlace?.looter)return `<div class="hint">${G.hint}</div><p>La caisse doit être placée dans le cercle central de 12″, à plus de 1″ des autres caisses et du terrain infranchissable.</p>`;
   if(G.phase === 'deploy' && G.deploy){
     const u = G.deploy.queue[0];
-    return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau (clic droit : la reposer). ${u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement ('+(G.scn.id==='breathe'?12:6)+'″).'}</p>` : '<p>Aucune figurine en main : cliquez un portrait dans la galerie, en bas de l\'écran.</p>'}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
+    return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau (clic droit : la reposer). ${u.infNormal ? 'Infiltrateur (déploiement normal) : dans votre zone ou jusqu\'à 6″ en dehors.' : u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement ('+(G.scn.id==='breathe'?12:6)+'″).'}</p>` : '<p>Aucune figurine en main : cliquez un portrait dans la galerie, en bas de l\'écran.</p>'}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
   }
   if(G.waitSelect) return `<div class="hint">${G.hint}</div><small>Activations alternées. ${ready(G.waitSelect.side).length} modèle(s) restant(s).</small>`;
   if(!G.act) return G.phase === 'play' ? `<div class="hint">Tour de l'adversaire…</div>` : '';

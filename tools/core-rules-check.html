@@ -99,6 +99,26 @@
   check(/une arme de mêlée à 2 mains exclut/.test(vErr({melee1:'gsword',melee2:'knife'})),'arme de mêlée à 2 mains + seconde arme refusée');
   const flag=(FACTIONS[fid].arm.equip||[]).find(i=>(i.kw||[]).includes('held'));
   if(flag)check(/HELD/.test(vErr({ranged:'bolt',eq:[flag.id]})),`HELD (${flag.n}) : pas d'arme à 2 mains`);
+  // ---- Étape 4 : scénarios ----
+  reset();G.scn={id:'claim'};queueDeedBanner=()=>{};
+  check(completeClaimDeed('blood',0) && !completeClaimDeed('blood',1) && G.vp[1]===0,'Haut Fait unique : le second camp ne le marque pas');
+  check(!CLAIM_DEEDS.sniper && !CLAIM_DEEDS.cast,'Claim : Sniper et Cast Them Down retirés');
+  const ruin={x:10,y:10,w:4,h:4};G.units=[unit(0,12,12),unit(1,12,13.5)];
+  check(claimControl(ruin)===-1,'Claim : égalité sur la ruine, aucun contrôle');G.units.push(unit(0,13,11));check(claimControl(ruin)===0,'Claim : majorité sur la ruine');
+  G.units=[unit(0,12,12),unit(1,12,13),unit(1,15.6,12)];check(claimControl(ruin)===-1,'Claim : un modèle à 1″ ne compte plus');
+  // Bloodletting par l'infection
+  reset();G.scn={id:'claim'};G.infPlace=true;const blA=unit(0,5,5),blT=unit(1,5,6,{inf:5});G.units=[blA,blT];G.attackContext={attacker:blA};await giveBlood(blA,blT,1);G.infPlace=false;
+  check(claimDeedCompleted('blood',0),'Bloodletting : 6e marqueur d\'infection');
+  // Infiltrateurs en déploiement normal
+  reset();G.scn={id:'claim'};G.zones=['l','r'];const infU=unit(0,0,0,{kw:new Set(['infiltrator']),infNormal:true,placed:false});G.units=[infU];
+  check(validPlace(infU,10,18) && !validPlace(infU,14,18),'Infiltrateurs : zone + 6″');
+  // Supply Raid
+  reset();G.scn={id:'supply'};G.zones=['l','r'];G.attacker=0;G.defender=1;G.caches=[];
+  check(validCache(20,18,1)==='' && /tous les bords/.test(validCache(31,18,1)),'Supply : caisse à plus de 6″ de tous les bords');
+  // Armoured Train : sortie par un bord de zone de déploiement
+  reset();setBoardSize(48);G.scn={id:'train'};G.zones=['l','r'];
+  check(escapeEdge(unit(0,0.5,20)) && !escapeEdge(unit(0,24,0.5)),'Train : Escape seulement par un bord de zone de déploiement');
+  check(!TRAIN_DEEDS.hold,'Train : Hold Your Ground retiré');setBoardSize(36);
   document.getElementById('out').textContent='PASS '+results.length+' checks\n'+results.join('\n');
  }catch(err){document.getElementById('out').textContent='FAIL '+err.message+'\n'+(err.stack||'')+'\n\nOK:\n'+results.join('\n');}
 })();

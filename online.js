@@ -100,7 +100,7 @@ function onlineDialog() {
   if (!dialog) {
     dialog=document.createElement('dialog'); dialog.id='onlineDialog';
     dialog.innerHTML=`<h2>Partie Internet · WebRTC</h2>
-      <p>Version expérimentale : duel humain, scénarios Escarmouche et Claim the Battlefield. L’hôte prépare les deux bandes et le terrain. Gardez son onglet ouvert.</p>
+      <p>Version expérimentale : duel humain, scénarios Escarmouche et Claim No Man's Land. L’hôte prépare les deux bandes et le terrain. Gardez son onglet ouvert.</p>
       <p>L’hôte est celui qui crée la partie. L’invité est son ami. Échangez les codes par votre messagerie habituelle :</p>
       <ol>
         <li><b>Hôte → ami :</b> cliquez sur « Créer l’invitation », puis sur « Copier le code à envoyer ». Envoyez ce code à votre ami.</li>
@@ -128,7 +128,7 @@ function onlineDialog() {
     const run=fn=>async event=>{const button=event.currentTarget;button.disabled=true;ONLINE.error='';try{await fn();}catch(error){onlineError(error);}finally{button.disabled=false;onlineUpdateStatus();}};
     dialog.querySelector('#onlineHost').onclick=run(async()=>{
       if (onlineGuest()) throw new Error('Quittez la session invitée avant de devenir hôte.');
-      if (G && !['claim','skirmish'].includes(G.scn.id)) throw new Error('Cette première version réseau accepte Escarmouche et Claim the Battlefield.');
+      if (G && !['claim','skirmish'].includes(G.scn.id)) throw new Error('Cette première version réseau accepte Escarmouche et Claim No Man’s Land.');
       if (!onlineActive()&&G?.busy) throw new Error('Attendez la fin de l’action locale avant d’héberger.');
       const ice=onlineICE();
       if (!ONLINE.session) { ONLINE.session=onlineRandom(16); ONLINE.token=onlineRandom(32); ONLINE.revision=0; ONLINE.seen.clear(); }
@@ -373,7 +373,6 @@ function onlineInstall() {
   deployAuto=bind('deployAuto',deployAuto);
   cancelActivation=bind('cancelActivation',cancelActivation);
   cmdFinish=bind('cmdFinish',cmdFinish,()=>!!G?.cmdCancel);
-  recordClaimFall=bind('claimFall',recordClaimFall,side=>side===onlineSide());
   for(const key of ['mode','shoot','dash','special','end']){
     const fn=UI[key].bind(UI);
     const active=()=>G?.phase==='play'&&G.act&&!G.act.done&&G.cur&&G.act.set.includes(G.cur);
@@ -390,7 +389,7 @@ function onlineInstall() {
     if(onlineGuest())return;
     if(onlineActive()){
       if(!ONLINE.authenticated) {onlineError(new Error('Connectez le second joueur avant de lancer la partie.'));return;}
-      if(SETUP.length!==2||MULTIPLAYER||SETUP.some(s=>s.ai)||!['claim','skirmish'].includes(SCN_CFG.id)){alert('WebRTC : choisissez deux humains, Escarmouche ou Claim the Battlefield.');return;}
+      if(SETUP.length!==2||MULTIPLAYER||SETUP.some(s=>s.ai)||!['claim','skirmish'].includes(SCN_CFG.id)){alert('WebRTC : choisissez deux humains, Escarmouche ou Claim No Man’s Land.');return;}
     }
     await oldStart();onlinePublish(true);
   };

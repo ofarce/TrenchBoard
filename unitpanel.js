@@ -162,7 +162,7 @@ const SCN_VP = {
   claim:['<b>2 VP</b> par objectif contrôlé à chaque fin de tour', '<b>+1 VP</b> par Haut Fait accompli', 'Victoire immédiate si l\'adversaire n\'a plus de modèle ou fuit'],
   supply:['<b>Attaquant</b> : 1 VP par caisse détruite', '<b>Défenseur</b> : 2 VP par caisse intacte', '<b>1 VP</b> par ennemi hors de combat, <b>+1 VP</b> par Haut Fait'],
   train:['<b>3 VP</b> par caisse emportée hors du plateau', '<b>2 VP</b> par caisse détruite, <b>1 VP</b> par caisse pillée', '<b>+1 VP</b> par Haut Fait accompli'],
-  breathe:['Tranchées : défenseur 1/2 VP (8″+), attaquant 2/3 VP (6″+), à chaque tour', '+2 VP par bunker détruit par une Demo Charge', 'Fin de partie : +4 VP par bunker contrôlé, +1 VP par Haut Fait'],
+  breathe:['Tranchées de 6″+ : défenseur 1/2 VP, attaquant 2/3 VP, à chaque tour', '+2 VP par bunker détruit par une Demo Charge', 'Fin de partie : +4 VP par bunker contrôlé, +1 VP par Haut Fait'],
   trench:['Chaque fin de tour, par tranchée tenue : <b>défenseur 1 VP</b> (2 s\'il est seul), <b>attaquant 2 VP</b> (3 s\'il est seul)', '<b>+1 VP</b> par Haut Fait accompli'],
   skirmish:['Pas de VP : le plus de ducats ennemis hors de combat l\'emporte', 'Victoire immédiate si la bande adverse est anéantie ou fuit'],
 };

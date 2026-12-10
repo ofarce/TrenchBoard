@@ -7,7 +7,7 @@ const d3 = () => 1 + Math.floor(Math.random() * 3);
 
 // ---------- Marqueurs ----------
 function validCache(x, y, side){
-  if(y < 6 || y > BH - 6 || x < 1 || x > BW - 1) return 'à plus de 6\'\' des bords haut et bas';
+  if(y < 6 || y > BH - 6 || x < 6 || x > BW - 6) return 'à plus de 6\'\' de tous les bords du plateau';   // v1.1 : tous les bords
   if((G.caches || []).some(c => Math.hypot(c.x - x, c.y - y) <= 6)) return 'à plus de 6\'\' des autres marqueurs';
   if(G.terrain.some(t => t.block && rectDist(x, y, t) <= 1 + CACHE_R)) return 'à plus de 1\'\' d\'un terrain infranchissable';
   const za = zoneOf(G.attacker), zd = zoneOf(G.defender);
@@ -37,7 +37,7 @@ function drawMarkerZones(){
 }
 async function supplySetup(){
   G.caches = [];
-  if([G.defender, G.attacker].some(s => !isAI(s))) await askFor(0,'Supply Raid — pose des marqueurs de ravitaillement', [{label:'Compris', value:'ok'}], 'Les 6 marqueurs sont posés à tour de rôle, le défenseur en premier. Les zones où le marqueur peut être posé sont éclairées ; le reste est grisé. Règles : à plus de 6″ des bords haut et bas, à plus de 6″ des autres marqueurs (cercles en pointillés), à plus de 1″ d’un terrain infranchissable, à 12″ au moins de la zone de l’attaquant, et un seul marqueur dans la zone du défenseur.');
+  if([G.defender, G.attacker].some(s => !isAI(s))) await askFor(0,'Supply Raid — pose des marqueurs de ravitaillement', [{label:'Compris', value:'ok'}], 'Les 6 marqueurs sont posés à tour de rôle, le défenseur en premier. Les zones où le marqueur peut être posé sont éclairées ; le reste est grisé. Règles : à plus de 6″ de tous les bords du plateau, à plus de 6″ des autres marqueurs (cercles en pointillés), à plus de 1″ d’un terrain infranchissable, à 12″ au moins de la zone de l’attaquant, et un seul marqueur dans la zone du défenseur.');
   for(let i = 0; i < 6; i++){
     const side = i % 2 === 0 ? G.defender : G.attacker;
     if(isAI(side)){
@@ -74,8 +74,11 @@ async function doCacheAttack(u, wid, c, melee){
   else { u.used.shoot = true; u.hidden = false; if(!heavyNegated(u))u.hevShot = true; if(!w.kw.includes('assault')) u.shotNonAssault = true; G.shots.push({ax:u.x, ay:u.y, bx:c.x, by:c.y, t:0}); await sleep(G.fast ? 0 : 300); }
   log(`${ulabel(u)} attaque une caisse de ravitaillement — ${w.n}`);
   const res = await successRoll(u, {mod:(melee ? u.mD : u.rD) + (w.dice || 0), risky:w.kw.includes('risky'), attack:true, label:`Attaque (${w.n}) sur caisse`});
-  if(res !== 'fail'){ c.alive = false; c.by = u.side; log(`<b>📦 Caisse de ravitaillement détruite par ${u.name} !</b>`); fx(c.x, c.y, 'Détruite !', '#f94');
-    if(u.side === G.attacker){ completeSupplyDeed('daring', u.side); if((G.caches || []).filter(x => !x.alive && x.by === u.side).length >= 2) completeSupplyDeed('rampage', u.side); } }
+  if(res !== 'fail'){ c.alive = false; c.by = u.side; c.byUnit = u.id; log(`<b>📦 Caisse de ravitaillement détruite par ${u.name} !</b>`); fx(c.x, c.y, 'Détruite !', '#f94');
+    if(u.side === G.attacker){
+      if(foes(u).some(e => edge(u, e) <= 1)) completeSupplyDeed('daring', u.side);   // Daring Raid : à 1″ d'un ennemi
+      if((G.caches || []).filter(x => !x.alive && x.byUnit === u.id).length >= 2) completeSupplyDeed('rampage', u.side);   // Rampage : le même modèle
+    } }
   else fx(c.x, c.y, 'Raté', '#aaa');
   if(!melee && w.kw.includes('reload'))endAct();
 }
@@ -102,11 +105,11 @@ function supplyGoal(u){
 
 // ---------- Hauts Faits (Glorious Deeds) ----------
 const SUPPLY_DEEDS = {
-  daring:{name:'Daring Raid', description:'L’attaquant : un modèle ami détruit une caisse de ravitaillement.', side:'att'},
-  rampage:{name:'Rampage', description:'L’attaquant : un modèle ami détruit une deuxième caisse de ravitaillement.', side:'att'},
+  daring:{name:'Daring Raid', description:'L’attaquant : un modèle ami à 1″ d’un ennemi détruit une caisse de ravitaillement.', side:'att'},
+  rampage:{name:'Rampage', description:'L’attaquant : un même modèle ami détruit deux caisses de ravitaillement différentes.', side:'att'},
   hold:{name:'Hold Your Ground', description:'Être la première bande de la partie à réussir un test de moral.', exclusive:true},
   stop:{name:'Stop Them!', description:'Le défenseur met hors de combat un ennemi qui se trouve, même en partie, dans sa zone de déploiement.', side:'def'},
-  save:{name:'Save the Supplies', description:'Le défenseur a au moins 4 caisses intactes à la fin de la partie.', side:'def'},
+  save:{name:'Save the Supplies', description:'Le défenseur a au moins 3 caisses intactes à la fin de la partie.', side:'def'},
 };
 const supplyDeedKey = (key, side) => `supply:${side}:${key}`;
 const supplyDeedCompleted = (key, side) => !!(G.deeds && G.deeds[supplyDeedKey(key, side)]);
@@ -116,7 +119,7 @@ function completeSupplyDeed(key, side){
   if(deed.side === 'att' && side !== G.attacker) return false;
   if(deed.side === 'def' && side !== G.defender) return false;
   G.deeds = G.deeds || {};
-  if(supplyDeedCompleted(key, side) || (deed.exclusive && G.deeds['supply:holdWinner'] !== undefined)) return false;
+  if(deedTaken('supply', key)) return false;
   G.deeds[supplyDeedKey(key, side)] = {turn:G.turn}; if(deed.exclusive) G.deeds['supply:holdWinner'] = side;
   log(`<b class="crit">★ Haut Fait — ${deed.name}</b> : ${SETUP[side].name} +1 VP. <small>${deed.description}</small>`);
   if(typeof queueDeedBanner === 'function') queueDeedBanner(deed, side);

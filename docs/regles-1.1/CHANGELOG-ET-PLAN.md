@@ -455,7 +455,34 @@ Plan d'origine :
 - Équipements inertes : leur donner un effet ou les marquer « effet manuel » dans l'interface.
 - `roster.js` : boucliers et mains, baïonnette, décompte HEAVY, limite de gloire.
 
-### Étape 4 — Scénarios existants (M)
+### Étape 4 — Scénarios existants (M) — fait
+
+Réalisé (`RULES_VERSION` 1.1-tc.4) :
+
+- **Hauts Faits uniques** : chaque Haut Fait ne s'accomplit qu'une fois par partie, par la première bande (`deedTaken` dans `scenario.js`, appliqué à Claim, Train, Supply Raid, Don't Breathe et Trench Warfare). The Looters (maison) garde son registre par bande.
+- **Infiltrateurs** en Claim et Armoured Train : déploiement normal, dans la zone ou jusqu'à 6″ en dehors (`u.infNormal`), au lieu de la suppression du mot-clé.
+- **Claim No Man's Land** :
+  - *Sniper* et *Cast Them Down* retirés (et la déclaration manuelle de chute) ;
+  - *Bloodletting* compte aussi le 6ᵉ marqueur d'infection ;
+  - contrôle : majorité des modèles sur ou dans la ruine (socle qui touche son emprise), égalité = personne ; l'IA suit la même règle ;
+  - renommé « Claim No Man's Land » partout (`online.js`, `LISEZMOI.txt`, `docs/WEBRTC.md`).
+- **Armoured Train** :
+  - *Hold Your Ground* retiré ; *Meat-Grinder* à une élimination ; *No Stone Left Unturned* par un même modèle ; *King of the Hill* sur 3 activations consécutives ;
+  - porteur de caisse : seulement Move, Retreat, Drop Crate (action qui termine l'activation, éventuellement vers un ami à 1″, impossible au contact) et Escape ; plus de destruction ni de pillage de la caisse portée, plus d'actions gratuites en fin d'activation ;
+  - Escape : action volontaire, seulement par un bord du plateau situé dans une zone de déploiement (IA comprise ; l'IA lâche la caisse quand l'extraction est hors d'atteinte) ;
+  - un modèle échappé compte toujours dans la bande pour le moral ;
+  - remblais 12″ × 20″, pont 8″, talus en terrain dégagé.
+- **Supply Raid** : *Daring Raid* exige un ennemi à 1″ ; *Rampage* par un même modèle ; *Save the Supplies* à 3 caisses ; caisses à plus de 6″ de tous les bords.
+- **Don't Breathe** : zones 10″ / 20″ / 18″, tranchées de 8″ × 4″ (disposition de repli réorganisée dans la zone de 18″), mines GAS au lieu de SHRAPNEL, seuil de 6″ pour le défenseur.
+- **Trench Warfare** (toujours désactivé) : jet de fin au tour 5 puis tour 6, 6 leurres, tranchées de 4″ de large.
+- **Tests** : `core-rules-check` passe à 45 contrôles ; `breathe-check` (42), `trench-check`, `scenario-ai-check` et les positions de test mis à jour. Toutes les pages passent ; parties IA contre IA en Don't Breathe et Armoured Train sans erreur.
+- **Reporté** :
+  - batterie du Train (« +2 INJURY MODIFIER », DEPLOYABLE, limite d'un tir par tour) : sens du mot-clé à confirmer ;
+  - Trench Warfare : réactivation (carte illisible : zone défenseur 12″, position des tranchées), choix « moitié des ducats ou moitié des modèles », règle d'attaquant ;
+  - ordre des mines déclenchées choisi par le défenseur, Detonate comme action du porteur, renforts sur n'importe quel bord de zone et choix des modèles déployés en Supply Raid ;
+  - ordre d'alternance des infiltrateurs, choix de zone par jet d'opposition.
+
+Plan d'origine :
 
 - Hauts Faits uniques (un seul registre partagé au lieu d'un par camp) : touche les quatre scénarios et l'affichage.
 - Infiltrateurs à zone + 6″.

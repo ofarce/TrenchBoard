@@ -2,7 +2,7 @@
 
 ## Périmètre livré
 
-Deux humains, un navigateur hôte (Joueur 1) et un navigateur invité (Joueur 2), sans serveur de jeu ni serveur de signalisation. L’hôte prépare les deux bandes et le terrain. Les scénarios autorisés sont Escarmouche et Claim the Battlefield. Les autres scénarios et les parties à plus de deux joueurs restent locaux.
+Deux humains, un navigateur hôte (Joueur 1) et un navigateur invité (Joueur 2), sans serveur de jeu ni serveur de signalisation. L’hôte prépare les deux bandes et le terrain. Les scénarios autorisés sont Escarmouche et Claim No Man's Land. Les autres scénarios et les parties à plus de deux joueurs restent locaux.
 
 L’hôte arbitre les commandes et les dés. Les clients utilisent la même version des fichiers du jeu. Il faut faire confiance à l’hôte ; le protocole ne fournit pas de protection contre un hôte qui modifie son propre navigateur.
 
@@ -13,7 +13,7 @@ L’hôte arbitre les commandes et les dés. Les clients utilisent la même vers
 3. Transmettre le texte généré au Joueur 2 par une messagerie privée.
 4. Chez le Joueur 2, ouvrir **Jouer en ligne**, coller l’invitation dans le champ reçu et cliquer **2. Invité : créer la réponse**.
 5. Transmettre la réponse au Joueur 1, qui la colle et clique **3. Hôte : valider la réponse**.
-6. Une fois la connexion établie, fermer les fenêtres de connexion. L’hôte configure les deux bandes humaines, choisit Escarmouche ou Claim the Battlefield, puis prépare le terrain.
+6. Une fois la connexion établie, fermer les fenêtres de connexion. L’hôte configure les deux bandes humaines, choisit Escarmouche ou Claim No Man's Land, puis prépare le terrain.
 7. L’hôte commence le déploiement. Chaque joueur contrôle ensuite sa propre bande. Les choix de protection, de relance et de ressources sont envoyés à leur destinataire.
 
 Les invitations et réponses sont maintenant des codes compacts commençant par `TC1.` : le SDP complet est compressé avec DEFLATE, puis encodé en Base64url. Les anciennes invitations JSON restent acceptées. Les retours à la ligne ajoutés par une messagerie sont tolérés. Sur un navigateur sans compression native, la génération conserve le format JSON. La lecture des codes compacts nécessite un navigateur récent.

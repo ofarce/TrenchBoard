@@ -58,7 +58,7 @@ async function test(name,run){await run();results.push('PASS '+name);out.textCon
  await test('Train : extraire tôt, détruire quand le délai est insuffisant',async()=>{
   reset('train',48);const u=model(8,5);assert(aiTrainCrateChoice(u)==='carry','Extraction facile ignorée');
   Object.assign(u,{x:24,y:24});G.turn=5;assert(aiTrainCrateChoice(u)==='destroy','Extraction impossible tentée au dernier tour');
-  u.carry={id:1};await trainEndActivation(u);assert(!u.carry&&G.train.destroyed[0]===1,'Le porteur garde une caisse impossible à extraire');
+  u.carry={id:1};await trainEndActivation(u);assert(!u.carry&&G.train.loose.length===1,'Le porteur garde une caisse impossible à extraire (v1.1 : il la lâche)');
  });
  await test('Train : un porteur se déplace vers une sortie sans Dash ni tir',async()=>{
   reset('train',48);const u=model(8,24);u.carry={id:2};G.act.set=[u];await aiTrain(u);

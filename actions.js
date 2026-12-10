@@ -479,7 +479,8 @@ async function moralePhase(){
   for(let s = 0; s < SETUP.length; s++){
     if(G.moraleDone&&G.moraleDone[s])continue;
     if(typeof moraleSkipped === 'function' && moraleSkipped(s)){G.moraleDone=G.moraleDone||{};G.moraleDone[s]=true;continue;}
-    const P = G.players[s], total = G.units.filter(u => u.side === s && !u.freed && !u.noMorale && !u.escaped).length, bad = G.units.filter(u => u.side === s && !u.freed && !u.noMorale && !u.escaped && (u.dead || u.down)).length;
+    const P = G.players[s], total = G.units.filter(u => u.side === s && !u.freed && !u.noMorale && (!u.escaped || G.scn.id === 'train')).length,   // Armoured Train v1.1 : un modèle échappé compte toujours dans la bande
+      bad = G.units.filter(u => u.side === s && !u.freed && !u.noMorale && !u.escaped && (u.dead || u.down)).length;
     const needs = bad >= Math.ceil(total/2);
     let roll = false;
     if(P.shaken && G.turn > P.since) roll = true; else if(!P.shaken && needs) roll = true;
@@ -513,7 +514,7 @@ async function endGame(loser, reason){
   trenchFinalizeDeeds();
   if(typeof breatheFinalize==='function')breatheFinalize();
   G.phase = 'over'; let msg;
-  if(G.scn.id === 'supply' && (G.caches || []).filter(c => c.alive).length >= 4) completeSupplyDeed('save', G.defender);   // Save the Supplies
+  if(G.scn.id === 'supply' && (G.caches || []).filter(c => c.alive).length >= 3) completeSupplyDeed('save', G.defender);   // Save the Supplies
   if(lootersActive()&&loser>=0)msg=`${SETUP[loser].name} remporte The Looters ! (${reason})`;
   else if(loser >= 0) msg = `${SETUP[1-loser].name} remporte la partie ! (${reason})`;
   else if(lootersActive()){G.vp=lootersScore(true);const hi=Math.max(...G.vp),winners=G.vp.flatMap((v,s)=>v===hi?[s]:[]);msg=winners.length>1?`Égalité aux points : ${winners.map(s=>SETUP[s].name).join(', ')} (${hi} VP)`:winners.length?`${SETUP[winners[0]].name} gagne The Looters avec ${hi} VP.`:'Aucune bande ne survit — égalité.';}
@@ -571,7 +572,7 @@ async function runGameTurns(firstTurn, resumeStage='start'){
       const survivors=SETUP.map((_,s)=>s).filter(s=>G.units.some(u=>u.side===s&&!u.dead&&!u.escaped));
       if(survivors.length<=1)return endGame(survivors.length?survivors[0]:-1,'les bandes adverses ont fui');
     }
-    if(G.scn.id==='trench'&&G.turn===4||G.scn.id==='breathe'&&G.turn===5){
+    if((G.scn.id==='trench'||G.scn.id==='breathe')&&G.turn===5){   // v1.1 : Trench Warfare et Don't Breathe, jet à la fin du tour 5, sinon fin au tour 6
       if(stage!=='finishCheck')scoreTurn();
       G.resumeStage='finishCheck';if(typeof scheduleGameSave==='function')scheduleGameSave();
       if(!Number.isFinite(G.endCheckRoll)){G.endCheckRoll=d6();log(`Fin du tour ${G.turn} : l'attaquant (${SETUP[G.attacker].name}) lance un D6 = <b>${G.endCheckRoll}</b> → ${G.endCheckRoll<=2?'la partie se termine':'la partie continue jusqu’au tour '+G.maxTurns}`);refresh();}
@@ -613,7 +614,7 @@ async function resumeDeploymentAfterReload(){
 }
 
 // ================= DÉPLOIEMENT =================
-const zoneOf = s => { if(lootersActive())return lootersZone(s);const z = G.zones[s]; if(G.scn.id==='breathe')return z==='t'?{x0:0,x1:BW,y0:0,y1:12}:{x0:0,x1:BW,y0:BH-12,y1:BH}; return z === 'l' ? {x0:0, x1:6, y0:0, y1:BH} : z === 'r' ? {x0:BW-6, x1:BW, y0:0, y1:BH} : z === 'b' ? {x0:0, x1:BW, y0:BH-6, y1:BH} : {x0:0, x1:BW, y0:0, y1:6}; };
+const zoneOf = s => { if(lootersActive())return lootersZone(s);const z = G.zones[s]; if(G.scn.id==='breathe'){const d=s===G.defender?BREATHE_DEF_DEPTH:BREATHE_ATT_DEPTH;return z==='t'?{x0:0,x1:BW,y0:0,y1:d}:{x0:0,x1:BW,y0:BH-d,y1:BH};} /* v1.1 : défenseur 18″, mines 20″, attaquant 10″ */ return z === 'l' ? {x0:0, x1:6, y0:0, y1:BH} : z === 'r' ? {x0:BW-6, x1:BW, y0:0, y1:BH} : z === 'b' ? {x0:0, x1:BW, y0:BH-6, y1:BH} : {x0:0, x1:BW, y0:0, y1:6}; };
 function deploymentTerrainClear(u,x,y){
   const pieces=[...(G.terrainPieces || []),...G.terrain.filter(t=>t.pieceId===undefined)];
   return pieces.every(t=>{
@@ -631,6 +632,7 @@ function validPlace(u, x, y){
   if(G.units.some(o => o !== u && o.placed && Math.hypot(x-o.x, y-o.y) < u.r+o.r+0.1)) return false;
   if(G.scn.id==='trench' && u.side===G.attacker){const z=zoneOf(u.side);if(Math.hypot(Math.max(z.x0-x+u.r,0,x+u.r-z.x1),Math.max(z.y0-y+u.r,0,y+u.r-z.y1))>12)return false;}
   const zNormal=zoneOf(u.side), normal=x-u.r>=zNormal.x0 && x+u.r<=zNormal.x1 && y-u.r>=zNormal.y0 && y+u.r<=zNormal.y1;
+  if(u.infNormal && u.kw.has('infiltrator')) return normal || Math.hypot(Math.max(zNormal.x0-x+u.r,0,x+u.r-zNormal.x1),Math.max(zNormal.y0-y+u.r,0,y+u.r-zNormal.y1)) <= 6;   // « Infiltrators must deploy normally » : zone ou jusqu'à 6″ en dehors
   if(G.scn.id==='breathe' && !normal && (u.kw.has('infiltrator') || u.flanking) && u.side===G.attacker && G.bunkers.some(b=>!b.destroyed && Math.hypot(x-b.x,y-b.y)-u.r<8))return false;
   if(u.kw.has('infiltrator') && !normal){
     const ghost = {x, y, r:u.r};

@@ -1,6 +1,8 @@
 'use strict';
 // Don't Breathe — règles : https://trench-companion.com/compendium/scenarios/dont-breathe
 const isBreathe = () => !!G && G.scn.id === 'breathe';
+// Carte v1.1 (p. 94) : zone de l'attaquant 10″, zone de mines 20″, zone du défenseur 18″ ; tranchées de 8″ × 4″
+const BREATHE_DEF_DEPTH = 18, BREATHE_MINE_DEPTH = 20, BREATHE_ATT_DEPTH = 10, BREATHE_TRENCH_W = 4;
 const BREATHE_DEEDS = {
   burning:{name:'Burning Sight',description:'Faire exploser un nuage à plus de 14″ du modèle et mettre un ennemi hors de combat.'},
   combustive:{name:'Combustive',description:'Faire exploser un nuage qui met au moins deux ennemis hors de combat.'},
@@ -10,7 +12,7 @@ const BREATHE_DEEDS = {
 };
 const breatheDeedCompleted = (key,side) => !!G.deeds[`breathe:${side}:${key}`];
 function breatheAward(key,side){
-  if(!isBreathe() || !BREATHE_DEEDS[key] || breatheDeedCompleted(key,side))return;
+  if(!isBreathe() || !BREATHE_DEEDS[key] || deedTaken('breathe',key))return;
   G.deeds[`breathe:${side}:${key}`]={turn:G.turn,side};
   log(`<b>★ ${BREATHE_DEEDS[key].name}</b> — ${SETUP[side].name} : +1 VP en fin de partie.`);
   if(typeof queueDeedBanner==='function')queueDeedBanner(BREATHE_DEEDS[key],side);
@@ -25,13 +27,13 @@ function breatheControl(b){
   return n[0]>n[1]?0:n[1]>n[0]?1:-1;
 }
 function breatheZoneRect(){const z=zoneOf(G.defender);return {x:z.x0,y:z.y0,w:z.x1-z.x0,h:z.y1-z.y0};}
-function breatheMineArea(){return {x:1,y:G.zones[G.defender]==='t'?12:BH-24,w:BW-2,h:12};}
+function breatheMineArea(){return {x:1,y:G.zones[G.defender]==='t'?BREATHE_DEF_DEPTH:BH-BREATHE_DEF_DEPTH-BREATHE_MINE_DEPTH,w:BW-2,h:BREATHE_MINE_DEPTH};}
 function breatheTerrain(){
-  // Disposition de repli symétrique : l'illustration du scénario n'est pas disponible.
+  // Disposition de repli symétrique dans la zone de 18″ du défenseur (positions exactes de la carte non lisibles) : deux rangées de trois tranchées de 8″ × 4″, puis les bunkers
   const top=G.zones[G.defender]==='t',flip=p=>top?p:{...p,y:BH-p.y-p.h};
   const pieces=[];
-  for(const y of [1,7])for(const x of [2,20,38])pieces.push({...flip({x,y,w:8,h:1.8}),kind:'trench',requiredTrench:true});
-  for(const x of [3.8,15.8,27.8,39.8])pieces.push({...flip({x,y:8.75,w:4.4,h:3.2}),kind:'bunker',bunkerSite:true,intact:true,entrySide:top?'t':'b'});
+  for(const y of [1,7])for(const x of [2,20,38])pieces.push({...flip({x,y,w:8,h:BREATHE_TRENCH_W}),kind:'trench',requiredTrench:true});
+  for(const x of [3.8,15.8,27.8,39.8])pieces.push({...flip({x,y:12,w:4.4,h:3.2}),kind:'bunker',bunkerSite:true,intact:true,entrySide:top?'t':'b'});
   pieces.push(...trenchConnections(pieces.filter(p=>p.kind==='trench')),...breatheBunkerConnections(pieces));
   const reserved=pieces.slice(),generated=genTerrain([],'nml');
   const groups=new Map();for(const t of generated){const group=groups.get(t.pieceId)||[];group.push(t);groups.set(t.pieceId,group);}
@@ -41,7 +43,8 @@ function breatheTerrain(){
     const scaled=parts.map(t=>({...t,x:t.x*4/3,y:t.y*4/3,w:t.w*4/3,h:t.h*4/3}));
     const x=Math.min(...scaled.map(t=>t.x)),y=Math.min(...scaled.map(t=>t.y));
     const p={x,y,w:Math.max(...scaled.map(t=>t.x+t.w))-x,h:Math.max(...scaled.map(t=>t.y+t.h))-y,kind:scaled.some(t=>t.k==='wall')?'corner':({low:'linear',wire:'dangerous',crater:'difficult',rubble:'difficult'}[scaled[0].k]),variant:scaled[0].k==='crater'?'crater':'rubble'};
-    if(y<12 || y+p.h>BH-12 || reserved.some(q=>terrainGap(p,q)<3))continue;
+    const dz=top?{y0:BREATHE_DEF_DEPTH,y1:BH-BREATHE_ATT_DEPTH}:{y0:BREATHE_ATT_DEPTH,y1:BH-BREATHE_DEF_DEPTH};   // hors des deux zones de déploiement
+    if(p.y<dz.y0 || p.y+p.h>dz.y1 || reserved.some(q=>terrainGap(p,q)<3))continue;
     const id=pieces.length;pieces.push(p);T.push(...scaled.map(t=>({...t,pieceId:id})));
   }
   G.bunkers=pieces.flatMap((p,pieceId)=>p.kind==='bunker'?[{id:pieceId-5,pieceId,x:p.x+p.w/2,y:p.y+p.h/2,destroyed:false}]:[]);
@@ -53,7 +56,7 @@ function breatheTerrain(){
 // Le socle des bâtiments ne coupe jamais le boyau principal.
 function breatheBunkerConnections(pieces){
   const bunkers=pieces.filter(p=>p.kind==='bunker');if(!bunkers.length)return [];
-  const top=G.zones[G.defender]==='t',out=[{kind:'trench',x:2,y:top?7:BH-8.8,w:44,h:1.8,trenchConnector:true,bunkerAccess:true}];
+  const top=G.zones[G.defender]==='t',out=[{kind:'trench',x:2,y:top?10.2:BH-12,w:44,h:1.8,trenchConnector:true,bunkerAccess:true}];
   for(const p of bunkers)out.push({kind:'trench',x:p.x,y:p.y,w:p.w,h:p.h,trenchConnector:true,bunkerInterior:true});
   return out;
 }
@@ -88,7 +91,7 @@ async function breatheMineStep(u,final,source=null){
     m.revealed=true;
     if(trenchSecrets.get(G)?.has(m.id)){log(`Mine à gaz ${m.id} : leurre.`);continue;}
     m.removed=true;log(`<b>Choking Mine ${m.id} : explosion !</b>`);
-    await injuryRoll(u,u,{n:'Choking Mine',t:'effect',kw:['shrapnel']});
+    await injuryRoll(u,u,{n:'Choking Mine',t:'effect',kw:['gas']});   // v1.1 : comme MINED, mais GAS au lieu de SHRAPNEL
     await breatheCreateCloud(m);
     if(source && u.dead && source.side!==u.side && breatheNearCloud(u))breatheAward('deep',source.side);
     if(u.dead || u.down)return;
@@ -168,7 +171,7 @@ function breatheScoreTurn(){
   if(G.breatheScoredTurns[G.turn])return;G.breatheScoredTurns[G.turn]=true;
   for(const t of trenchSections()){
     const length=Math.max(t.w,t.h),a=alive(G.attacker).some(u=>inRect(u.x,u.y,t)),d=alive(G.defender).some(u=>inRect(u.x,u.y,t));
-    if(length>=8 && d)G.vp[G.defender]+=a?1:2;
+    if(length>=6 && d)G.vp[G.defender]+=a?1:2;   // v1.1 : 6″ pour les deux camps
     if(length>=6 && a)G.vp[G.attacker]+=d?2:3;
   }
   for(const b of G.bunkers){

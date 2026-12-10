@@ -45,10 +45,8 @@ function aiUnitRole(u){
 // Même règle de contrôle que claimControl, sans modifier les positions réelles.
 function aiClaimControlAt(o, moved, point){
   const units = alive(); const xy = u => u === moved ? point : u;
-  const on = s => units.filter(u => u.side === s && inRect(xy(u).x,xy(u).y,o)).length;
-  const near = s => units.filter(u => u.side === s && inRect(xy(u).x,xy(u).y,{x:o.x-1-u.r,y:o.y-1-u.r,w:o.w+2+2*u.r,h:o.h+2+2*u.r})).length;
-  const a=on(0),b=on(1); if(a&&!b)return 0;if(b&&!a)return 1;
-  const na=near(0),nb=near(1);return na>nb?0:nb>na?1:-1;
+  const on = s => units.filter(u => u.side === s && onClaimRuin(u,o,xy(u))).length;
+  const a=on(0),b=on(1); return a>b?0:b>a?1:-1;
 }
 function aiCriticalObjective(u){
   if(G.scn.id !== 'claim') return null;
@@ -125,7 +123,7 @@ function aiScenarioGoal(u){
   return aiRememberGoal(u,goal);
 }
 function aiGoalContains(u,p,goal){
-  if(goal.type==='exit')return Math.min(p.x-u.r,BW-p.x-u.r,p.y-u.r,BH-p.y-u.r)<=.6;
+  if(goal.type==='exit')return escapeEdge(u,p);
   if(goal.cache)return edge(p,goal.cache)<=1;
   if(goal.interaction)return Math.hypot(p.x-goal.interaction.x,p.y-goal.interaction.y)-u.r<=1;
   return inRect(p.x,p.y,goal);
@@ -292,7 +290,7 @@ function aiScenarioPlacement(u){
 function aiTrainExitPlan(u){
   const R=reachOf(u,BW*BH*2,'move');let best=-1,bs=Infinity;
   for(let k=0;k<R.dist.length;k++){
-    const [x,y]=cellXY(k);if(Math.min(x-u.r,BW-x-u.r,y-u.r,BH-y-u.r)>.6 || !cellOK(u,R,k,Infinity,'move'))continue;
+    const [x,y]=cellXY(k);if(!escapeEdge(u,{x,y}) || !cellOK(u,R,k,Infinity,'move'))continue;
     const score=R.dist[k]+aiExposure(u,{x,y,r:u.r})*2;
     if(score<bs){bs=score;best=k;}
   }
@@ -309,22 +307,24 @@ function aiTrainCrateChoice(u){
   return carryValue>2*success ? 'carry' : 'destroy';
 }
 async function aiTrainCarrier(u){
-  if(touchesEdge(u)){trainEscape(u);return;}
+  if(escapeEdge(u)){trainEscape(u);return;}
   if(!u.used.move && !u.hevShot){
     const engaged=touching(u).length>0;
     if(!engaged || canRetreat(u))await aiScenarioMove(u,false,{id:'exit',type:'exit',x:0,y:0,w:BW,h:BH,cx:u.x,cy:u.y},engaged);
   }
-  if(!u.dead && !u.down && u.carry && touchesEdge(u))trainEscape(u);
+  if(!u.dead && !u.down && u.carry && escapeEdge(u))trainEscape(u);
 }
 async function aiTrainEnd(u){
   if(!u.carry || u.dead || u.escaped)return;
-  if(touchesEdge(u)){trainEscape(u);return;}
+  if(escapeEdge(u)){trainEscape(u);return;}
+  if(touching(u).length)return;   // Drop Crate impossible au contact d'un ennemi
   // Relais vers un allié qui n'a pas encore agi, seulement s'il gagne du chemin.
   const own=aiTrainExitPlan(u);
   const relay=friends(u).filter(f=>!f.acted&&!f.down&&!f.carry&&edge(u,f)<=1&&!touching(f).length)
     .map(f=>({f,d:aiTrainExitPlan(f).distance})).sort((a,b)=>a.d-b.d)[0];
   if(relay && relay.d<own.distance-1){trainHand(u,relay.f);return;}
-  if(aiTrainCrateChoice(u)==='destroy' && !u.used['ex:tr:cdestroy'])await trainRun(u,'ex:tr:cdestroy');
+  // v1.1 : le porteur ne peut pas détruire la caisse qu'il porte ; si l'extraction est hors d'atteinte, il la lâche (Drop Crate) pour qu'un modèle la détruise ensuite
+  if(aiTrainCrateChoice(u)==='destroy')trainDrop(u);
 }
 
 function aiReinforcementPlacement(u){

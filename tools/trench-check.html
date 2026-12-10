@@ -8,7 +8,7 @@ check(!SCN_LIST.includes('trench'),'scenario disabled');
 const a={id:1,side:0,x:4,y:9,r:.5,dead:false,placed:true},d={id:2,side:1,x:15,y:9,r:.5,dead:false,placed:true};G.units=[a,d];
 scoreTurn();check(G.vp[0]===3 && G.vp[1]===2,'trench scoring');
 award('good',0,'Good Hunting');award('good',1,'Good Hunting');award('good',0,'Good Hunting');award('hold',1,'Hold');award('hold',0,'Hold');
-trenchFinalizeDeeds();trenchFinalizeDeeds();check(G.vp[0]===4 && G.vp[1]===4,'per side deeds and exclusive morale, final once');
+trenchFinalizeDeeds();trenchFinalizeDeeds();check(G.vp[0]===4 && G.vp[1]===3,'deeds once per game (v1.1), first side only, final once');
 trenchSetupMines();check(G.trenchMines.length===12,'12 mines');trenchSecrets.set(G,new Set([1,2,3,4]));
 injuryRoll=async()=>{inj++;};a.x=G.trenchMines[4].x;a.y=G.trenchMines[4].y;await trenchMineStep(a,true);check(inj>0,'live mines injure');
 G.trenchMines=[{id:1,x:5,y:5}];a.x=5;a.y=5;const before=inj;await trenchMineStep(a,true);check(inj===before && G.trenchMines[0].revealed,'dud harmless');
