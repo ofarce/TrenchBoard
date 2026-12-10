@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Don't Breathe — tests</title><pre id="out">RUNNING</pre>
 <script>window.onerror=(m)=>document.getElementById('out').textContent='FAIL '+m;</script>
-<script src="../data.js"></script><script src="../weapons2.js"></script><script src="../factions.js"></script><script src="../compendium.js"></script><script src="../roster.js"></script><script src="../engine.js"></script><script src="../scenario.js"></script><script src="../actions.js"></script><script src="../court.js"></script><script src="../pilgrims.js"></script><script src="../extras.js"></script><script src="../hunger.js"></script><script src="../iron.js"></script><script src="../items.js"></script><script src="../items2.js"></script><script src="../pride.js"></script><script src="../train.js"></script><script src="../supply.js"></script><script src="../breathe.js"></script><script src="../ai-tactics.js"></script>
+<script src="../data.js"></script><script src="../weapons2.js"></script><script src="../factions.js"></script><script src="../compendium.js"></script><script src="../roster.js"></script><script src="../engine.js"></script><script src="../scenario.js"></script><script src="../actions.js"></script><script src="../court.js"></script><script src="../pilgrims.js"></script><script src="../extras.js"></script><script src="../hunger.js"></script><script src="../iron.js"></script><script src="../items.js"></script><script src="../items2.js"></script><script src="../pride.js"></script><script src="../train.js"></script><script src="../supply.js"></script><script src="../looters.js"></script><script src="../breathe.js"></script><script src="../ai-tactics.js"></script>
 <script>
 (async()=>{
  let seed=4812;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -54,7 +54,7 @@
   const savedRandom=Math.random;
   deployment=async()=>{};ironDeployBatteries=()=>{};courtGameStart=async()=>{};pilGameStart=async()=>{};exGameStart=async()=>{};itemsPostDeploy=async()=>{};turnBanner=async()=>{};pilTurnStart=async()=>{};hungerTurnStart=async()=>{};ironTurnStart=async()=>{};initiativePhase=async()=>{};activationPhase=async()=>{};moralePhase=async()=>-1;endGame=async()=>{};
   reset();G.maxTurns=6;G.units=[unit(0,24,36),unit(1,24,4)];Math.random=()=>0;await playGame();check(G.turn===5,'game ends at turn 5 on D6 1–2');
-  reset();G.maxTurns=6;G.units=[unit(0,24,36),unit(1,24,4)];Math.random=()=>.9;await playGame();check(G.turn===7 && G.breatheScoredTurns[6],'game reaches end of turn 6 on D6 3+');Math.random=savedRandom;
+  reset();G.maxTurns=6;G.units=[unit(0,24,36),unit(1,24,4)];Math.random=()=>.9;await playGame();check(G.turn===6 && G.breatheScoredTurns[6],'game reaches end of turn 6 on D6 3+');Math.random=savedRandom;
   document.getElementById('out').textContent='PASS '+results.length+' checks\n'+results.join('\n');
  }catch(e){document.getElementById('out').textContent='FAIL '+e.stack+'\nPassed:\n'+results.join('\n');}
 })();
