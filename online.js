@@ -27,7 +27,7 @@ function onlineStatus(status) {
   const labels = {connecting:'Connexion en cours…',open:'Vérification des versions…',connected:'Connexion établie',disconnected:'Connexion interrompue — négociez une nouvelle invitation',closed:'Connexion fermée — négociez une nouvelle invitation',failed:'Connexion impossible. Vérifiez ICE ; certains réseaux nécessitent TURN.', 'invalid-message':'Message réseau refusé'};
   ONLINE.status = labels[status] || status;
   if (['closed','disconnected','failed','invalid-message'].includes(status)) { ONLINE.authenticated=false; ONLINE.awaiting=null; }
-  if (status === 'open' && onlineGuest()) onlineSend({type:'HELLO', protocol:ONLINE.protocol, session:ONLINE.session, token:ONLINE.token});
+  if (status === 'open' && onlineGuest()) onlineSend({type:'HELLO', protocol:ONLINE.protocol, rules:RULES_VERSION.id, session:ONLINE.session, token:ONLINE.token});
   onlineUpdateStatus();
 }
 function onlineUpdateStatus() {
@@ -329,16 +329,21 @@ async function onlineExecute(command,side) {
   ONLINE.seen.set(command.id,error);if(ONLINE.seen.size>2000)ONLINE.seen.delete(ONLINE.seen.keys().next().value);
   onlinePublish();reply(error);onlineUpdateStatus();
 }
+// Les deux joueurs doivent charger exactement les mêmes données de règles (profils, coûts, armureries).
+function onlineRulesMismatch(other){return `Versions de règles différentes : ${RULES_VERSION.id} ici, ${other||'inconnue (version plus ancienne de TrenchBoard)'} chez l’autre joueur. Mettez TrenchBoard à jour des deux côtés.`;}
 function onlineReceive(message) {
+  if(message&&message.type==='RULES_MISMATCH'&&onlineGuest()&&message.session===ONLINE.session){onlineError(new Error(onlineRulesMismatch(message.rules)));return;}
   try {
     if (!message||typeof message!=='object')throw new Error('Message invalide.');
     if (message.type==='HELLO'&&ONLINE.role==='host') {
       if(message.session!==ONLINE.session||message.token!==ONLINE.token||message.protocol!==ONLINE.protocol)throw new Error('Session ou version incompatible.');
+      if(message.rules!==RULES_VERSION.id){onlineSend({type:'RULES_MISMATCH',session:ONLINE.session,rules:RULES_VERSION.id});throw new Error(onlineRulesMismatch(message.rules));}
       ONLINE.authenticated=true;ONLINE.error='';ONLINE.status='Connecté · Joueur 2 présent';
-      onlineSend({type:'WELCOME',session:ONLINE.session,protocol:ONLINE.protocol});if(G)refresh();onlinePublish(true);onlineRenderDecision();onlineUpdateStatus();return;
+      onlineSend({type:'WELCOME',session:ONLINE.session,protocol:ONLINE.protocol,rules:RULES_VERSION.id});if(G)refresh();onlinePublish(true);onlineRenderDecision();onlineUpdateStatus();return;
     }
     if(message.type==='WELCOME'&&onlineGuest()) {
       if(message.session!==ONLINE.session||message.protocol!==ONLINE.protocol)throw new Error('Version incompatible.');
+      if(message.rules!==RULES_VERSION.id)throw new Error(onlineRulesMismatch(message.rules));
       ONLINE.authenticated=true;ONLINE.error='';ONLINE.status='Connecté · en attente de l’hôte';onlineUpdateStatus();return;
     }
     if(!ONLINE.authenticated)throw new Error('Connexion non authentifiée.');

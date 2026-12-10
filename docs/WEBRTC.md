@@ -114,4 +114,4 @@ Le moteur n’est pas encore extrait en module indépendant du DOM : cette versi
 - Parties locales contre l’IA sur Claim, Supply et Train : réussies avec l’outil `scenario-ai-smoke.js` existant.
 - Visibilité et couvert : neuf vérifications réussies.
 - Les pages historiques `scenario-ai-check.html`, `pride-check.html` et `breathe-check.html` échouent déjà sur la version d’origine par absence de `lootersActive` dans leur chargement de scripts. `preset-check.html` échoue déjà sur l’équipement Torture Instrument d’un Hell Knight. Ces mêmes échecs ont été reproduits avant et après la modification.
-- `tools/verify-rules.js` rapporte 581 erreurs structurelles du catalogue, identiques sur la version d’origine et cette version. Les données du catalogue n’ont pas été modifiées.
+- Les deux joueurs doivent charger la même version de règles (`RULES_VERSION.id` dans `data.js`) : elle est échangée dans `HELLO` / `WELCOME`, et une différence interrompt la connexion avec un message explicite.

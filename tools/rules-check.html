@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Contrôle des données de règles</title>
+<style>
+body{font:14px/1.45 system-ui,sans-serif;margin:16px;background:#16140f;color:#e8e1cf}
+h1{font-size:18px;color:#d9b44a}h2{font-size:15px;color:#d9b44a;margin:18px 0 6px}
+.err{color:#e05545}.ok{color:#6ccf86}.mut{color:#a89f87}
+details{margin:4px 0}summary{cursor:pointer}ul{margin:4px 0;padding-left:20px;font-size:13px}
+</style>
+<h1>Contrôle des données de règles</h1>
+<p class="mut">Charge les mêmes fichiers que le jeu, correctifs de faction compris, puis compare les données aux valeurs officielles relevées dans <code>tools/rules-reference.js</code>. À ouvrir via un serveur local (par exemple <code>python3 -m http.server</code> à la racine du jeu).</p>
+<div id="out">Contrôle en cours…</div>
+<script src="../data.js"></script>
+<script src="../weapons2.js"></script>
+<script src="../factions.js"></script>
+<script src="../compendium.js"></script>
+<script src="../roster.js"></script>
+<script src="../engine.js"></script>
+<script src="../scenario.js"></script>
+<script src="../actions.js"></script>
+<script src="../court.js"></script>
+<script src="../pilgrims.js"></script>
+<script src="../extras.js"></script>
+<script src="../hunger.js"></script>
+<script src="../iron.js"></script>
+<script src="../items.js"></script>
+<script src="../items2.js"></script>
+<script src="../pride.js"></script>
+<script src="rules-reference.js"></script>
+<script src="rules-checks.js"></script>
+<script>
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;'}[c]));
+const list = (title, items, open) => `<details${open ? ' open' : ''}><summary>${esc(title)} (${items.length})</summary><ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></details>`;
+try {
+  const r = checkRules();
+  window.RULES_CHECK = r;
+  document.getElementById('out').innerHTML =
+    `<p>Règles <b>${esc(r.rules.id)}</b> — ${esc(r.rules.label)} · ${r.factions} factions · ${r.weapons} armes</p>` +
+    `<ul>${r.info.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` +
+    `<h2 class="${r.errors.length ? 'err' : 'ok'}">${r.errors.length ? r.errors.length + ' erreur(s)' : 'Aucune erreur'}</h2>` +
+    (r.errors.length ? list('Erreurs', r.errors, true) : '') +
+    `<h2>Avertissements</h2>` +
+    list('Écarts avec les valeurs officielles v1.1', r.sections.reference, true) +
+    list('Doublons d\'armurerie fusionnés avec un coût ou une limite différents', r.sections.merges, true) +
+    list('Mots-clés déclarés dans les armureries mais absents du profil d\'arme', r.sections.keywords) +
+    list('Restrictions qui ne visent aucun profil de la bande', r.sections.restrictions);
+} catch (error) {
+  document.getElementById('out').innerHTML = `<p class="err">Contrôle impossible : ${esc(error.message)}</p>`;
+  console.error(error);
+}
+</script>

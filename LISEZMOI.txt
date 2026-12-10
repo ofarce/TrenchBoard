@@ -15,4 +15,4 @@ Multijoueur Internet (experimental) : bouton « Jouer en ligne ». Deux humains,
 - Le « Guide de prise en main » s'ouvre uniquement quand le joueur clique sur son bouton.
 - Le jeu, les regles et les modeles 3D embarques restent utilisables hors ligne. Les portraits en ligne sont remplaces par des initiales si necessaire.
 - Regenerer les donnees de factions : node build.js (necessite Node.js ; dossier scrape/). Outils de conversion STL->GLB : dossier tools/.
-- Verifier la coherence des regles embarquees apres une mise a jour : node tools/verify-rules.js.
+- Verifier la coherence des regles embarquees apres une mise a jour : ouvrir tools/rules-check.html via un serveur local (python3 -m http.server, puis http://localhost:8000/tools/rules-check.html), ou node tools/verify-rules.js (sans les correctifs de faction). Valeurs officielles v1.1 de reference : tools/rules-reference.js. Version des regles embarquees : RULES_VERSION dans data.js.

@@ -25,15 +25,39 @@ function itemAllowed(it, def, cat, fkey, ups = []){
   }
   if(def.maxItemCost && it.c > def.maxItemCost && !it.glory) return false;
   if(def.maxCostCat && def.maxCostCat[cat] && it.c > def.maxCostCat[cat]) return false;
-  if(it.not && it.not.some(n => normName(def.n).startsWith(normName(n)))) return false;
+  if(it.not && it.not.some(n => profileMatches(def, n, 'not'))) return false;
   if(def.allowCat && def.allowCat[cat] && !def.allowCat[cat].has(normName(it.n))) return false;
   if(def.banCat && def.banCat[cat] && def.banCat[cat].has(normName(it.n))) return false;
   if(it.only || it.elite){
-    const byName = it.only && it.only.some(n => normName(def.n).startsWith(normName(n)) || normName(n).startsWith(normName(def.n)));
-    return !!byName || !!(it.elite && (isElite || ignoreEliteRestriction));
+    const byProfile = it.only && it.only.some(n => profileMatches(def, n));
+    return !!byProfile || !!(it.elite && (isElite || ignoreEliteRestriction));
   }
   return true;
 }
+// Noms de profil employés dans les restrictions « X only » / « not X » du compendium, qui désignent
+// un profil portant un autre nom dans l'outil (profil renommé ou propre à une variante).
+// Clé : nom de la restriction (normalisé) ; valeur : noms de profils de l'outil concernés.
+const PROFILE_ALIASES = {
+  'death commando':['Abyssal Commando'],                      // Heretic Naval Raiders
+  'heretic trooper':['Heretic Raider'],
+  'anointed heavy infantry':['Anointed Heretic Raiders'],
+  'mechanized heavy infantry':['Highland Mechanized Infantry', 'Abyssinian Mechanized Infantry'],   // Alba, Abyssinia
+  'lieutenant':['Highland Lieutenant'],
+  'trench pilgrim':['Leper-Pilgrims'],                         // Procession of the Sacred Affliction
+};
+const singularName = s => s.replace(/ies$/, 'y').replace(/(ch|sh|x)es$/, '$1').replace(/s$/, '');
+// Un profil correspond-il au nom d'une restriction ? Nom exact (singulier ou pluriel), alias, mot-clé
+// (« Demonic only » : le compendium ne distingue pas noms de modèles et mots-clés), puis préfixe (« Artillery Witch » → « Artillery Witches of Mammon »).
+function profileMatches(def, name, mode = 'only'){
+  const n = normName(name), dn = normName(def.n);
+  if(dn === n || singularName(dn) === singularName(n)) return true;
+  if((PROFILE_ALIASES[n] || PROFILE_ALIASES[singularName(n)] || []).some(a => normName(a) === dn)) return true;
+  const compact = n.replace(/ /g, '');
+  if((def.kw || []).some(k => normName(k).replace(/ /g, '') === compact)) return true;
+  return mode === 'not' ? dn.startsWith(n) : dn.startsWith(n) || n.startsWith(dn);
+}
+// Profils d'une faction visés par une restriction (contrôle des données : une restriction sans profil est signalée).
+const restrictionProfiles = (fkey, name, mode) => (FACTIONS[fkey].units || []).filter(def => profileMatches(def, name, mode)).map(def => def.n);
 const findItem = (fkey, cat, id) => (FACTIONS[fkey].arm[cat] || []).find(i => i.id === id);
 function upgradeEffects(def, ups){
   const e = {kw:[], armour:null};

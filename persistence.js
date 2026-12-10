@@ -66,8 +66,15 @@ function decodeGameGraph(serialized){
 }
 function gameSessionState(){
   const game=G?{...G,layer:null,waitSelect:null,hover:null,hoverAura:null,hoverWeapon:null,lhpChoice:null,busy:false}:null;
-  return {version:1,G:game,SETUP,SCN_CFG,MULTIPLAYER,PLAYER_COUNT,GLORY_LIMIT,DUCAT_LIMIT,fast:!!(G&&G.fast),savedAt:lastSavedAt};
+  return {version:1,rules:RULES_VERSION.id,rulesEdition:RULES_VERSION.edition,G:game,SETUP,SCN_CFG,MULTIPLAYER,PLAYER_COUNT,GLORY_LIMIT,DUCAT_LIMIT,fast:!!(G&&G.fast),savedAt:lastSavedAt};
 }
+// Une sauvegarde sans version de règles date d'avant leur suivi : elle a été faite avec les règles 1.0.
+function saveRulesEdition(state){return (state&&state.rulesEdition)||'1.0';}
+function saveRulesWarning(state){
+  const edition=saveRulesEdition(state);if(edition===RULES_VERSION.edition)return '';
+  return `Cette partie a été sauvegardée avec les règles ${edition}. TrenchBoard utilise maintenant les règles ${RULES_VERSION.edition} : les profils d’armes et les effets à jour s’appliqueront à la suite de la partie.`;
+}
+function confirmSaveRules(state){const warning=saveRulesWarning(state);return !warning||confirm(warning+'\n\nContinuer ?');}
 function serializeGameSession(){return encodeGameGraph(gameSessionState());}
 function scheduleGameSave(){
   if(!G||G.busy)return;
@@ -131,7 +138,7 @@ function deleteNamedGameSave(id){const saves=readNamedGameSaves(),save=saves.fin
 function loadNamedGameSave(id){
   const save=readNamedGameSaves().find(s=>s.id===id);if(!save)return;
   if(G&&!confirm(`Charger « ${save.name} » remplacera la partie affichée. Continuer ?`))return;
-  try{applyGameSession(save.serialized);closeNamedGameSaves();}catch(error){alert('Chargement impossible : '+error.message);}
+  try{if(!confirmSaveRules(decodeGameGraph(save.serialized)))return;applyGameSession(save.serialized);closeNamedGameSaves();}catch(error){alert('Chargement impossible : '+error.message);}
 }
 function clearGameSave(){clearTimeout(gameSaveTimer);try{localStorage.removeItem(GAME_SAVE_KEY);}catch(error){}}
 function exportGameSave(){
@@ -148,6 +155,7 @@ async function importGameFile(input){
   try{
     const serialized=await file.text(),state=decodeGameGraph(serialized);
     if(!state||state.version!==1||!state.G||!Array.isArray(state.SETUP))throw new Error('Ce fichier n’est pas une sauvegarde TrenchBoard reconnue.');
+    if(!confirmSaveRules(state))return;
     applyGameSession(serialized);
   }catch(error){alert('Import impossible : '+error.message);}
 }
@@ -194,7 +202,7 @@ function offerGameRestore(){
     let restarting=false;try{restarting=!!sessionStorage.getItem('tc_restart');}catch(error){}if(restarting)return;
     const modal=document.createElement('div');modal.id='gameRestoreModal';modal.style='position:fixed;inset:0;z-index:120;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px';
     const when=new Date(state.savedAt||Date.now()).toLocaleString('fr-FR');
-    modal.innerHTML=`<div class="box"><h3>Reprendre la partie ?</h3><p>Une sauvegarde locale existe (${when}). Vous pouvez continuer ou l’effacer.</p><div class="btns"><button id="restoreGameBtn">Reprendre</button><button id="discardGameBtn">Effacer la sauvegarde</button><button id="laterGameBtn">Plus tard</button></div></div>`;
+    modal.innerHTML=`<div class="box"><h3>Reprendre la partie ?</h3><p>Une sauvegarde locale existe (${when}). Vous pouvez continuer ou l’effacer.</p>${saveRulesWarning(state)?`<p class="warn">${saveRulesWarning(state)}</p>`:''}<div class="btns"><button id="restoreGameBtn">Reprendre</button><button id="discardGameBtn">Effacer la sauvegarde</button><button id="laterGameBtn">Plus tard</button></div></div>`;
     document.body.append(modal);
     modal.querySelector('#restoreGameBtn').onclick=()=>{modal.remove();try{applyGameSession(serialized);}catch(error){alert('Reprise impossible : '+error.message);}};
     modal.querySelector('#discardGameBtn').onclick=()=>{clearGameSave();modal.remove();};

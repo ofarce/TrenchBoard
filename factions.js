@@ -11,16 +11,27 @@ const singular = s => s.replace(/s$/, '');
 const looksLike = (map, name) => { const n = normName(name); return map[n] !== undefined ? map[n] : map[singular(n)]; };
 
 const KWMAP = {assault:'assault', heavy:'heavy', ignoreArmour:'ignoreArmour', ignoreCover:'ignoreCover', fire:'fire', gas:'gas', shrapnel:'shrapnel', scatter:'scatter', critical:'critical',
-  cumbersome:'cumbersome', block:'block', shieldCombo:'shieldCombo', armourPiercing:'armourPiercing', flamethrower:'flamethrower', reload:'reload', risky:'risky', deadly:'deadly', pistol:'pistol', bayonetLug:'lug', infectionMarker:'infection', infectionMarkers:'infection'};
+  cumbersome:'cumbersome', block:'block', shieldCombo:'shieldCombo', armourPiercing:'armourPiercing', flamethrower:'flamethrower', reload:'reload', risky:'risky', deadly:'deadly', pistol:'pistol', bayonetLug:'lug', infectionMarker:'infection', infectionMarkers:'infection',
+  shotgun:'shotgun', held:'held', impervious:'impervious', deployable:'deployable', cover:'cover', fumble:'fumble', skirmisher:'skirmisher', consumable:'consumable'};
+// Modificateurs chiffrés écrits dans les mots-clés d'une ligne d'armurerie ou de kit, sous la forme « Nom:valeur » :
+//   Dice:+1  Injury Dice:+1  Injury Modifier:+2  Cleave:2  Automatic:3  Blast:2   (exemple : Heavy+Critical+Injury Dice:+1)
+// Ils ne s'appliquent qu'aux armes sans profil dans data.js / weapons2.js ; pour les autres, corriger le profil dans ces fichiers.
+const WEAPON_MOD_FIELDS = {'dice':'dice', 'injury dice':'injD', 'injury modifier':'injM', 'cleave':'cleave', 'automatic':'auto', 'blast':'blast'};
+function weaponMod(token){
+  const m = /^\s*([A-Za-z ]+?)\s*:\s*([+-]?\d+)\s*"?\s*$/.exec(token || ''), field = m && WEAPON_MOD_FIELDS[m[1].toLowerCase()];
+  return field ? [field, +m[2]] : null;
+}
 function ensureWeapon(name, cat, info){
   const id = 'x_' + normName(name).replace(/ /g, '_');
   if(!WEAPONS[id]){
-    const kws = ((info && info.kws) || []).map(camel), kw = [], o = {};
-    kws.forEach(k => { if(KWMAP[k]){ if(KWMAP[k] === 'lug') o.lug = true; else kw.push(KWMAP[k]); } if(k === 'blast') o.blast = 3; if(k === 'automatic') o.auto = 2; if(k === 'ignoreLongRange') kw.push('ignoreLong'); });
+    const raw = (info && info.kws) || [], kw = [], o = {};
+    raw.forEach(t => { const mod = weaponMod(t); if(mod) o[mod[0]] = mod[1]; });
+    const kws = raw.filter(t => !weaponMod(t)).map(camel);
+    kws.forEach(k => { if(KWMAP[k]){ if(KWMAP[k] === 'lug') o.lug = true; else kw.push(KWMAP[k]); } if(k === 'blast' && o.blast === undefined) o.blast = 3; if(k === 'automatic' && o.auto === undefined) o.auto = 2; if(k === 'ignoreLongRange') kw.push('ignoreLong'); });
     const range = info && info.range ? +info.range : 0, hands = info && info.hands ? +info.hands : 0;
     WEAPONS[id] = cat === 'ranged' ? Object.assign({n:name, t:'r', range:range || 18, hands:hands || 2, kw, generic:true}, o)
       : cat === 'gren' ? Object.assign({n:name, t:'g', range:range || 8, blast:o.blast || 0, kw:['ignoreCover', 'ignoreLong', 'assault', ...kw.filter(k => !['assault', 'ignoreCover'].includes(k))], generic:true}, o)
-      : {n:name, t:'m', hands:hands === 0 ? 1 : hands, kw, generic:true};
+      : Object.assign({n:name, t:'m', hands:hands === 0 ? 1 : hands, kw, generic:true}, o);
   }
   return id;
 }
@@ -109,17 +120,36 @@ function buildUnit(f, a){
   return def;
 }
 
+// Les armureries du compendium contiennent souvent une seconde liste, plus récente, qui répète une partie des lignes.
+// Deux lignes sont le même objet si elles ont le même identifiant et la même restriction : la seconde remplace la première,
+// à la place de la première. Des restrictions différentes (ex. grenades réservées aux chiens) restent deux offres distinctes.
+const ARMOURY_MERGES = [];
+const restrictionKey = it => JSON.stringify([it.only || [], it.not || [], !!it.elite, !!it.lug]);
+function dedupeArmoury(arm, armId){
+  for(const c in arm){
+    const at = new Map(), out = [];
+    arm[c].forEach(it => {
+      const key = it.id + '|' + restrictionKey(it);
+      if(!at.has(key)){ at.set(key, out.length); out.push(it); return; }
+      const i = at.get(key), old = out[i];
+      ARMOURY_MERGES.push({arm:armId, cat:c, n:it.n, from:{c:old.c, lim:old.lim, glory:!!old.glory}, to:{c:it.c, lim:it.lim, glory:!!it.glory}});
+      out[i] = it;
+    });
+    arm[c] = out;
+  }
+}
+
 function ownArm(F){ if(F._own) return; const o = {}; for(const c in F.arm) o[c] = F.arm[c].map(i => Object.assign({}, i)); F.arm = o; F._own = true; }
 function parseCompendium(txt){
-  const arms = {}; let cur = null, armLines = null;
+  const arms = {}; let cur = null, armLines = null, armId = '';
   for(const raw of txt.split('\n')){
     if(!raw) continue; const p = raw.split('|'), t = p[0];
     if(t === 'F'){ cur = {key:p[1], name:p[2], parent:p[3] || '', rules:[], units:[], arm:null, group:p[3] || p[1]}; FACTIONS[cur.key] = cur; FACTION_ORDER.push(cur.key); }
     else if(t === 'R'){ cur.rules.push(p.slice(1).join('|')); }
-    else if(t === 'AD'){ armLines = arms[p[1]] = {melee:[], ranged:[], gren:[], armour:[], shield:[], equip:[]}; cur.arm = armLines; }
+    else if(t === 'AD'){ armId = p[1]; armLines = arms[p[1]] = {melee:[], ranged:[], gren:[], armour:[], shield:[], equip:[]}; cur.arm = armLines; }
     else if(t === 'AR'){ cur.arm = arms[p[1]]; }
     else if(t === 'A'){ const c = CAT_MAP[p[1]]; if(c && armLines) armLines[c].push(itemFrom(c, p[2], p[3], p[4], p[5], p[6], p[7], p[8])); }
-    else if(t === 'AE'){ armLines = null; }
+    else if(t === 'AE'){ if(armLines) dedupeArmoury(armLines, armId); armLines = null; }
     else if(t === 'U'){ cur.units.push(buildUnit(cur, p.slice(1))); }
     else if(t === 'MU'){ p[1].split(';').forEach(k => { const F = FACTIONS[k]; if(F && !F.units.some(u => u.id === p[3])) F.units.push(buildUnit(null, p.slice(2))); }); }
     else if(t === 'AG'){   // objets payés en gloire (exploration, butin)

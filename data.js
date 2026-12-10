@@ -1,4 +1,10 @@
 'use strict';
+// ===== Version des règles embarquées =====
+// À changer à chaque modification des données de règles (coûts, profils, armureries, effets).
+// Elle est enregistrée dans les sauvegardes et comparée entre l'hôte et l'invité en ligne.
+// Passer edition à '1.1' quand les données de faction auront été alignées sur les compendiums v1.1.
+const RULES_VERSION = {id:'1.0-tc.2', edition:'1.0', label:'Règles 1.0 (données Trench Companion, oct. 2026)'};
+
 // ===== Données de jeu : armes, armures, équipements, factions =====
 // Sources : trench-companion.com/compendium (règles de base, Heretic Naval Raiders, New Antioch).
 // Les coûts marqués est:true n'ont pas pu être lus sur le site (page en erreur) : ils sont estimés.
@@ -69,5 +75,13 @@ const KW_TEXT = {
   ignoreCover:'Ignore le couvert', ignoreLong:'Ignore la longue portée', risky:'Risqué', reload:'Rechargement : fin d\'activation',
   fire:'Feu : +1 marqueur de sang', gas:'Gaz : +1 marqueur de sang', shrapnel:'Éclats : +1 marqueur de sang',
   scatter:'Dispersion', flamethrower:'Réussite automatique', consumable:'Usage unique', despatch:'Achever : ignore l\'armure si cible à terre',
+  // Mots-clés repris des armureries ; leur effet n'est pas encore simulé (voir docs/regles-1.1).
+  shotgun:'Fusil à pompe : à longue portée, -1 dé de blessure au lieu de -1 dé (effet non simulé)',
+  held:'Tenu : occupe une main, ne peut être lâché ; seulement une arme à 1 main ou un bouclier en plus (effet non simulé)',
+  impervious:'Imperméable : Ignore l\'armure n\'annule pas les malus de blessure de cet objet (effet non simulé)',
+  deployable:'Déployable : représenté par une figurine ou un décor installé en cours de partie (effet non simulé)',
+  cover:'Couvert : le porteur bénéficie des modificateurs de couvert (effet non simulé)',
+  fumble:'Maladresse : sur un jet de 2 ou moins, l\'attaque touche son auteur (effet non simulé)',
+  skirmisher:'Tirailleur : peut esquiver de D3" avant une charge ennemie (effet non simulé)',
 };
 

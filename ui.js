@@ -222,7 +222,7 @@ function rowHTML(s, i, e){
   const f = def.fixed || {}, lock = def.lock || [], A = F.arm,replaceArmour=typeof prideCanReplaceArmour==='function'&&prideCanReplaceArmour(fkey,def);
   const sel = (cat, cur, field, none, locked) => {
     const o = [opt('', none, cur || '')], seen = new Set();
-    (A[cat] || []).forEach(it => { if(seen.has(it.id)) return; seen.add(it.id); if(!itemAllowed(it, def, cat, fkey, e.ups)) return;
+    (A[cat] || []).forEach(it => { if(seen.has(it.id) || !itemAllowed(it, def, cat, fkey, e.ups)) return; seen.add(it.id);
       const w = (WEAPONS[it.id] || ARMOURS[it.id] || SHIELDS[it.id] || {n:it.n}); o.push(opt(it.id, `${it.n}${it.tag ? ' [' + it.tag + ']' : ''} (${it.c}${it.glory ? ' G' : ''}${it.est ? "*" : ""}${it.lim ? ', max ' + it.lim : ''})`, cur || '')); });
     return `<select data-s="${s}" data-i="${i}" data-f="${field}" ${locked ? 'disabled' : ''}>${o.join('')}</select>`;
   };
