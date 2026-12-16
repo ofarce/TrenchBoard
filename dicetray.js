@@ -8,7 +8,8 @@
 const DiceTray = (() => {
   if(typeof THREE === 'undefined' || typeof document === 'undefined') return {roll(){}};
   const W = 300, H = 262, PLATE = 30, DPR = Math.min(2, window.devicePixelRatio || 1);
-  const HW = 7.4, HH = HW * H / W;                  // demi-largeur / demi-hauteur du plancher visible, en tailles de dé
+  const DIE = 1.5;                                  // grosseur des dés par rapport à la piste (1 = taille d'origine)
+  const HW = 7.4, HH = HW * H / W;                  // demi-largeur / demi-hauteur du plancher visible, en unités de piste (une unité = un dé / DIE)
   const RI = 5, RO = 6.35, AP = RI * Math.cos(Math.PI / 6);   // hexagone « à plat » : fond en suédine (RI), rebord en cuir (RO)
   const OUT_COL = {success:'#9fdc8a', fail:'#ff8673', ooa:'#ff8673', down:'#ffb45e', minorDown:'#ffb45e', minor:'#f1d38c', none:'#d8cfb8'};
   const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -162,7 +163,7 @@ const DiceTray = (() => {
         for(const c of b.c) if(c.y < RND){ pen = Math.max(pen, RND - c.y); _pt.set(c.x, c.y - RND, c.z); hit(b, _pt, UP, .32, .5); b.ground = true; }
         b.p.y += pen;
         for(const n of WALLS){ corners(b); let wp = 0;
-          for(const c of b.c){ const s = n.dot(c) + AP; if(s < RND){ wp = Math.max(wp, RND - s); _pt.copy(c).addScaledVector(n, -RND); hit(b, _pt, n, .45, .25); } }
+          for(const c of b.c){ const s = n.dot(c) + AP / DIE; if(s < RND){ wp = Math.max(wp, RND - s); _pt.copy(c).addScaledVector(n, -RND); hit(b, _pt, n, .45, .25); } }
           b.p.addScaledVector(n, wp); }
       }
       for(const b of bodies) corners(b);
@@ -186,8 +187,8 @@ const DiceTray = (() => {
     for(let attempt = 0; attempt < 8; attempt++){
       const th = rnd(0, Math.PI * 2), dx = -Math.cos(th), dz = -Math.sin(th), px = -dz, pz = dx, rows = n > 4 ? 2 : 1, per = Math.ceil(n / rows);
       const bodies = Array.from({length:n}, (_, i) => {
-        const row = Math.floor(i / per), col = i % per, cnt = Math.min(per, n - row * per), side = (col - (cnt - 1) / 2) * 1.2 + rnd(-.1, .1), back = 3 - row * 1.25;
-        const sp = rnd(11, 15), w = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(14, 28));
+        const row = Math.floor(i / per), col = i % per, cnt = Math.min(per, n - row * per), side = (col - (cnt - 1) / 2) * 1.2 + rnd(-.1, .1), back = 3 / DIE - row * 1.1;
+        const sp = rnd(9, 12.5), w = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(14, 28));
         return {p:new THREE.Vector3(-dx * back + px * side, rnd(2.4, 3.4), -dz * back + pz * side),
           q:new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28))),
           v:new THREE.Vector3(dx * sp + px * rnd(-2.5, 2.5), rnd(-.5, 2), dz * sp + pz * rnd(-2.5, 2.5)), w, sleep:false, still:0, ground:false, c:CORNERS.map(() => new THREE.Vector3())};
@@ -220,14 +221,14 @@ const DiceTray = (() => {
     renderer.domElement.style.cssText = 'display:block;position:absolute;left:0;top:0';
     host.insertBefore(renderer.domElement, plate);
     scene = new THREE.Scene();
-    const h = 24; camera = new THREE.PerspectiveCamera(2 * Math.atan(HH / h) * 180 / Math.PI, W / H, 1, 60);
+    const h = 24; camera = new THREE.PerspectiveCamera(2 * Math.atan(HH / DIE / h) * 180 / Math.PI, W / H, 1, 60);
     camera.position.set(0, h, 0); camera.up.set(0, 0, -1); camera.lookAt(0, 0, 0);   // vue de dessus, +z vers le bas de l'écran
     scene.add(new THREE.AmbientLight(0xffffff, .5));
     const sun = new THREE.DirectionalLight(0xffffff, .62); sun.position.set(LIGHT[0] * 6, 12, LIGHT[1] * 6); sun.castShadow = true;
     Object.assign(sun.shadow.camera, {left:-8, right:8, top:8, bottom:-8, near:1, far:30}); sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 3; sun.shadow.bias = -.0015;
     scene.add(sun);
     const tex = new THREE.CanvasTexture(paintTray()); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * HW, 2 * HH).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({map:tex, transparent:true}));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * HW / DIE, 2 * HH / DIE).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({map:tex, transparent:true}));
     floor.receiveShadow = true; scene.add(floor);
     const geo = roundedBox();
     for(let i = 0; i < 8; i++){
