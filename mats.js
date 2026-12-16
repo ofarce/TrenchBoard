@@ -2,7 +2,7 @@
 // ===== Tapis de jeu : quatre surfaces peintes par le code (Wasteland, Herbe, Urbain, Glace) =====
 // Chaque tapis produit trois toiles alignées : couleur, relief (bump) et rugosité (0 = miroir d'eau, 255 = mat).
 // Purement visuel : aucune règle n'en dépend. Toutes les coordonnées de peinture sont en pouces.
-const MAT_HI = 2048, MAT_LO = 1024;
+const MAT_HI = 4096, MAT_LO = 2048, MAT_PX = 1024;   // pixels : couleur, relief et rugosité, champs calculés pixel par pixel (lissés à l'agrandissement)
 // gain : exposition du sol en 3D, pour que les tapis clairs ne soient pas brûlés par l'éclairage
 const MATS = {
   wasteland:{label:'Wasteland', gain:.86, paint:matWasteland, outer:{base:'#4b3826', dark:'36,24,14', light:'132,102,66', lip:'150,118,78'}},
@@ -50,7 +50,7 @@ function matKit(){
   const worley = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9, id = 0; for(let v = j - 1; v <= j + 1; v++) for(let u = i - 1; u <= i + 1; u++){ const dx = u + at(u, v) - x, dy = v + at(u + 91, v + 47) - y, d = dx * dx + dy * dy; if(d < a){ b = a; a = d; id = at(u + 13, v + 151); } else if(d < b) b = d; } cell.edge = Math.sqrt(b) - Math.sqrt(a); cell.id = id; return cell; };
   // Calcul par pixel : fn(x, y, o) remplit o = [r, v, b, opacité 0–1, relief, rugosité]
   const layer = fn => {
-    const n = MAT_LO, cs = [0, 1, 2].map(() => { const q = document.createElement('canvas'); q.width = q.height = n; return q; }), xs = cs.map(q => q.getContext('2d')), im = xs.map(q => q.createImageData(n, n)), o = [0, 0, 0, 1, 128, 205];
+    const n = MAT_PX, cs = [0, 1, 2].map(() => { const q = document.createElement('canvas'); q.width = q.height = n; return q; }), xs = cs.map(q => q.getContext('2d')), im = xs.map(q => q.createImageData(n, n)), o = [0, 0, 0, 1, 128, 205];
     const [A, B, C] = im.map(q => q.data);
     for(let y = 0, k = 0; y < n; y++) for(let x = 0; x < n; x++, k += 4){
       o[3] = 1; o[4] = 128; o[5] = 205; fn((x + .5) / n * W, (y + .5) / n * H, o); const al = o[3] * 255;
