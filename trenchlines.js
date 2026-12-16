@@ -72,8 +72,8 @@ function trenchLinesMap(objs=[]){
     for(const o of objs)pieces.push({kind:'corner',x:o.cx-1.7,y:o.cy-1.7,w:3.4,h:3.4,turn:Math.floor(Math.random()*4)});
     const missing=['corner','dangerous','difficult','landmark'].flatMap(kind=>Array(Math.max(0,2-pieces.filter(p=>p.kind===kind).length)).fill(kind));
     for(const kind of missing){
-      const variant=kind==='difficult'?(Math.random()<.5?'crater':'rubble'):kind==='landmark'?pick(['statue','shrine','altar']):undefined;
-      const w=kind==='corner'?3.2:kind==='dangerous'?1.2:kind==='landmark'?1.5:2.5,h=kind==='dangerous'?4:w;
+      const variant=kind==='difficult'?randomDifficultVariant():kind==='landmark'?pick(['statue','shrine','altar']):undefined;
+      const w=kind==='corner'?3.2:kind==='dangerous'?1.2:kind==='landmark'?1.5:variant==='forest'?3.2:2.5,h=kind==='dangerous'?4:w;
       let placed=false;
       for(let tries=0;tries<1800;tries++){
         let x,y;

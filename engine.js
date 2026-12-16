@@ -66,8 +66,8 @@ const LAYOUTS = {
   trenchlines:{name:'Trench Lines',txt:'Réseau de tranchées continu entre deux bords opposés. Au moins 2 angles en ruine, 2 terrains dangereux, 2 terrains difficiles et 2 monuments ; les pièces de plus de 8″ comptent double. Autres décors à 1″ des tranchées et 3″ les uns des autres.'},
   decimated:{name:'Ruines dévastées',txt:'Au moins 6 bâtiments en ruine et 2 pièces de chacun des autres types : angles en ruine, terrains difficiles, terrains dangereux et monuments. Ruines placées en premier, à 3–9″ d’une ruine déjà posée ; autres décors espacés de 3″.'},
   claimrandom:{name:'No Man’s Land aléatoire', txt:'16 pièces placées en priorité entre les zones de déploiement, plus 2 à 3 petits décors dans chaque zone : ruines, terrains difficiles et dangereux, murets et monuments. Espacement minimum de 3″. Barbelés parallèles aux zones de déploiement.', claimOnly:true},
-  claimmap:{name:'Carte du scénario (fidèle à l\'illustration)', ruins:0, low:0, wire:0, crater:0, txt:'Reproduit la carte du compendium : maisons en ruine, cimetière, lignes de sacs de sable.', claimOnly:true},
-  nml:{name:'No Man\'s Land (mixte)', ruins:4, low:7, wire:3, crater:4, txt:'Ruines, murets, barbelés et cratères répartis au hasard.'},
+  claimmap:{name:'Carte du scénario (fidèle à l\'illustration)', ruins:0, low:0, wire:0, crater:0, forest:0, txt:'Reproduit la carte du compendium : maisons en ruine, cimetière, lignes de sacs de sable.', claimOnly:true},
+  nml:{name:'No Man\'s Land (mixte)', ruins:4, low:7, wire:3, crater:4, txt:'Ruines, murets, barbelés, cratères et forêts répartis au hasard.'},
 };
 const tr = r => Object.assign({}, r, {x:r.y, y:r.x, w:r.h, h:r.w});   // transposition (zones de déploiement gauche/droite)
 function genTerrain(pre = [], layout = 'nml', transpose = false){
@@ -93,6 +93,8 @@ function genTerrain(pre = [], layout = 'nml', transpose = false){
     return [{k:'wire', x:rnd(2, BW-8), y:rnd(9, BH-9), w:horiz ? 6 : 1.6, h:horiz ? 1.6 : 6, danger:true}]; });
   // cratères : terrain difficile + couvert
   for(let i = 0; i < Math.round(L.crater*1.25); i++) tryAdd(() => {const size=[2,3,5][Math.floor(Math.random()*3)];return [{k:'crater',x:rnd(2,BW-7),y:rnd(8,BH-7),w:size,h:size,diff:true,cover:true}];});
+  // forêts : terrain difficile + couvert, ne bloquent pas la vue
+  for(let i = 0; i < (L.forest ?? 2); i++) tryAdd(() => { const [w, h] = forestSize(); return [{k:'forest', x:rnd(2, BW-w-2), y:rnd(8, BH-h-8), w, h, diff:true, cover:true, style:'forest'}]; });
   return transpose ? T.map(tr) : T;
 }
 

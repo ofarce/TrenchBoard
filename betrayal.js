@@ -112,11 +112,12 @@ function btRuinsMap(){
   for(let attempt = 0; attempt < 12; attempt++){
     const pieces = [], order = [...Array(9).fill('building'), ...Array(4).fill('corner'), ...Array(4).fill('difficult'), ...Array(3).fill('dangerous'), ...Array(3).fill('landmark'), ...Array.from({length:7}, () => pick(['difficult', 'dangerous', 'landmark']))];
     for(const kind of order){
-      const ruin = isTerrainRuin({kind}), variant = kind === 'difficult' ? pick(['rubble', 'crater']) : kind === 'landmark' ? pick(['statue', 'shrine', 'altar']) : null;
+      const ruin = isTerrainRuin({kind}), variant = kind === 'difficult' ? randomDifficultVariant() : kind === 'landmark' ? pick(['statue', 'shrine', 'altar']) : null;
       let found = null, score = -Infinity;
       for(let i = 0, ok = 0; i < 400 && ok < 12; i++){
         let w = ruin ? rnd(3.3, 5.3) : kind === 'landmark' ? 1.5 : kind === 'dangerous' ? 1.6 : rnd(2, 3.5), h = ruin ? rnd(3.3, 5.3) : kind === 'dangerous' ? rnd(4, 6) : kind === 'landmark' ? 1.5 : rnd(2, 3.5);
         if(variant === 'crater') w = h = pick([2, 3, 5]);
+        else if(variant === 'forest') [w, h] = forestSize();
         const p = {kind, variant, w, h, x:rnd(.4, BW - w - .4), y:rnd(.4, BH - h - .4), turn:Math.floor(Math.random()*4)};
         if(btTerrainError(p) || pieces.some(q => terrainGap(p, q) < 3) || BT_CORNERS.some(z => rectsOverlap(p, {x:z.x0, y:z.y0, w:12, h:12}))) continue;
         const ruins = pieces.filter(isTerrainRuin);

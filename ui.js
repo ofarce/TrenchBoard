@@ -438,7 +438,7 @@ function generateGameTerrain(){
     for(const t of G.terrain){if(!groups.has(t.pieceId))groups.set(t.pieceId,[]);groups.get(t.pieceId).push(t);}
     for(const [id,parts] of groups){
       const x=Math.min(...parts.map(t=>t.x)),y=Math.min(...parts.map(t=>t.y));
-      const kind=parts.some(t=>t.k==='wall')?'corner':({low:'linear',wire:'dangerous',crater:'difficult',rubble:'difficult',landmark:'landmark',trench:'trench'}[parts[0].k]);
+      const kind=parts.some(t=>t.k==='wall')?'corner':({low:'linear',wire:'dangerous',crater:'difficult',rubble:'difficult',forest:'difficult',landmark:'landmark',trench:'trench'}[parts[0].k]);
       G.terrainPieces[id]={x,y,w:Math.max(...parts.map(t=>t.x+t.w))-x,h:Math.max(...parts.map(t=>t.y+t.h))-y,kind,trenchConnector:!!parts[0].trenchConnector,variant:parts[0].style || (kind==='difficult'?parts[0].k:undefined),turn:0};
     }
   }
@@ -495,7 +495,7 @@ function terrainChanged(){
 function terrainPieceLabel(p){
   const buildingNames={house:'Maison',apartment:'Immeuble',church:'Église',warehouse:'Petit entrepôt',market:'Marché'};
   if(p.kind==='building'&&p.buildingType)return `${buildingNames[p.buildingType]||'Bâtiment'} en ruine`;
-  return p.name || (p.kind==='landmark' ? {statue:'Statue',shrine:'Sanctuaire',altar:'Autel'}[p.variant] : p.variant==='crater' ? `Cratère (${p.w}″)` : {building:'Bâtiment en ruine',corner:'Angle en ruine',linear:'Terrain linéaire',dangerous:'Barbelés',difficult:'Décombres',trench:'Tranchée',bunker:'Bunker intact'}[p.kind]) || 'Décor';
+  return p.name || (p.kind==='landmark' ? {statue:'Statue',shrine:'Sanctuaire',altar:'Autel'}[p.variant] : p.variant==='crater' ? `Cratère (${p.w}″)` : p.variant==='forest' ? 'Forêt' : {building:'Bâtiment en ruine',corner:'Angle en ruine',linear:'Terrain linéaire',dangerous:'Barbelés',difficult:'Décombres',trench:'Tranchée',bunker:'Bunker intact'}[p.kind]) || 'Décor';
 }
 function selectTerrainAt(x,y){
   G.terrainSelected = G.terrainPieces.findIndex(p=>p.kind!=='train' && x>=p.x && x<=p.x+p.w && y>=p.y && y<=p.y+p.h);   // le train est fixe
@@ -1403,6 +1403,31 @@ function buildTerrainLayer(skipTrain){   // skipTrain : sol 3D sans le dessin 2D
       g.restore();
       // Préserver le hasard des décors qui suivent ce terrain.
       for(let i=0;i<Math.max(w,h);i+=9) rnd();
+    } else if(t.k === 'forest'){
+      // Aléatoire local : sous-bois (mousse, feuilles mortes, racines) dans un contour irrégulier ; frondaisons dessinées seulement en vue 2D.
+      const fr = mulberry(Math.round(t.x*419 + t.y*271 + t.w*53)), F = (a, b) => a + fr()*(b - a), ppi = w / t.w;
+      g.save(); g.beginPath();
+      for(let side = 0; side < 4; side++) for(let j = 0; j <= 14; j++){
+        const along = j/14, corner = Math.min(along, 1 - along) < .12 ? 7 : 0, inset = 1 + fr()*4 + corner;
+        const bx = side===0 ? x+along*w : side===1 ? x+w-inset : side===2 ? x+(1-along)*w : x+inset;
+        const by = side===0 ? y+inset : side===1 ? y+along*h : side===2 ? y+h-inset : y+(1-along)*h;
+        g[side===0 && j===0 ? 'moveTo' : 'lineTo'](bx, by);
+      }
+      g.closePath(); g.fillStyle = '#2f3a22'; g.fill(); g.clip();
+      for(let i = 0; i < w*h/60; i++){ const c = fr() < .5 ? `rgba(${F(70,110)|0},${F(80,110)|0},${F(30,50)|0},.45)` : `rgba(${F(90,140)|0},${F(60,85)|0},${F(25,40)|0},.5)`; g.fillStyle = c; g.beginPath(); g.ellipse(x + F(0, w), y + F(0, h), F(1.5, 5), F(1, 3), F(0, 3), 0, 7); g.fill(); }   // mousse et feuilles mortes
+      g.strokeStyle = 'rgba(52,38,24,.85)'; g.lineCap = 'round';
+      for(const tr of forestTrees(t)){ const cx = px(tr.x), cy = px(tr.y); for(let k = 0; k < 4; k++){ const a = tr.rot + k*1.6 + F(-.3, .3), L = F(.35, .7)*ppi; g.lineWidth = F(1.2, 2.4); g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(cx + Math.cos(a)*L*.5 + F(-2, 2), cy + Math.sin(a)*L*.5 + F(-2, 2), cx + Math.cos(a)*L, cy + Math.sin(a)*L); g.stroke(); } }   // racines
+      for(let i = 0; i < Math.max(1, t.w*t.h/12); i++){ g.save(); g.translate(x + F(.15, .85)*w, y + F(.15, .85)*h); g.rotate(F(0, 3.14)); g.fillStyle = '#4a3624'; g.fillRect(-F(.6, 1)*ppi, -2, F(1.2, 2)*ppi, 4); g.restore(); }   // bois mort
+      if(!skipTrain) for(const tr of forestTrees(t)){   // vue de dessus : frondaisons translucides pour laisser voir les figurines
+        const cx = px(tr.x), cy = px(tr.y), r = tr.r*ppi;
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(cx + 4, cy + 5, r, 0, 7); g.fill();
+        const base = tr.conifer ? [34, 62, 40] : [58, 84, 36], k = .85 + tr.tone*.3, gr = g.createRadialGradient(cx - r*.3, cy - r*.3, r*.1, cx, cy, r);
+        gr.addColorStop(0, `rgba(${base[0]*k*1.6|0},${base[1]*k*1.5|0},${base[2]*k*1.4|0},.8)`); gr.addColorStop(1, `rgba(${base[0]*k|0},${base[1]*k|0},${base[2]*k|0},.75)`);
+        g.fillStyle = gr; g.beginPath();
+        for(let k2 = 0; k2 <= 18; k2++){ const a = k2/18*6.283, rr = r*(tr.conifer ? (k2%2 ? .78 : 1) : .88 + .12*Math.sin(k2*2.7 + tr.rot)); g[k2 ? 'lineTo' : 'moveTo'](cx + Math.cos(a + tr.rot)*rr, cy + Math.sin(a + tr.rot)*rr); }
+        g.closePath(); g.fill(); g.fillStyle = 'rgba(40,28,18,.9)'; g.beginPath(); g.arc(cx, cy, Math.max(1.5, r*.12), 0, 7); g.fill();
+      }
+      g.restore();
     } else if(t.k === 'crater'){
       // Aléatoire local : améliorer un cratère ne modifie pas les motifs du tapis.
       const cr = mulberry(Math.round(t.x*173 + t.y*977 + t.w*619 + t.h*317)), C = (a, b) => a+cr()*(b-a);
@@ -1574,7 +1599,7 @@ function showHelp(){
   <b>Mêlée</b> : 1\'\', 2e arme -1D, Cleave (chaque attaque peut viser un autre ennemi au contact), frappe gratuite quand un ennemi quitte le contact (arme au choix, Cleave compris), Peur -1D, Parade (Block), couvert, cible à terre +1 dé de blessure.<br>
   <b>Blessure</b> : 2D6 + dés de blessure + modificateurs (malus total plafonné à -3, après tous les +/-) : ≤1 rien, 2-6 touche légère (+1 sang), 7-8 À terre, 9+ Hors de combat. Sang du modèle dépensable par l'adversaire à chaque jet (-1D au jet de réussite, +1 dé de blessure), sans plafond ; bénédictions (max 6 par modèle, +1D ou -1 dé de blessure chacune), Bloodbath (6 sang, 3 si à terre, minimum 2 : 3D6 additionnés, 4D6 avec Deadly, dés et modificateurs de blessure appliqués), Tough, À terre (se relève à l'activation suivante, mvt/2).<br>
   <b>Moral</b> : si la moitié (arrondie au-dessus) de la bande est à terre/HdC → jet (+1D si Chef debout). Échec = Ébranlée (nouveau test au tour suivant) ou, au choix, sonner la retraite (fuite et défaite) ; échec au test suivant = fuite et défaite. Initiative : la bande qui a le moins de modèles debout.<br>
-  <b>Terrain</b> : ruines (murs infranchissables, bloquent la vue), décombres/cratères (difficiles, couvert), murets (couvert), barbelés (dangereux : jet risqué en y entrant ou en y étant activé ; échec = jet de blessure et fin d'activation), tranchée (couvert).<br>
+  <b>Terrain</b> : ruines (murs infranchissables, bloquent la vue), décombres/cratères (difficiles, couvert), forêts (difficiles, couvert, ne bloquent pas la vue), murets (couvert), barbelés (dangereux : jet risqué en y entrant ou en y étant activé ; échec = jet de blessure et fin d'activation), tranchée (couvert).<br>
   <b>Factions</b> : Heretic Naval Raiders (Infiltrateurs, Fast as Lightning, Puppet Master, Unholy Hymns, Stealth…) et New Antioch (Fireteams + Concentrated Attack, Aim, God is With Us!, Hold Your Fire!, Treat, Fortify, Shock Charge…).<hr>
   <b>Court of the Seven-Headed Serpent</b> : marqueurs de Péché (☠ violets), Mortal Suffering / règles de chaque Péché, pouvoirs goétiques achetables dans la composition, sorts payés en marqueurs de sang (modèles non Démoniaques) ou de Péché (fenêtre de paiement), actions Goetic Gaze / Portal / Vengeful Scripture, sorts de réaction (Blood Magic, Serpent Moon, Oracle Beast Cloak, Shadow Walker, Too Proud to Fall, Black Heart). Les sorts et capacités non automatisés sont payés puis affichés en texte (✎).<hr>
   <b>Procession of the Sacred Affliction / Trench Pilgrims</b> : Punishing Millstones (+1 dé de blessure en mêlée sur cible à terre), Wrath of God (jamais de sang), Memento Mori, Loudspeakers, Laying On Hands / Gift of the Sacrament, Day of His Wrath, Enforced Orthodoxy, Whip of God (bouton « fouetter un allié » → dés de moral), Pilgrim Bodyguard (le Communicant à 1'' peut encaisser), Martyrdom Device (action « Trigger »), Sacrificial Lamb, Martyrdom Pills, Blessed Icon (talisman), Broken on the Wheel (choix avant le déploiement), Favour of the Lord, Guidance, Sacred Code, Knightly Code, mercenaires (Observer, Witchburner, Monk…).<hr>

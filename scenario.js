@@ -83,10 +83,11 @@ function claimRandomMap(multiplayer=false){
     for(let i=0;i<3;i++) pending.push(kinds[Math.floor(Math.random()*kinds.length)]);
     for(let i = pending.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [pending[i], pending[j]] = [pending[j], pending[i]]; }
     for(const kind of pending){
-      const variant = kind === 'difficult' ? (Math.random() < .5 ? 'rubble' : 'crater') : kind === 'landmark' ? ['statue','shrine','altar'][Math.floor(Math.random()*3)] : kind === 'linear' ? (Math.random()<.5 ? 'sandbags' : 'wall') : null;
+      const variant = kind === 'difficult' ? randomDifficultVariant() : kind === 'landmark' ? ['statue','shrine','altar'][Math.floor(Math.random()*3)] : kind === 'linear' ? (Math.random()<.5 ? 'sandbags' : 'wall') : null;
       for(let tries = 0; tries < 600; tries++){
         let w = kind === 'landmark' ? 1.5 : rnd(2.5, 4), h = kind === 'linear' ? .7 : kind === 'landmark' ? 1.5 : rnd(2, 3);
         if(variant === 'crater') w = h = [2,3,5][Math.floor(Math.random()*3)];
+        else if(variant === 'forest') [w, h] = forestSize();
         else if(Math.random() < .5) [w, h] = [h, w];
         // Zones de déploiement gauche/droite : barbelés dans le sens vertical.
         if(kind === 'dangerous'){ w = 1.6; h = rnd(4, 6); }
@@ -119,10 +120,11 @@ function lootersDenseMap(){
     const add=kind=>{
       let candidate=null,score=-Infinity;
       for(let tries=0;tries<180;tries++){
-        const variant=kind==='difficult'?(Math.random()<.5?'rubble':'crater'):kind==='linear'?(Math.random()<.5?'sandbags':'wall'):kind==='landmark'?pick(['statue','shrine','altar']):null;
+        const variant=kind==='difficult'?randomDifficultVariant():kind==='linear'?(Math.random()<.5?'sandbags':'wall'):kind==='landmark'?pick(['statue','shrine','altar']):null;
         let w=kind==='landmark'?1.5:kind==='linear'?rnd(2.5,4):kind==='dangerous'?1.6:rnd(2.5,4.5);
         let h=kind==='landmark'?1.5:kind==='linear'?.7:kind==='dangerous'?rnd(3,5):rnd(2.5,4.5);
         if(variant==='crater')w=h=pick([2,3,5]);
+        else if(variant==='forest')[w,h]=forestSize();
         if(Math.random()<.5)[w,h]=[h,w];
         const p={kind,variant,w,h,x:rnd(.4,BW-w-.4),y:rnd(.4,BH-h-.4),turn:Math.floor(Math.random()*4)};
         if(pieces.some(q=>terrainGap(p,q)<3))continue;
@@ -166,11 +168,12 @@ function decimatedRuinsMap(objs=[], vertical=true){
     const order=[...Array(Math.max(0,6-pieces.length)).fill('building'),'corner','corner','difficult','difficult','dangerous','dangerous','landmark','landmark'];
     for(let i=0;i<4;i++)order.push(['difficult','dangerous','landmark'][Math.floor(Math.random()*3)]);
     for(const kind of order){
-      const variant=kind==='difficult'?(Math.random()<.5?'rubble':'crater'):kind==='landmark'?['statue','shrine','altar'][Math.floor(Math.random()*3)]:null;
+      const variant=kind==='difficult'?randomDifficultVariant():kind==='landmark'?['statue','shrine','altar'][Math.floor(Math.random()*3)]:null;
       for(let tries=0;tries<800;tries++){
         let w=isTerrainRuin({kind})?rnd(kind==='building'?3.1:3.3,kind==='building'?5.3:4.5):kind==='landmark'?1.5:kind==='dangerous'?1.6:rnd(2,3),h=w;
         if(kind==='dangerous')h=rnd(4,6);
         else if(variant==='crater')w=h=[2,3,5][Math.floor(Math.random()*3)];
+        else if(variant==='forest')[w,h]=forestSize();
         else if(isTerrainRuin({kind}))h=rnd(kind==='building'?3.1:3.3,kind==='building'?5.3:4.5);
         const p={kind,variant,w,h,x:tries<600?rnd(6.3,BW-6-w-.3):rnd(.3,BW-w-.3),y:rnd(.3,BH-h-.3),turn:Math.floor(Math.random()*4)};
         if(pieces.some(q=>terrainGap(p,q)<3) || reserved.some(q=>terrainGap(p,q)<3))continue;
@@ -269,6 +272,8 @@ const TERRAIN_PALETTE = {
   craterSmall:{name:'Cratère — petit (2″)',kind:'difficult',variant:'crater',w:2,h:2},
   crater:{name:'Cratère — moyen (3″)',kind:'difficult',variant:'crater',w:3,h:3},
   craterLarge:{name:'Cratère — gros (5″)',kind:'difficult',variant:'crater',w:5,h:5},
+  forestSmall:{name:'Forêt — petite (4″)',kind:'difficult',variant:'forest',w:4,h:4},
+  forest:{name:'Forêt — grande (6″ × 5″)',kind:'difficult',variant:'forest',w:6,h:5},
   wire:{name:'Barbelés',kind:'dangerous',w:1.6,h:5},
   sandbags:{name:'Sacs de sable',kind:'linear',variant:'sandbags',w:4,h:.7},
   wall:{name:'Muret de pierre',kind:'linear',variant:'wall',w:4,h:.7},
@@ -276,6 +281,20 @@ const TERRAIN_PALETTE = {
   shrine:{name:'Monument : sanctuaire',kind:'landmark',variant:'shrine',w:1.5,h:1.5},
   altar:{name:'Monument : autel',kind:'landmark',variant:'altar',w:1.5,h:1.5}
 };
+// Terrain difficile tiré au hasard : décombres, cratère ou forêt (dimensions de la forêt : 3,5–5″ × 3–4,5″).
+function randomDifficultVariant(){ const r = Math.random(); return r < .38 ? 'rubble' : r < .72 ? 'crater' : 'forest'; }
+function forestSize(){ const w = rnd(3.5, 5), h = rnd(3, 4.5); return Math.random() < .5 ? [w, h] : [h, w]; }
+// Forêt : terrain difficile qui donne du couvert sans bloquer la vue. Arbres tirés au sort de façon stable (mêmes positions en 2D et en 3D).
+function forestTrees(t){
+  const rr = mulberry(Math.round(t.x*211 + t.y*587 + t.w*97 + t.h*131) + 3), R = (a, b) => a + rr()*(b - a), trees = [];
+  const want = Math.max(3, Math.round(t.w*t.h/4.2)), m = .55;
+  for(let i = 0; i < 400 && trees.length < want; i++){
+    const x = R(t.x + m, t.x + t.w - m), y = R(t.y + m, t.y + t.h - m);
+    if(trees.some(q => Math.hypot(q.x - x, q.y - y) < 1.35)) continue;
+    trees.push({x, y, h:R(3.4, 5.6), r:R(.75, 1.15), conifer:rr() < .45, tone:rr(), rot:R(0, 6.28)});
+  }
+  return trees;
+}
 function terrainPlacementPiece(x, y){
   const choice = G.terrainPlacement, preset = choice && TERRAIN_PALETTE[choice.key];
   if(!preset) return null;

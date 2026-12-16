@@ -175,6 +175,21 @@ function ruinCornerMaterials3(){
     color, map, bumpMap:bump, bumpScale:.045, roughness:1, metalness:0
   }));
 }
+let forestMaterials3Cache = null;
+function forestMaterials3(){
+  if(forestMaterials3Cache) return forestMaterials3Cache;
+  const leaf = color => new THREE.MeshStandardMaterial({color, roughness:.9, metalness:0, flatShading:true, transparent:true, opacity:1});
+  return forestMaterials3Cache = {bark:new THREE.MeshStandardMaterial({color:0x3b2c1f, roughness:1}), bush:new THREE.MeshStandardMaterial({color:0x34421f, roughness:1, flatShading:true}), leaves:[leaf(0x24402a), leaf(0x3f5a22), leaf(0x55602a)]};
+}
+// Frondaisons : s'estompent quand une figurine se tient dans la forêt ou qu'on la survole, pour garder les socles visibles.
+function forestFrame3(){
+  for(const f of R3.forests || []){
+    const inside = q => q && inRect(q.x, q.y, f.t);
+    const want = (G.units || []).some(u => !u.dead && inside(u)) || inside(G.hover) ? .28 : 1;
+    if(Math.abs(f.o - want) < .005) continue; f.o += (want - f.o)*.15; if(Math.abs(f.o - want) < .01) f.o = want;
+    for(const m of f.mats){ m.opacity = f.o; m.depthWrite = f.o > .95; }
+  }
+}
 let rubbleMaterials3 = null;
 function difficultTerrainMaterials3(){
   if(rubbleMaterials3) return rubbleMaterials3;
@@ -650,7 +665,7 @@ function marketFabricMaterials3(){
 function build3dWorld(){
   // L'édition reconstruit le monde : libérer les anciens matériaux et marqueurs,
   // en conservant les textures partagées des décors.
-  const shared=new Set([...(ruinMaterials3 || []),...(cornerMaterials3 || []),...(rubbleMaterials3 || []),...(sandbagMaterials3 || []),...(marketFabrics3 || []),...Object.values(prewarMaterials3 || {}).flat()]);
+  const shared=new Set([...(ruinMaterials3 || []),...(cornerMaterials3 || []),...(rubbleMaterials3 || []),...(sandbagMaterials3 || []),...(marketFabrics3 || []),...(forestMaterials3Cache ? [forestMaterials3Cache.bark, forestMaterials3Cache.bush, ...forestMaterials3Cache.leaves] : []),...Object.values(prewarMaterials3 || {}).flat()]);
   const keptTextures=new Set([...shared].flatMap(m=>[m.map,m.bumpMap]).filter(Boolean)),disposed=new Set();
   const dispose=o=>{
     R3.scene.remove(o);
@@ -667,7 +682,7 @@ function build3dWorld(){
   if(R3.world)dispose(R3.world);
   for(const prop of [...R3.cacheMeshes,...R3.objMeshes])dispose(prop.g);
   if(!G.layer || G.layer.w !== cv.width || G.layer.src !== G.terrain){ G.layer = buildTerrainLayer(); G.layer.src = G.terrain; }
-  const w = new THREE.Group(); R3.world = w; R3.worldKey = G.terrain; R3.cacheMeshes = []; R3.objMeshes = []; R3.trainDoors = [];
+  const w = new THREE.Group(); R3.world = w; R3.worldKey = G.terrain; R3.forests = []; R3.cacheMeshes = []; R3.objMeshes = []; R3.trainDoors = [];
   // sol
   const gl3 = buildTerrainLayer(true);   // Armoured Train : sol sans le dessin 2D du train (il masquait le dessous du pont)
   const gc = document.createElement('canvas'); gc.width = gl3.c.width; gc.height = gl3.c.height; const gg = gc.getContext('2d'); gg.fillStyle = '#4a4436'; gg.fillRect(0, 0, gc.width, gc.height); gg.drawImage(gl3.c, 0, 0);
@@ -733,6 +748,20 @@ function build3dWorld(){
           brick.rotation.set(D(-.3, .3), D(0, Math.PI), D(-.3, .3));
         }
       }
+    } else if(t.k === 'forest'){
+      // Arbres sur leur socle de sous-bois : troncs, frondaisons qui s'effacent quand une figurine se tient dessous.
+      const fm = forestMaterials3(), leafMats = fm.leaves.map(m => m.clone()), fr = mulberry(Math.round(t.x*613 + t.y*389)), F = (a, b) => a + fr()*(b - a);
+      for(const tr of forestTrees(t)){
+        const trunkH = tr.conifer ? tr.h*.45 : tr.h*.55;
+        const trunk = add(new THREE.CylinderGeometry(.07 + tr.r*.05, .14 + tr.r*.08, trunkH, 7), fm.bark, tr.x, trunkH/2, tr.y); trunk.rotation.set(F(-.05, .05), tr.rot, F(-.05, .05));
+        for(let k = 0; k < 3; k++){ const root = add(new THREE.CylinderGeometry(.03, .08, .7, 5), fm.bark, tr.x + Math.cos(tr.rot + k*2.1)*.22, .06, tr.y + Math.sin(tr.rot + k*2.1)*.22); root.rotation.set(0, -(tr.rot + k*2.1), Math.PI/2 - .25); }
+        const leaf = leafMats[tr.conifer ? 0 : 1 + (tr.tone < .5 ? 0 : 1)];
+        if(tr.conifer){ for(let k = 0; k < 3; k++){ const s = 1 - k*.25, cone = add(new THREE.ConeGeometry(tr.r*s, tr.h*.36, 8), leaf, tr.x, tr.h*.38 + k*tr.h*.19, tr.y); cone.rotation.y = tr.rot + k; } }
+        else { for(let k = 0; k < 4; k++){ const a = tr.rot + k*1.7, d = k ? tr.r*.45 : 0, s = tr.r*(k ? F(.55, .75) : .8), blob = add(new THREE.IcosahedronGeometry(s, 1), leaf, tr.x + Math.cos(a)*d, trunkH + s*.45 + (k ? F(-.2, .4) : .5), tr.y + Math.sin(a)*d); blob.scale.y = .8; blob.rotation.set(F(0, 3), F(0, 3), 0); } }
+      }
+      for(let i = 0; i < Math.round(t.w*t.h/3); i++){ const s = F(.18, .38), b = add(new THREE.IcosahedronGeometry(s, 0), fm.bush, t.x + F(.4, t.w - .4), s*.5, t.y + F(.4, t.h - .4)); b.scale.y = .6; }   // fourrés bas
+      for(let i = 0; i < Math.max(1, Math.round(t.w*t.h/12)); i++){ const log = add(new THREE.CylinderGeometry(.09, .11, F(1, 1.8), 7), fm.bark, t.x + F(.8, t.w - .8), .1, t.y + F(.8, t.h - .8)); log.rotation.set(0, F(0, 3), Math.PI/2); }   // bois mort
+      (R3.forests = R3.forests || []).push({t, mats:leafMats, o:1});
     } else if(t.k === 'low'){
       const len = horiz ? t.w : t.h, n = Math.max(1, Math.round(len/0.9)), seg = len/n, masonry=t.style==='wall';
       const materials=masonry ? wallMats : linearTerrainMaterials3();
@@ -1798,6 +1827,7 @@ function render3d(){
   const fxLive = !!((G.fx && G.fx.some(f => f.kind && f.kind !== 'samael')) || (G.slashes && G.slashes.length));
   if(osig !== R3.osig || (G.shots && G.shots.length) || (G.lobs && G.lobs.length) || G.blastFx || fxLive || R3.fxLive || fno % 20 === 0){ R3.osig = osig; R3.tex.needsUpdate = true; }
   R3.fxLive = fxLive;
+  forestFrame3();
   if(typeof ambienceFrame === 'function') ambienceFrame();
   if(typeof AbilityFx !== 'undefined') AbilityFx.frame3d();   // effets des capacités (abilityfx.js)
   if(!(typeof postRender === 'function' && postRender())) renderer.render(scene, camera);   // post-traitement (postfx3d.js) ou rendu direct

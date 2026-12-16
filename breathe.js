@@ -42,7 +42,7 @@ function breatheTerrain(){
     // Étendre le générateur historique 36″ au plateau 48″, hors des deux zones.
     const scaled=parts.map(t=>({...t,x:t.x*4/3,y:t.y*4/3,w:t.w*4/3,h:t.h*4/3}));
     const x=Math.min(...scaled.map(t=>t.x)),y=Math.min(...scaled.map(t=>t.y));
-    const p={x,y,w:Math.max(...scaled.map(t=>t.x+t.w))-x,h:Math.max(...scaled.map(t=>t.y+t.h))-y,kind:scaled.some(t=>t.k==='wall')?'corner':({low:'linear',wire:'dangerous',crater:'difficult',rubble:'difficult'}[scaled[0].k]),variant:scaled[0].k==='crater'?'crater':'rubble'};
+    const p={x,y,w:Math.max(...scaled.map(t=>t.x+t.w))-x,h:Math.max(...scaled.map(t=>t.y+t.h))-y,kind:scaled.some(t=>t.k==='wall')?'corner':({low:'linear',wire:'dangerous',crater:'difficult',rubble:'difficult',forest:'difficult'}[scaled[0].k]),variant:['crater','forest'].includes(scaled[0].k)?scaled[0].k:'rubble'};
     const dz=top?{y0:BREATHE_DEF_DEPTH,y1:BH-BREATHE_ATT_DEPTH}:{y0:BREATHE_ATT_DEPTH,y1:BH-BREATHE_DEF_DEPTH};   // hors des deux zones de déploiement
     if(p.y<dz.y0 || p.y+p.h>dz.y1 || reserved.some(q=>terrainGap(p,q)<3))continue;
     const id=pieces.length;pieces.push(p);T.push(...scaled.map(t=>({...t,pieceId:id})));
