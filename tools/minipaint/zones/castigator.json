@@ -1,0 +1,132 @@
+{
+ "source": "RawModels/PuntGunCastigator.stl",
+ "note": "Castigator au Punt Gun (Pèlerins), même sculpture que models3d/castigator.js (repère du jeu : x, z, -y du STL). Repère du STL : mm, Z vers le haut, -Y = face. Peint d'après le concept (robe et cape noires, toque de fourrure à croix de laiton, masque à gaz, icônes dorées). out : remplace la sculpture castigator du jeu.",
+ "type": "rules",
+ "defs": [
+  [
+   "gt",
+   "(x - 20.97) * 0.4835 - (y + 17.07) * 0.8745 + (z - 29.49) * 0.0394"
+  ],
+  [
+   "gu",
+   "z - 29.49 - gt * 0.0394"
+  ],
+  [
+   "gs",
+   "(x - 20.97) * 0.8756 + (y + 17.07) * 0.4838"
+  ],
+  [
+   "fwd",
+   "(x - 11.5) * 0.5 + (8.5 - y) * 0.866"
+  ],
+  [
+   "side",
+   "(x - 11.5) * 0.866 - (8.5 - y) * 0.5"
+  ],
+  [
+   "rr",
+   "np.hypot(x - 11.5, 8.5 - y)"
+  ],
+  [
+   "ico",
+   "(((y < 6.6) & (box(8.4, 11.8, None, None, 14.4, 21.6) | box(11.7, 15.6, None, None, 14.6, 19.4))) | (box(11.5, 17.5, None, None, 20.3, 29.3) & (np.abs(-y - (0.616 * x + 0.192 * z - 26.876)) < 0.8)) | box(8.6, 11.6, 11, 16.4, 21.3, 27.7) | box(6.8, 12.3, None, 3.5, 23, 26.6)) & (relief_at(2) > 0.1)"
+  ],
+  [
+   "gun",
+   "(gt > -24.5) & (gt < 7) & (np.abs(gs) < 1.4) & (gu > -7) & (gu < 4)"
+  ]
+ ],
+ "names": [
+  "robe noire",
+  "cape noire",
+  "cuir",
+  "fer",
+  "fourrure noire",
+  "masque",
+  "laiton",
+  "ocre",
+  "icône",
+  "gunmetal",
+  "bois"
+ ],
+ "default": "robe noire",
+ "rules": [
+  [
+   "cape noire",
+   "(fwd < -3) | (np.abs(side) > 7) | ((x > 18.3) & (y > 0))"
+  ],
+  [
+   "cuir",
+   "(z < 2.4) & ((x < 8.4) | ((x > 17.2) & (x < 20.8) & (z < 2.0)))"
+  ],
+  [
+   "cuir",
+   "(z > 19) & (z < 22.5) & (rr < 8.2) & (y < 11)"
+  ],
+  [
+   "fer",
+   "(z > 17.8) & (z < 19.6) & (rr < 8.2) & (y < 12) & (relief > 0.1)"
+  ],
+  [
+   "laiton",
+   "box(2.0, 7.8, 3.5, 9.5, 10.2, 17.8) & (relief_at(1.5) > 0.35)"
+  ],
+  [
+   "cape noire",
+   "z > 27.5"
+  ],
+  [
+   "fer",
+   "(z > 23) & (rr > 7)"
+  ],
+  [
+   "cuir",
+   "(z > 22) & (gt > -25) & (gt < -6) & (np.hypot(gu, gs) < 3.4)"
+  ],
+  [
+   "icône",
+   "ico"
+  ],
+  [
+   "ocre",
+   "ico & (relief > 0.13)"
+  ],
+  [
+   "fourrure noire",
+   "(z > 32.8) & (y > 5)"
+  ],
+  [
+   "laiton",
+   "(z > 32.4) & (y < 7.85) & (x > 11.9) & (x < 14.6)"
+  ],
+  [
+   "masque",
+   "box(10.2, 14.8, None, 9.2, 29.6, 32.85)"
+  ],
+  [
+   "fer",
+   "ball(12.2, 7.3, 31.2, 0.75) | ball(11.1, 7.6, 32.5, 0.65)"
+  ],
+  [
+   "gunmetal",
+   "gun"
+  ],
+  [
+   "bois",
+   "gun & (gt <= -21)"
+  ],
+  [
+   "bois",
+   "(z > 32.35) & (gt > -14.8) & (gt < -10.6) & (np.abs(gs) < 3)"
+  ],
+  [
+   "cuir",
+   "(gt > -15.5) & (gt < -10.5) & (gu < -0.6) & (gu > -4) & ((np.abs(gs) > 0.8) | (gu < -2.2)) & (np.abs(gs) < 3)"
+  ]
+ ],
+ "out": "castigator_hd",
+ "feet": [
+  12.8,
+  9.4
+ ]
+}

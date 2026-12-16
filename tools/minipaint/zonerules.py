@@ -8,9 +8,12 @@ du numpy sur les coordonnées du STL (mm, Z vers le haut, Y vers le dos, -Y = fa
   ball(cx, cy, cz, r)          boule
   tube([[x, y, z], ...], r)    distance à une ligne brisée inférieure à r (r peut varier par point)
   relief                       hauteur au-dessus de la surface lissée (mm) : chaînes, rivets, bijoux en saillie
+  relief_at(cell)              idem, surface lissée sur un rayon d'environ 1,5 × cell mm (pièces plus larges : croix, plaques)
   noise(cell, seed)            bruit lissé entre 0 et 1, grain cell en mm (ou [cx, cy, cz] : grain étiré, coulures)
   cyl(c, a)                    (hauteur, rayon, angle en degrés) autour de l'axe passant par c, de direction a
   part('nom', ...)             sommets des pièces nommées (modèle assemblé de plusieurs STL, spec 'parts')
+La spec peut aussi donner 'defs' : [nom, expression] évaluées dans l'ordre avant les règles, puis
+utilisables par nom (repère local d'une arme, distance à un axe…).
 Les fichiers sont écrits à la main pour ce projet : ils sont évalués tels quels.
 """
 import numpy as np
@@ -70,14 +73,16 @@ def zones(spec, P, N, F=None, part=None):
     (modèle en plusieurs pièces), pour les règles part('nom')."""
     names = spec['names']; out = np.full(len(P), names.index(spec['default']))
     x, y, z = P.T; nx, ny, nz = N.T
-    rel = relief(P, N) if any('relief' in e for _, e in spec['rules']) else None
+    rel = relief(P, N) if any('relief' in e for _, e in spec['rules'] + spec.get('defs', [])) else None
     lim = lambda v, a, b: (v >= (-np.inf if a is None else a)) & (v <= (np.inf if b is None else b))
     env = dict(np=np, x=x, y=y, z=z, nx=nx, ny=ny, nz=nz,
                box=lambda x0, x1, y0, y1, z0, z1: lim(x, x0, x1) & lim(y, y0, y1) & lim(z, z0, z1),
                ball=lambda cx, cy, cz, r: (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < r * r,
                tube=lambda pts, r: _tube(P, pts, r), noise=lambda cell, seed=0: noise(P, cell, seed), relief=rel,
-               cyl=lambda c, a: _cyl(P, c, a),
+               cyl=lambda c, a: _cyl(P, c, a), relief_at=lambda c: relief(P, N, cell=c),
                part=lambda *ns: np.isin(part, [[p['name'] for p in spec['parts']].index(n) for n in ns]))
+    for name, expr in spec.get('defs', []):
+        env[name] = eval(expr, {'__builtins__': {}}, env)
     for name, expr in spec['rules']:
         m = eval(expr, {'__builtins__': {}}, env)
         out[np.broadcast_to(m, out.shape)] = names.index(name)
