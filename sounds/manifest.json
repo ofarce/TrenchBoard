@@ -1,0 +1,315 @@
+{
+ "_doc": "Nom de son -> variantes (chemins relatifs à ce dossier). Forme longue : {files, gain (1), rate (hauteur de base, 1), pitch (variation aléatoire, 0.06), loop}. Noms : step, stepD, gun, gunD, gunG, sg_pump, sg_hpump, sg_auto, sg_blunder, sg_punt, flesh, fleshD, clang, whoosh, spell, ooa, ooaD, dice, bell, end, boom, thunder, pain / pain_<voix>, death / death_<voix> (voix : human, sultan, pilgrim, heretic, undead, demon), boucles : rain, storm, ash, ambience ; distant = explosions lointaines du fond sonore. Un nom absent garde le son synthétisé. Sources et licences : CREDITS.md.",
+ "gun": {
+  "files": [
+   "guns/rif1917a_01.wav",
+   "guns/rif1917a_02.wav",
+   "guns/rif1917b_01.wav",
+   "guns/rif1917b_02.wav",
+   "guns/arisaka_01.wav",
+   "guns/arisaka_02.wav",
+   "guns/mosin_01.wav",
+   "guns/mosin_02.wav"
+  ],
+  "gain": 0.75
+ },
+ "sg_pump": {
+  "files": [
+   "guns/m12a_01.wav",
+   "guns/m12a_02.wav",
+   "guns/nova_01.wav",
+   "guns/nova_02.wav"
+  ],
+  "gain": 0.8
+ },
+ "sg_hpump": {
+  "files": [
+   "guns/moss_01.wav",
+   "guns/moss_02.wav",
+   "guns/moss_03.wav"
+  ],
+  "gain": 0.9,
+  "rate": 0.88
+ },
+ "sg_auto": {
+  "files": [
+   "guns/m12b_01.wav",
+   "guns/m12b_02.wav"
+  ],
+  "gain": 0.8,
+  "rate": 1.05
+ },
+ "sg_blunder": {
+  "files": [
+   "guns/blackpowder_01.wav",
+   "guns/blackpowder_02.wav",
+   "guns/blackpowder_03.wav",
+   "guns/blackpowder_04.wav",
+   "guns/blackpowder_05.wav",
+   "guns/blackpowder_06.wav"
+  ],
+  "gain": 0.9,
+  "rate": 0.85
+ },
+ "sg_punt": {
+  "files": [
+   "guns/unknown_01.wav",
+   "guns/unknown_02.wav",
+   "guns/unknown_03.wav",
+   "guns/unknown_04.wav"
+  ],
+  "gain": 1,
+  "rate": 0.72
+ },
+ "boom": {
+  "files": [
+   "world/cannon_hit.ogg",
+   "world/cannon_hit_wall.ogg"
+  ],
+  "gain": 1,
+  "rate": 0.85
+ },
+ "distant": {
+  "files": [
+   "world/distant_explosion.wav",
+   "world/cannon_fire.ogg"
+  ],
+  "gain": 0.8,
+  "rate": 0.7,
+  "pitch": 0.12
+ },
+ "clang": {
+  "files": [
+   "melee/clash_1.ogg",
+   "melee/clash_10.ogg",
+   "melee/clash_2.ogg",
+   "melee/clash_3.ogg",
+   "melee/clash_4.ogg",
+   "melee/clash_5.ogg",
+   "melee/clash_6.ogg",
+   "melee/clash_7.ogg",
+   "melee/clash_8.ogg",
+   "melee/clash_9.ogg"
+  ],
+  "gain": 0.7
+ },
+ "whoosh": {
+  "files": [
+   "melee/swish_1.wav",
+   "melee/swish_2.wav",
+   "melee/swish_3.wav",
+   "melee/swish_4.wav",
+   "melee/swish_5.wav",
+   "melee/swish_6.wav",
+   "melee/swish_7.wav",
+   "melee/swish_8.wav"
+  ],
+  "gain": 0.8
+ },
+ "flesh": {
+  "files": [
+   "melee/knifeSlice.ogg",
+   "melee/knifeSlice2.ogg",
+   "melee/chop.ogg",
+   "melee/splat_7.flac",
+   "melee/splat_8.flac"
+  ],
+  "gain": 0.8
+ },
+ "fleshD": {
+  "files": [
+   "melee/splat_1.flac",
+   "melee/splat_2.flac",
+   "melee/splat_3.flac",
+   "melee/splat_4.flac",
+   "melee/splat_5.flac",
+   "melee/splat_6.flac"
+  ],
+  "gain": 0.85,
+  "rate": 0.85
+ },
+ "step": {
+  "files": [
+   "world/footstep00.ogg",
+   "world/footstep01.ogg",
+   "world/footstep02.ogg",
+   "world/footstep03.ogg",
+   "world/footstep04.ogg",
+   "world/footstep05.ogg",
+   "world/footstep06.ogg",
+   "world/footstep07.ogg",
+   "world/footstep08.ogg",
+   "world/footstep09.ogg"
+  ],
+  "gain": 0.55,
+  "pitch": 0.1
+ },
+ "dice": {
+  "files": [
+   "world/dice_1.wav",
+   "world/dice_2.wav",
+   "world/dice_3.wav",
+   "world/dice_4.wav",
+   "world/dice_5.wav",
+   "world/dice_6.wav"
+  ],
+  "gain": 0.6
+ },
+ "rain": {
+  "files": [
+   "world/rain.ogg"
+  ],
+  "gain": 2.2,
+  "loop": true,
+  "pitch": 0
+ },
+ "storm": {
+  "files": [
+   "world/storm.ogg"
+  ],
+  "gain": 1.8,
+  "loop": true,
+  "pitch": 0
+ },
+ "pain": {
+  "files": [
+   "voices/hurt_01.flac",
+   "voices/hurt_02.flac",
+   "voices/hurt_03.flac",
+   "voices/hurt_04.flac",
+   "voices/hurt_05.flac",
+   "voices/hurt_06.flac",
+   "voices/hurt_07.flac",
+   "voices/hurt_08.flac",
+   "voices/hurt_09.flac",
+   "voices/hurt_10.flac",
+   "voices/hurt_11.flac",
+   "voices/hurt_12.flac",
+   "voices/hurt_13.flac",
+   "voices/hurt_14.flac",
+   "voices/hurt_15.flac",
+   "voices/grunt_01.wav",
+   "voices/grunt_03.wav",
+   "voices/grunt_05.wav",
+   "voices/grunt_09.wav",
+   "voices/grunt_11.wav",
+   "voices/grunt_12.wav",
+   "voices/grunt_15.wav"
+  ],
+  "gain": 0.6
+ },
+ "death": {
+  "files": [
+   "voices/grunt_02.wav",
+   "voices/grunt_04.wav",
+   "voices/grunt_06.wav",
+   "voices/grunt_07.wav",
+   "voices/grunt_08.wav",
+   "voices/grunt_10.wav",
+   "voices/grunt_13.wav",
+   "voices/grunt_14.wav"
+  ],
+  "gain": 0.65
+ },
+ "pain_heretic": {
+  "files": [
+   "voices/hurt_01.flac",
+   "voices/hurt_02.flac",
+   "voices/hurt_03.flac",
+   "voices/hurt_04.flac",
+   "voices/hurt_05.flac",
+   "voices/hurt_06.flac",
+   "voices/hurt_07.flac",
+   "voices/hurt_08.flac",
+   "voices/hurt_09.flac",
+   "voices/hurt_10.flac",
+   "voices/hurt_11.flac",
+   "voices/hurt_12.flac",
+   "voices/hurt_13.flac",
+   "voices/hurt_14.flac",
+   "voices/hurt_15.flac",
+   "voices/grunt_01.wav",
+   "voices/grunt_03.wav",
+   "voices/grunt_05.wav",
+   "voices/grunt_09.wav",
+   "voices/grunt_11.wav",
+   "voices/grunt_12.wav",
+   "voices/grunt_15.wav"
+  ],
+  "gain": 0.6,
+  "rate": 0.85
+ },
+ "death_heretic": {
+  "files": [
+   "voices/grunt_02.wav",
+   "voices/grunt_04.wav",
+   "voices/grunt_06.wav",
+   "voices/grunt_07.wav",
+   "voices/grunt_08.wav",
+   "voices/grunt_10.wav",
+   "voices/grunt_13.wav",
+   "voices/grunt_14.wav"
+  ],
+  "gain": 0.65,
+  "rate": 0.85
+ },
+ "pain_undead": {
+  "files": [
+   "voices/moan_1.mp3",
+   "voices/moan_2.mp3",
+   "voices/moan_3.mp3",
+   "voices/moan_4.mp3",
+   "voices/moan_5.mp3"
+  ],
+  "gain": 0.5,
+  "rate": 0.85,
+  "pitch": 0.1
+ },
+ "death_undead": {
+  "files": [
+   "voices/moan_1.mp3",
+   "voices/moan_2.mp3",
+   "voices/moan_3.mp3",
+   "voices/moan_4.mp3",
+   "voices/moan_5.mp3"
+  ],
+  "gain": 0.6,
+  "rate": 0.7,
+  "pitch": 0.1
+ },
+ "pain_demon": {
+  "files": [
+   "voices/demon_grunt_01.ogg",
+   "voices/demon_grunt_02.ogg",
+   "voices/demon_grunt_03.ogg",
+   "voices/demon_grunt_04.ogg",
+   "voices/demon_grunt_05.ogg",
+   "voices/demon_hurt_01.ogg",
+   "voices/demon_hurt_02.ogg",
+   "voices/demon_hurt_03.ogg",
+   "voices/demon_monster_01.ogg",
+   "voices/demon_monster_02.ogg",
+   "voices/demon_monster_04.ogg",
+   "voices/demon_monster_06.ogg"
+  ],
+  "gain": 0.7,
+  "rate": 0.7,
+  "pitch": 0.1
+ },
+ "death_demon": {
+  "files": [
+   "voices/demon_roar_01.ogg",
+   "voices/demon_roar_02.ogg",
+   "voices/demon_roar_03.ogg",
+   "voices/demon_scream_01.ogg",
+   "voices/demon_scream_02.ogg",
+   "voices/demon_troll_01.ogg",
+   "voices/demon_troll_02.ogg",
+   "voices/demon_howl.ogg",
+   "voices/demon_troll_roars.ogg"
+  ],
+  "gain": 0.8,
+  "rate": 0.65,
+  "pitch": 0.1
+ }
+}

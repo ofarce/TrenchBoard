@@ -224,6 +224,7 @@ const SFX = (() => {
   // ---- Fond sonore : guerre lointaine (grondement continu, canons et fusillades étouffés) ----
   let amb = null;
   const ambBoom = () => { const t = ctx.currentTime + 0.05, v = 0.10 + Math.random()*0.16;
+    if(samples.distant){ const s = samples.distant, p = playSample(s, ambOut, 0.05); p.g.gain.value = s.gain * v * 2.5; return; }   // explosion lointaine enregistrée
     const g = ctx.createGain(); env(g, t, v, 0.04, 1.8 + Math.random()); out2(chain(noise(t, 2.2), filt('lowpass', 160 + Math.random()*120), g));
     const o = osc('sine', 62 + Math.random()*20, t, 1.4), go = ctx.createGain(); env(go, t, v*1.2, 0.03, 1.2); o.frequency.exponentialRampToValueAtTime(30, t + 1.1); out2(chain(o, go)); };
   const ambCrackle = () => { const n = 3 + Math.floor(Math.random()*10); let t = ctx.currentTime + 0.05;
@@ -238,6 +239,7 @@ const SFX = (() => {
     const rum = mk(90, 0.7, 0.45, 'lowpass');     // grondement lointain
     mk(380, 0.5, 0.035, 'bandpass');               // souffle
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.09; const lg = ctx.createGain(); lg.gain.value = 0.18; lfo.connect(lg); lg.connect(rum.gain); lfo.start(); srcs.push(lfo);
+    if(samples.ambience) srcs.push(playSample(Object.assign({}, samples.ambience, {loop:true, pitch:0}), ambOut).src);   // bruit de front enregistré, par-dessus le grondement
     amb = {gain:ambOut, srcs, timer:setTimeout(ambTick, 1500)}; musicStart();
   };
   // ---- Voix : cris de blessure et de mort par faction (synthèse formantique : dent de scie + filtres de voyelle) ----
@@ -276,8 +278,10 @@ const SFX = (() => {
     if(wx){ try { wx.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4); wx.srcs.forEach(x => x.stop(ctx.currentTime + 1.5)); } catch(e) {} wx = null; }
     if(!kind || kind === 'none' || muted || !ensure()) return;
     const gn = ctx.createGain(); gn.gain.value = 0.0001; gn.gain.setTargetAtTime(kind === 'rain' || kind === 'storm' ? (kind === 'storm' ? 0.26 : 0.17) : 0.05, ctx.currentTime, 1.2); gn.connect(master);
+    const smp = samples[kind] || (kind === 'storm' && samples.rain);   // boucle enregistrée si le manifeste en fournit une
+    if(smp){ wx = {gain:gn, srcs:[playSample(Object.assign({}, smp, {loop:true, pitch:0}), gn).src], kind}; return; }
     const s1 = ctx.createBufferSource(); s1.buffer = noiseBuf; s1.loop = true; s1.start(0, Math.random()); const f = filt(kind === 'ash' ? 'lowpass' : 'bandpass', kind === 'ash' ? 500 : 3400, 0.6); s1.connect(f); f.connect(gn);
-    wx = {gain:gn, srcs:[s1]};
+    wx = {gain:gn, srcs:[s1], kind};
   };
 
   // ---- Musique adaptative : nappe grave, tambours, cordes dissonantes qui montent avec la tension (pertes, avancée de la partie) ----
@@ -307,7 +311,26 @@ const SFX = (() => {
     if(!mus) return; const m = mus; mus = null; m.timers.forEach(clearTimeout);
     try { m.out.gain.cancelScheduledValues(ctx.currentTime); m.out.gain.setValueAtTime(m.out.gain.value, ctx.currentTime); m.out.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + (now ? 0.02 : 2.5)); const end = ctx.currentTime + (now ? 0.1 : 2.7); [...m.oscs, ...m.strOsc, m.lfo, m.trem].forEach(o => o.stop(end)); } catch(e) {}
   };
-  const play = name => { try { if(!ensure()) return; sounds[name](); } catch(e) { if(name !== '__noop') console.warn('SFX', name, e); } };
+  // ---- Échantillons réels (CC0) : sounds/manifest.json associe un nom de son à une ou plusieurs variantes ----
+  // { "gun": ["gun_1.ogg", "gun_2.ogg"], "pain_human": [...], "rain": {"files": ["rain.ogg"], "loop": true, "gain": 0.5} }
+  // Un son présent dans le manifeste remplace la synthèse ; sinon on garde la version synthétisée.
+  const samples = {}, decoded = {}; let manifestReq = null;
+  const loadSamples = () => {
+    if(manifestReq || !ctx) return; const base = 'sounds/';
+    const fetchBuf = f => decoded[f] || (decoded[f] = fetch(base + f).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && new Promise(res => ctx.decodeAudioData(a, res, () => res(null)))).catch(() => null));   // un fichier partagé par plusieurs sons n'est chargé qu'une fois
+    manifestReq = fetch(base + 'manifest.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(man => Promise.all(Object.keys(man).filter(k => k[0] !== '_').map(k => {
+      const e = Array.isArray(man[k]) ? {files:man[k]} : man[k];
+      return Promise.all((e.files || []).map(fetchBuf))
+        .then(bufs => { bufs = bufs.filter(Boolean); if(bufs.length) samples[k] = {bufs, gain:e.gain == null ? 1 : e.gain, loop:!!e.loop, rate:e.rate || 1, pitch:e.pitch == null ? 0.06 : e.pitch, last:-1}; });
+    })));
+  };
+  const sampleFor = name => samples[name] || (name.includes('_') && /^(pain|death)_/.test(name) ? samples[name.split('_')[0]] : null);
+  const playSample = (s, dest = master, when = 0) => {
+    let i = Math.floor(Math.random() * s.bufs.length); if(s.bufs.length > 1 && i === s.last) i = (i + 1) % s.bufs.length; s.last = i;   // pas deux fois la même variante d'affilée
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = s.bufs[i]; src.loop = s.loop; src.playbackRate.value = s.rate * (1 + (Math.random() - 0.5) * 2 * s.pitch); g.gain.value = s.gain;
+    src.connect(g); g.connect(dest); src.start(ctx.currentTime + when, s.loop ? Math.random() * s.bufs[i].duration : 0); return {src, g};
+  };
+  const play = name => { try { if(!ensure()) return; loadSamples(); const s = sampleFor(name); if(s && !s.loop) playSample(s); else sounds[name](); } catch(e) { if(name !== '__noop') console.warn('SFX', name, e); } };
   const api = {
     play,
     step: d => play(d ? 'stepD' : 'step'), end: () => play('end'), bell: () => play('bell'), dice: () => play('dice'), gun: k => play(k === 'red' ? 'gunD' : k === 'green' ? 'gunG' : (k && SHOTGUNS[k]) ? 'sg_' + k : 'gun'), flesh: d => play(d ? 'fleshD' : 'flesh'), clang: () => play('clang'), whoosh: () => play('whoosh'), ooa: (d, vt) => { play(d ? 'ooaD' : 'ooa'); if(!d && vt) setTimeout(() => speak('death', vt), 120); },   // cri de mort selon la faction
