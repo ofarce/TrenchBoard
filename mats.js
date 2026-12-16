@@ -2,7 +2,7 @@
 // ===== Tapis de jeu : quatre surfaces peintes par le code (Wasteland, Herbe, Urbain, Glace) =====
 // Chaque tapis produit trois toiles alignées : couleur, relief (bump) et rugosité (0 = miroir d'eau, 255 = mat).
 // Purement visuel : aucune règle n'en dépend. Toutes les coordonnées de peinture sont en pouces.
-const MAT_HI = 4096, MAT_LO = 2048, MAT_PX = 1024;   // pixels : couleur, relief et rugosité, champs calculés pixel par pixel (lissés à l'agrandissement)
+const MAT_HI = 4096, MAT_LO = 2048, MAT_PX = 2048;   // pixels : couleur, relief et rugosité, champs calculés pixel par pixel (lissés à l'agrandissement)
 // gain : exposition du sol en 3D, pour que les tapis clairs ne soient pas brûlés par l'éclairage
 const MATS = {
   wasteland:{label:'Wasteland', gain:.86, paint:matWasteland, outer:{base:'#4b3826', dark:'36,24,14', light:'132,102,66', lip:'150,118,78'}},
@@ -93,8 +93,8 @@ function matKit(){
   });
   const grit = () => {   // grain final à pleine résolution : garde le tapis net de près
     const q = document.createElement('canvas'); q.width = q.height = 256; const x = q.getContext('2d'), im = x.createImageData(256, 256);
-    for(let i = 0; i < im.data.length; i += 4){ const v = random(); im.data[i] = im.data[i + 1] = im.data[i + 2] = v < .5 ? 0 : 255; im.data[i + 3] = Math.abs(v - .5) * 46; }
-    x.putImageData(im, 0, 0); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = g.createPattern(q, 'repeat'); g.fillRect(0, 0, MAT_HI, MAT_HI); g.restore();
+    for(let i = 0; i < im.data.length; i += 4){ const v = random(); im.data[i] = im.data[i + 1] = im.data[i + 2] = v < .5 ? 0 : 255; im.data[i + 3] = Math.abs(v - .5) * 22; }
+    x.putImageData(im, 0, 0); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = 'blur(.7px)'; g.fillStyle = g.createPattern(q, 'repeat'); g.fillRect(0, 0, MAT_HI, MAT_HI); g.restore();   // grain léger et adouci : texture sans effet de sable
   };
   return {W, H, area:W * H / 1296, c, g, relief, h, rough, r, random, R, pick, noise, fbm, worley, layer, blob, glow, stone, plank, branch, crack, puddles, grit, grey};
 }
