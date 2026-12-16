@@ -109,7 +109,11 @@ def load(spec, root):
     Chaque sommet garde l'indice de sa pièce dans l'attribut 'part'. À appeler dans Blender."""
     import os, bpy, numpy as np
     if 'parts' not in spec:
-        bpy.ops.wm.stl_import(filepath=os.path.join(root, spec['source'])); return bpy.context.selected_objects[0]
+        src = os.path.join(root, spec['source'])
+        if src.lower().endswith('.obj'):   # OBJ : coordonnées brutes du fichier, sans conversion d'axes (comme un STL)
+            bpy.ops.wm.obj_import(filepath=src, forward_axis='Y', up_axis='Z')
+        else: bpy.ops.wm.stl_import(filepath=src)
+        return bpy.context.selected_objects[0]
     objs = []
     for i, p in enumerate(spec['parts']):
         bpy.ops.wm.stl_import(filepath=os.path.join(root, p['file'])); o = bpy.context.selected_objects[0]

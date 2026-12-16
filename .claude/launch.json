@@ -24,6 +24,18 @@
         "127.0.0.1"
       ],
       "port": 8766
+    },
+    {
+      "name": "trenchboard-3",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8767",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 8767
     }
   ]
 }
