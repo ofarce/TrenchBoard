@@ -105,7 +105,7 @@ const Tabletop3D = (() => {
     const flat = (pts2, s, col) => { const sh = new THREE.Shape(pts2.map(([x, y]) => new THREE.Vector2(x*s, y*s))); return new THREE.ExtrudeGeometry(sh, {depth:.06, bevelEnabled:true, bevelSize:.012, bevelThickness:.012, bevelSegments:2}).translate(0, 0, -.03); };
     P.down = [[flat([[-.04, .34], [.04, .34], [.04, .14], [.11, .14], [0, .01], [-.11, .14], [-.04, .14]], 1), resin(TOK_COL.down, .3), 0, 0, 0]];
     // coche d'activation : grande, verte, cernée de noir (coque noire légèrement plus grosse, vue par l'arrière)
-    const chk = flat([[-.13, .17], [-.08, .22], [-.03, .14], [.1, .33], [.15, .28], [-.03, .03]], 1.9); chk.computeBoundingBox();
+    const chk = flat([[-.13, .17], [-.08, .22], [-.03, .14], [.1, .33], [.15, .28], [-.03, .03]], 2.4); chk.computeBoundingBox();
     const cb = chk.boundingBox, cx = (cb.min.x + cb.max.x)/2, cy = (cb.min.y + cb.max.y)/2; chk.translate(-cx, -cy, 0);
     const rim = new THREE.MeshStandardMaterial({color:0x000000, roughness:.6, side:THREE.BackSide});
     P.act = [[chk, resin(TOK_COL.act, .3, .1), cx, cy + .04, 0], [chk, rim, cx, cy + .04, 0, 1.16]];
@@ -131,7 +131,8 @@ const Tabletop3D = (() => {
     if(e.sig !== sig){ e.sig = sig;
       while(e.grp.children.length) e.grp.remove(e.grp.children[0]);
       const dist = u.r*1.18 + .24; let a = .55;   // en arc autour du socle, devant à droite (vu de la position de jeu par défaut)
-      for(const [k, n] of items) for(let i = 0; i < n; i++){
+      if(items.some(([k]) => k === 'act')){ const m = makeToken('act'); m.position.set(0, .14, u.r*.8); e.grp.add(m); }   // coche d'activation : debout sur le bord avant du socle (dessus à 0,14)
+      for(const [k, n] of items) for(let i = 0; i < n && k !== 'act'; i++){
         const m = makeToken(k), d = dist + (i % 2)*.12;   // les jetons d'un même type se serrent sur deux rangs
         m.position.set(Math.sin(a)*d, 0, Math.cos(a)*d);
         m.rotation.y = (k === 'down' || k === 'act' || k === 'sin') ? 0 : Math.random()*6.28;   // flèche, coche et crâne regardent le joueur

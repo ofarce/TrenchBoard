@@ -220,13 +220,17 @@ async function animatePath(u, path){
   const n = path.length - 1, [sx, sy] = path[0], [ex, ey] = path[n];
   const len = Math.hypot(ex - sx, ey - sy), dur = len/6*1000*(G.fast ? .22 : 1), hop = Math.min(0.6, 0.2 + len*0.03), t0 = performance.now();
   if(len > .01) u.hopDir = [(ex - sx)/len, (ey - sy)/len];
+  // position recalculée à chaque image (et non plus à chaque case de 0,5″, ce qui saccadait) ; les règles restent vérifiées case par case
+  const at = t => { u.x = sx + (ex - sx)*t; u.y = sy + (ey - sy)*t; u.hop = hop*Math.sin(Math.PI*t); u.lean = .2*Math.sin(Math.PI*Math.min(1, t*1.15)); };   // penchée vers l'avant, redressée avant de toucher la table
+  const frame = () => new Promise(r => { const id = setTimeout(r, 50); requestAnimationFrame(() => { clearTimeout(id); r(); }); });   // image suivante (repli si l'onglet est en arrière-plan)
   try{
     for(let i = 1; i <= n; i++){
-      const last = i === n; u.x = path[i][0]; u.y = path[i][1];
+      const ti = i/n, last = i === n;
+      for(let f; (f = (performance.now() - t0)/dur) < ti; ){ at(f); await frame(); }
+      u.x = path[i][0]; u.y = path[i][1];
       if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation(); await trenchMineStep(u, last); if(typeof breatheMineStep==='function')await breatheMineStep(u, last); if(u.dead || u.down)return;
       if(last) break;
-      const t = i/n; u.x = sx + (ex - sx)*t; u.y = sy + (ey - sy)*t; u.hop = hop*Math.sin(Math.PI*t); u.lean = .2*Math.sin(Math.PI*Math.min(1, t*1.15));   // penchée vers l'avant, redressée avant de toucher la table
-      const wait = t0 + dur*t - performance.now(); if(wait > 1) await sleep(wait);
+      at(ti);
     }
   } finally { delete u.hop; delete u.lean; delete u.hopDir; }
   u.x = ex; u.y = ey; if(typeof SFX !== 'undefined') SFX.base(typeof baseSurface === 'function' ? baseSurface(u) : 'mud');   // « toc » du socle reposé : bois, pierre ou boue
