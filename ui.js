@@ -1024,6 +1024,7 @@ function draw(){
   (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(255,200,60,.2)'; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
     if(G.cur && G.mode && (G.mode.type === 'fight' || G.mode.type === 'shoot') && cacheTargets(G.cur, G.mode.type === 'fight' ? 'melee' : 'ranged').includes(c)){ ctx.strokeStyle = '#ff5544'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(c.x), px(c.y), s + 6, 0, 7); ctx.stroke(); } });
   (G.objectives || []).forEach(o => { const c = claimControl(o), col = c < 0 ? '#e8d27a' : OWNER_COL[c]; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col + '22'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.fillRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.strokeRect(px(o.x), px(o.y), px(o.w), px(o.h)); ctx.setLineDash([]); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px(o.cx - 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx + 0.6), px(o.cy + 0.6)); ctx.moveTo(px(o.cx + 0.6), px(o.cy - 0.6)); ctx.lineTo(px(o.cx - 0.6), px(o.cy + 0.6)); ctx.stroke(); const cc = claimCounts(o); ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; [0, 1].forEach(sd => { ctx.fillStyle = OWNER_COL[sd]; ctx.fillText(cc.on[sd] + ' sur la ruine', px(o.cx), px(o.cy) + px(1.7) + sd * 15); }); ctx.restore(); });   // décompte des deux camps (v1.1 : seuls les modèles sur la ruine comptent)
+  if(typeof drawPermanentAuras === 'function') drawPermanentAuras();   // auras permanentes (instruments, chants, bannières…), sous les zones de déplacement
   if(G.reachCells.length){ ctx.fillStyle = G.mode && G.mode.type === 'retreat' ? 'rgba(240,180,60,.28)' : 'rgba(90,220,130,.28)'; ctx.fill(reachOutline(G.reachCells), 'evenodd'); }
   if(G.phase==='terrain'){
     const selected=G.terrainSelected===null?null:G.terrainPieces[G.terrainSelected];
@@ -1573,14 +1574,26 @@ function showHelp(){
   </div><div class="btns"><button onclick="$('#modal').classList.add('hidden')">Fermer</button></div></div>`;
 }
 
+function bindBoardCanvas(c){
+  c.addEventListener('click', e => { const p = evtPos(e); boardClick(p.x, p.y); });
+  c.addEventListener('contextmenu', e => { e.preventDefault(); boardRightClick(); });
+  c.addEventListener('mousemove', e => { if(!G) return; G.hover = evtPos(e); updateHover(); });
+  c.addEventListener('mouseleave', () => { if(G){ G.hover = null; updateHover(); } });
+}
+// En 2D, les portraits viennent de trench-companion.com (sans CORS) : le canvas devient « contaminé » et WebGL refuse ensuite
+// de s'en servir comme calque au sol en 3D (auras, objectifs, zones de déplacement invisibles). Le marquage étant définitif,
+// on repart d'un canvas neuf au passage en 3D, où les portraits ne sont pas dessinés sur ce canvas.
+function untaintBoardCanvas(){
+  if(!cv) return; try { ctx.getImageData(0, 0, 1, 1); return; } catch(e){}
+  const n = cv.cloneNode(false); n.width = cv.width; n.height = cv.height; cv.replaceWith(n);
+  cv = n; ctx = cv.getContext('2d'); bindBoardCanvas(cv);
+  if(typeof R3 !== 'undefined' && R3 && R3.tex){ R3.tex.image = cv; R3.tex.needsUpdate = true; }
+}
 window.addEventListener('DOMContentLoaded', () => {
   cv = $('#cv'); ctx = cv.getContext('2d'); cv.width = BW*SC; cv.height = BH*SC;
   updateNetworkStatus();window.addEventListener('online',updateNetworkStatus);window.addEventListener('offline',updateNetworkStatus);window.addEventListener('resize',layoutActiveBanners);
   setupPlayerSettings();builderEvents(); pickEvents(); scenarioEvents(); renderPick(); frame();
-  cv.addEventListener('click', e => { const p = evtPos(e); boardClick(p.x, p.y); });
-  cv.addEventListener('contextmenu', e => { e.preventDefault(); boardRightClick(); });
-  cv.addEventListener('mousemove', e => { if(!G) return; G.hover = evtPos(e); updateHover(); });
-  cv.addEventListener('mouseleave', () => { if(G){ G.hover = null; updateHover(); } });
+  bindBoardCanvas(cv);
   $('#hist').addEventListener('mouseover', e => { const r = e.target.closest('.hrow'); G && (G.hl = r ? +r.dataset.uid : null); });
   $('#hist').addEventListener('mouseleave', () => { if(G) G.hl = null; });
   $('#fast').addEventListener('change', () => { if(G) G.fast = $('#fast').checked; });

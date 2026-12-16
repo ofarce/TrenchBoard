@@ -56,6 +56,7 @@ function resize3dBoard(){
 const elevOf = u => (typeof trainElev==='function'?trainElev(u.x,u.y,typeof trainLevel==='function'?trainLevel(u):false):0)+(typeof trenchElevation==='function'?trenchElevation(u.x,u.y):0);   // hauteur du sol sous la figurine (toit de wagon, remblai…)
 function setView(on){
   VIEW3D = on && typeof THREE !== 'undefined'; try { localStorage.setItem('tc_view3d', VIEW3D ? '1' : '0'); } catch(e){}
+  if(VIEW3D && typeof untaintBoardCanvas === 'function') untaintBoardCanvas();   // canvas contaminé par les portraits de la vue 2D : on le remplace
   if(VIEW3D && !R3) init3d();
   if(cv) cv.style.display = VIEW3D ? 'none' : 'block';
   if(R3){ R3.el.style.display = VIEW3D ? 'block' : 'none'; R3.badges.style.display = VIEW3D ? 'block' : 'none'; }
