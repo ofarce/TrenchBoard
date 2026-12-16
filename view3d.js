@@ -1652,10 +1652,10 @@ let MODEL_HD_ON = true; try { MODEL_HD_ON = localStorage.getItem('tc_hd') !== '0
 
 function loadModel3d(key, spec){
   if(!spec) return null;
-  const name = MODEL_HD_ON && MODEL_HD.has(key) ? key + '_hd' : key;
-  if(typeof THREE.GLTFLoader === 'undefined'){ if(!MODELS[name]){ MODELS[name] = {state:'error'}; if(typeof log === 'function') log('<small>Chargeur de modèles 3D (GLTFLoader) indisponible : connexion au CDN jsdelivr requise.</small>'); } return null; }
-  let m = MODELS[name]; if(m) return m.state === 'ready' ? m : null;
-  m = MODELS[name] = {state:'loading', group:null};
+  const name = MODEL_HD_ON && MODEL_HD.has(key) ? key + '_hd' : key;   // fichier chargé ; le cache MODELS reste indexé par la clé de sculpture (le plateau la consulte)
+  if(typeof THREE.GLTFLoader === 'undefined'){ if(!MODELS[key]){ MODELS[key] = {state:'error'}; if(typeof log === 'function') log('<small>Chargeur de modèles 3D (GLTFLoader) indisponible : connexion au CDN jsdelivr requise.</small>'); } return null; }
+  let m = MODELS[key]; if(m) return m.state === 'ready' ? m : null;
+  m = MODELS[key] = {state:'loading', group:null};
   const loader = new THREE.GLTFLoader();
   // 1) données embarquées (models3d/*.js, chargées à la demande : fonctionne sans serveur) ; 2) fichiers GLB via plusieurs racines possibles
   const fromEmbedded = async () => {
