@@ -210,7 +210,7 @@ function makeUnit(side, e, id, nameCount){
   (e.gp || []).forEach(n => powers.add(pn(n)));
   if(def.n === 'Sorcerer' && /courtofthesevenheadedserpent/.test(fkey)) powers.add(pn('Burning Inferno'));   // v1.1 : inné
   const u = {
-    items, powers, chooseMelee:alternativeMelee(x), sin:0, fly:def.fly, id, side, def, tid:def.id, name:def.n + (nameCount > 1 ? ' ' + nameCount : ''), cost:def.merc ? (def.glory || 3) * 40 : entryCost(fkey, e),
+    items, powers, chooseMelee:alternativeMelee(x), sin:0, fly:def.fly, id, side, def, tid:def.id, name:def.n + (nameCount > 1 ? ' ' + nameCount : ''), cost:def.merc ? (def.glory || 3) * 40 : entryCost(fkey, e) + (def.glory || 0) * 40,
     x:0, y:0, r:Math.max(def.base, 20)/25.4/2, move:def.move, rD:def.r + (e.leg === 'r' ? 1 : 0), mD:def.m + (e.leg === 'm' ? 1 : 0), arm:def.arm, aMod:arm.mod, sMod:sh.mod,
     armourId:x.armour, kw, abil, ranged, melee, gren, eq:x.equip, neg, bulky:!!arm.bulky, heavy, strong, regen:0,
     blood:0, bless:0, down:false, dead:false, acted:false, toughUsed:false, ft:e.ft || '', fort:false, placed:false,

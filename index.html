@@ -201,7 +201,7 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#6b5a22;bor
   <button id="replaySpeedBtn" onclick="cycleGameReplaySpeed()" style="display:none" title="Changer la vitesse de lecture">Vitesse ×1</button>
   <button id="replayStopBtn" onclick="stopGameReplay()" style="display:none" title="Arrêter le replay et revenir à la fin de partie">■ Stop</button>
   <span id="replayStatus" style="display:none" aria-live="polite"></span>
-  <button id="view3d" onclick="setView(!VIEW3D)" title="Bascule entre la vue 3D et la vue de dessus. En 3D : clic gauche + glisser = tourner, clic droit + glisser = déplacer, molette = zoom, double-clic = recentrer">Vue 2D</button>
+  <button id="view3d" onclick="setView(!VIEW3D)" title="Bascule entre la vue 3D et la vue de dessus. En 3D : ZQSD ou clic du milieu + glisser = déplacer, clic droit + glisser = pivoter, molette = zoom, double-clic = recentrer">Vue 2D</button>
   <select id="fxsel" onchange="setFx(this.value)" title="Effets de rendu : occlusion ambiante, halo, brume, étalonnage (vue 3D)"><option value="full">Effets : max</option><option value="light">Effets : léger</option><option value="off">Effets : aucun</option></select>
   <select id="wxsel" onchange="setWeather(this.value)" title="Ambiance : heure et météo (vue 3D)"><option value="standard">Ambiance : standard</option><option value="jour">Jour</option><option value="crepuscule">Crépuscule</option><option value="nuit">Nuit</option><option value="orage">Orage</option><option value="cendres">Cendres</option></select>
   <button id="restartBtn" onclick="restartGame()" style="display:none" title="Recommence la partie en cours avec les mêmes bandes et le même scénario (nouveau terrain)">↻ Recommencer</button>

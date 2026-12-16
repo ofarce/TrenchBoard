@@ -80,7 +80,15 @@ function bind3d(){
     return {x:Math.max(0, Math.min(BW, pt.x)), y:Math.max(0, Math.min(BH, pt.z))};
   };
   R3.pick = pick;
-  el.addEventListener('mousedown', e => { R3.drag = {b:e.button, x:e.clientX, y:e.clientY, moved:false}; });
+  // Souris : clic gauche = sélection, clic droit glissé = pivoter, clic du milieu glissé = déplacer, molette = zoom.
+  // Clavier : ZQSD (touches physiques, donc WASD en QWERTY) déplace la caméra, appliqué image par image dans render3d.
+  el.addEventListener('mousedown', e => { if(e.button === 1) e.preventDefault(); R3.drag = {b:e.button, x:e.clientX, y:e.clientY, moved:false}; });   // pas de défilement automatique au clic du milieu
+  R3.keys = new Set();
+  const CAM_KEYS = {KeyW:1, KeyA:1, KeyS:1, KeyD:1};
+  const typing = t => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  window.addEventListener('keydown', e => { if(CAM_KEYS[e.code] && VIEW3D && G && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target)){ R3.keys.add(e.code); e.preventDefault(); } });
+  window.addEventListener('keyup', e => R3.keys.delete(e.code));
+  window.addEventListener('blur', () => R3.keys.clear());
   window.addEventListener('mouseup', e => {
     const d = R3.drag; R3.drag = null; if(!d || e.target !== el) return;
     if(!d.moved && d.b === 0 && G){ const p = pick(e); if(p) boardClick(p.x, p.y); }
@@ -88,10 +96,10 @@ function bind3d(){
   });
   el.addEventListener('mousemove', e => {
     const d = R3.drag;
-    if(d && (e.buttons & 3)){
+    if(d && d.b !== 0 && (e.buttons & 6)){
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if(!d.moved && Math.hypot(dx, dy) < 5) return; d.moved = true; d.x = e.clientX; d.y = e.clientY;
-      R3.userCam = true; if(d.b === 0){ cam.yaw -= dx*0.006; cam.el = Math.max(0.28, Math.min(1.45, cam.el + dy*0.005)); }
+      R3.userCam = true; if(d.b === 2){ cam.yaw -= dx*0.006; cam.el = Math.max(0.28, Math.min(1.45, cam.el + dy*0.005)); }
       else { R3.camGoal = null; const k = cam.dist*0.0016, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.tx = Math.max(0, Math.min(BW, cam.tx + (-dx*c - dy*s)*k)); cam.tz = Math.max(0, Math.min(BH, cam.tz + (dx*s - dy*c)*k)); }
       return;
     }
@@ -1276,6 +1284,12 @@ function render3d(){
   for(const {piece,roofs} of R3.bunkerRoofs||[]){const occupied=alive().some(u=>u.placed && inRect(u.x,u.y,piece));for(const roof of roofs)roof.visible=!occupied;}
   // caméra
   const c = R3.cam;
+  const now = performance.now(), dt = Math.min(0.05, ((now - (R3.lastFrame || now)) / 1000)); R3.lastFrame = now;
+  if(R3.keys && R3.keys.size){   // ZQSD : avancer / reculer / glisser, vitesse proportionnelle au zoom
+    const f = (R3.keys.has('KeyW') ? 1 : 0) - (R3.keys.has('KeyS') ? 1 : 0), r = (R3.keys.has('KeyD') ? 1 : 0) - (R3.keys.has('KeyA') ? 1 : 0);
+    if(f || r){ const v = c.dist * 0.9 * dt, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw); R3.camGoal = null; R3.userCam = true;
+      c.tx = Math.max(0, Math.min(BW, c.tx + (r*cy - f*sy) * v)); c.tz = Math.max(0, Math.min(BH, c.tz + (-r*sy - f*cy) * v)); }
+  }
   if(R3.camGoal){ const g = R3.camGoal; c.tx += (g.tx - c.tx)*0.1; c.tz += (g.tz - c.tz)*0.1; let done = Math.hypot(g.tx - c.tx, g.tz - c.tz) < 0.05;
     if(g.dist != null){ c.dist += (g.dist - c.dist)*0.1; c.el += (g.el - c.el)*0.1; c.yaw = lerpAngle(c.yaw, g.yaw, 0.1); done = done && Math.abs(g.dist - c.dist) < 0.2 && Math.abs(g.el - c.el) < 0.01 && Math.abs(Math.atan2(Math.sin(g.yaw - c.yaw), Math.cos(g.yaw - c.yaw))) < 0.01; }
     if(done) R3.camGoal = null; }

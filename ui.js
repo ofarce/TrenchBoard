@@ -216,6 +216,7 @@ function rowHTML(s, i, e){
     const o = [opt('', none, cur || '')], seen = new Set();
     (A[cat] || []).forEach(it => { if(seen.has(it.id) || !itemAllowed(it, def, cat, fkey, e.ups)) return; seen.add(it.id);
       const w = (WEAPONS[it.id] || ARMOURS[it.id] || SHIELDS[it.id] || {n:it.n}); o.push(opt(it.id, `${it.n}${it.tag ? ' [' + it.tag + ']' : ''} (${it.c}${it.glory ? ' G' : ''}${it.est ? "*" : ""}${it.lim ? ', max ' + it.lim : ''})`, cur || '')); });
+    if(cur && !seen.has(cur)) o.push(opt(cur, `${(WEAPONS[cur] || ARMOURS[cur] || SHIELDS[cur] || {n:cur}).n} (intégrée)`, cur));   // arme du profil, hors armurerie (ex. Catherine Wheel de l'Anchorite)
     return `<select data-s="${s}" data-i="${i}" data-f="${field}" ${locked ? 'disabled' : ''}>${o.join('')}</select>`;
   };
   const eqSel = (() => { const o = [`<option value="">+ équipement…</option>`]; const seen = new Set(); (A.equip || []).forEach(it => { if(seen.has(it.id) || e.eq.includes(it.id) || (f.equip || []).includes(it.id) || !itemAllowed(it, def, 'equip', fkey, e.ups)) return; seen.add(it.id); o.push(`<option value="${it.id}">${it.n}${it.tag ? ' [' + it.tag + ']' : ''} (${it.c}${it.glory ? ' G' : ''})${MANUAL_EFFECT_ITEMS.test(it.n) ? ' — effet manuel' : ''}</option>`); });
@@ -231,12 +232,12 @@ function rowHTML(s, i, e){
   const ft = ftLimit ? `<select data-s="${s}" data-i="${i}" data-f="ft">${opt('', 'Sans Fireteam', e.ft)}${[...FT_LETTERS].slice(0, ftLimit).map(k => opt(k, 'Fireteam ' + k + (isHoundTeam(fkey, S.roster, k) ? ' (Loyal Hound)' : ''), e.ft)).join('')}</select>` : '';
   const meleeLocked = lock.includes('melee');
   return `<div class="row">
-    <div class="rn">${def.img ? `<img class="timg" src="${IMG_BASE}${def.img}" alt="" data-initials="${portraitInitials(def.n)}" loading="lazy" onerror="imageFallback(this)">` : ''}<b>${def.n}</b> <span class="c">${def.merc ? def.glory + ' G' : entryCost(fkey, e) + ' d.'}</span> <button class="x" data-act="del" data-s="${s}" data-i="${i}">✕</button></div>
+    <div class="rn">${def.img ? `<img class="timg" src="${IMG_BASE}${def.img}" alt="" data-initials="${portraitInitials(def.n)}" loading="lazy" onerror="imageFallback(this)">` : ''}<b>${def.n}</b> <span class="c">${def.merc ? def.glory + ' G' : entryCost(fkey, e) + ' d.' + (def.glory ? ' + ' + def.glory + ' G' : '')}</span> <button class="x" data-act="del" data-s="${s}" data-i="${i}">✕</button></div>
     <div class="rs">
       ${sel('ranged', f.ranged || e.ranged, 'ranged', '— sans arme à distance —', !!f.ranged || lock.includes('ranged'))}
       ${(!f.ranged && !lock.includes('ranged') && oneHandRanged(e.ranged)) ? ranged2Sel(s, i, e, def, A) : ''}
       ${sel('melee', f.melee || e.melee1, 'melee1', f.melee0 ? '(Pelle)' : '— mains nues —', !!f.melee || meleeLocked)}
-      ${!f.melee && !meleeLocked ? sel('melee', e.melee2, 'melee2', '— 2e arme de mêlée —', false) : ''}
+      ${!f.melee && !meleeLocked ? sel('melee', e.melee2, 'melee2', '— 2e arme de mêlée —', false) : f.melee2 ? sel('melee', f.melee2, 'melee2', '', true) : ''}
       ${!f.melee && !meleeLocked && /^Desecrated Saint/.test(def.n) ? sel('melee', e.melee3, 'melee3', '— 3e arme de mêlée —', false) : ''}
       ${sel('armour', f.armour && !replaceArmour ? '' : e.armour, 'armour', f.armour ? `(intégrée : ${(ARMOURS[f.armour] || {n:f.armour}).n})` : '— sans armure —', !replaceArmour && (!!f.armour || lock.includes('armour')))}
       ${sel('shield', e.shield === 'none' ? '' : e.shield, 'shield', '— sans bouclier —', lock.includes('shield'))}

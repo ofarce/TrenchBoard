@@ -26,6 +26,8 @@ const PIL_PASSIVE_EQ = new Set(['Minenhelm']);
     (F.units || []).forEach(d => {
       // Blood of the Lamb (Cavalcade, v1.1) : jusqu'à 1 Stigmatic Nun peut avoir STRONG pour 5 ducats
       if(/cavalcadeofthetenthplague/.test(k) && d.n === 'Stigmatic Nun' && !d.up.some(u => u.n === 'Blood of the Lamb')) d.up.push({n:'Blood of the Lamb', c:5, lim:1, kws:['strong'], eqs:[], text:'La Stigmatic Nun gagne STRONG (1 seule par bande).'});
+      // Stolen Communicants (Cavalcade, v1.1) : le Communicant est un Élite de la bande payé 5 gloire au lieu de ducats, pas un mercenaire ; son Battlekit se paie en ducats
+      if(/cavalcadeofthetenthplague/.test(k) && d.n === 'Communicant' && d.merc) Object.assign(d, {merc:false, sec:'Elite', lock:[], cost:0, glory:5});
       if(/knightsofsaintlazarus/.test(k) && d.n === 'Leper Knight' && !d.up.some(u => u.n === 'Zealot Strength')) d.up.push({n:'Zealot Strength', c:5, lim:3, kws:['strong'], eqs:[], text:'Le modèle gagne Strong.'});
       const seen = new Set();
       d.up = (d.up || []).filter(x => { if(/Res+ur+ection/i.test(x.n) || seen.has(x.n)) return false; seen.add(x.n); if(x.n === 'Zealot Strength' && !x.kws.includes('strong')) x.kws = [...x.kws, 'strong']; return true; });   // la résurrection en Martyr Penitent est une règle de campagne

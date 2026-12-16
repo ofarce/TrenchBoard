@@ -14,9 +14,10 @@ const COURT_EXTRA = [
   {n:'Raining Blood', c:10, lim:3, apply:['*ELITE*'], spell:'1-3', cast:true, kind:'a', text:'GOETIC (1-3) : Cast Spell. Cible autant d\'ennemis à 18\'\' (sans LdV) que de marqueurs de Péché payés ; place 1 marqueur de sang sur chacun.'},
   {n:'Infernal Challenge', c:10, lim:0, apply:['Hell Knight'], spell:'', cast:false, kind:'t', text:'+1 dé de blessure aux attaques de mêlée contre une cible ayant le mot-clé TOUGH.'},
 ];
-// Black Heart is a purchasable Goetic power for any Warband's Elites.
+// Black Heart : pouvoir goétique achetable par les Élites des bandes du Court of the Seven-Headed Serpent seulement.
 const blackHeartTemplate = (FACTIONS.fc_courtofthesevenheadedserpent_fv_goldenseatofgreed.goetic || []).find(p => p.n === 'Black Heart');
 if(blackHeartTemplate) for(const k of FACTION_ORDER){
+  if(!COURT_RX.test(k)) continue;
   const F = FACTIONS[k]; F.goetic = F.goetic || [];
   if(!F.goetic.some(p => p.n === 'Black Heart')) F.goetic.push(Object.assign({}, blackHeartTemplate));
 }
