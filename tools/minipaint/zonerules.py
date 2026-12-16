@@ -9,6 +9,7 @@ du numpy sur les coordonnées du STL (mm, Z vers le haut, Y vers le dos, -Y = fa
   tube([[x, y, z], ...], r)    distance à une ligne brisée inférieure à r (r peut varier par point)
   relief                       hauteur au-dessus de la surface lissée (mm) : chaînes, rivets, bijoux en saillie
   relief_at(cell)              idem, surface lissée sur un rayon d'environ 1,5 × cell mm (pièces plus larges : croix, plaques)
+  grain                        rugosité fine (≈ 0,05 peau lisse … 0,3 cordes torsadées, bois veiné)
   noise(cell, seed)            bruit lissé entre 0 et 1, grain cell en mm (ou [cx, cy, cz] : grain étiré, coulures)
   cyl(c, a)                    (hauteur, rayon, angle en degrés) autour de l'axe passant par c, de direction a
   part('nom', ...)             sommets des pièces nommées (modèle assemblé de plusieurs STL, spec 'parts')
@@ -60,6 +61,18 @@ def relief(P, N, F=None, cell=0.5):
     return ((P - S / C[:, None]) * N).sum(1)
 
 
+def grain(P, N, F, smooth=6):
+    """Rugosité fine de la surface : courbure locale en valeur absolue, moyennée sur quelques arêtes.
+    Élevée sur les cordes torsadées, le bois veiné, les arêtes vives ; faible sur la peau et les tissus lisses."""
+    import compose
+    c = np.abs(compose.curvature(P, N, F, smooth=0, pct=99.5))
+    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); E = np.unique(np.sort(E, 1), axis=0)
+    cnt = np.maximum(np.bincount(E.ravel(), minlength=len(P)), 1)
+    for _ in range(smooth):
+        s = np.zeros(len(P)); np.add.at(s, E[:, 0], c[E[:, 1]]); np.add.at(s, E[:, 1], c[E[:, 0]]); c = 0.5 * c + 0.5 * s / cnt
+    return c
+
+
 def _cyl(P, c, a):
     """Coordonnées cylindriques autour de l'axe (c, a) : hauteur le long de a, rayon, angle en degrés
     (0 = vers le haut du monde projeté sur le plan, sens direct autour de a)."""
@@ -74,8 +87,9 @@ def zones(spec, P, N, F=None, part=None):
     names = spec['names']; out = np.full(len(P), names.index(spec['default']))
     x, y, z = P.T; nx, ny, nz = N.T
     rel = relief(P, N) if any('relief' in e for _, e in spec['rules'] + spec.get('defs', [])) else None
+    grn = grain(P, N, F) if F is not None and any('grain' in e for _, e in spec['rules'] + spec.get('defs', [])) else None
     lim = lambda v, a, b: (v >= (-np.inf if a is None else a)) & (v <= (np.inf if b is None else b))
-    env = dict(np=np, x=x, y=y, z=z, nx=nx, ny=ny, nz=nz,
+    env = dict(np=np, x=x, y=y, z=z, nx=nx, ny=ny, nz=nz, grain=grn,
                box=lambda x0, x1, y0, y1, z0, z1: lim(x, x0, x1) & lim(y, y0, y1) & lim(z, z0, z1),
                ball=lambda cx, cy, cz, r: (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < r * r,
                tube=lambda pts, r: _tube(P, pts, r), noise=lambda cell, seed=0: noise(P, cell, seed), relief=rel,
