@@ -80,8 +80,8 @@ const Tabletop3D = (() => {
 
   // ---------- jetons sculptés posés à côté du socle ----------
   // goutte de sang rouge, croix de bénédiction bleue, amas d'infection vert, crâne de péché violet, flèche « à terre », coche d'activation
-  const TOK_COL = {blood:0xb0101a, bless:0x2a62d9, inf:0x3c9a2e, sin:0x7a2fb5, down:0xd2702a, act:0xd8b04a};
-  const TOK_STEP = {blood:.3, bless:.3, inf:.34, sin:.32, down:.34, act:.36};
+  const TOK_COL = {blood:0xb0101a, bless:0x2a62d9, inf:0x3c9a2e, sin:0x7a2fb5, down:0xd2702a, act:0x35c24a};
+  const TOK_STEP = {blood:.3, bless:.3, inf:.34, sin:.32, down:.34, act:.62};
   let tokParts = null;
   function buildTokParts(){
     const resin = (c, r = .18, m = 0) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
@@ -104,13 +104,17 @@ const Tabletop3D = (() => {
     // flèche vers le bas et coche, découpées et extrudées, debout face au joueur
     const flat = (pts2, s, col) => { const sh = new THREE.Shape(pts2.map(([x, y]) => new THREE.Vector2(x*s, y*s))); return new THREE.ExtrudeGeometry(sh, {depth:.06, bevelEnabled:true, bevelSize:.012, bevelThickness:.012, bevelSegments:2}).translate(0, 0, -.03); };
     P.down = [[flat([[-.04, .34], [.04, .34], [.04, .14], [.11, .14], [0, .01], [-.11, .14], [-.04, .14]], 1), resin(TOK_COL.down, .3), 0, 0, 0]];
-    P.act = [[flat([[-.13, .17], [-.08, .22], [-.03, .14], [.1, .33], [.15, .28], [-.03, .03]], 1), resin(TOK_COL.act, .25, .6), 0, 0, 0]];
+    // coche d'activation : grande, verte, cernée de noir (coque noire légèrement plus grosse, vue par l'arrière)
+    const chk = flat([[-.13, .17], [-.08, .22], [-.03, .14], [.1, .33], [.15, .28], [-.03, .03]], 1.9); chk.computeBoundingBox();
+    const cb = chk.boundingBox, cx = (cb.min.x + cb.max.x)/2, cy = (cb.min.y + cb.max.y)/2; chk.translate(-cx, -cy, 0);
+    const rim = new THREE.MeshStandardMaterial({color:0x000000, roughness:.6, side:THREE.BackSide});
+    P.act = [[chk, resin(TOK_COL.act, .3, .1), cx, cy + .04, 0], [chk, rim, cx, cy + .04, 0, 1.16]];
     return P;
   }
   function makeToken(kind){
     tokParts = tokParts || buildTokParts();
     const g = new THREE.Group();
-    for(const [geo, mat, x, y, z] of tokParts[kind]){ const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); }
+    for(const [geo, mat, x, y, z, k = 1] of tokParts[kind]){ const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(k); m.castShadow = true; m.receiveShadow = true; g.add(m); }
     return g;
   }
   const tokens = new Map();   // id d'unité → {grp, sig}
