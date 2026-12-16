@@ -101,19 +101,33 @@ function rangedWhy(u, wid){
   return '';
 }
 
+// Icônes gravées de la fiche (trait, couleur héritée)
+const FI = (d) => `<svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
+const FICON = {
+  r: FI('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/>'),
+  m: FI('<path d="M4 4l11 11M20 4L9 15M6 15l3 3M18 15l-3 3M3 21l3-3M21 21l-3-3"/>'),
+  g: FI('<circle cx="11" cy="14" r="7"/><path d="M14 7.5l2-3h3M17.5 4.5l1.5-2"/>'),
+  armour: FI('<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M12 7v10M8 11h8"/>'),
+  shield: FI('<path d="M5 3h14v8c0 5-3 8-7 10-4-2-7-5-7-10z"/><path d="M5 9h14"/>'),
+  item: FI('<path d="M12 2l2.2 6.8H21l-5.5 4 2.1 6.7L12 15.4l-5.6 4.1 2.1-6.7L3 8.8h6.8z"/>'),
+  ab: FI('<path d="M12 3v18M6 8h12"/>'),
+  aura: FI('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'),
+  pow: FI('<path d="M12 2v6M12 16v6M2 12h6M16 12h6M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4"/>'),
+};
+
 // Ligne d'arme : surlignée et cliquable si utilisable, en noir et blanc (avec la raison) sinon
 function weaponRow(u, wid, kind, inter){
   const w = WEAPONS[wid]; if(!w || (wid === 'unarmed' && u.melee.length > 1)) return '';
   const m = G && G.mode, why = inter ? (kind === 'm' ? meleeWhy(u) : rangedWhy(u, wid)) : '', ok = inter && !why;
   const dd = (kind === 'm' ? u.mD : u.rD) + (w.dice || 0), sel = inter && m && ((kind === 'm' && m.type === 'fight') || (kind !== 'm' && m.type === 'shoot' && m.wid === wid));
-  const chips = [w.range ? `<span class="chip">${w.range}''</span>` : '', w.blast ? `<span class="chip">Ø ${w.blast}''</span>` : '', `<span class="chip g">${modStr(dd)}</span>`, w.injD ? `<span class="chip">${w.injD > 0 ? '+' : ''}${w.injD} bless.</span>` : ''].join('');
-  const kws = (w.ammo ? `<button class="chip rule-chip" onclick="event.stopPropagation();openRuleHelp('weapon',${esc(JSON.stringify(wid))})" title="Voir les règles de cette arme">+2 bless. ou Ign. armure</button>` : '') + (w.kw || []).map(k => { const s = KW_SHORT[k]||['','']; return `<button class="chip ${s[1]} rule-chip" onclick="event.stopPropagation();openRuleHelp('keyword','${k}')" onmouseenter="showRuleHelpTip(this,'keyword','${k}')" onmouseleave="hideTip()" title="${esc(KW_TEXT[k] || '')}">${esc(keywordLabel(k))}</button>`; }).join('');
+  const vals = [w.range ? `${w.range}″` : (kind === 'm' ? 'mêlée' : ''), w.blast ? `Ø ${w.blast}″` : '', `<em>${modStr(dd)}</em>`, w.injD ? `${w.injD > 0 ? '+' : ''}${w.injD} bless.` : ''].filter(Boolean).join(' · ');
+  const kws = [(w.ammo ? `<button class="wkw r rule-chip" onclick="event.stopPropagation();openRuleHelp('weapon',${esc(JSON.stringify(wid))})" title="Voir les règles de cette arme">+2 bless. ou Ign. armure</button>` : ''), ...(w.kw || []).map(k => { const s = KW_SHORT[k]||['','']; return `<button class="wkw ${s[1]} rule-chip" onclick="event.stopPropagation();openRuleHelp('keyword','${k}')" onmouseenter="showRuleHelpTip(this,'keyword','${k}')" onmouseleave="hideTip()" title="${esc(KW_TEXT[k] || '')}">${esc(keywordLabel(k))}</button>`; })].filter(Boolean).join('<span class="wsep">, </span>');
   const label = kind === 'm' ? 'Combattre' : (kind === 'g' ? 'Lancer' : 'Tirer');
   const hov = inter && kind !== 'm' ? ` onmouseover="weaponHover(${u.id},${esc(JSON.stringify(wid))})" onmouseout="weaponHoverEnd()"` : '';
   const click = ok ? `onclick="${kind === 'm' ? "UI.mode('fight')" : `UI.shoot(${esc(JSON.stringify(wid))})`}"` : '';
   const ico = kind === 'm' ? '⚔' : kind === 'g' ? '💣' : '🎯';
   return `<div class="wp ${kind === 'm' ? 'mel' : 'rng'}${ok ? ' on' : ''}${sel ? ' sel' : ''}${inter && !ok ? ' off' : ''}" ${click}${hov} title="${esc(why || (KW_TEXT[(w.kw || [])[0]] || ''))}">
-    <div class="wic">${ico}</div><div class="wt"><div class="wn"><button class="weapon-info" onclick="event.stopPropagation();openRuleHelp('weapon',${esc(JSON.stringify(wid))})" onmouseenter="showWeaponRuleTip(this,${esc(JSON.stringify(wid))})" onmouseleave="hideTip()" title="Détails de l’arme">ⓘ</button> ${esc(w.n)} ${chips}</div><div class="wd">${inter && why ? esc(why) : kws || '&nbsp;'}</div></div>
+    <span class="wic">${FICON[kind] || FICON.r}</span><div class="wt"><div class="wn"><span class="wname"><button class="weapon-info" onclick="event.stopPropagation();openRuleHelp('weapon',${esc(JSON.stringify(wid))})" onmouseenter="showWeaponRuleTip(this,${esc(JSON.stringify(wid))})" onmouseleave="hideTip()" title="Détails de l’arme">ⓘ</button> ${esc(w.n)}</span><span class="wv">${vals}</span></div>${(inter && why) || kws ? `<div class="wd">${inter && why ? esc(why) : kws}</div>` : ''}</div>
     ${inter ? `<span class="go">${label}${ok ? ' ▸' : ''}</span>` : ''}</div>`;
 }
 
@@ -134,20 +148,22 @@ function unitCard(u, inter){
     const info = EQ_INFO[name], desc = info ? (info.abs.map(a => a.n + ' : ' + a.desc).join(' — ') || info.desc || '') : '', r = auraRadius(desc);
     if(cat === 'armour' || cat === 'shield') prot.push({name, cat, desc, r}); else objs.push({name, desc, r});
   });
-  const protHTML = prot.map(p => `<div class="irow"${auraAttrs(u, p.r, p.name)}><div class="iic p">${p.cat === 'armour' ? '🛡' : '🔰'}</div><div><div class="it"><span>${esc(p.name)}</span>${p.cat === 'armour' ? `<span class="chip">Armure ${armTotal(u)}</span>` : ''}${p.r ? `<span class="chip a">◎ ${p.r}''</span>` : ''}</div>${p.desc ? `<div class="id">${esc(p.desc)}</div>` : ''}</div></div>`).join('');
-  const objHTML = objs.map(o => `<div class="irow"${auraAttrs(u, o.r, o.name)}><div class="iic o">✦</div><div><div class="it"><span>${esc(o.name)}</span>${o.r ? `<span class="chip a">◎ ${o.r}''</span>` : ''}</div>${o.desc ? `<div class="id">${esc(o.desc)}</div>` : ''}</div></div>`).join('');
+  const protHTML = prot.map(p => `<div class="irow"${auraAttrs(u, p.r, p.name)}><span class="iic p">${FICON[p.cat] || FICON.armour}</span><div><div class="it"><span>${esc(p.name)}</span>${p.cat === 'armour' ? `<span class="iv">Armure ${armTotal(u)}</span>` : ''}${p.r ? `<span class="iv a">◎ ${p.r}″</span>` : ''}</div>${p.desc ? `<div class="id">${esc(p.desc)}</div>` : ''}</div></div>`).join('');
+  const objHTML = objs.map(o => `<div class="irow"${auraAttrs(u, o.r, o.name)}><span class="iic o">${FICON.item}</span><div><div class="it"><span>${esc(o.name)}</span>${o.r ? `<span class="iv a">◎ ${o.r}″</span>` : ''}</div>${o.desc ? `<div class="id">${esc(o.desc)}</div>` : ''}</div></div>`).join('');
   // capacités (règles du modèle) et pouvoirs goétiques
-  const abil = (u.def.abilList || []).filter(([n]) => n).map(([n, d]) => { const r = auraRadius(d); return `<div class="irow"${auraAttrs(u, r, n)}><div class="iic a">${r ? '◎' : '•'}</div><div><div class="it"><span>${esc(n)}</span>${r ? `<span class="chip a">◎ ${r}''</span>` : ''}</div><div class="id">${esc(d)}</div></div></div>`; }).join('');
-  const pow = [...(u.powers || [])].map(p => { const t = typeof powerText === 'function' ? powerText(p) : '', r = auraRadius(t); return `<div class="irow"${auraAttrs(u, r, displayPower(p))}><div class="iic a">✧</div><div><div class="it"><span>${esc(displayPower(p))}</span><span class="chip">goétique</span>${r ? `<span class="chip a">◎ ${r}''</span>` : ''}</div><div class="id">${esc(t.slice(0, 220))}</div></div></div>`; }).join('');
+  const abil = (u.def.abilList || []).filter(([n]) => n).map(([n, d]) => { const r = auraRadius(d); return `<div class="irow"${auraAttrs(u, r, n)}><span class="iic a">${r ? FICON.aura : FICON.ab}</span><div><div class="it"><span>${esc(n)}</span>${r ? `<span class="iv a">◎ ${r}″</span>` : ''}</div><div class="id">${esc(d)}</div></div></div>`; }).join('');
+  const pow = [...(u.powers || [])].map(p => { const t = typeof powerText === 'function' ? powerText(p) : '', r = auraRadius(t); return `<div class="irow"${auraAttrs(u, r, displayPower(p))}><span class="iic a">${FICON.pow}</span><div><div class="it"><span>${esc(displayPower(p))}</span><span class="iv">goétique</span>${r ? `<span class="iv a">◎ ${r}″</span>` : ''}</div><div class="id">${esc(t.slice(0, 220))}</div></div></div>`; }).join('');
   const nCap = (u.def.abilList || []).filter(([n]) => n).length + (u.powers ? u.powers.size : 0);
-  return `<div class="fiche" style="border-left-color:${col}">
-    <div class="fch"><div style="flex:1;min-width:0"><div class="fnm" style="color:${col}">${esc(u.name)} <small>· ${u.cost} d.</small></div><div class="fst">Mvt ${unitMove(u)}'' · Tir ${modStr(u.rD)} · Mêlée ${modStr(u.mD)} · Armure ${armTotal(u)}</div></div>
+  const st = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
+  return `<div class="fiche" style="--side:${col}">
+    <div class="fch"><div class="fhd"><div class="fnm">${esc(u.name)}</div><div class="fcost">${u.cost} ducats</div></div>
       ${u.def.img ? `<img class="cimg" src="${IMG_BASE}${u.def.img}" alt="${esc(u.name)}" data-initials="${portraitInitials(u.name)}" onerror="imageFallback(this)">` : `<span class="cimg portrait-fallback">${portraitInitials(u.name)}</span>`}</div>
+    ${kws.length ? `<div class="fkw">${kws.map(k => `<button class="kwp rule-chip" ${ruleHelpAttrs('keyword',k.key)}>${esc(k.label)}</button>`).join('')}</div>` : ''}
+    <div class="fst">${st('Mvt', unitMove(u) + '″')}${st('Tir', modStr(u.rD))}${st('Mêlée', modStr(u.mD))}${st('Armure', armTotal(u))}</div>
     ${tags ? `<div class="mk">${tags}</div>` : ''}
-    <div>${kws.map(k => `<button class="kwp rule-chip" ${ruleHelpAttrs('keyword',k.key)}>${esc(k.label)}</button>`).join('')}</div>
-    ${weapons ? `<div class="fsec">ARMES${inter ? ' · cliquez pour agir' : ''}</div>${weapons}` : ''}
-    ${protHTML ? `<div class="fsec">PROTECTION</div>${protHTML}` : ''}
-    ${objHTML ? `<div class="fsec">OBJETS</div>${objHTML}` : ''}
+    ${weapons ? `<div class="fsec">Armes${inter ? '<small> · cliquez pour agir</small>' : ''}</div>${weapons}` : ''}
+    ${protHTML ? `<div class="fsec">Protection</div>${protHTML}` : ''}
+    ${objHTML ? `<div class="fsec">Objets</div>${objHTML}` : ''}
     ${nCap ? `<details class="fcap"><summary>Capacités (${nCap})</summary>${abil}${pow}</details>` : ''}
   </div>`;
 }

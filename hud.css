@@ -184,3 +184,57 @@ body:not(.hud-dice) #dicebox .dice-participants,body:not(.hud-dice) #dicebox .dl
 #btToast{position:absolute;left:50%;top:76px;transform:translateX(-50%);z-index:55;padding:10px 18px;background:#0d1214f0;border:1px solid var(--gold);color:#f1f4f3;font-size:15px;pointer-events:none;opacity:0;max-width:min(520px,90%);text-align:center}
 #btToast.show{animation:btToast 4s ease}@keyframes btToast{0%,100%{opacity:0}8%,85%{opacity:1}}
 @media(prefers-reduced-motion:reduce){#btToast.show{animation-timing-function:step-end}}
+
+/* ---------- Fiche d'unité « Parchemin » (charte trenchcrusade.com : os, encre, rouge sang, gothique, Garamond) ---------- */
+.fiche{--blood:#af1f24;--ink:#1a1714;--sepia:#5b5446;position:relative;color:var(--ink);border:0;padding:14px 14px 12px;margin-bottom:8px;
+  font:15px/1.35 "EB Garamond",Garamond,Georgia,serif;
+  background:radial-gradient(130% 90% at 50% 0,#f4eedf 0,#e5dbc3 70%,#d6c9ab 100%);box-shadow:0 4px 12px rgba(0,0,0,.45);
+  clip-path:polygon(0 .6%,4% 0,9% .5%,15% .1%,22% .7%,30% .2%,37% .6%,45% 0,52% .5%,60% .1%,68% .6%,75% .2%,83% .7%,90% .1%,96% .5%,100% 0,
+    100% 99.4%,95% 100%,89% 99.5%,82% 99.9%,74% 99.3%,67% 99.8%,59% 99.4%,51% 100%,44% 99.5%,36% 99.9%,28% 99.3%,20% 99.8%,13% 99.4%,6% 100%,0 99.5%)}
+.fiche button{color:inherit;background:none;border:0;padding:0;font:inherit;min-height:0;font-weight:inherit}
+.fiche button:hover:not(:disabled){background:none}
+.fiche .fi{width:18px;height:18px;display:block}
+.fch{display:flex;gap:12px;align-items:flex-start}.fhd{flex:1;min-width:0}
+.fnm{font:700 25px/1.05 "UnifrakturCook",serif;color:var(--ink)}
+.fcost{font-style:italic;color:var(--blood);margin-top:2px}
+.fiche .fch .cimg{width:54px;height:62px;border:1px solid var(--ink);box-shadow:3px 3px 0 var(--side,var(--blood));object-position:50% 18%;flex:none}
+.fiche .cimg.portrait-fallback{width:54px;height:62px;border-radius:0;background:#cbbd9c;color:var(--ink)}
+.fkw{font:14px "IM Fell English SC",serif;letter-spacing:.04em;color:var(--sepia);margin:6px 0 8px}
+.fiche .kwp.rule-chip{font:inherit;letter-spacing:inherit;color:inherit;padding:0;margin:0;border:0}
+.fiche .kwp.rule-chip:hover{color:var(--blood)}
+.fiche .kwp+.kwp:before{content:"✠";color:var(--blood);margin:0 6px;font-size:10px;vertical-align:1px}
+.fiche .fst{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);margin:0;font-size:inherit}
+.fst div{text-align:center;padding:4px 0 3px}.fst div+div{border-left:1px solid rgba(26,23,20,.3)}
+.fst small{display:block;font:12px "IM Fell English SC",serif;color:var(--sepia)}
+.fst b{font:600 20px/1.1 "EB Garamond",serif}
+.fiche .mk{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px}
+.fiche .tag{background:var(--ink);color:#f4eedf;padding:0 7px;margin:0;font-size:13px}
+.fiche .tag.dn,.fiche .tag.bl{background:var(--blood)}.fiche .tag.bs{background:#8a6d22}
+.fiche .fsec{font:15px "IM Fell English SC",serif;letter-spacing:.12em;color:var(--blood);margin:12px 0 2px;display:flex;align-items:center;gap:8px}
+.fiche .fsec small{font-size:12px;letter-spacing:.04em;color:var(--sepia)}
+.fiche .fsec:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--blood),transparent)}
+/* armes : une ligne d'encre, surlignée quand l'action est possible */
+.fiche .wp{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:9px;align-items:start;border:0;border-bottom:1px dotted rgba(26,23,20,.4);
+  background:none;padding:6px 4px;margin:0;box-shadow:none;filter:none;opacity:1}
+.fiche .wic{width:auto;height:auto;background:none;color:var(--blood);margin-top:2px}
+.fiche .wn{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;font-size:15px;font-weight:600}
+.fiche .wname{flex:1 1 auto;min-width:0}.fiche .weapon-info{font-size:12px;color:var(--sepia);padding:0 2px 0 0;vertical-align:1px}.fiche .weapon-info:hover{color:var(--blood)}
+.fiche .wv{font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}.fiche .wv em{font-style:normal;font-weight:700;color:var(--blood)}
+.fiche .wd{font-style:italic;font-size:14px;color:var(--sepia);margin-top:0;line-height:1.3}
+.fiche .wkw{font-style:italic;text-decoration:underline dotted rgba(26,23,20,.45);text-underline-offset:3px}
+.fiche .wkw:hover{color:var(--blood)}.fiche .wkw.r{color:var(--blood)}
+.fiche .go{align-self:center;font:13px "IM Fell English SC",serif;letter-spacing:.06em;padding:1px 8px;border:1px solid rgba(26,23,20,.35);border-radius:0;color:var(--sepia)}
+.fiche .wp.on{cursor:pointer;background:rgba(175,31,36,.07);box-shadow:inset 3px 0 0 var(--blood);border-color:rgba(26,23,20,.4)}
+.fiche .wp.on .go{background:var(--blood);border-color:var(--blood);color:#fff;font-weight:400}
+.fiche .wp.on.mel{background:rgba(26,23,20,.07);box-shadow:inset 3px 0 0 var(--ink)}.fiche .wp.on.mel .go{background:var(--ink);border-color:var(--ink)}
+.fiche .wp.on:hover{filter:none;background:rgba(175,31,36,.14)}.fiche .wp.on.mel:hover{background:rgba(26,23,20,.13)}
+.fiche .wp.sel{outline:2px solid var(--ink);outline-offset:-2px}
+.fiche .wp.off{opacity:.55;filter:grayscale(1)}
+/* protection, objets, capacités */
+.fiche .irow{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;padding:6px 4px;border:0;border-bottom:1px dotted rgba(26,23,20,.4);font-size:15px}
+.fiche .iic{width:auto;height:auto;background:none;color:var(--blood);margin-top:1px}
+.fiche .it{font-weight:600;gap:8px}.fiche .iv{font-weight:400;white-space:nowrap}.fiche .iv.a{color:var(--blood)}
+.fiche .id{font-size:14px;color:var(--sepia);line-height:1.35}
+.fiche .irow[onmouseover]:hover{background:rgba(175,31,36,.08)}
+.fiche .fcap summary{font:15px "IM Fell English SC",serif;letter-spacing:.06em;color:var(--sepia);margin-top:10px}
+.fiche .fcap summary:hover{color:var(--blood)}

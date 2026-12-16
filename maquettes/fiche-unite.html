@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fiche d'unité : propositions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IM+Fell+English+SC&family=UnifrakturCook:wght@700&family=Pirata+One&display=swap">
+<style>
+/* Charte trenchcrusade.com : noir #151515, blanc os, rouge sang #AF1F24,
+   titres en gothique (TC Blackletter), texte en Garamond, bords de papier déchiré */
+:root{--blood:#af1f24;--blood-d:#7d1418;--ink:#151515;--bone:#efe8d8;--paper:#e9e0cb;--ash:#8d877b;--gold:#b89a5a}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b0b;color:#eee;font:16px/1.45 "EB Garamond",Garamond,serif;padding:32px clamp(16px,3vw,44px) 80px}
+header{max-width:1200px;margin:0 auto 28px}
+header h1{font:700 44px/1 "UnifrakturCook",serif;margin:0;color:#fff}
+header h1 span{color:var(--blood)}
+header p{color:#bdb6a8;margin:8px 0 0;max-width:760px;font-size:17px}
+.board{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:34px 28px}
+.slot{display:flex;flex-direction:column;gap:12px}
+.slot>h2{font:400 21px/1.1 "IM Fell English SC",serif;margin:0;color:#fff;display:flex;gap:10px;align-items:baseline}
+.slot>h2 b{font:700 26px "UnifrakturCook",serif;color:var(--blood)}
+.slot>p{margin:0;color:#a9a294;font-size:15px}
+.stage{padding:22px 14px;display:flex;justify-content:center;background:
+  radial-gradient(120% 100% at 30% 10%,#4a4434 0,#2b271e 50%,#161410 100%)}
+.ico{width:18px;height:18px;flex:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.portrait{background:#2a2620 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cg fill='%23000' opacity='.75'%3E%3Cpath d='M30 6l5 10h-10z'/%3E%3Cellipse cx='30' cy='22' rx='6' ry='7'/%3E%3Cpath d='M16 60l4-26q10-6 20 0l4 26z'/%3E%3Cpath d='M43 30l9-18 2 1-8 19z'/%3E%3C/g%3E%3C/svg%3E") center/80% no-repeat;flex:none}
+
+/* ============ 1. PARCHEMIN ============ */
+.p1{width:330px;background:var(--paper);color:var(--ink);position:relative;padding:20px 18px 18px;
+  background-image:radial-gradient(130% 90% at 50% 0,#f4eedf 0,#e5dbc3 70%,#d6c9ab 100%);filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
+.p1.torn{clip-path:var(--torn)}
+.p1 .hd{display:flex;gap:12px;align-items:flex-start}
+.p1 .nm{font:700 27px/1 "UnifrakturCook",serif;margin:0}
+.p1 .cost{font:italic 15px "EB Garamond";color:var(--blood);margin-top:3px}
+.p1 .portrait{width:58px;height:66px;border:1px solid var(--ink);box-shadow:3px 3px 0 var(--blood)}
+.p1 .kw{font:15px "IM Fell English SC",serif;color:#4a443a;letter-spacing:.04em;margin:8px 0 10px}
+.p1 .kw button+button:before{content:"✠";color:var(--blood);margin:0 6px;font-size:11px}
+.p1 .stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.p1 .stats div{text-align:center;padding:5px 0 4px}.p1 .stats div+div{border-left:1px solid rgba(21,21,21,.3)}
+.p1 .stats small{display:block;font:12px "IM Fell English SC";color:#5b5446}
+.p1 .stats b{font:600 21px/1 "EB Garamond"}
+.p1 h3{font:400 15px "IM Fell English SC";letter-spacing:.12em;color:var(--blood);margin:14px 0 4px;display:flex;align-items:center;gap:8px}
+.p1 h3:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--blood),transparent)}
+.p1 .row{display:flex;gap:9px;padding:6px 4px;border-bottom:1px dotted rgba(21,21,21,.35);cursor:pointer}
+.p1 .row:hover{background:rgba(175,31,36,.08)}
+.p1 .row .ico{color:var(--blood);margin-top:2px}
+.p1 .rn{flex:1;font-weight:600}
+.p1 .rv{font-variant-numeric:tabular-nums;white-space:nowrap}
+.p1 .rv em{font-style:normal;color:var(--blood);font-weight:700}
+.p1 .rk{font-style:italic;color:#5b5446;font-size:14px}
+.p1 details{margin-top:10px;font:15px "IM Fell English SC";color:#4a443a}
+.p1 summary{cursor:pointer}
+
+/* ============ 2. NUIT DE TRANCHÉE ============ */
+.p2{width:330px;background:#111;color:#f2eee6;position:relative;filter:drop-shadow(0 8px 18px rgba(0,0,0,.7))}
+.p2 .top{position:relative;padding:16px 16px 26px;background:
+  linear-gradient(180deg,rgba(17,17,17,.2),#111 92%),
+  radial-gradient(90% 120% at 85% 0,#5a1316 0,#1c0d0d 55%,#111 100%);clip-path:var(--tornb)}
+.p2 .hd{display:flex;gap:12px;align-items:center}
+.p2 .portrait{width:62px;height:62px;border-radius:50%;border:2px solid var(--blood);background-color:#2a2020}
+.p2 .nm{font:700 26px/1 "UnifrakturCook",serif;margin:0}
+.p2 .sub{font-size:14px;color:#b9b1a3;margin-top:4px}
+.p2 .sub b{color:#fff;font-weight:600}
+.p2 .kw{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.p2 .kw button{font:13px "IM Fell English SC";letter-spacing:.06em;padding:1px 9px;border:1px solid #4b4540;color:#ddd5c6}
+.p2 .kw button:hover{border-color:var(--blood);color:#fff}
+.p2 .body{padding:2px 16px 16px}
+.p2 h3{font:700 19px "UnifrakturCook";color:var(--blood);margin:12px 0 4px}
+.p2 .w{display:grid;grid-template-columns:22px 1fr auto;gap:2px 10px;padding:8px 10px;margin:0 -10px;border-left:2px solid transparent;cursor:pointer}
+.p2 .w:hover{border-left-color:var(--blood);background:linear-gradient(90deg,rgba(175,31,36,.18),transparent)}
+.p2 .w .ico{color:#cfc6b5;margin-top:2px}
+.p2 .wn{font-weight:600;font-size:17px}
+.p2 .wv{font-size:15px;color:#cfc6b5;white-space:nowrap}.p2 .wv em{font-style:normal;color:#fff;font-weight:700}
+.p2 .wk{grid-column:2/4;font-size:14px;font-style:italic;color:#968e80}
+.p2 .wk button{text-decoration:underline dotted #6b625a;text-underline-offset:3px}
+.p2 .act{display:block;margin:14px 0 0;width:100%;background:var(--blood);color:#fff;padding:7px;font-size:16px;letter-spacing:.04em}
+.p2 .act:hover{background:#c4262c}
+.p2 details{margin-top:10px;color:#b9b1a3}
+
+/* ============ 3. CODEX ENLUMINÉ ============ */
+.p3{width:330px;background:#f3ecdc;color:#1a1714;padding:14px;outline:1px solid #1a1714;outline-offset:-6px;
+  box-shadow:inset 0 0 0 8px #f3ecdc,inset 0 0 0 9px var(--blood),0 6px 16px rgba(0,0,0,.5);
+  background-image:radial-gradient(140% 100% at 50% 40%,#f6f0e2 0,#e6dcc5 100%)}
+.p3 .in{padding:8px 10px}
+.p3 .hd{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid #1a1714;padding-bottom:8px}
+.p3 .cap{font:700 44px/.8 "UnifrakturCook";color:var(--blood);margin-right:1px}
+.p3 .nm{font:400 23px/1.05 "IM Fell English SC";margin:0;padding-top:4px;white-space:nowrap}
+.p3 .meta{font-style:italic;font-size:14px;color:#5a5144}
+.p3 .portrait{width:52px;height:60px;margin-left:auto;border:1px solid #1a1714;border-radius:26px 26px 0 0}
+.p3 .stats{display:flex;justify-content:space-between;margin:8px 0 2px;font-size:15px}
+.p3 .stats span{display:flex;flex-direction:column;align-items:center}
+.p3 .stats small{font:11px "IM Fell English SC";letter-spacing:.08em;color:#6b6253}
+.p3 .stats b{font:600 20px/1.1 "EB Garamond"}
+.p3 .orn{text-align:center;color:var(--blood);letter-spacing:.6em;font-size:11px;margin:6px 0}
+.p3 h3{font:400 14px "IM Fell English SC";letter-spacing:.18em;text-align:center;margin:10px 0 4px;color:var(--blood)}
+.p3 .w{padding:5px 0;border-bottom:1px solid rgba(26,23,20,.18);cursor:pointer}
+.p3 .w:hover .wn{color:var(--blood)}
+.p3 .wl{display:flex;align-items:baseline;gap:4px}
+.p3 .wn{font-weight:600}
+.p3 .dots{flex:1;border-bottom:1px dotted #8a8070;transform:translateY(-4px)}
+.p3 .wk{font-size:13.5px;font-style:italic;color:#6b6253}
+.p3 .kw{text-align:center;font:13px "IM Fell English SC";letter-spacing:.1em;color:#5a5144;margin-top:6px}
+.p3 details{margin-top:8px;text-align:center;font:13px "IM Fell English SC";letter-spacing:.1em}
+
+/* ============ 4. PROFIL DE RÈGLES ============ */
+.p4{width:330px;background:#141414;color:#eee;filter:drop-shadow(0 6px 16px rgba(0,0,0,.6))}
+.p4 .band{background:var(--blood);display:flex;align-items:stretch;clip-path:var(--tornb)}
+.p4 .band .portrait{width:70px;height:78px;background-color:#3a0d10;border-right:3px solid #111}
+.p4 .band .t{padding:8px 12px 14px;flex:1}
+.p4 .nm{font:400 28px/1 "Pirata One",serif;margin:0;color:#fff;letter-spacing:.02em}
+.p4 .kw{font:13px "IM Fell English SC";letter-spacing:.08em;color:#f5d6d6;margin-top:3px}
+.p4 .cost{align-self:flex-start;margin:8px 10px 0 0;font:600 15px "EB Garamond";background:#111;color:#fff;padding:1px 8px}
+.p4 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.p4 .stat th{font:12px "IM Fell English SC";letter-spacing:.1em;color:#a39b8d;font-weight:400;padding:8px 0 0}
+.p4 .stat td{font:600 24px/1.1 "EB Garamond";text-align:center;padding:0 0 8px}
+.p4 .stat td+td,.p4 .stat th+th{border-left:1px solid #333}
+.p4 .sec{font:400 13px "IM Fell English SC";letter-spacing:.14em;color:var(--blood);background:#0c0c0c;padding:5px 12px;border-top:1px solid #2a2a2a}
+.p4 .wt th{font:12px "IM Fell English SC";color:#8f887c;font-weight:400;text-align:left;padding:5px 6px 2px}
+.p4 .wt td{padding:6px;border-top:1px solid #262626;font-size:15px;vertical-align:top}
+.p4 .wt tr.r{cursor:pointer}.p4 .wt tr.r:hover td{background:#1f1414}
+.p4 .wt td:first-child{padding-left:12px}.p4 .wt td:last-child,.p4 .wt th:last-child{padding-right:12px}
+.p4 .wt .k{display:block;font-size:13px;font-style:italic;color:#9a9285}
+.p4 .c{text-align:center;white-space:nowrap}
+.p4 .ft{display:flex;justify-content:space-between;padding:8px 12px;border-top:1px solid #2a2a2a;font-size:14px;color:#a39b8d}
+.p4 .ft b{color:#fff;font-weight:600}
+
+/* ============ 5. SCEAU ============ */
+.p5{width:330px;position:relative;color:#eae4d6;background:#1a1816;padding:0 0 14px;border:1px solid #3a352e;
+  background-image:linear-gradient(180deg,#221f1b,#151311);box-shadow:0 6px 16px rgba(0,0,0,.6)}
+.p5 .hd{display:flex;align-items:center;gap:12px;padding:14px 14px 12px;border-bottom:1px solid #3a352e}
+.p5 .portrait{width:56px;height:56px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background-color:#3a332a}
+.p5 .nm{font:700 24px/1 "UnifrakturCook";margin:0}
+.p5 .kw{font:13px "IM Fell English SC";letter-spacing:.06em;color:#a8a090;margin-top:4px}
+.p5 .seal{position:absolute;top:-12px;right:-12px;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;text-align:center;
+  background:radial-gradient(circle at 35% 30%,#d0383e,var(--blood) 45%,#5c0e11);color:#fff;font:600 17px/1 "EB Garamond";
+  box-shadow:0 3px 6px rgba(0,0,0,.6),inset 0 0 0 4px rgba(0,0,0,.18)}
+.p5 .seal small{display:block;font:10px "IM Fell English SC";letter-spacing:.08em;opacity:.85}
+.p5 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px 14px 4px}
+.p5 .stats div{border:1px solid #3a352e;text-align:center;padding:4px 0;background:rgba(0,0,0,.25)}
+.p5 .stats .ico{width:15px;height:15px;color:var(--gold);display:block;margin:0 auto 1px}
+.p5 .stats b{font:600 17px "EB Garamond"}
+.p5 .list{padding:0 14px}
+.p5 h3{font:400 13px "IM Fell English SC";letter-spacing:.16em;color:var(--gold);margin:12px 0 4px}
+.p5 .w{display:flex;gap:10px;align-items:center;padding:7px 8px;margin:0 -8px;cursor:pointer;border:1px solid transparent}
+.p5 .w:hover{border-color:var(--blood);background:rgba(175,31,36,.1)}
+.p5 .w .ico{color:var(--gold)}
+.p5 .wb{flex:1;min-width:0}
+.p5 .wn{font-weight:600}
+.p5 .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.p5 .tags button{font-size:12.5px;padding:0 6px;background:#2d2924;color:#cfc6b5}
+.p5 .tags button.r{background:rgba(175,31,36,.25);color:#f3c9c9}
+.p5 .val{text-align:right;font-size:14px;color:#a8a090;white-space:nowrap}.p5 .val b{display:block;color:#fff;font-size:17px}
+.p5 details{padding:10px 14px 0;color:#a8a090}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-aim" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></g></symbol>
+  <symbol id="i-sword" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l11 11M20 4L9 15M6 15l3 3M18 15l-3 3M3 21l3-3M21 21l-3-3"/></g></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 7v10M8 11h8" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-relic" viewBox="0 0 24 24"><path d="M12 2l2.2 6.8H21l-5.5 4 2.1 6.7L12 15.4l-5.6 4.1 2.1-6.7L3 8.8h6.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-boot" viewBox="0 0 24 24"><path d="M7 3h6v10l6 3v4H5v-5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header>
+  <h1>Fiche d'unité <span>✠</span> cinq propositions</h1>
+  <p>Même contenu que la fiche actuelle (War Prophet), mis en forme selon la charte de trenchcrusade.com : noir profond, os et parchemin, rouge sang #AF1F24, titres gothiques, texte en Garamond et bords de papier déchiré. Les emojis sont remplacés par des icônes gravées. Survolez les armes pour voir l'état « cliquable ».</p>
+</header>
+
+<main class="board">
+
+<!-- 1 -->
+<section class="slot">
+  <h2><b>I</b> Parchemin</h2>
+  <p>Les sections claires du site : papier os, encre noire, filets rouges. La plus lisible et la plus fidèle aux livrets de règles.</p>
+  <div class="stage"><article class="p1 torn">
+    <div class="hd"><div style="flex:1"><h4 class="nm">War Prophet</h4><div class="cost">136 ducats</div></div><div class="portrait"></div></div>
+    <div class="kw"><button>Pilgrim</button><button>Élite</button><button>Chef</button></div>
+    <div class="stats"><div><small>Mvt</small><b>6″</b></div><div><small>Tir</small><b>+2D</b></div><div><small>Mêlée</small><b>+2D</b></div><div><small>Armure</small><b>−1</b></div></div>
+    <h3>Armes</h3>
+    <div class="row"><svg class="ico"><use href="#i-aim"/></svg><div style="flex:1"><div style="display:flex"><span class="rn">Pistolet automatique</span><span class="rv">12″ · <em>+2D</em></span></div><div class="rk">Assault, Pistolet</div></div></div>
+    <div class="row"><svg class="ico"><use href="#i-sword"/></svg><div style="flex:1"><div style="display:flex"><span class="rn">Épée / Hache</span><span class="rv"><em>+2D</em></span></div><div class="rk">Critique</div></div></div>
+    <h3>Protection</h3>
+    <div class="row"><svg class="ico"><use href="#i-shield"/></svg><span class="rn">Standard Armour</span><span class="rv">Armure −1</span></div>
+    <h3>Objets</h3>
+    <div class="row"><svg class="ico"><use href="#i-relic"/></svg><span class="rn">Iron Capirote</span></div>
+    <details><summary>Capacités (3)</summary></details>
+  </article></div>
+</section>
+
+<!-- 2 -->
+<section class="slot">
+  <h2><b>II</b> Nuit de tranchée</h2>
+  <p>Les sections noires du site : en-tête teinté de sang qui se déchire, texte blanc cassé, gros bouton d'action rouge comme « Discover the Rules ».</p>
+  <div class="stage"><article class="p2">
+    <div class="top">
+      <div class="hd"><div class="portrait"></div><div><h4 class="nm">War Prophet</h4><div class="sub">136 ducats · Mvt <b>6″</b> · Tir <b>+2D</b> · Mêlée <b>+2D</b> · Armure <b>−1</b></div></div></div>
+      <div class="kw"><button>Pilgrim</button><button>Élite</button><button>Chef</button></div>
+    </div>
+    <div class="body">
+      <h3>Armes</h3>
+      <div class="w"><svg class="ico"><use href="#i-aim"/></svg><span class="wn">Pistolet automatique</span><span class="wv">12″ · <em>+2D</em></span><span class="wk"><button>Assault</button>, <button>Pistolet</button></span></div>
+      <div class="w"><svg class="ico"><use href="#i-sword"/></svg><span class="wn">Épée / Hache</span><span class="wv"><em>+2D</em></span><span class="wk"><button>Critique</button></span></div>
+      <h3>Équipement</h3>
+      <div class="w"><svg class="ico"><use href="#i-shield"/></svg><span class="wn">Standard Armour</span><span class="wv">Armure −1</span></div>
+      <div class="w"><svg class="ico"><use href="#i-relic"/></svg><span class="wn">Iron Capirote</span><span class="wv"></span></div>
+      <button class="act">Tirer ▸</button>
+      <details><summary>Capacités (3)</summary></details>
+    </div>
+  </article></div>
+</section>
+
+<!-- 3 -->
+<section class="slot">
+  <h2><b>III</b> Codex enluminé</h2>
+  <p>Manuscrit de croisade : double cadre noir et rouge, lettrine gothique, armes en lignes pointillées façon table des matières.</p>
+  <div class="stage"><article class="p3"><div class="in">
+    <div class="hd"><div><h4 class="nm"><span class="cap">W</span>ar Prophet</h4><div class="meta">136 ducats</div></div><div class="portrait"></div></div>
+    <div class="stats"><span><small>Mvt</small><b>6″</b></span><span><small>Tir</small><b>+2D</b></span><span><small>Mêlée</small><b>+2D</b></span><span><small>Armure</small><b>−1</b></span></div>
+    <div class="kw">Pilgrim · Élite · Chef</div>
+    <div class="orn">✠ ✠ ✠</div>
+    <h3>Armes</h3>
+    <div class="w"><div class="wl"><span class="wn">Pistolet automatique</span><span class="dots"></span><span>12″ · +2D</span></div><div class="wk">Assault, Pistolet</div></div>
+    <div class="w"><div class="wl"><span class="wn">Épée / Hache</span><span class="dots"></span><span>+2D</span></div><div class="wk">Critique</div></div>
+    <h3>Protection &amp; objets</h3>
+    <div class="w"><div class="wl"><span class="wn">Standard Armour</span><span class="dots"></span><span>Armure −1</span></div></div>
+    <div class="w"><div class="wl"><span class="wn">Iron Capirote</span><span class="dots"></span><span>✦</span></div></div>
+    <details><summary>Capacités (3)</summary></details>
+  </div></article></div>
+</section>
+
+<!-- 4 -->
+<section class="slot">
+  <h2><b>IV</b> Profil de règles</h2>
+  <p>Comme un profil du livre de règles : bandeau rouge, ligne de caractéristiques en grand, armes en tableau. Le plus dense et le plus rapide à lire en partie.</p>
+  <div class="stage"><article class="p4">
+    <div class="band"><div class="portrait"></div><div class="t"><h4 class="nm">War Prophet</h4><div class="kw">Pilgrim · Élite · Chef</div></div><span class="cost">136 d.</span></div>
+    <table class="stat"><tr><th>Mvt</th><th>Tir</th><th>Mêlée</th><th>Armure</th></tr><tr><td>6″</td><td>+2D</td><td>+2D</td><td>−1</td></tr></table>
+    <div class="sec">Armes</div>
+    <table class="wt"><tr><th>Nom</th><th class="c">Portée</th><th class="c">Dés</th></tr>
+      <tr class="r"><td>Pistolet automatique<span class="k">Assault, Pistolet</span></td><td class="c">12″</td><td class="c">+2D</td></tr>
+      <tr class="r"><td>Épée / Hache<span class="k">Critique</span></td><td class="c">mêlée</td><td class="c">+2D</td></tr></table>
+    <div class="sec">Équipement</div>
+    <div class="ft"><span><b>Standard Armour</b> · Armure −1</span></div>
+    <div class="ft" style="border-top:0;padding-top:0"><span><b>Iron Capirote</b></span><span>▸ Capacités (3)</span></div>
+  </article></div>
+</section>
+
+<!-- 5 -->
+<section class="slot">
+  <h2><b>V</b> Sceau de l'ordre</h2>
+  <p>Variante « interface de jeu » : cachet de cire pour le coût, caractéristiques en tuiles avec icônes, mots-clés d'armes en pastilles cliquables (rouge = règle notable).</p>
+  <div class="stage"><article class="p5">
+    <div class="seal"><div>136<small>ducats</small></div></div>
+    <div class="hd"><div class="portrait"></div><div><h4 class="nm">War Prophet</h4><div class="kw">Pilgrim · Élite · Chef</div></div></div>
+    <div class="stats">
+      <div><svg class="ico"><use href="#i-boot"/></svg><b>6″</b></div><div><svg class="ico"><use href="#i-aim"/></svg><b>+2D</b></div>
+      <div><svg class="ico"><use href="#i-sword"/></svg><b>+2D</b></div><div><svg class="ico"><use href="#i-shield"/></svg><b>−1</b></div></div>
+    <div class="list">
+      <h3>Armes</h3>
+      <div class="w"><svg class="ico"><use href="#i-aim"/></svg><div class="wb"><div class="wn">Pistolet automatique</div><div class="tags"><button class="r">Assault</button><button>Pistolet</button></div></div><div class="val"><b>+2D</b>12″</div></div>
+      <div class="w"><svg class="ico"><use href="#i-sword"/></svg><div class="wb"><div class="wn">Épée / Hache</div><div class="tags"><button class="r">Critique</button></div></div><div class="val"><b>+2D</b>mêlée</div></div>
+      <h3>Équipement</h3>
+      <div class="w"><svg class="ico"><use href="#i-shield"/></svg><div class="wb"><div class="wn">Standard Armour</div></div><div class="val">Armure −1</div></div>
+      <div class="w"><svg class="ico"><use href="#i-relic"/></svg><div class="wb"><div class="wn">Iron Capirote</div></div><div class="val"></div></div>
+    </div>
+    <details><summary>Capacités (3)</summary></details>
+  </article></div>
+</section>
+
+</main>
+<script>
+// Bords de papier déchiré : polygones irréguliers (haut + bas, ou bas seul)
+function jag(n, amp, seed){let s=seed,r=()=>(s=(s*9301+49297)%233280)/233280;return Array.from({length:n+1},(_,i)=>[i/n*100,r()*amp])}
+const top=jag(40,1.4,7).map(([x,y])=>`${x}% ${y}%`), bot=jag(40,1.4,3).reverse().map(([x,y])=>`${x}% ${100-y}%`);
+document.documentElement.style.setProperty('--torn',`polygon(${[...top,...bot].join(',')})`);
+const botB=jag(40,10,11).reverse().map(([x,y])=>`${x}% ${100-y}%`);
+document.documentElement.style.setProperty('--tornb',`polygon(0 0,100% 0,${botB.join(',')})`);
+</script>
+</body>
+</html>
