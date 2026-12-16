@@ -16,7 +16,7 @@ function init3d(){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.outputEncoding = THREE.sRGBEncoding;   // perf : au-delà de 1,5, le coût du rendu et de l'anticrénelage explose sans gain visible
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // perf : les ombres ne sont recalculées que lorsque la scène bouge (voir render3d)
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x15130f); scene.fog = new THREE.Fog(0x15130f, 75, 150);
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.2, 400);
   scene.add(new THREE.HemisphereLight(0xfff1d6, 0x3a3226, 0.85));
   const sun = new THREE.DirectionalLight(0xffefd0, 0.7); sun.position.set(-8, 30, 4); sun.target.position.set(18, 0, 18); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 90; sun.shadow.bias = -0.0006;
@@ -108,7 +108,17 @@ function bind3d(){
   });
   el.addEventListener('mouseleave', () => { if(G){ G.hover = null; updateHover(); } });
   el.addEventListener('contextmenu', e => e.preventDefault());
-  el.addEventListener('wheel', e => { e.preventDefault(); R3.camGoal = null; R3.userCam = true; cam.dist = Math.max(16, Math.min(95, cam.dist*Math.exp(e.deltaY*0.0012))); }, {passive:false});
+  // molette : zoom vers le point de la table sous le curseur (on met à l'échelle la scène autour de ce point, il reste donc sous le curseur)
+  el.addEventListener('wheel', e => {
+    e.preventDefault(); R3.camGoal = null; R3.userCam = true;
+    const nd = Math.max(5, Math.min(95, cam.dist*Math.exp(e.deltaY*0.0012))), k = nd / cam.dist;
+    R3.camera.updateMatrixWorld(); R3.ray.setFromCamera(ndc(e), R3.camera);
+    const pt = new THREE.Vector3();
+    if(R3.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)){
+      cam.tx = Math.max(0, Math.min(BW, pt.x + (cam.tx - pt.x)*k)); cam.tz = Math.max(0, Math.min(BH, pt.z + (cam.tz - pt.z)*k));
+    }
+    cam.dist = nd;
+  }, {passive:false});
   el.addEventListener('dblclick', () => { cam.yaw = 0; cam.el = 0.95; R3.userCam = false; R3.needFit = true; R3.camGoal = null; });   // double-clic : recadre toute la table
 }
 
