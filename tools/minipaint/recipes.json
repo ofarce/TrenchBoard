@@ -216,5 +216,45 @@
   "hl": 0.55,
   "grime": 0.3,
   "rust": 0
+ },
+ "acier": {
+  "name": "acier sombre (armure)",
+  "base": "#4b4d52",
+  "metal": 0.7,
+  "rough": 0.4,
+  "wash": 0.9,
+  "hl": 0.95,
+  "grime": 0.25,
+  "rust": 0.15
+ },
+ "sang": {
+  "name": "sang laqué",
+  "base": "#7a0f10",
+  "metal": 0.05,
+  "rough": 0.22,
+  "wash": 0.75,
+  "hl": 0.55,
+  "grime": 0.05,
+  "rust": 0
+ },
+ "lin": {
+  "name": "lin crème",
+  "base": "#d2c6a6",
+  "metal": 0,
+  "rough": 0.88,
+  "wash": 0.95,
+  "hl": 0.45,
+  "grime": 0.5,
+  "rust": 0
+ },
+ "peau pâle": {
+  "name": "peau pâle",
+  "base": "#e4cbbb",
+  "metal": 0,
+  "rough": 0.55,
+  "wash": 0.6,
+  "hl": 0.35,
+  "grime": 0.15,
+  "rust": 0
  }
 }

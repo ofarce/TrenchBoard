@@ -1,9 +1,10 @@
 """Figurine détaillée et peinte, à partir du STL d'origine (sculpture haute définition).
 
 Usage : blender -b -P tools/minipaint/bake_stl.py -- <clé> [--size 2048] [--faces 40000]
+(clé = nom du fichier de zones ; le modèle produit s'appelle comme la clé, ou comme 'out' dans ce fichier)
 
 Entrées : tools/minipaint/zones/<clé>.json (chemin du STL et règles de zones, voir zonerules.py),
-tools/minipaint/recipes.json. Sortie : models3d/<clé>.js (GLB : maillage allégé, couleur, ORM et
+tools/minipaint/recipes.json. Sortie : models3d/<clé ou out>.js (GLB : maillage allégé, couleur, ORM et
 carte de normales en WebP), et les images intermédiaires dans RawModels/minipaint/<clé>/.
 
 Le STL est allégé pour le jeu ; tout ce qui se voit à l'échelle de la figurine (relief fin, zones,
@@ -30,6 +31,7 @@ T0 = time.time()
 def say(m): print(f'[minipaint {time.time() - T0:5.0f}s] {m}', flush=True)
 
 SPEC = json.load(open(os.path.join(HERE, 'zones', KEY + '.json')))
+OUT = SPEC.get('out', KEY)            # clé du modèle produit (models3d/<OUT>.js)
 RECIPES = json.load(open(os.path.join(HERE, 'recipes.json')))
 recipes = [RECIPES[n] for n in SPEC['names']]
 hexrgb = lambda h: [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -74,7 +76,7 @@ zonerules.orient(hi, SPEC)
 bm = bmesh.new(); bm.from_mesh(hi.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.to_mesh(hi.data); bm.free()
 hme = hi.data; hme.shade_smooth()
 P, N, F = arrays(hme); say(f'STL : {len(F)} triangles, {len(P)} sommets')
-zv = zonerules.zones(SPEC, P, N)
+zv = zonerules.zones(SPEC, P, N, F)
 curv = compose.curvature(P, N, F, smooth=3)
 span = np.ptp(P, 0).max(); zr = (P[:, 2] - P[:, 2].min()) / np.ptp(P[:, 2])
 grime = np.clip(0.25 + 0.6 * fbm(P, span / 8, 1) + 0.35 * (1 - zr) ** 2, 0, 1)
@@ -97,7 +99,7 @@ lme = hme.copy(); lme.materials.clear(); [lme.color_attributes.remove(a) for a i
 lo = bpy.data.objects.new(KEY, lme); bpy.context.scene.collection.objects.link(lo)
 dec = lo.modifiers.new('d', 'DECIMATE'); dec.ratio = FACES / len(F); dec.use_collapse_triangulate = True
 bpy.context.view_layer.objects.active = lo; bpy.ops.object.modifier_apply(modifier='d')
-lP, lN, lF = arrays(lme); lzone = face_zones(zonerules.zones(SPEC, lP, lN), lF)
+lP, lN, lF = arrays(lme); lzone = face_zones(zonerules.zones(SPEC, lP, lN, lF), lF)
 say(f'allégé : {len(lF)} triangles')
 bm = bmesh.new(); bm.from_mesh(lme); bm.faces.ensure_lookup_table(); cell = span / 6
 for e in bm.edges:                       # coutures : limites de zones, arêtes vives, grille 3D (pas de grandes pièces étirées)
@@ -169,7 +171,7 @@ out = os.path.join(TMP, KEY + '.glb')
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
                           export_texcoords=True, export_normals=True, export_tangents=True, export_materials='EXPORT',
                           export_image_format='WEBP', export_image_quality=86, export_animations=False, export_extras=True)
-data = open(out, 'rb').read(); dst = os.path.join(ROOT, 'models3d', KEY + '.js')
+data = open(out, 'rb').read(); dst = os.path.join(ROOT, 'models3d', OUT + '.js')
 open(dst, 'w').write(f'// Généré par tools/minipaint/bake_stl.py à partir du STL d\'origine (peinture cuite en textures)\n'
-                     f'window.MODEL_DATA = window.MODEL_DATA || {{}};\nwindow.MODEL_DATA["{KEY}"] = ["{base64.b64encode(data).decode()}"];\n')
+                     f'window.MODEL_DATA = window.MODEL_DATA || {{}};\nwindow.MODEL_DATA["{OUT}"] = ["{base64.b64encode(data).decode()}"];\n')
 say(f'{dst} : {len(data) / 1e6:.2f} Mo, {len(lF)} triangles, {SIZE}px')

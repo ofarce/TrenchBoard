@@ -1,6 +1,6 @@
 {
   "source": "RawModels/TCDM3007 Stigmatic nun (Axe, Mace)/Unsupported/TCDM3007 Stigmatic nun (Axe, Mace).stl",
-  "note": "Stigmatic Nun (hache et masse). Le STL est couché sur le dos : rotate le redresse. Repère redressé : mm, Z vers le haut, -Y = face.",
+  "note": "Stigmatic Nun (hache et masse). Le STL est couché sur le dos : rotate le redresse. Repère redressé : mm, Z vers le haut, -Y = face. out : clé du modèle produit (remplace la sculpture du jeu stigmaticnun).",
   "type": "rules",
   "rotate": [
     90,
@@ -22,7 +22,7 @@
   "rules": [
     [
       "sang",
-      "(z > 20.2 + 3.2 * noise(1.6, 3) - 1.5 * (noise(0.5, 4) > 0.62)) & (z < 29)"
+      "(z > 17.2 + 5.5 * noise([0.55, 0.55, 7], 3) + 0.8 * noise(0.8, 5)) & (z < 29)"
     ],
     [
       "acier",
@@ -42,7 +42,11 @@
     ],
     [
       "sang",
-      "(z > 13) & (z < 30.5) & (noise(1.1, 7) > 0.6) & ~((z < 13.8) & ((x < 4.3) | (x > 8.4)))"
+      "(z > 13) & (z < 30.5) & (noise(1.1, 7) > 0.6) & ~((z < 13.8) & ((x < 4.3) | (x > 8.4))) & ~box(1.9, 10.1, None, None, 13, 21)"
+    ],
+    [
+      "sang",
+      "box(0.6, 11.4, None, None, 10.5, 21) & (noise([0.35, 0.35, 2.2], 11) > 0.7)"
     ],
     [
       "sang",
@@ -54,15 +58,15 @@
     ],
     [
       "fer",
-      "(z > 19.4) & (z < 21.2) & box(1.8, 10.3, None, None, None, None)"
+      "(z > 19.2) & (z < 21.4) & box(1.8, 10.3, None, None, None, None) & (relief > 0.11)"
     ],
     [
       "fer",
-      "box(2.6, 5.7, None, -15.2, 14.9, 20.4)"
+      "box(2.5, 5.7, None, -14.2, 14.8, 20.4) & ((relief > 0.06) | (y < -15.6))"
     ],
     [
       "laiton",
-      "box(5.6, 7.9, None, -15.2, 16.4, 20.0) | box(7.7, 9.8, None, -15.2, 15.1, 18.8)"
+      "(box(5.4, 8.1, None, -14.2, 16.2, 20.1) | box(7.6, 9.9, None, -14.2, 15.0, 18.9)) & ((relief > 0.09) | (y < -16.0))"
     ],
     [
       "fer",
@@ -88,5 +92,6 @@
   "feet": [
     6.0,
     -11.0
-  ]
+  ],
+  "out": "stigmaticnun_hd"
 }

@@ -7,7 +7,8 @@ du numpy sur les coordonnées du STL (mm, Z vers le haut, Y vers le dos, -Y = fa
   box(x0, x1, y0, y1, z0, z1)  boîte (None = pas de limite)
   ball(cx, cy, cz, r)          boule
   tube([[x, y, z], ...], r)    distance à une ligne brisée inférieure à r (r peut varier par point)
-  noise(cell, seed)            bruit lissé entre 0 et 1, de taille de grain cell (mm) : éclaboussures, coulures
+  relief                       hauteur au-dessus de la surface lissée (mm) : chaînes, rivets, bijoux en saillie
+  noise(cell, seed)            bruit lissé entre 0 et 1, grain cell en mm (ou [cx, cy, cz] : grain étiré, coulures)
 Les fichiers sont écrits à la main pour ce projet : ils sont évalués tels quels.
 """
 import numpy as np
@@ -27,7 +28,7 @@ def _tube(P, pts, r):
 def noise(P, cell, seed=0, octaves=3):
     """Bruit de valeurs lissé (fbm), entre 0 et 1."""
     def vn(c, sd):
-        q = P / c; i = np.floor(q).astype(np.int64); f = q - i; f = f * f * (3 - 2 * f); out = 0
+        q = P / np.asarray(c, float); i = np.floor(q).astype(np.int64); f = q - i; f = f * f * (3 - 2 * f); out = 0
         for dx in (0, 1):
             for dy in (0, 1):
                 for dz in (0, 1):
@@ -36,19 +37,34 @@ def noise(P, cell, seed=0, octaves=3):
                     out = out + w * (((n * 1103515245 + 12345) & 0xFFFF) / 65535.0)
         return out
     s, a, t = 0, 1, 0
-    for o in range(octaves): s += a * vn(cell / 2 ** o, seed + o); t += a; a *= 0.5
+    for o in range(octaves): s += a * vn(np.asarray(cell, float) / 2 ** o, seed + o); t += a; a *= 0.5
     return s / t
 
 
-def zones(spec, P, N):
+def relief(P, N, F=None, cell=0.5):
+    """Hauteur de chaque sommet (mm, le long de sa normale) au-dessus de la surface moyennée sur un rayon
+    d'environ 1,5 × cell : positive pour ce qui dépasse (chaînes, rivets, bijoux), négative dans les creux."""
+    k = np.floor(P / cell).astype(np.int64); k -= k.min(0); dim = k.max(0) + 3
+    key = lambda kk: ((kk[:, 0] + 1) * dim[1] + (kk[:, 1] + 1)) * dim[2] + (kk[:, 2] + 1)
+    uk, inv = np.unique(key(k), return_inverse=True)
+    cnt = np.bincount(inv).astype(float); sx = np.stack([np.bincount(inv, P[:, a]) for a in range(3)], 1)
+    S = np.zeros_like(P); C = np.zeros(len(P))
+    for d in np.array(np.meshgrid([-1, 0, 1], [-1, 0, 1], [-1, 0, 1])).reshape(3, -1).T:
+        q = key(k + d); pos = np.searchsorted(uk, q); pos = np.minimum(pos, len(uk) - 1); ok = uk[pos] == q
+        S[ok] += sx[pos[ok]]; C[ok] += cnt[pos[ok]]
+    return ((P - S / C[:, None]) * N).sum(1)
+
+
+def zones(spec, P, N, F=None):
     """Indice de zone (dans spec['names']) de chaque sommet."""
     names = spec['names']; out = np.full(len(P), names.index(spec['default']))
     x, y, z = P.T; nx, ny, nz = N.T
+    rel = relief(P, N) if any('relief' in e for _, e in spec['rules']) else None
     lim = lambda v, a, b: (v >= (-np.inf if a is None else a)) & (v <= (np.inf if b is None else b))
     env = dict(np=np, x=x, y=y, z=z, nx=nx, ny=ny, nz=nz,
                box=lambda x0, x1, y0, y1, z0, z1: lim(x, x0, x1) & lim(y, y0, y1) & lim(z, z0, z1),
                ball=lambda cx, cy, cz, r: (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < r * r,
-               tube=lambda pts, r: _tube(P, pts, r), noise=lambda cell, seed=0: noise(P, cell, seed))
+               tube=lambda pts, r: _tube(P, pts, r), noise=lambda cell, seed=0: noise(P, cell, seed), relief=rel)
     for name, expr in spec['rules']:
         m = eval(expr, {'__builtins__': {}}, env)
         out[np.broadcast_to(m, out.shape)] = names.index(name)
