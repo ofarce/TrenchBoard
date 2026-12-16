@@ -1,0 +1,92 @@
+{
+  "source": "RawModels/TCDM3007 Stigmatic nun (Axe, Mace)/Unsupported/TCDM3007 Stigmatic nun (Axe, Mace).stl",
+  "note": "Stigmatic Nun (hache et masse). Le STL est couché sur le dos : rotate le redresse. Repère redressé : mm, Z vers le haut, -Y = face.",
+  "type": "rules",
+  "rotate": [
+    90,
+    0,
+    0
+  ],
+  "ground": true,
+  "names": [
+    "peau pâle",
+    "acier",
+    "sang",
+    "lin",
+    "laiton",
+    "cuir",
+    "bois",
+    "fer"
+  ],
+  "default": "peau pâle",
+  "rules": [
+    [
+      "sang",
+      "(z > 20.2 + 3.2 * noise(1.6, 3) - 1.5 * (noise(0.5, 4) > 0.62)) & (z < 29)"
+    ],
+    [
+      "acier",
+      "(((x < 1.9) | (x > 10.1)) & (z > 20.5) & (z < 30)) | (((x < 1.5) | (x > 10.5)) & (z > 18.3) & (z <= 20.5)) | box(None, 0.7, None, None, 14.6, 18.3) | box(11.4, None, None, None, 14.6, 18.3)"
+    ],
+    [
+      "acier",
+      "(z > 25.2) & ((x < 3.4) | (x > 8.7)) & (z < 30.2)"
+    ],
+    [
+      "acier",
+      "(z > 29.6) | (box(3.4, 8.7, None, None, 26.9, 30.2) & ((z > 27.15 + 1.15 * np.abs(x - 6.05)) | (y > -12)))"
+    ],
+    [
+      "acier",
+      "(z < 10.7) | ((z < 13.8) & ((x < 4.3) | (x > 8.4)) & (y < -9.5))"
+    ],
+    [
+      "sang",
+      "(z > 13) & (z < 30.5) & (noise(1.1, 7) > 0.6) & ~((z < 13.8) & ((x < 4.3) | (x > 8.4)))"
+    ],
+    [
+      "sang",
+      "(z > 29.6) & (z < 32.5) & (y < -14) & (noise(0.7, 9) > 0.55)"
+    ],
+    [
+      "lin",
+      "box(3.9, 8.1, None, -13.6, 9.4, 19.4) | box(3.1, 8.5, -9.6, None, 9.4, 20.4)"
+    ],
+    [
+      "fer",
+      "(z > 19.4) & (z < 21.2) & box(1.8, 10.3, None, None, None, None)"
+    ],
+    [
+      "fer",
+      "box(2.6, 5.7, None, -15.2, 14.9, 20.4)"
+    ],
+    [
+      "laiton",
+      "box(5.6, 7.9, None, -15.2, 16.4, 20.0) | box(7.7, 9.8, None, -15.2, 15.1, 18.8)"
+    ],
+    [
+      "fer",
+      "box(None, -2.2, None, -12.3, 8.8, 16.6)"
+    ],
+    [
+      "bois",
+      "tube([[-0.4, -11.9, 18.0], [-3.6, -15.6, 14.9]], 0.75)"
+    ],
+    [
+      "cuir",
+      "tube([[2.4, -9.0, 20.5], [0.3, -11.1, 18.8]], 1.0)"
+    ],
+    [
+      "fer",
+      "tube([[12.0, -6.4, 19.3], [17.3, -14.7, 14.5]], 0.75) | ball(19.2, -17.0, 13.7, 2.9)"
+    ],
+    [
+      "cuir",
+      "tube([[10.3, -2.2, 20.6], [12.0, -6.4, 19.3]], 1.05)"
+    ]
+  ],
+  "feet": [
+    6.0,
+    -11.0
+  ]
+}

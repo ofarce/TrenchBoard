@@ -70,6 +70,7 @@ def fbm(P, cell, seed, octaves=4):
 # ---------- Sculpture complète ----------
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.wm.stl_import(filepath=os.path.join(ROOT, SPEC['source'])); hi = bpy.context.selected_objects[0]; hi.name = KEY + '_hi'
+zonerules.orient(hi, SPEC)
 bm = bmesh.new(); bm.from_mesh(hi.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.to_mesh(hi.data); bm.free()
 hme = hi.data; hme.shade_smooth()
 P, N, F = arrays(hme); say(f'STL : {len(F)} triangles, {len(P)} sommets')
