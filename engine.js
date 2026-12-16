@@ -24,10 +24,25 @@ let CAMPAIGN = false;   // v1.1 : les objets de gloire de campagne ne sont permi
 
 // (constitution des bandes et création des modèles : voir roster.js)
 const alive = s => G.units.filter(u => !u.dead && !u.reserve && !u.escaped && (s === undefined || u.side === s));
-const foes = u => alive().filter(f => f.side !== u.side);
-const friends = u => alive(u.side).filter(f => f !== u);
+// Scénarios All Out War (3 joueurs et plus) : The Looters et Alliance & Betrayal (betrayal.js)
+const betrayalActive = () => !!(G && G.scn && G.scn.id === 'betrayal' && G.betrayal);
+const multiActive = () => !!(G && G.scn && ['looters', 'betrayal'].includes(G.scn.id));
+const allyOf = s => betrayalActive() ? G.betrayal.ally[s] ?? null : null;              // bande dont s a écrit le nom ce tour-ci
+const jointAllies = (a, b) => a !== b && allyOf(a) === b && allyOf(b) === a;            // alliance mutuelle
+const mayAttack = (u, t) => u.side === t.side || allyOf(u.side) !== t.side;             // on ne vise jamais une bande avec laquelle on s'est allié, même sans réciproque
+// hostiles : tout modèle ennemi (mouvement, contact, auras) ; foes : ceux que l'on a le droit de viser ; friends : sa bande, plus les alliés mutuels
+const hostiles = u => alive().filter(f => f.side !== u.side && !jointAllies(u.side, f.side));
+const foes = u => hostiles(u).filter(t => mayAttack(u, t));
+const friends = u => alive().filter(f => f !== u && (f.side === u.side || jointAllies(u.side, f.side)));
+// L'adversaire qui tranche quand une règle dit « votre adversaire » : à plus de deux joueurs, l'ennemi encore en jeu qui a la meilleure initiative
+function rivalOf(s){
+  if(SETUP.length < 3) return 1 - s;
+  const order = (G.looterShownCards || []).map(x => x.side), all = SETUP.map((_, i) => i).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const others = all.filter(x => x !== s && alive(x).length);
+  return others.find(x => !jointAllies(s, x)) ?? others[0] ?? (s + 1) % SETUP.length;
+}
 const edge = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r;
-const engagedWith = u => foes(u).filter(e => edge(u, e) <= 1.0);
+const engagedWith = u => hostiles(u).filter(e => edge(u, e) <= 1.0);
 const armTotal = u => u.arm + u.aMod + u.sMod;
 const ulabel = u => `<b style="color:${HUD_COL[u.side]}">${u.name}</b>`;
 const isAI = side => SETUP[side].ai;
@@ -153,7 +168,7 @@ class Heap {
 function reachOf(u, budget, mode, target){
   const st = getStatic(u.r, u.fly, u.negDiff), N = GN*GN, dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1);
   const state = new Uint8Array(N); // 0 ? 1 ok 2 bloqué
-  const enemies = foes(u);
+  const enemies = hostiles(u), mates = betrayalActive() ? friends(u).filter(f => f.side !== u.side) : [];   // allié mutuel : on peut l'approcher à moins de 1″, pas traverser son socle
   const blockedCell = k => {
     if(state[k]) return state[k] === 2;
     let b = st.blocked[k] === 1; const cx = ((k%GN)+.5)*CS, cy = (Math.floor(k/GN)+.5)*CS;
@@ -163,6 +178,7 @@ function reachOf(u, budget, mode, target){
       if(mode === 'move' && d <= 1.0){ b = true; break; }
       if(mode === 'charge' && !(target instanceof Set ? target.has(e) : e === target) && d <= 1.0){ b = true; break; }
     }
+    if(!b && mates.some(f => Math.hypot(cx-f.x, cy-f.y) - u.r - f.r < 0.02)) b = true;
     state[k] = b ? 2 : 1; return b;
   };
   const s = clamp(Math.floor(u.y/CS), 0, GN-1)*GN + clamp(Math.floor(u.x/CS), 0, GN-1);
@@ -185,13 +201,13 @@ function cellOK(u, R, k, budget, mode){
   if(!(R.dist[k] <= budget) || R.blockedCell(k) && k !== R.s) return false;
   const cx = ((k%GN)+.5)*CS, cy = (Math.floor(k/GN)+.5)*CS;
   for(const f of friends(u)) if(Math.hypot(cx-f.x, cy-f.y) < u.r+f.r-0.05) return false;
-  if(mode === 'retreat'){ for(const e of foes(u)) if(Math.hypot(cx-e.x, cy-e.y)-u.r-e.r <= 1.0) return false; }
+  if(mode === 'retreat'){ for(const e of hostiles(u)) if(Math.hypot(cx-e.x, cy-e.y)-u.r-e.r <= 1.0) return false; }
   return true;
 }
 function pathTo(R, k){ const p = []; while(k >= 0){ p.push([((k%GN)+.5)*CS, (Math.floor(k/GN)+.5)*CS]); k = R.prev[k]; } return p.reverse(); }
 // Sandstorm (Banner of Desert Wind) : -1'' de mouvement à moins de 12'' d'un porteur ennemi debout
-const sandstorm = u => foes(u).some(e => !e.down && (e.items || []).includes('Banner of Desert Wind') && edge(u, e) <= 12) ? 1 : 0;
-const unitMove = u => u.slowDash ? 3 : u.standing ? Math.max(0, u.move - sandstorm(u))/2 : Math.max(0, u.move - sandstorm(u) + (u.windBonus || 0));
+const sandstorm = u => hostiles(u).some(e => !e.down && (e.items || []).includes('Banner of Desert Wind') && edge(u, e) <= 12) ? 1 : 0;
+const unitMove = u => (u.tripped ? .5 : 1) * (u.slowDash ? 3 : u.standing ? Math.max(0, u.move - sandstorm(u))/2 : Math.max(0, u.move - sandstorm(u) + (u.windBonus || 0)));   // tripped : Tripwires / Saboteur (Alliance & Betrayal)
 // Mouvement restant : un Déplacement (ou un Dash) peut être fractionné en plusieurs trajets tant qu'il reste du mouvement
 const moveBudget = (u, mode) => { const left = mode === 'dash' ? u.dashLeft : mode === 'move' ? u.moveLeft : null; return left != null ? Math.min(left, unitMove(u)) : unitMove(u); };
 
@@ -281,8 +297,8 @@ const hymnRange = e => 8 + (e.def.n === 'Drowned Chorister' && alive(e.side).som
 function rollPenalties(u){
   let v = 0, risky = false; const notes = [];
   if(u.down){ v -= 1; notes.push('à terre -1D'); }
-  if(foes(u).some(e => e.abil.has('hymns') && !e.down && edge(u, e) <= hymnRange(e))){ v -= 1; notes.push('Unholy Hymns -1D'); }
-  if(foes(u).some(e => e.abil.has('dread') && !e.down && edge(u, e) <= 8)){ risky = true; notes.push('Dread Harmony → jet risqué'); }
+  if(hostiles(u).some(e => e.abil.has('hymns') && !e.down && edge(u, e) <= hymnRange(e))){ v -= 1; notes.push('Unholy Hymns -1D'); }
+  if(hostiles(u).some(e => e.abil.has('dread') && !e.down && edge(u, e) <= 8)){ risky = true; notes.push('Dread Harmony → jet risqué'); }
   if(typeof itemsRisky === 'function' && itemsRisky(u)){ risky = true; notes.push('Lanx Ciborum → jet risqué'); }
   return {v, risky, notes};
 }
@@ -293,13 +309,14 @@ async function successRoll(u, o = {}){
   if(u.autoSuccess){ u.autoSuccess = false; log(`${ulabel(u)} ${o.label || 'jet'} : <b class="success">réussite automatique</b> (Charm of Acedia)`); return 'success'; }
   if(typeof courtPreRoll === 'function'){ const cr = await courtPreRoll(u, o); mod += cr.mod; notes.push(...cr.notes); if(cr.risky) o = Object.assign({}, o, {risky:true}); }
   if(typeof pilPreRoll === 'function'){ const pr = pilPreRoll(u); if(pr.risky) o = Object.assign({}, o, {risky:true}); notes.push(...pr.notes); }
+  if(betrayalActive()){ const br = await btLuck(u, o); mod += br.mod; notes.push(...br.notes); }   // Sure Thing / Good Luck / Bad Luck
   let risky = !!o.risky || pen.risky;
   const crucifixProtects = risky && noRiskyEnd(u);
   if(crucifixProtects){ risky = false; notes.push('Crucifix : jet non risqué'); }
   // sang : à chaque jet de réussite, l'adversaire du modèle peut dépenser autant de ses marqueurs qu'il veut (-1D chacun, v1.1)
   const spendable = (o.melee && G.hunger && G.hunger[u.side] === 'ruinous' && (u.inf || 0) >= 2) ? u.blood : bTot(u);   // Ruinous Masticating : infections non dépensables
   if(spendable > 0 && !o.noBlood){
-    let n = 0; const oppSide = o.opp ? o.opp.side : 1 - u.side;
+    let n = 0; const oppSide = o.opp ? o.opp.side : rivalOf(u.side);
     if(isAI(oppSide)) n = o.attack ? (spendable >= 4 ? 1 : 0) : ((risky && spendable >= 3) ? 1 : 0);   // l'IA garde son sang pour les blessures et le Bloodbath
     else n = await askFor(oppSide,`Dépenser du sang de ${esc(u.name)} ?`, spendButtons(Math.min(spendable, (typeof hasP === 'function' && hasP(u, 'Morphean Mind')) ? 1 : 6)), `${o.opp ? `<b>${esc(u.name)} → ${esc(o.opp.name)}</b> — ${esc(o.label || 'Attaque')}<br>` : ''}${esc(u.name)} porte ${u.blood} marqueur(s) de sang${u.inf ? ' et ' + u.inf + ' d\'infection' : ''} : chacun dépensé donne -1D à son jet.`);
     if(n){ bPay(u, n); mod -= n; notes.push(`sang -${n}D`); }
@@ -311,6 +328,7 @@ async function successRoll(u, o = {}){
     if(n){ u.bless -= n; mod += n; notes.push(`bénédiction +${n}D`); }
   }
   let r = roll2(mod); G.lastRoll = r.total;
+  if(betrayalActive()) btNatural(u, r);   // 2 ou 12 avant relance : une carte de trahison
   const holder = alive(u.side).find(f => f.silver > 0);   // porteur de la Piece of Silver : la réserve de 3 dés sert à toute la bande tant qu'il est en jeu
   if(holder && r.total < 7){   // Piece of Silver : Luck of the Devil (un dé devient un 6)
     const use = isAI(u.side) ? true : await askFor(u.side,'Piece of Silver', [{label:`Utiliser un dé de chance (${holder.silver} restant${holder.silver > 1 ? 's' : ''})`, value:1}, {label:'Non', value:0}], 'Luck of the Devil : un des dés du jet est remplacé par un 6.');
@@ -355,6 +373,7 @@ async function injuryRoll(att, t, w, o = {}){
   if(['r','g','m'].includes(w.t) || o.attack)game.attackContext={attacker:att};
   try {
     let injD = (w.injD || 0), notes = [];
+    if(betrayalActive() && await btMalediction(att, t)){ injD += 2; notes.push('Malediction +2'); }
     if(o.crit){ const a = (w.kw.includes('critical') || (o.melee && att.critMelee)) ? 2 : 1; injD += a; notes.push(`critique +${a}`); }
     if(o.melee && t.down){ injD += 1; notes.push('cible à terre +1'); }
     if(o.extraInj){ injD += o.extraInj; notes.push(`Capacité / sacrement : ${modStr(o.extraInj)} de blessure`); }
@@ -445,7 +464,7 @@ async function injuryRoll(att, t, w, o = {}){
     let placed = Math.max(0, bTot(t) - b0);
     if(w.torture && placed > 0 && !t.dead){ placed += await giveBlood(att, t, placed); }
     if(!wasDead && t.dead && att.side !== t.side && o.melee && att.def.n === 'Anointed Heretic Raiders' && /leviathanshoal/.test(SETUP[att.side].fid) && !(G.chosenSons && G.chosenSons[att.side])){ (G.chosenSons = G.chosenSons || {})[att.side] = true; att.kw.add('tough'); log(`<b>Chosen Sons :</b> ${ulabel(att)} gagne le mot-clé Tough pour le reste de la partie.`); }
-    if(!wasDead && t.dead && att.side !== t.side){ noteKill(att, t, w, o); if(typeof courtOnKill === 'function') courtOnKill(att, t); }
+    if(!wasDead && t.dead && att.side !== t.side){ noteKill(att, t, w, o); if(betrayalActive()) await btRevenge(att, t, w); if(typeof courtOnKill === 'function') courtOnKill(att, t); }
     if(typeof pilAfterInjury === 'function') await pilAfterInjury(att, t, placed, out, w, o);
     if(typeof exAfterInjury === 'function') await exAfterInjury(att, t, placed, out, w, o);
     // Feu / Gaz / Éclats : +1 marqueur de sang même sans effet
@@ -496,6 +515,7 @@ function attackMods(att, tgt, w, melee, o = {}){
   const add = (n, s) => { v += n; m.push(`${s} ${n > 0 ? '+' : ''}${n}D`); };
   if(w.dice && !(w.unwieldy && o.offhand)) add(w.dice, 'arme'); else if(w.dice) m.push('Unwieldy : bonus de l\'arme perdu en main faible');
   if(!melee && w.n==='Lightbringer Rifle' && !tgt.down && typeof prideHeight==='function' && prideHeight(tgt)-prideHeight(att)>=2)add(3,'Pride Comes Before the Fall');
+  if(betrayalActive() && tgt.btRevenge && tgt.btRevenge[att.side] === G.turn) add(2, 'Revenge');
   if(tgt.mirage) add(-1, 'Mirage of Time');
   if(tgt.gloriousLight) add(-1, 'Glorious Light');
   if(att.queenBones || alive(att.side).some(f => f.queenBones && edge(f, att) <= 1)){ if((tgt.cost || 0) >= weregild()) add(1, 'Queen’s Bones'); }
@@ -620,7 +640,7 @@ async function scatterPoint(att, tgt, w, dist){
   const opts = SCATTER_DIRS.map(([label, dx, dy]) => { const k = dist / Math.hypot(dx, dy); return {label, x:clamp(tgt.x + dx * k, 0, BW), y:clamp(tgt.y + dy * k, 0, BH)}; })
     .filter(p => hasLOS({x:p.x, y:p.y, r:0}, {x:tgt.x, y:tgt.y, r:0}));
   if(!opts.length) return null;
-  const chooser = 1 - att.side;
+  const chooser = tgt.side !== att.side ? tgt.side : rivalOf(att.side);
   if(isAI(chooser)){   // l'IA dévie vers les modèles du tireur et loin des siens
     const score = p => alive().reduce((s, u) => s + (Math.hypot(u.x - p.x, u.y - p.y) - u.r <= (w.blast || 0) ? (u.side === chooser ? -2 : 1) : 0), 0);
     return opts.sort((a, b) => score(b) - score(a))[0];

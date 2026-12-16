@@ -36,7 +36,7 @@ function lootersZoneRect(index){
   ];
   return zones[index];
 }
-function lootersZone(side){return lootersZoneRect(G.looterZones[side]);}
+function lootersZone(side){return betrayalActive()?btZone(side):lootersZoneRect(G.looterZones[side]);}
 function lootersSpacedZones(count){
   // Compare every subset: maximize the closest gap between rectangles, then total gaps.
   let best=[],bestMin=-1,bestTotal=-1;
@@ -170,7 +170,7 @@ function lootersDrawPlacement(){
 function lootersRenderCards(){
   const panel=document.getElementById('looter-initiative');if(!panel)return;
   const cards=G.looterShownCards||[];
-  panel.hidden=!lootersActive()||!cards.length||G.phase==='terrain';if(panel.hidden)return;
+  panel.hidden=!multiActive()||!cards.length||G.phase==='terrain';if(panel.hidden)return;
   const key=`${G.looterCardStage}:${G.turn}:`+cards.map(x=>`${x.side}:${x.card.value}`).join(',');
   if(panel.dataset.cards!==key){
     panel.dataset.cards=key;panel.replaceChildren();

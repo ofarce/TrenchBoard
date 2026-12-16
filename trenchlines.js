@@ -92,6 +92,7 @@ function terrainPaletteAllows(p){
 }
 function scenarioLayouts(id){
   if(id==='looters')return ['claimrandom'];
+  if(id==='betrayal')return ['decimated'];
   if(['train','trench','breathe'].includes(id))return ['nml'];
   if(id==='claim')return ['claimrandom','decimated','trenchlines'];
   if(id==='supply')return ['nml','decimated','trenchlines'];

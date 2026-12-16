@@ -129,7 +129,7 @@ const APPETITES = {
 };
 async function hungerTurnStart(){
   G.hunger = G.hunger || {};
-  for(const s of [0, 1]){
+  for(const s of SETUP.keys()){
     if(!isGH(s) || !alive(s).length) continue;
     let k;
     if(isAI(s)){ const hag = alive(s).some(h => h.def.n === 'Matagot Hag'); k = hag ? pick(['ruinous', 'spasmodic', 'agonised', 'vile']) : 'ruinous'; }

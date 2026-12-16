@@ -152,7 +152,7 @@ async function exAfterShot(u, wid, target){
 function exInjD(att, t, w, o, notes){
   let v = 0;
   if(t.ghost && !o.melee && (w.t === 'r' || w.t === 'g')){ v -= 1; notes.push('Semi-Corporeal -1'); }
-  const wail=alive(1-t.side).find(h=>hasAb(h,'Death Wail')&&edge(h,t)<=8);
+  const wail=hostiles(t).find(h=>hasAb(h,'Death Wail')&&edge(h,t)<=8);
   if(wail){ v += 1; notes.push('Death Wail +1'); abilityFx('wail',wail,t); }
   return v;
 }
@@ -408,15 +408,15 @@ function exValidate(S, errs){
 }
 // Wear and Tear : 1 marqueur de sang par tranche de 200 ducats, répartis par l'adversaire après le déploiement
 async function exGameStart(){
-  for(const s of [0, 1]){
+  for(const s of SETUP.keys()){
     if(!isRB(s)) continue;
     const total = validate(s).total, n = Math.floor(total / 200); if(!n) continue;
-    log(`<b>Wear and Tear :</b> ${SETUP[s].name} (${total} d.) commence avec ${n} marqueur(s) de sang, répartis par ${SETUP[1 - s].name}.`);
+    log(`<b>Wear and Tear :</b> ${SETUP[s].name} (${total} d.) commence avec ${n} marqueur(s) de sang, répartis par ${SETUP[rivalOf(s)].name}.`);
     for(let i = 0; i < n; i++){
       const us=alive(s).filter(u=>!u.wrath),mn=Math.min(...us.map(u=>u.blood)),el=us.filter(u=>u.blood===mn); if(!el.length) break;
       let t;
-      if(isAI(1 - s)) t = el.slice().sort((a, b) => b.cost - a.cost)[0];
-      else { const k = await askFor(1-s,`Wear and Tear (${i + 1}/${n})`, el.map((u, j) => ({label:`${u.name} (${u.cost} d., 🩸${u.blood})`, value:j})), `${SETUP[1 - s].name} : placez 1 marqueur de sang sur un modèle de ${SETUP[s].name} (pas de 2e marqueur tant qu'un modèle n'en a aucun).`); t = el[k]; }
+      if(isAI(rivalOf(s))) t = el.slice().sort((a, b) => b.cost - a.cost)[0];
+      else { const k = await askFor(rivalOf(s),`Wear and Tear (${i + 1}/${n})`, el.map((u, j) => ({label:`${u.name} (${u.cost} d., 🩸${u.blood})`, value:j})), `${SETUP[rivalOf(s)].name} : placez 1 marqueur de sang sur un modèle de ${SETUP[s].name} (pas de 2e marqueur tant qu'un modèle n'en a aucun).`); t = el[k]; }
       const placed=await giveBlood(null,t,1);if(placed)log(`${ulabel(t)} reçoit 1 marqueur de sang (Wear and Tear).`);
     }
   }

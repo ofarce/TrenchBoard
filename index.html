@@ -251,7 +251,7 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#5a4320;bor
   <p><button onclick="backToRosters()">← Retour aux rosters</button></p>
   <h2 class="ptitle">3. Scénario et disposition</h2>
   <div id="scnbody"></div>
-  <div class="startbar"><button id="scnStart" onclick="startGame()">Prévisualiser le terrain</button><span style="color:var(--mut)">Plateau 36'' × 36''</span></div>
+  <div class="startbar"><button id="scnStart" onclick="startGame()">Prévisualiser le terrain</button><span id="scnBoard" style="color:var(--mut)">Plateau 36″ × 36″</span></div>
 </section>
 
 <div id="banner" class="hidden"></div>
@@ -285,6 +285,7 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#5a4320;bor
 <script src="favorites.js"></script>
 <script src="ai-tactics.js"></script>
 <script src="ui.js"></script>
+<script src="betrayal.js"></script>
 <script src="unitpanel.js"></script>
 <script src="auras.js"></script>
 <script src="hud.js"></script>
@@ -297,9 +298,9 @@ button.mini{padding:1px 6px;font-size:11px}button.mini.on{background:#5a4320;bor
 <script src="postfx3d.js"></script>
 <script src="smoke3d.js"></script>
 <script src="sfx.js"></script>
-<script src="persistence.js"></script>
 <script src="abilityfx.js"></script>
 <script src="abilityfx-triggers.js"></script>
+<script src="persistence.js"></script>
 <script src="replay.js"></script>
 <script src="webrtc.js"></script>
 <script src="online.js"></script>

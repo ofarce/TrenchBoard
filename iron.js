@@ -127,7 +127,7 @@ async function ironRun(u, key){
 
 // ---------- Avant le déploiement : Cartography and Geography, Secret Paths ----------
 async function ironPreDeploy(){
-  for(const s of [0, 1]){
+  for(const s of SETUP.keys()){
     const carto = G.units.find(u => u.side === s && u.cartography && !u.dead);
     if(carto){
       const cands = () => G.units.filter(u => u.side === s && !u.dead && !u.reserve && u.r*2*25.4 <= 32.5 && !u.kw.has('infiltrator'));
@@ -155,7 +155,7 @@ function validSecret(u, x, y){
 // ---------- Début de tour : Secret Paths (tour 2), Chemistry and Alchemy (tour 1) ----------
 async function ironTurnStart(){
   if(G.turn === 1){
-    for(const s of [0, 1]){
+    for(const s of SETUP.keys()){
       const al = G.units.find(u => u.side === s && u.chemistry && !u.dead); if(!al) continue;
       const kw = isAI(s) ? pick(['fire', 'gas', 'shrapnel']) : await askFor(s,'Elemental Obstacle', [{label:'Fire', value:'fire'}, {label:'Gas', value:'gas'}, {label:'Shrapnel', value:'shrapnel'}], 'Chemistry and Alchemy : choisissez le mot-clé de Dangerous Terrain (x) de l’obstacle (2″ × 6″, placé au plus près du centre).');
       const horiz = isAI(s) ? Math.random() < .5 : !!await askFor(s,'Orientation', [{label:'Horizontal (6″ × 2″)', value:1}, {label:'Vertical (2″ × 6″)', value:0}], 'Orientation de l’Elemental Obstacle.');

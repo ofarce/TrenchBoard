@@ -70,12 +70,12 @@ function showNextDeedBanner(){
   },5000);
 }
 function claimDeedsHTML(open=false){
-  const loot=lootersActive(),sup=G.scn.id==='supply',trn=G.scn.id==='train',T=loot?LOOTER_DEEDS:G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:trn?TRAIN_DEEDS:G.scn.id==='trench'?TRENCH_DEEDS:G.scn.id==='breathe'?BREATHE_DEEDS:null,done=(k,s)=>loot?!!G.deeds[`looters:${s}:${k}`]:G.scn.id==='breathe'?breatheDeedCompleted(k,s):G.scn.id==='trench'?!!G.deeds[`trench:${s}:${k}`]:sup?supplyDeedCompleted(k,s):trn?trainDeedCompleted(k,s):claimDeedCompleted(k,s);
+  const bet=betrayalActive(),loot=lootersActive(),sup=G.scn.id==='supply',trn=G.scn.id==='train',T=bet?BETRAYAL_DEEDS:loot?LOOTER_DEEDS:G.scn.id==='claim'?CLAIM_DEEDS:sup?SUPPLY_DEEDS:trn?TRAIN_DEEDS:G.scn.id==='trench'?TRENCH_DEEDS:G.scn.id==='breathe'?BREATHE_DEEDS:null,done=(k,s)=>bet?!!G.deeds[`betrayal:${s}:${k}`]:loot?!!G.deeds[`looters:${s}:${k}`]:G.scn.id==='breathe'?breatheDeedCompleted(k,s):G.scn.id==='trench'?!!G.deeds[`trench:${s}:${k}`]:sup?supplyDeedCompleted(k,s):trn?trainDeedCompleted(k,s):claimDeedCompleted(k,s);
   if(!T || G.phase==='terrain')return '';
   const keys=Object.keys(T),counts=SETUP.map((_,side)=>keys.filter(key=>done(key,side)).length);
-  return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts.map((n,s)=>`${SETUP[s].name} ${n}`).join(' · ')}</summary><p><small>${loot||['trench','breathe'].includes(G.scn.id)?'+1 VP en fin de partie':'+1 VP immédiatement'}. Chaque Haut Fait ne s’accomplit qu’une fois par partie, par la première bande qui le réalise.</small></p>${keys.map(key=>{
+  return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts.map((n,s)=>`${SETUP[s].name} ${n}`).join(' · ')}</summary><p><small>${multiActive()||['trench','breathe'].includes(G.scn.id)?'+1 VP en fin de partie':'+1 VP immédiatement'}. Chaque Haut Fait ne s’accomplit qu’une fois par partie, par la première bande qui le réalise.</small></p>${keys.map(key=>{
     const d=T[key],states=SETUP.map((S,side)=>`<span style="color:${HUD_COL[side]}">${deedText(S.name)} : ${done(key,side)?'✓ +1 VP':'—'}</span>`).join(' · ');
-    const manual=G.scn.id==='breathe' && key==='deep'?`<p>Pour les déplacements résolus manuellement :</p>${[0,1].map(side=>`<button onclick="breatheDeclareDeep(${side})" ${G.phase!=='play' || G.busy || breatheDeedCompleted('deep',side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:d.manual?`<p>Déclaration manuelle : les hauteurs et chutes ne sont pas simulées.</p>${[0,1].map(side=>`<button onclick="recordClaimFall(${side})" ${G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted(key,side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:'';
+    const manual=bet && key==='above'?`<p>Les hauteurs ne sont pas simulées : déclarez-le à la main.</p>${SETUP.map((S,side)=>`<button onclick="btDeclareAbove(${side})" ${G.phase!=='play' || G.busy || btDeedTaken('above')?'disabled':''}>Déclarer pour ${deedText(S.name)}</button>`).join('')}`:G.scn.id==='breathe' && key==='deep'?`<p>Pour les déplacements résolus manuellement :</p>${[0,1].map(side=>`<button onclick="breatheDeclareDeep(${side})" ${G.phase!=='play' || G.busy || breatheDeedCompleted('deep',side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:d.manual?`<p>Déclaration manuelle : les hauteurs et chutes ne sont pas simulées.</p>${[0,1].map(side=>`<button onclick="recordClaimFall(${side})" ${G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted(key,side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:'';
     return `<div class="deed-row" data-deed="${key}"><b>${d.name}</b><p>${d.description}</p><div class="deed-states">${states}</div>${manual}</div>`;
   }).join('')}</details>`;
 }
@@ -374,7 +374,7 @@ function configurePlayers(){
   const defaults=['fc_newantioch','fc_cf_hereticnavalraiders','fc_cultoftheblackgrail','fc_kingdomofalba','fc_newantioch','fc_hereticnavalraiders','fc_courtoftheSevenheadedserpent','fc_newantioch'];
   while(SETUP.length<target){const side=SETUP.length;const fid=FACTIONS[defaults[side]]?defaults[side]:FACTION_ORDER.find(k=>!FACTIONS[k].parent);SETUP.push({fid,ai:side>0,name:'',roster:[],budget:Number($('#ducatLimit').value)||700});}
   SETUP.length=target;SETUP.forEach(S=>S.budget=Math.max(100,Number($('#ducatLimit').value)||700));
-  if(MULTIPLAYER){SCN_CFG.id='looters';SCN_CFG.layout='claimrandom';}else if(SCN_CFG.id==='looters'){SCN_CFG.id='claim';SCN_CFG.layout='claimrandom';}
+  if(MULTIPLAYER){if(!multiScenarioFits(SCN_CFG.id))SCN_CFG.id='looters';SCN_CFG.layout=scenarioLayouts(SCN_CFG.id)[0];}else if(MULTI_SCN_LIST.includes(SCN_CFG.id)){SCN_CFG.id='claim';SCN_CFG.layout='claimrandom';}
   GLORY_LIMIT=Math.max(0,Number($('#gloryLimit').value)||0);
   $('#playerCountWrap').classList.toggle('hidden',!MULTIPLAYER);$('#playerCount').value=String(count);renderPick();
 }
@@ -390,17 +390,18 @@ function newGame(roles){
   $('#dice').innerHTML = '<p class="dice-empty">Les jets et leurs effets apparaîtront ici.</p>';
   $('#hover').hidden = true;
   closeRotationControls();
-  setBoardSize(['train','breathe','looters'].includes(SCN_CFG.id) ? 48 : 36);   // scénarios sur plateau de 48″
+  setBoardSize(['train','breathe','looters','betrayal'].includes(SCN_CFG.id) ? 48 : 36);   // scénarios sur plateau de 48″
   for(const k in staticCache) delete staticCache[k];
   G = {units:[], terrain:[], turn:0, players:SETUP.map(()=>({shaken:false,since:0})), fx:[], act:null, mode:null, reach:null, reachCells:[], hover:null,preDeployDone:false,looterSetupDone:false,deploymentSaveReady:false,deploymentResume:false,deployPhase:0,deployNextSide:roles.attacker,
        fast:$('#fast').checked, ignoreTerrainSpacing:false, phase:'deploy', cur:null, busy:false, forced:null, init:0, hint:''};
   G.attacker = roles.attacker; G.defender = roles.defender;
   if(SCN_CFG.id==='looters')G.looterZones=lootersSpacedZones(SETUP.length);
   G.scn = {id:SCN_CFG.id, layout:SCN_CFG.layout};
-  const claim = SCN_CFG.id === 'claim' || SCN_CFG.id === 'train', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';   // claim : infiltrateurs en « déploiement normal » (zone + 6″, v1.1 p. 77) (Claim No Man's Land, Armoured Train)
+  if(SCN_CFG.id==='betrayal')btInit();
+  const claim = SCN_CFG.id === 'betrayal' || SCN_CFG.id === 'claim' || SCN_CFG.id === 'train', side2 = claim || SCN_CFG.id === 'supply', A = side2 ? 'l' : 't', B = side2 ? 'r' : 'b';   // claim : infiltrateurs en « déploiement normal » (zone + 6″, v1.1 p. 77) (Claim No Man's Land, Armoured Train)
   const selectedZone=roles.defenderZone || SCN_CFG.zone;
   const dz = selectedZone === 'top' ? A : selectedZone === 'bottom' ? B : (Math.random() < .5 ? A : B); G.zones = {[G.defender]:dz, [G.attacker]:dz === A ? B : A};
-  G.vp = SETUP.map(()=>0); G.deeds = {}; G.maxTurns = G.scn.id==='looters'?4:(G.scn.id==='breathe'||G.scn.id==='trench')?6:G.scn.id === 'train' ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;G.multiplayer=MULTIPLAYER;G.moraleDone={};G.pendingFlee=null;
+  G.vp = SETUP.map(()=>0); G.deeds = {}; G.maxTurns = G.scn.id==='looters'?4:G.scn.id==='betrayal'?5:(G.scn.id==='breathe'||G.scn.id==='trench')?6:G.scn.id === 'train' ? 5 : (G.scn.id === 'claim' || G.scn.id === 'supply') ? 4 : 6; G.caches = []; G.reinforce = false; G.markerPlace = null; G.shots = []; G.losUnit = null;G.multiplayer=MULTIPLAYER;G.moraleDone={};G.pendingFlee=null;
   resetDeedBanners();
   generateGameTerrain();
   let id = 0;
@@ -425,6 +426,7 @@ function generateGameTerrain(){
   if(G.scn.id==='train'){const m=trainTerrain();G.objectives=[];G.terrain=m.T;G.terrainPieces=m.pieces;trainSetup(m.wagons);}
   else if(G.scn.id==='breathe'){const m=breatheTerrain();G.objectives=[];G.scn.layout='nml';G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.id==='trench'){G.objectives=[];G.scn.layout='nml';G.terrain=genTerrain(scenarioTrenches(G.defender,G.zones),'nml');trenchSetupMines();}
+  else if(G.scn.id==='betrayal'){const m=btRuinsMap();G.objectives=[];G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.layout==='trenchlines'){const m=trenchLinesMap(G.scn.id==='claim'?claimObjectives():[]);G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.layout==='decimated'){const m=decimatedRuinsMap(G.scn.id==='claim'?claimObjectives():[],['l','r'].includes(G.zones[G.defender]));G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.id==='looters'){const m=lootersDenseMap();G.scn.layout='claimrandom';G.objectives=[];G.terrain=m.T;G.deco=m.deco;G.terrainPieces=m.pieces;}
@@ -450,7 +452,7 @@ function generateGameTerrain(){
     p.buildingFace=pick(['x','z']);
   }
   const originalCount=G.terrainPieces.length;
-  G.terrainPieces=(G.scn.layout==='trenchlines'||['trench','breathe','looters'].includes(G.scn.id))?G.terrainPieces:deploymentTerrainPieces(G.terrainPieces,lootersActive()?SETUP.map((_,s)=>zoneOf(s)):[zoneOf(0),zoneOf(1)],G.scn.layout!=='decimated');
+  G.terrainPieces=(G.scn.layout==='trenchlines'||['trench','breathe','looters','betrayal'].includes(G.scn.id))?G.terrainPieces:deploymentTerrainPieces(G.terrainPieces,lootersActive()?SETUP.map((_,s)=>zoneOf(s)):[zoneOf(0),zoneOf(1)],G.scn.layout!=='decimated');
   G.terrain.push(...G.terrainPieces.slice(originalCount).flatMap((p,i)=>terrainPieceParts(p,originalCount+i)));
 }
 function regenerateTerrain(){
@@ -579,7 +581,7 @@ async function beginDeployment(){
   await playGame();
 }
 async function startGame(){
-  if(MULTIPLAYER?SCN_CFG.id!=='looters':!SCN_LIST.includes(SCN_CFG.id)){toScenario();return;}
+  if(MULTIPLAYER?!multiScenarioFits(SCN_CFG.id):!SCN_LIST.includes(SCN_CFG.id)){toScenario();return;}
   if(typeof SFX !== 'undefined'){ SFX.ambient(true); if(typeof weatherSoundRefresh === 'function') weatherSoundRefresh(); }   // fond sonore de guerre lointaine (+ pluie / cendres de l'ambiance choisie)
   const roles = pickRoles();
   if((roles.tie && ['supply','breathe'].includes(SCN_CFG.id) || SCN_CFG.id==='trench') && (SCN_CFG.id==='breathe' || SCN_CFG.att === 'auto')){   // Supply Raid : à effectif égal, jet d'opposition et le vainqueur choisit son rôle
@@ -591,9 +593,11 @@ async function startGame(){
   if(SCN_CFG.id==='breathe' && SCN_CFG.zone==='rand'){let a,b;do{a=d6();b=d6();}while(a===b);const winner=a>b?0:1,zone=isAI(winner)?pick(['top','bottom']):await askFor(winner,'Choisir la zone de déploiement',[{label:'En haut',value:'top'},{label:'En bas',value:'bottom'}],`${SETUP[winner].name} remporte le jet ${a}–${b} et choisit sa zone.`);roles.defenderZone=winner===roles.defender?zone:(zone==='top'?'bottom':'top');}
   newGame(roles); if(typeof R3 !== 'undefined' && R3){ R3.needFit = true; R3.userCam = false; }   // nouvelle partie : la caméra cadre toute la table
   G.phase = 'terrain';
+  if(betrayalActive())G.terrainSetter=btTerrainDraw();
   if(G.scn.id==='breathe'||G.scn.layout==='trenchlines'){let a,b;do{a=d6();b=d6();}while(a===b);G.terrainSetter=a>b?0:1;}
   $('#scn').classList.add('hidden'); $('#game').classList.remove('hidden'); $('#restartBtn').style.display = '';   // bouton « Recommencer » visible pendant la partie
   $('#log').innerHTML = ''; log('<b>La guerre commence.</b> Scénario : ' + SCENARIOS[G.scn.id].name + ' — ' + (LAYOUTS[G.scn.layout] || LAYOUTS.nml).name + '.');
+  if(betrayalActive())log(`Tirage du terrain : ${SETUP[G.terrainSetter].name} tire la meilleure carte et aménage le champ de bataille.`);
   if(G.scn.layout==='trenchlines')log(`Jet de terrain : ${SETUP[G.terrainSetter].name} aménage le réseau Trench Lines, puis les autres décors.`);
   if(G.scn.id==='breathe')log(`Jet de terrain : ${SETUP[G.terrainSetter].name} aménage le No Man’s Land ; le défenseur place ensuite ses fortifications et ses mines.`);
   refresh();
@@ -617,11 +621,11 @@ window.addEventListener('load', async () => {   // reprise après « Recommencer
 function toScenario(){ $('#setup').classList.add('hidden'); $('#scn').classList.remove('hidden'); renderScenario(); window.scrollTo(0, 0); }
 function backToRosters(){ $('#scn').classList.add('hidden'); $('#setup').classList.remove('hidden'); }
 function renderScenario(){
-  if(MULTIPLAYER){SCN_CFG.id='looters';SCN_CFG.layout='claimrandom';}
+  if(MULTIPLAYER){if(!multiScenarioFits(SCN_CFG.id))SCN_CFG.id='looters';SCN_CFG.layout=scenarioLayouts(SCN_CFG.id)[0];}
   else if(!SCN_LIST.includes(SCN_CFG.id)){SCN_CFG.id='claim';SCN_CFG.layout='claimrandom';}
   if(!scenarioLayouts(SCN_CFG.id).includes(SCN_CFG.layout))SCN_CFG.layout=SCN_CFG.id==='claim'?'claimrandom':'nml';
   const c = SCN_CFG, trench = c.id === 'trench', roles = pickRoles_preview();
-  const sc = (MULTIPLAYER?['looters']:SCN_LIST).map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
+  const sc = (MULTIPLAYER?MULTI_SCN_LIST.filter(k=>multiScenarioFits(k)):SCN_LIST).map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
   const lay = scenarioLayouts(c.id).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${c.id==='looters'&&k==='claimrandom'?'No Man’s Land aléatoire — dense':LAYOUTS[k].name}</b><br><small>${c.id==='looters'&&k==='claimrandom'?'Décors répartis sur tout le plateau de 48″, espacés d’au moins 3″. Tranchées entièrement dans les zones de déploiement.':LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
   const dc = validate(roles.defender).total, half = BUDGET / 2, over = trench && dc > half;
   const bands=SETUP.map((S,s)=>`<div class="sumline" style="color:${HUD_COL[s]}">${S.name} — ${FACTIONS[S.fid].name} (${validate(s).total} d., ${S.roster.length} modèles)</div>`).join('');
@@ -633,11 +637,13 @@ function renderScenario(){
       ${trench ? `<div class="plab">Attaquant</div><select id="oatt"><option value="auto" ${c.att === 'auto' ? 'selected' : ''}>Jet d’opposition (partie isolée)</option><option value="0" ${c.att === '0' ? 'selected' : ''}>${SETUP[0].name}</option><option value="1" ${c.att === '1' ? 'selected' : ''}>${SETUP[1].name}</option></select>
       <p>Budget du défenseur obligatoire : ${half} d. (moitié du budget).</p>
       <div class="${over ? 'bad' : 'okm'}" style="font-size:12px">Défenseur actuel : ${SETUP[roles.defender].name} — ${dc} d. ${over ? '→ réduisez cette bande' : '→ conforme'}</div>` : ''}
-      <div class="plab">${c.id === 'claim' || c.id === 'supply' || c.id === 'train' ? 'Zone de déploiement de ' + SETUP[roles.defender].name + (c.id === 'supply' ? ' (défenseur)' : '') : 'Zone du défenseur / premier joueur'}</div><select id="ozone"><option value="rand" ${c.zone === 'rand' ? 'selected' : ''}>Aléatoire</option><option value="top" ${c.zone === 'top' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À gauche' : 'En haut'}</option><option value="bottom" ${c.zone === 'bottom' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À droite' : 'En bas'}</option></select>
+      ${c.id==='betrayal'?`<label><input type="checkbox" id="oalign" ${c.alignment?'checked':''}> Alliances limitées au même alignement</label><p><small>Règle facultative : à cocher seulement si tous les joueurs sont d’accord. Fidèles et Hérétiques ne peuvent alors pas s’allier.</small></p>`:''}
+      ${MULTIPLAYER?'<p><small>Les zones de déploiement sont choisies au début de la partie, dans l’ordre du tirage.</small></p>':`<div class="plab">${c.id === 'claim' || c.id === 'supply' || c.id === 'train' ? 'Zone de déploiement de ' + SETUP[roles.defender].name + (c.id === 'supply' ? ' (défenseur)' : '') : 'Zone du défenseur / premier joueur'}</div><select id="ozone"><option value="rand" ${c.zone === 'rand' ? 'selected' : ''}>Aléatoire</option><option value="top" ${c.zone === 'top' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À gauche' : 'En haut'}</option><option value="bottom" ${c.zone === 'bottom' ? 'selected' : ''}>${c.id === 'claim' || c.id === 'supply' ? 'À droite' : 'En bas'}</option></select>`}
       ${c.id === 'supply' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : autorisés · L\'attaquant (bande la plus nombreuse) déploie en premier ; le défenseur place la 1re caisse.</div>' : ''}
       ${c.id === 'train' ? '<div class="okm" style="font-size:12px">Durée : 5 tours · Plateau 48″ × 48″ · Infiltrateurs : déploiement normal (zone + 6″) · Le plus gros effectif déploie en premier.</div>' : ''}
       ${c.id === 'claim' ? '<div class="okm" style="font-size:12px">Durée : 4 tours · Infiltrateurs : déploiement normal (zone + 6″) · Le plus gros effectif déploie en premier.</div>' : ''}
     </div>`;
+  { const n = ['train', 'breathe', 'looters', 'betrayal'].includes(c.id) ? 48 : 36; $('#scnBoard').textContent = `Plateau ${n}″ × ${n}″`; }
   $('#scnStart').disabled = over;
   $('#scnStart').title = over ? 'Réduisez la bande du défenseur' : '';
 }
@@ -645,7 +651,7 @@ function pickRoles_preview(){ const a = SETUP[0].roster.length, b = SETUP[1].ros
 function scenarioEvents(){
   $('#scnbody').addEventListener('change', e => {
     const t = e.target;
-    if(t.name === 'scn'){ SCN_CFG.id = t.value; SCN_CFG.layout=scenarioLayouts(t.value).includes(SCN_CFG.layout)?SCN_CFG.layout:(t.value==='claim'?'claimrandom':'nml'); } else if(t.name === 'lay') SCN_CFG.layout = t.value; else if(t.id === 'oatt') SCN_CFG.att = t.value; else if(t.id === 'ohalf') SCN_CFG.half = t.checked; else if(t.id === 'ozone') SCN_CFG.zone = t.value;
+    if(t.name === 'scn'){ SCN_CFG.id = t.value; SCN_CFG.layout=scenarioLayouts(t.value).includes(SCN_CFG.layout)?SCN_CFG.layout:(t.value==='claim'?'claimrandom':'nml'); } else if(t.name === 'lay') SCN_CFG.layout = t.value; else if(t.id === 'oatt') SCN_CFG.att = t.value; else if(t.id === 'ohalf') SCN_CFG.half = t.checked; else if(t.id === 'ozone') SCN_CFG.zone = t.value; else if(t.id === 'oalign') SCN_CFG.alignment = t.checked;
     if(['train','trench','breathe'].includes(SCN_CFG.id)) SCN_CFG.layout = 'nml';
     if(SCN_CFG.id === 'supply' && !['nml', 'decimated','trenchlines'].includes(SCN_CFG.layout)) SCN_CFG.layout = 'nml';   // Supply Raid : No Man's Land ou Decimated Ruins
     renderScenario();
@@ -663,10 +669,10 @@ function refresh(){
   const st = $('#status');
   const ps = SETUP.map((S,s) => {
     const army=G.units.filter(u=>u.side===s);
-    const count=lootersActive()?`${army.filter(u=>u.placed&&!u.reserve&&!u.dead&&!u.escaped).length} sur table · ${army.filter(u=>u.reserve&&!u.dead&&!u.escaped).length} en réserve`:`${alive(s).length}/${army.length}`;
+    const count=multiActive()?`${army.filter(u=>u.placed&&!u.reserve&&!u.dead&&!u.escaped).length} sur table · ${army.filter(u=>u.reserve&&!u.dead&&!u.escaped).length} en réserve`:`${alive(s).length}/${army.length}`;
     return `<span style="color:${HUD_COL[s]}">${S.name}</span> : ${count} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`;
   }).join(' &nbsp;|&nbsp; ');
-  const vps=lootersActive()?`<span class="vp">VP : ${SETUP.map((S,s)=>`<b style="color:${HUD_COL[s]}">${S.name} ${G.vp[s]}</b>`).join(' · ')}</span>`:G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${HUD_COL[0]}">${G.vp[0]}</b> – <b style="color:${HUD_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`;
+  const vps=multiActive()?`<span class="vp">VP : ${SETUP.map((S,s)=>`<b style="color:${HUD_COL[s]}">${S.name} ${G.vp[s]}</b>`).join(' · ')}</span>`:G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${HUD_COL[0]}">${G.vp[0]}</b> – <b style="color:${HUD_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`;
   st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${vps}`;
   const undoButton=$('#undoActionBtn');if(undoButton)undoButton.style.display=G.act&&!G.act.done&&!isAI(G.act.unit.side)&&GAME_UNDO.length?'':'none';
   for(const id of ['exportGameBtn','importGameBtn']){const button=$('#'+id);if(button)button.style.display='';}
@@ -701,7 +707,7 @@ function panelHTML(){
   if(G.markerPlace?.looter)return `<div class="hint">${G.hint}</div><p>La caisse doit être placée dans le cercle central de 12″, à plus de 1″ des autres caisses et du terrain infranchissable.</p>`;
   if(G.phase === 'deploy' && G.deploy){
     const u = G.deploy.queue[0];
-    return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau (clic droit : la reposer). ${u.infNormal ? 'Infiltrateur (déploiement normal) : dans votre zone ou jusqu\'à 6″ en dehors.' : u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement ('+(G.scn.id==='breathe'?12:6)+'″).'}</p>` : '<p>Aucune figurine en main : cliquez un portrait dans la galerie, en bas de l\'écran.</p>'}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
+    return `<div class="hint">${G.hint}</div>${u ? unitCard(u) + `<p>Placez <b>${u.name}</b> en cliquant sur le plateau (clic droit : la reposer). ${betrayalActive() ? 'Toute la figurine doit tenir dans votre zone de déploiement de 12″ × 12″.' : u.infNormal ? 'Infiltrateur (déploiement normal) : dans votre zone ou jusqu\'à 6″ en dehors.' : u.kw.has('infiltrator') ? 'Infiltrateur : hors vue des ennemis et à plus de 8\'\'.' : 'Dans votre zone de déploiement ('+(G.scn.id==='breathe'?12:6)+'″).'}</p>` : '<p>Aucune figurine en main : cliquez un portrait dans la galerie, en bas de l\'écran.</p>'}<button onclick="deployAuto()">Déployer automatiquement le reste</button>`;
   }
   if(G.waitSelect) return `<div class="hint">${G.hint}</div><small>Activations alternées. ${ready(G.waitSelect.side).length} modèle(s) restant(s).</small>`;
   if(!G.act) return G.phase === 'play' ? `<div class="hint">Tour de l'adversaire…</div>` : '';
@@ -739,7 +745,7 @@ const UI = {
     if(G.busy || !G.act) return; const u = G.cur; G.reachCells = []; G.mode = {type};
     if(type === 'move' || type === 'retreat') setReach(u, type);
     if(type === 'charge') G.mode.targets = chargeCandidates(u);
-    if(type === 'fight'){ G.mode.targets = touching(u); if(G.mode.targets.length === 1 && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)){ this.run(async () => { await doFight(u, G.mode.targets[0]); G.mode = null; }); return; } }
+    if(type === 'fight'){ G.mode.targets = fightable(u); if(G.mode.targets.length === 1 && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)){ this.run(async () => { await doFight(u, G.mode.targets[0]); G.mode = null; }); return; } }
     refresh();
   },
   shoot(wid){ if(G.busy) return; const u = G.cur; G.losUnit = u; G.reachCells = []; G.mode = {type:'shoot', wid, targets:validShootTargets(u, wid)}; if(G.scn.id==='breathe')G.mode.clouds=breatheCloudTargets(u,wid); if(!G.mode.targets.length && !G.mode.clouds?.length) log('<small>Aucune cible en vue et à portée.</small>'); refresh(); },
@@ -815,7 +821,7 @@ function rotateSelected(degrees){
   const u=G.rotationUnit;if(!u || u.dead || !u.placed)return closeRotationControls();
   let angle=u.facing;
   if(!Number.isFinite(angle)){
-    const target=alive(1-u.side).filter(e=>e.placed).sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[0];
+    const target=hostiles(u).filter(e=>e.placed).sort((a,b)=>Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y))[0];
     angle=target?Math.atan2(target.x-u.x,target.y-u.y):0;
   }
   u.facing=angle+degrees*Math.PI/180;
@@ -853,7 +859,7 @@ async function boardClick(x, y){
         break; }
       case 'charge': if(ok){ G.mode = null; if(await doCharge(u, t) && !u.dead && !u.down && !G.act.done) await chainFight(u); } break;
       case 'shoot': if(ok){
-        const melee = friends(u).filter(f => edge(f, t) <= 1.0);
+        const melee = friends(u).filter(f => f.side === u.side && edge(f, t) <= 1.0);
         if(melee.length){
           const go = await askFor(u.side,'Tir dans une mêlée', [{label:'Tirer quand même', value:true}, {label:'Annuler', value:false}], `${t.name} est au corps à corps avec ${melee.map(f => f.name).join(', ')}. Lancez D6 : sur 1-3, vous devez viser un allié engagé (4-6 : la cible ennemie reste valide).`);
           if(!go) break;
@@ -1013,11 +1019,12 @@ function draw(){
   if(!V3){ ctx.fillStyle = '#39342a'; ctx.fillRect(0, 0, cv.width, cv.height); drawTerrain(); }
   ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
   if(!V3) for(let i = 0; i <= BW; i += 6){ ctx.beginPath(); ctx.moveTo(px(i), 0); ctx.lineTo(px(i), cv.height); ctx.moveTo(0, px(i)); ctx.lineTo(cv.width, px(i)); ctx.stroke(); }
-  if(G.phase === 'deploy' || G.phase === 'terrain'){ SETUP.forEach((_,s) => { const z = zoneOf(s); ctx.fillStyle = OWNER_COL[s] + '22'; ctx.fillRect(px(z.x0), px(z.y0), px(z.x1 - z.x0), px(z.y1 - z.y0)); }); }
+  if(G.phase === 'deploy' || G.phase === 'terrain'){ SETUP.forEach((_,s) => { if(betrayalActive() && G.betrayal.zones[s] == null) return; const z = zoneOf(s); ctx.fillStyle = OWNER_COL[s] + '22'; ctx.fillRect(px(z.x0), px(z.y0), px(z.x1 - z.x0), px(z.y1 - z.y0)); }); }
   for(const m of G.trenchMines||[]){if(m.removed)continue;ctx.save();ctx.fillStyle=m.revealed?'#aaa':'#ffce63';ctx.beginPath();ctx.arc(px(m.x),px(m.y),px(.25),0,7);ctx.fill();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(String(m.id),px(m.x),px(m.y)-10);ctx.restore();}
   if(typeof breatheDraw==='function')breatheDraw();
   if(typeof pridePetalsDraw==='function')pridePetalsDraw();
   if(lootersActive())lootersDrawPlacement();
+  if(betrayalActive())btDraw();
   if(lootersActive()&&!V3)(G.crates||[]).forEach(c=>{if(c.state==='carried'){const u=G.units.find(v=>v.id===c.carrier);if(u){c.x=u.x;c.y=u.y;}}if(!['ground','carried'].includes(c.state))return;ctx.save();ctx.fillStyle='rgba(255,211,77,.25)';ctx.strokeStyle='#ffd34d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(px(c.x),px(c.y),px(1),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.font='bold 13px sans-serif';ctx.textAlign='center';const label=`Caisse ${c.id+1}${c.state==='carried'?' · portée':''}`,labelW=ctx.measureText(label).width+12;ctx.fillStyle='#241b08';ctx.fillRect(px(c.x)-labelW/2,px(c.y)-px(1)-21,labelW,19);ctx.fillStyle='#ffe795';ctx.fillText(label,px(c.x),px(c.y)-px(1)-7);ctx.fillStyle=c.state==='carried'?'#ffe59b':'#b8792e';ctx.strokeStyle='#f3cc72';ctx.lineWidth=2;ctx.fillRect(px(c.x-.45),px(c.y-.35),px(.9),px(.7));ctx.strokeRect(px(c.x-.45),px(c.y-.35),px(.9),px(.7));ctx.fillStyle='#44484b';[-.3,.24].forEach(dx=>ctx.fillRect(px(c.x+dx),px(c.y-.35),px(.06),px(.7)));ctx.strokeStyle='#e2bd75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px(c.x-.4),px(c.y-.28));ctx.lineTo(px(c.x+.4),px(c.y+.28));ctx.stroke();ctx.restore();});
   if(G.markerPlace&&!G.markerPlace.looter && typeof drawMarkerZones === 'function') drawMarkerZones();
   (G.caches || []).forEach(c => { if(!c.alive){ ctx.fillStyle = 'rgba(70,45,20,.6)'; ctx.fillRect(px(c.x - .5), px(c.y - .3), px(1), px(.6)); return; } const s = px(c.r); ctx.save(); ctx.translate(px(c.x), px(c.y)); ctx.fillStyle = 'rgba(255,200,60,.2)'; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, s*2.1, 0, 7); ctx.stroke(); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-s + 3, -s + 4, 2*s, 2*s); ctx.fillStyle = '#9a7040'; ctx.fillRect(-s, -s, 2*s, 2*s); ctx.strokeStyle = '#3d2a14'; ctx.lineWidth = 2; ctx.strokeRect(-s, -s, 2*s, 2*s); ctx.beginPath(); ctx.moveTo(-s, -s); ctx.lineTo(s, s); ctx.moveTo(s, -s); ctx.lineTo(-s, s); ctx.stroke(); ctx.fillStyle = '#c9a15a'; ctx.fillRect(-s, -2, 2*s, 4); ctx.restore();
@@ -1035,13 +1042,13 @@ function draw(){
       ctx.fillRect(px(p.x),px(p.y),px(p.w),px(p.h));ctx.strokeRect(px(p.x),px(p.y),px(p.w),px(p.h));ctx.restore();
     }
   }
+  if(G.mode && G.mode.type === 'portal' && G.cur){ ctx.save(); ctx.strokeStyle = '#bd75ff'; ctx.fillStyle = 'rgba(167,77,255,.10)'; ctx.lineWidth = 2; ctx.setLineDash([9, 6]); ctx.beginPath(); ctx.arc(px(G.cur.x), px(G.cur.y), px(6), 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); }   // Goetic Portal : zone de redéploiement
   if(G.hoverAura){   // survol d'un objet ou d'une capacité à aura : cercle de portée autour du porteur
     const au = G.hoverAura, ao = G.units.find(x => x.id === au.uid);
     if(ao && !ao.dead && ao.placed){ const R = px(au.r + ao.r); ctx.save(); ctx.fillStyle = 'rgba(217,180,74,.13)'; ctx.strokeStyle = 'rgba(240,205,100,.95)'; ctx.lineWidth = 2.5; ctx.setLineDash([9, 6]); ctx.beginPath(); ctx.arc(px(ao.x), px(ao.y), R, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText((au.label ? au.label + ' · ' : '') + au.r + '″', px(ao.x), px(ao.y) - R - 6);
       ctx.restore();
       alive().filter(f => f !== ao && edge(ao, f) <= au.r).forEach(f => { ctx.strokeStyle = f.side === ao.side ? 'rgba(120,230,150,.9)' : 'rgba(255,120,100,.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(f.x), px(f.y), px(f.r + 0.4), 0, 7); ctx.stroke(); }); }   // modèles inclus : vert pour les alliés, rouge pour les ennemis
-  if(G.mode && G.mode.type === 'portal' && G.cur){ ctx.save(); ctx.strokeStyle = '#bd75ff'; ctx.fillStyle = 'rgba(167,77,255,.10)'; ctx.lineWidth = 2; ctx.setLineDash([9, 6]); ctx.beginPath(); ctx.arc(px(G.cur.x), px(G.cur.y), px(6), 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); }   // Goetic Portal : zone de redéploiement
   }
   if(G.hoverKey === 'ex:cmd' && G.cur && !G.mode && !isAI(G.cur.side) && typeof cmdCandidates === 'function'){   // survol de Hegemon's Will : zone de 18'' et Bereaved candidats
     const hu = G.cur; ctx.save(); ctx.fillStyle = 'rgba(120,210,255,.08)'; ctx.strokeStyle = 'rgba(120,210,255,.7)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(px(hu.x), px(hu.y), px(18 + hu.r), 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
@@ -1095,13 +1102,13 @@ function draw(){
   (G.lobs || []).forEach(L => { const k = L.t, x = L.ax + (L.bx - L.ax)*k, y = L.ay + (L.by - L.ay)*k, h = Math.sin(Math.PI*k), r = 0.28 + 0.22*h;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px(x), px(y), px(r), px(r*0.7), 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#0a0a0a'; ctx.strokeStyle = '#6a6a6a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px(x), px(y) - px(h*1.6), px(r), 0, 7); ctx.fill(); ctx.stroke(); });
+  if(!V3 && typeof AbilityFx !== 'undefined') AbilityFx.draw2d();   // effets des capacités, vus de dessus
   if(!V3) drawRollTags();
   // Pulsation discrète quand une aura passive affecte réellement un adversaire.
   alive().filter(a=>!a.down&&(a.abil.has('hymns')||a.abil.has('dread')||a.abil.has('cleric'))).forEach(a=>{
     const active=(a.abil.has('hymns')&&foes(a).some(e=>edge(a,e)<=hymnRange(a)))||(a.abil.has('dread')&&foes(a).some(e=>edge(a,e)<=8))||(a.abil.has('cleric')&&alive(a.side).some(f=>edge(a,f)<=8&&foes(f).some(e=>e.kw.has('fear')&&edge(f,e)<=1)));
     if(!active)return;const pulse=.75+.12*Math.sin(Date.now()/170),col=a.abil.has('dread')?'#d17aff':a.abil.has('hymns')?'#f05b76':'#ffe18a';
     ctx.save();ctx.globalAlpha=.7;ctx.strokeStyle=col;ctx.shadowColor=col;ctx.shadowBlur=10;ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(px(a.x),px(a.y),px(a.r+pulse),0,Math.PI*2);ctx.stroke();ctx.restore();
-  if(!V3 && typeof AbilityFx !== 'undefined') AbilityFx.draw2d();   // effets des capacités, vus de dessus
   });
   G.fx = G.fx.filter(f => (f.t = ['samael','crucifix','portal','puppet','sacrament','fortify','blessing','heal','conceal','holdfire','ability','deathBurst'].includes(f.kind) ? (Date.now()-f.started)/f.duration : f.t+(f.spd || 0.012)) < 1);
   G.fx.forEach(f => {
@@ -1571,6 +1578,7 @@ function showHelp(){
   <b>Factions</b> : Heretic Naval Raiders (Infiltrateurs, Fast as Lightning, Puppet Master, Unholy Hymns, Stealth…) et New Antioch (Fireteams + Concentrated Attack, Aim, God is With Us!, Hold Your Fire!, Treat, Fortify, Shock Charge…).<hr>
   <b>Court of the Seven-Headed Serpent</b> : marqueurs de Péché (☠ violets), Mortal Suffering / règles de chaque Péché, pouvoirs goétiques achetables dans la composition, sorts payés en marqueurs de sang (modèles non Démoniaques) ou de Péché (fenêtre de paiement), actions Goetic Gaze / Portal / Vengeful Scripture, sorts de réaction (Blood Magic, Serpent Moon, Oracle Beast Cloak, Shadow Walker, Too Proud to Fall, Black Heart). Les sorts et capacités non automatisés sont payés puis affichés en texte (✎).<hr>
   <b>Procession of the Sacred Affliction / Trench Pilgrims</b> : Punishing Millstones (+1 dé de blessure en mêlée sur cible à terre), Wrath of God (jamais de sang), Memento Mori, Loudspeakers, Laying On Hands / Gift of the Sacrament, Day of His Wrath, Enforced Orthodoxy, Whip of God (bouton « fouetter un allié » → dés de moral), Pilgrim Bodyguard (le Communicant à 1'' peut encaisser), Martyrdom Device (action « Trigger »), Sacrificial Lamb, Martyrdom Pills, Blessed Icon (talisman), Broken on the Wheel (choix avant le déploiement), Favour of the Lord, Guidance, Sacred Code, Knightly Code, mercenaires (Observer, Witchburner, Monk…).<hr>
+  <b>Alliance & Betrayal</b> (3-4 bandes) : après l’initiative, chaque bande pioche 1 à 3 cartes de trahison, négocie 3 minutes, puis écrit en secret le nom d’un allié. Vous ne pouvez pas viser la bande que vous avez nommée, même si elle ne vous a pas nommé. Une carte de votre couleur est un coup, les autres sont des ruses. « Mes cartes », sous les cartes d’initiative, permet de jouer, d’échanger ou de soudoyer.<hr>
   <b>Simplifications</b> : pas de hauteurs/escalade/chutes ; Blast vise toujours un modèle (pas un point vide) ; pas de frappe gratuite sur les déplacements forcés ; pas de campagne. Victoire selon le scénario choisi, ou par la fuite de l'adversaire.
   </div><div class="btns"><button onclick="$('#modal').classList.add('hidden')">Fermer</button></div></div>`;
 }

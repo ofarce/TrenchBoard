@@ -5,6 +5,7 @@ const cellIdx = (x, y) => clamp(Math.floor(y/CS), 0, GN-1)*GN + clamp(Math.floor
 const cellXY = k => [((k%GN)+.5)*CS, (Math.floor(k/GN)+.5)*CS];
 const allWeapons = u => [...new Set([...u.ranged, ...u.gren])];
 const touching = u => engagedWith(u);
+const fightable = u => engagedWith(u).filter(t => mayAttack(u, t));   // au contact et que l'on a le droit d'attaquer
 // Cibles de charge : en vue (sauf Papillal Hide), à 12'' au plus
 const chargeCandidates = u => foes(u).filter(t => edge(u, t) <= 12 && (u.noLOSCharge || hasLOS(u, t)) && !isHidden(t));
 
@@ -177,13 +178,13 @@ async function doCharge(u, t){
   ok=(ok || u._lhpDone) && !u.dead && !u.down && chargeTargets.every(e=>!e.dead && edge(u,e)<=1.000001);
   if(ok && typeof itemsAfterCharge === 'function') await itemsAfterCharge(u);
   if(ok && typeof ironAfterCharge === 'function') await ironAfterCharge(u);
-  if(ok){u.trenchChargeTargets=chargeTargets.filter(inTrench).map(e=>e.id);log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);if(lootersActive())lootersOnCharge(u,chargeTargets);}
+  if(ok){u.trenchChargeTargets=chargeTargets.filter(inTrench).map(e=>e.id);log(`<b class="success">Charge réussie</b>${chargeTargets.length>1?' — '+chargeTargets.map(e=>ulabel(e)).join(' et '):''}`);claimOnCharge(u,chargeTargets);if(lootersActive())lootersOnCharge(u,chargeTargets);if(betrayalActive())btOnCharge(u,chargeTargets);}
   chargeResult(ok, `${bd.toFixed(1)}″ nécessaires · ${ok ? 'Au contact de ' + chargeTargets.map(e=>e.name).join(' et ') : u.dead ? 'Charge interrompue : hors de combat' : u.down ? 'Charge interrompue : à terre' : 'La cible n’est pas atteinte'}`);
   return ok;
 }
 // Après une charge réussie, on enchaîne directement sur l'action Combattre si elle est possible
 async function chainFight(u){
-  const eng = touching(u); if(!eng.length || u.used.fight || u.shotNonAssault || u.noAtk || u.down || u.dead) return;
+  const eng = fightable(u); if(!eng.length || u.used.fight || u.shotNonAssault || u.noAtk || u.down || u.dead) return;
   if(eng.length === 1) await doFight(u, eng[0]);
   else { G.mode = {type:'fight', targets:eng}; G.reachCells = []; log('<small>Charge réussie : choisissez la cible du combat.</small>'); }
 }
@@ -212,7 +213,7 @@ async function doShoot(u, wid, t){
 }
 // Tir dans une mêlée (v1.1) : si un ami du tireur est à 1″ de la cible, D6 ; sur 1-3 le tireur doit viser un de ces amis, en vue et à portée ; s'il n'y en a aucun, l'attaque échoue
 async function meleeShotTarget(u, w, t){
-  const engaged = friends(u).filter(f => edge(f, t) <= 1.0);
+  const engaged = friends(u).filter(f => f.side === u.side && edge(f, t) <= 1.0);
   if(!engaged.length) return t;
   const r = d6();
   if(r >= 4){ log(`Tir dans une mêlée : D6 = ${r} → cible ennemie autorisée`); return t; }
@@ -234,7 +235,7 @@ async function nextAutoTarget(u, wid, first, cur, i){
 const meleeScore = id => { const w = WEAPONS[id] || {}; return 2 * (w.dice || 0) + 2 * (w.injD || 0) + (w.injM || 0) + 1.5 * ((w.cleave || 1) - 1) + (w.kw || []).filter(k => /critical|deadly|ignoreArmour/.test(k)).length; };
 const pistolsOf = u => (u.ranged || []).filter(id => (WEAPONS[id]?.kw || []).includes('pistol'));
 async function freeStrike(e, u, o = {}){
-  if(e.noAtk || !e.melee || !e.melee.length) return;
+  if(e.noAtk || !e.melee || !e.melee.length || !mayAttack(e, u)) return;
   const opts = [...e.melee, ...pistolsOf(e)];
   let wid = e.melee[0];
   if(opts.length > 1) wid = isAI(e.side) ? (e.melee[0] === 'unarmed' && pistolsOf(e).length ? pistolsOf(e)[0] : [...e.melee].sort((a, b) => meleeScore(b) - meleeScore(a))[0]) : await askFor(e.side, `Frappe gratuite de ${esc(e.name)}`, opts.map(id => ({label:WEAPONS[id].n + (WEAPONS[id].t === 'r' ? ' (tir à 1″)' : ''), value:id})), `${esc(u.name)} quitte le contact : une attaque avec l'arme choisie (un pistolet tire une fois).`);
@@ -259,7 +260,7 @@ async function doFight(u, t){
     const wid = isAI(u.side) ? ws[0] : await askFor(u.side,'Arme de mêlée', ws.map(id => ({label:WEAPONS[id].n, value:id})), 'Choisissez une arme ; les autres restent en réserve pendant ce combat.');
     ws = [wid];
   }
-  const nearby = () => engagedWith(u);
+  const nearby = () => fightable(u);
   const attackWith = async (wid, off) => {
     const w = WEAPONS[wid];
     if(w.sweep){   // Tenderiser Maul (Mulch) : Swinging Blow (1 attaque par ennemi à 1″) ou Crushing Blow (+2 au modificateur de blessure)
@@ -396,11 +397,12 @@ async function completeActivation(){
   if(typeof trainEndActivation === 'function') for(const x of set) await trainEndActivation(x);
   if(lootersActive())for(const x of set)await lootersEndActivation(x);
   if(typeof courtActivationEnd === 'function') for(const x of set) await courtActivationEnd(x);
+  if(betrayalActive())btEndActivation(set);
   set.forEach(x => { x.acted = true; x.aim = 0; if(x.sac && x.sac.started) delete x.sac; });
   G.act = null; G.mode = null; G.reach = null; G.cur = null; G.losUnit = null; refresh();
   if(typeof recordReplayFrame==='function')recordReplayFrame(`Tour ${G.turn} · ${u.name}`);
 }
-const canCancel = () => !!(G && G.act && !G.act.done && !isAI(G.act.unit.side) && G.act.set.every(x => !Object.keys(x.used).length && !x.charged && !x.fought));
+const canCancel = () => !!(G && G.act && !G.act.done && !isAI(G.act.unit.side) && G.act.set.every(x => !Object.keys(x.used).length && !x.charged && !x.fought && !x.tripped));
 function cancelActivation(){ if(!canCancel() || G.busy) return; G.act.cancelled = true; G.mode = null; G.reachCells = []; endAct(); }
 
 function ready(s){ return alive(s).filter(u => !u.acted); }
@@ -408,7 +410,7 @@ function selectUnit(side){
   return new Promise(res => { G.waitSelect = {side, res}; G.hint = `${SETUP[side].name} : cliquez sur un modèle à activer`; refresh(); });
 }
 async function activationPhase(){
-  if(lootersActive()){
+  if(multiActive()){
     const order=G.initiativeCards.map(x=>x.side);let cursor=G.looterCursor||0;
     while(SETUP.some((_,s)=>ready(s).length)){
       let side=-1;for(let tries=0;tries<order.length;tries++){
@@ -417,9 +419,9 @@ async function activationPhase(){
       }
       if(side<0)break;
       G.looterActiveSide=side;lootersRenderCards();
-      G.looterCursor=cursor;
+      G.looterCursor=cursor-1;   // tant que la figurine n'est pas choisie, une reprise doit rendre la main à ce joueur
       let u;if(G.forced&&!G.forced.dead&&!G.forced.acted){side=G.forced.side;u=G.forced;log(`${ulabel(u)} doit être activé (Hold Your Fire!).`);}else if(isAI(side))u=aiChoose(side);else u=await selectUnit(side);
-      G.looterActiveSide=side;lootersRenderCards();
+      G.looterActiveSide=side;G.looterCursor=cursor;lootersRenderCards();
       G.forced=null;G.waitSelect=null;const result=await runActivation(u);G.looterActiveSide=null;
       if(result==='cancel'){cursor--;lootersRenderCards();continue;}
       await lootersFlipCards([side],true);
@@ -446,7 +448,7 @@ async function activationPhase(){
 const sideDead = s => alive(s).length === 0 && !(G.scn.id!=='breathe' && typeof supplyAlive === 'function' && supplyAlive(s));
 
 async function initiativePhase(){
-  if(lootersActive()){lootersDrawOrder();await lootersFlipCards(G.initiativeCards.map(x=>x.side),false);return;}
+  if(multiActive()){lootersDrawOrder();await lootersFlipCards(G.initiativeCards.map(x=>x.side),false);return;}
   const standing = s => alive(s).filter(u => !u.down).length;   // v1.1 : on ne compte ni les modèles à terre ni les hors de combat
   const a = standing(0), b = standing(1); let first;
   if(a !== b) first = a < b ? 0 : 1;
@@ -481,8 +483,8 @@ function moraleTestBanner(side, summary, net, resolveEffect, forced){
 async function moralePhase(){
   let firstFlee=-1;
   if(G.pendingFlee!==null&&G.pendingFlee!==undefined){
-    const side=G.pendingFlee;if(!lootersActive())return side;
-    G.units.filter(u=>u.side===side&&!u.dead).forEach(u=>{u.dead=true;u.reserve=false;});G.pendingFlee=null;firstFlee=side;
+    const side=G.pendingFlee;if(!multiActive())return side;
+    G.units.filter(u=>u.side===side&&!u.dead).forEach(u=>{u.dead=true;u.reserve=false;});G.pendingFlee=null;firstFlee=side;if(betrayalActive())btFled(side);
   }
   for(let s = 0; s < SETUP.length; s++){
     if(G.moraleDone&&G.moraleDone[s])continue;
@@ -494,7 +496,7 @@ async function moralePhase(){
     if(P.shaken && G.turn > P.since) roll = true; else if(!P.shaken && needs) roll = true;
     if(!roll){G.moraleDone=G.moraleDone||{};G.moraleDone[s]=true;continue;}
     const leader = alive(s).some(u => (u.kw.has('leader') || u.flagLeader) && !u.down);   // LEADER du profil ou d'un objet (Troop Flag, bannières)
-    const wb = (typeof pilMoraleBonus === 'function' ? pilMoraleBonus(s) : 0) + (/kingdomofalba/.test(SETUP[s].fid) ? 1 : 0) + (typeof ironMoraleBonus === 'function' ? ironMoraleBonus(s) : 0) + (typeof itemsMoraleBonus === 'function' ? itemsMoraleBonus(s) : 0) + (/cultoftheblackgrail/.test(SETUP[1 - s].fid) && !/court|cultoftheblackgrail/.test(SETUP[s].fid) ? -1 : 0);
+    const wb = (typeof pilMoraleBonus === 'function' ? pilMoraleBonus(s) : 0) + (/kingdomofalba/.test(SETUP[s].fid) ? 1 : 0) + (typeof ironMoraleBonus === 'function' ? ironMoraleBonus(s) : 0) + (typeof itemsMoraleBonus === 'function' ? itemsMoraleBonus(s) : 0) + (SETUP.some((S, o) => o !== s && (SETUP.length < 3 || alive(o).length) && !jointAllies(s, o) && /cultoftheblackgrail/.test(S.fid)) && !/court|cultoftheblackgrail/.test(SETUP[s].fid) ? -1 : 0);
     const wasShaken=P.shaken,net=(leader?1:0)+wb;
     const summary=`${bad}/${total} modèles à terre ou hors de combat. Seuil : 7+. ${leader?'+1 dé (Chef). ':''}${wb?`${wb>0?'+':''}${wb} dé(s) (Whip of God / Terreur du Grail).`:''}`;
     let flee=false;
@@ -513,11 +515,19 @@ async function moralePhase(){
     const rally=alive(s).some(u=>u.greatBanner)?(isAI(s)?'ok':await askFor(s,'Rally to the Flag',[{label:'Réussite automatique',value:'ok'},{label:'Lancer le test',value:'roll'},{label:'Fuir',value:'flee'}],'Le Great Banner est sur la table : vous pouvez décider du résultat du test de moral.')):'roll';
     if(rally==='ok'){log(`<b>Rally to the Flag :</b> ${SETUP[s].name} réussit son test de moral.`);moraleOutcome(true);}
     else if(rally==='flee'){flee=true;log(`<b class="fail">${SETUP[s].name} choisit de fuir (Rally to the Flag).</b>`);}
+    else if(betrayalActive()){
+      if(await btFlee(s))moraleOutcome(false);   // Flee! : test raté sans lancer les dés
+      else for(const before={shaken:P.shaken,since:P.since};;){
+        const r=await moraleTestBanner(s,summary,net,moraleOutcome);
+        if(r.success||!await btHoldOn(s))break;   // Hold On! : on efface l'échec et on relance
+        Object.assign(P,before);flee=false;G.pendingFlee=null;
+      }
+    }
     else await moraleTestBanner(s,summary,net,moraleOutcome);
     G.moraleDone=G.moraleDone||{};G.moraleDone[s]=true;
     // Sounding the Retreat (v1.1) : après un test raté, le joueur peut fuir tout de suite (et perdre) au lieu de devenir Ébranlé
     if(!flee&&P.shaken&&P.since===G.turn&&!wasShaken&&!isAI(s)&&await askFor(s,'Sonner la retraite ?',[{label:'Rester Ébranlée',value:0},{label:'Sonner la retraite (fuir et perdre)',value:1}],'Test de moral raté. Sounding the Retreat : la bande peut fuir immédiatement au lieu de devenir Ébranlée.')){flee=true;log(`<b class="fail">${SETUP[s].name} sonne la retraite et quitte le champ de bataille.</b>`);}
-    if(flee){if(lootersActive()){G.units.filter(u=>u.side===s&&!u.dead).forEach(u=>{u.dead=true;u.reserve=false;});G.pendingFlee=null;if(firstFlee<0)firstFlee=s;continue;}return s;}
+    if(flee){if(multiActive()){G.units.filter(u=>u.side===s&&!u.dead).forEach(u=>{u.dead=true;u.reserve=false;});G.pendingFlee=null;if(betrayalActive())btFled(s);if(firstFlee<0)firstFlee=s;continue;}return s;}
   }
   return firstFlee;
 }
@@ -528,9 +538,10 @@ async function endGame(loser, reason){
   if(typeof breatheFinalize==='function')breatheFinalize();
   G.phase = 'over'; let msg;
   if(G.scn.id === 'supply' && (G.caches || []).filter(c => c.alive).length >= 3) completeSupplyDeed('save', G.defender);   // Save the Supplies
-  if(lootersActive()&&loser>=0)msg=`${SETUP[loser].name} remporte The Looters ! (${reason})`;
+  if(betrayalActive())btFinalScore();
+  if(multiActive()&&loser>=0)msg=`${SETUP[loser].name} remporte ${SCENARIOS[G.scn.id].name} ! (${reason})`;
   else if(loser >= 0) msg = `${SETUP[1-loser].name} remporte la partie ! (${reason})`;
-  else if(lootersActive()){G.vp=lootersScore(true);const hi=Math.max(...G.vp),winners=G.vp.flatMap((v,s)=>v===hi?[s]:[]);msg=winners.length>1?`Égalité aux points : ${winners.map(s=>SETUP[s].name).join(', ')} (${hi} VP)`:winners.length?`${SETUP[winners[0]].name} gagne The Looters avec ${hi} VP.`:'Aucune bande ne survit — égalité.';}
+  else if(multiActive()){if(lootersActive())G.vp=lootersScore(true);const inPlay=s=>!(betrayalActive()&&G.betrayal.fled[s]),hi=Math.max(...G.vp.filter((v,s)=>inPlay(s))),winners=G.vp.flatMap((v,s)=>v===hi&&inPlay(s)?[s]:[]);msg=winners.length>1?`Égalité aux points : ${winners.map(s=>SETUP[s].name).join(', ')} (${hi} VP)`:winners.length?`${SETUP[winners[0]].name} gagne ${SCENARIOS[G.scn.id].name} avec ${hi} VP.`:'Aucune bande ne survit — égalité.';}
   else { if(G.scn.id === 'skirmish') G.vp = [casualtyValue(0), casualtyValue(1)]; if(G.scn.id === 'supply') G.vp = supplyVP(); if(G.scn.id === 'train') G.vp = trainVP(); const a = G.vp[0], b = G.vp[1]; msg = a === b ? `Égalité aux points de victoire (${a} – ${b})` : `${SETUP[a > b ? 0 : 1].name} gagne aux points ${G.scn.id !== 'skirmish' ? 'de victoire' : '(ducats ennemis hors de combat)'} : ${a} – ${b}`; }
   log(`<h3>${msg}</h3>`); refresh();
   const choices=[{label:'↻ Recommencer (mêmes bandes)',value:'again'},{label:'Retour à la composition',value:'back'}];
@@ -567,21 +578,22 @@ async function runGameTurns(firstTurn, resumeStage='start'){
       if(typeof hungerTurnStart==='function')await hungerTurnStart();
       if(typeof ironTurnStart==='function')await ironTurnStart();
       await initiativePhase();if(lootersActive()&&G.turn>1)await lootersReinforce();
-      stage='activation';
+      stage=betrayalActive()?'alliance':'activation';
     }
+    if(stage==='alliance'){G.resumeStage='alliance';await btAlliancePhase();stage='activation';}
     if(stage==='activation'){
       G.resumeStage='activation';await activationPhase();
       stage='end';G.resumeStage='end';if(typeof scheduleGameSave==='function')scheduleGameSave();
     }
     if(!['score','finishCheck'].includes(stage)){
-      if(lootersActive()){
+      if(multiActive()){
         const survivors=SETUP.map((_,s)=>s).filter(s=>G.units.some(u=>u.side===s&&!u.dead&&!u.escaped));
         if(survivors.length<=1)return endGame(survivors.length?survivors[0]:-1,'toutes les autres bandes ont fui');
       }else for(const s of [0,1])if(sideDead(s))return endGame(s,'plus aucun modèle sur le champ de bataille');
-      const flee=await moralePhase();if(flee>=0&&!lootersActive())return endGame(flee,'la bande a fui');
+      const flee=await moralePhase();if(flee>=0&&!multiActive())return endGame(flee,'la bande a fui');
       stage='score';G.resumeStage='score';if(typeof scheduleGameSave==='function')scheduleGameSave();
     }
-    if(lootersActive()){
+    if(multiActive()){
       const survivors=SETUP.map((_,s)=>s).filter(s=>G.units.some(u=>u.side===s&&!u.dead&&!u.escaped));
       if(survivors.length<=1)return endGame(survivors.length?survivors[0]:-1,'les bandes adverses ont fui');
     }
@@ -591,7 +603,7 @@ async function runGameTurns(firstTurn, resumeStage='start'){
       if(!Number.isFinite(G.endCheckRoll)){G.endCheckRoll=d6();log(`Fin du tour ${G.turn} : l'attaquant (${SETUP[G.attacker].name}) lance un D6 = <b>${G.endCheckRoll}</b> → ${G.endCheckRoll<=2?'la partie se termine':'la partie continue jusqu’au tour '+G.maxTurns}`);refresh();}
       if(G.endCheckRoll<=2){G.resumeStage='over';break;}
       G.endCheckRoll=null;
-    }else if(stage!=='finishCheck')scoreTurn();
+    }else if(stage!=='finishCheck'){if(betrayalActive())await btEndTurn();scoreTurn();}
     if(typeof recordReplayFrame==='function')recordReplayFrame(`Fin du tour ${G.turn}`);
     G.resumeStage='nextTurn';refresh();
   }
@@ -602,7 +614,7 @@ async function resumePlayAfterReload(){
   G.busy=false;G.waitSelect=null;
   if(G.act&&!isAI(G.act.unit.side)){
     const side=G.act.unit.side;
-    if(lootersActive()){
+    if(multiActive()){
       const order=(G.initiativeCards||[]).map(x=>x.side),cursor=G.looterCursor||0;
       G.looterCursor=cursor;
       if(!G.act.done)await new Promise(resolve=>{G.act.resolve=resolve;});
@@ -617,7 +629,8 @@ async function resumePlayAfterReload(){
   }
   if(G.phase==='play'){
     if(G.resumeStage==='nextTurn')await runGameTurns((G.turn||0)+1,'start');
-    else await runGameTurns(G.turn||1,['end','score','finishCheck'].includes(G.resumeStage)?G.resumeStage:'activation');
+    else if(betrayalActive()&&G.resumeStage==='turnStart')await runGameTurns(G.turn||1,'start');   // rechargement avant le tirage d'initiative
+    else await runGameTurns(G.turn||1,['alliance','end','score','finishCheck'].includes(G.resumeStage)?G.resumeStage:'activation');
   }
 }
 async function resumeDeploymentAfterReload(){
@@ -627,7 +640,7 @@ async function resumeDeploymentAfterReload(){
 }
 
 // ================= DÉPLOIEMENT =================
-const zoneOf = s => { if(lootersActive())return lootersZone(s);const z = G.zones[s]; if(G.scn.id==='breathe'){const d=s===G.defender?BREATHE_DEF_DEPTH:BREATHE_ATT_DEPTH;return z==='t'?{x0:0,x1:BW,y0:0,y1:d}:{x0:0,x1:BW,y0:BH-d,y1:BH};} /* v1.1 : défenseur 18″, mines 20″, attaquant 10″ */ return z === 'l' ? {x0:0, x1:6, y0:0, y1:BH} : z === 'r' ? {x0:BW-6, x1:BW, y0:0, y1:BH} : z === 'b' ? {x0:0, x1:BW, y0:BH-6, y1:BH} : {x0:0, x1:BW, y0:0, y1:6}; };
+const zoneOf = s => { if(multiActive())return lootersZone(s);const z = G.zones[s]; if(G.scn.id==='breathe'){const d=s===G.defender?BREATHE_DEF_DEPTH:BREATHE_ATT_DEPTH;return z==='t'?{x0:0,x1:BW,y0:0,y1:d}:{x0:0,x1:BW,y0:BH-d,y1:BH};} /* v1.1 : défenseur 18″, mines 20″, attaquant 10″ */ return z === 'l' ? {x0:0, x1:6, y0:0, y1:BH} : z === 'r' ? {x0:BW-6, x1:BW, y0:0, y1:BH} : z === 'b' ? {x0:0, x1:BW, y0:BH-6, y1:BH} : {x0:0, x1:BW, y0:0, y1:6}; };
 function deploymentTerrainClear(u,x,y){
   const pieces=[...(G.terrainPieces || []),...G.terrain.filter(t=>t.pieceId===undefined)];
   return pieces.every(t=>{
@@ -645,7 +658,7 @@ function validPlace(u, x, y){
   if(G.units.some(o => o !== u && o.placed && Math.hypot(x-o.x, y-o.y) < u.r+o.r+0.1)) return false;
   if(G.scn.id==='trench' && u.side===G.attacker){const z=zoneOf(u.side);if(Math.hypot(Math.max(z.x0-x+u.r,0,x+u.r-z.x1),Math.max(z.y0-y+u.r,0,y+u.r-z.y1))>12)return false;}
   const zNormal=zoneOf(u.side), normal=x-u.r>=zNormal.x0 && x+u.r<=zNormal.x1 && y-u.r>=zNormal.y0 && y+u.r<=zNormal.y1;
-  if(u.infNormal && u.kw.has('infiltrator')) return normal || Math.hypot(Math.max(zNormal.x0-x+u.r,0,x+u.r-zNormal.x1),Math.max(zNormal.y0-y+u.r,0,y+u.r-zNormal.y1)) <= 6;   // « Infiltrators must deploy normally » : zone ou jusqu'à 6″ en dehors
+  if(u.infNormal && u.kw.has('infiltrator')) return normal || !betrayalActive() && Math.hypot(Math.max(zNormal.x0-x+u.r,0,x+u.r-zNormal.x1),Math.max(zNormal.y0-y+u.r,0,y+u.r-zNormal.y1)) <= 6;   // « Infiltrators must deploy normally » : zone ou jusqu'à 6″ en dehors
   if(G.scn.id==='breathe' && !normal && (u.kw.has('infiltrator') || u.flanking) && u.side===G.attacker && G.bunkers.some(b=>!b.destroyed && Math.hypot(x-b.x,y-b.y)-u.r<8))return false;
   if(u.kw.has('infiltrator') && !normal){
     const ghost = {x, y, r:u.r};
@@ -662,6 +675,7 @@ function flankEdgeOK(u, x, y){
   return !G.units.some(o => o.side !== u.side && o.placed && !o.dead && Math.hypot(x - o.x, y - o.y) - u.r - o.r <= 8);
 }
 function autoPlace(u){
+  if(betrayalActive() && !G.secretPaths) return lootersAutoPlace(u);
   if(typeof aiScenarioActive === 'function' && aiScenarioActive() && !G.reinforce){ const placed=aiScenarioPlacement(u); if(placed)return true; }
   if(G.reinforce) return autoReinforce(u);
   if(u.flanking && Math.random() < .5){ for(let i = 0; i < 300; i++){ const e = Math.floor(Math.random()*4), a = Math.random(); const x = e === 0 ? u.r + .3 : e === 1 ? BW - u.r - .3 : a*(BW - 2*u.r) + u.r, y = e === 2 ? u.r + .3 : e === 3 ? BH - u.r - .3 : a*(BH - 2*u.r) + u.r; if(validPlace(u, x, y)){ u.x = x; u.y = y; u.placed = true; return true; } } }
@@ -685,6 +699,7 @@ async function deployment(){
     if(!G.looterSetupDone){await lootersSetupDeployment();G.looterSetupDone=true;}
     G.deploymentSaveReady=true;await lootersDeployment();return;
   }
+  if(betrayalActive()){G.deploymentSaveReady=true;await btDeployment();return;}
   G.deploymentSaveReady=true;
   // Déploiement alterné modèle par modèle, l'attaquant en premier (Infiltrateurs ensuite)
   const dphase = u => u.kw.has('infiltrator') ? 2 : u.flanking ? 1 : 0;   // 0 : normaux, 1 : Flanking (Vanguard), 2 : Infiltrators
@@ -712,8 +727,8 @@ function deployClick(x, y){
   const D = G.deploy; if(!D || !D.queue.length) return;
   const u = D.queue[0];
   if(G.reinforce&&!lootersActive()){const p=reinforcementEdgePoint(u,x,y);x=p.x;y=p.y;}
-  if(lootersActive()&&!validLooterPlace(u,x,y,G.reinforce)){G.hint='Position invalide : le modèle doit être entièrement dans sa zone de déploiement.';refresh();return;}
-  if(!lootersActive()&&!validPlace(u, x, y)){ G.hint = "Position invalide (le socle doit rester hors des décors et dans sa zone de déploiement ; règle d'Infiltrateur : hors vue, à plus de 8 pouces des ennemis et, pour l'attaquant, à 12 pouces max de sa zone)"; refresh(); return; }
+  if(multiActive()&&!G.secretPaths&&!validLooterPlace(u,x,y,G.reinforce)){G.hint='Position invalide : le modèle doit être entièrement dans sa zone de déploiement.';refresh();return;}
+  if((!multiActive()||G.secretPaths)&&!validPlace(u, x, y)){ G.hint = "Position invalide (le socle doit rester hors des décors et dans sa zone de déploiement ; règle d'Infiltrateur : hors vue, à plus de 8 pouces des ennemis et, pour l'attaquant, à 12 pouces max de sa zone)"; refresh(); return; }
   if(G.reinforce)u.reserve=false;
   u.x = x; u.y = y; u.placed = true; G.losUnit = null; D.queue.shift(); refresh(); D.done();
 }
@@ -730,7 +745,7 @@ function shotScore(u, wid, t){
   let val = t.cost * (t.kw.has('leader') ? 1.3 : 1) * (1 + 0.1*t.blood), mult = w.auto || 1;
   if(w.blast){ mult = 0; const g = {x:t.x, y:t.y, r:0}; alive().forEach(o => { if(Math.hypot(o.x-t.x, o.y-t.y)-o.r <= w.blast && hasLOS(g, o)) mult += o.side === u.side ? -1.5 : 1; }); }
   let s = p * leth * val * mult * (w.t === 'g' ? 1.25 : 1);
-  if(friends(u).some(f => edge(f, t) <= 1.0)) s *= 0.4;
+  if(friends(u).some(f => f.side === u.side && edge(f, t) <= 1.0)) s *= 0.4;
   if(s>0 && typeof aiScenarioTargetBonus === 'function')s+=aiScenarioTargetBonus(u,t)*p*leth;
   return s;
 }
@@ -756,16 +771,17 @@ const wantsMelee = u => (!u.ranged.length && !u.gren.length) || (u.mD >= u.rD &&
 async function aiMove(u, dash){
   if(typeof aiScenarioActive === 'function' && aiScenarioActive())return aiScenarioMove(u,dash);
   const mv = unitMove(u), R = reachOf(u, mv, 'move');
-  const en = foes(u); if(!en.length) return;
+  const en = foes(u); if(!en.length && !betrayalActive()) return;
   const melee = wantsMelee(u); const maxR = Math.max(0, ...u.ranged.map(w => WEAPONS[w].range));
   let bestK = -1, bs = -Infinity;
   // Claim No Man's Land : viser l'objectif le plus proche non contrôlé
-  const tobj = (typeof lootersGoal==='function' && lootersGoal(u)) || (typeof breatheGoal==='function' && G.scn.id==='breathe' && breatheGoal(u)) || (typeof supplyGoal === 'function' && supplyGoal(u)) || (typeof trainGoal === 'function' && u.id % 2 === 0 && trainGoal(u)) || (G.objectives || []).filter(o => claimControl(o) !== u.side).sort((p, q) => Math.hypot(p.cx - u.x, p.cy - u.y) - Math.hypot(q.cx - u.x, q.cy - u.y))[0];
+  const tobj = (betrayalActive() && btGoal(u)) || (typeof lootersGoal==='function' && lootersGoal(u)) || (typeof breatheGoal==='function' && G.scn.id==='breathe' && breatheGoal(u)) || (typeof supplyGoal === 'function' && supplyGoal(u)) || (typeof trainGoal === 'function' && u.id % 2 === 0 && trainGoal(u)) || (G.objectives || []).filter(o => claimControl(o) !== u.side).sort((p, q) => Math.hypot(p.cx - u.x, p.cy - u.y) - Math.hypot(q.cx - u.x, q.cy - u.y))[0];
   for(let k = 0; k < GN*GN; k++){ if((k%GN)%2 || ((k/GN)|0)%2) continue;
     if(!(R.dist[k] <= mv) || !cellOK(u, R, k, mv, 'move')) continue;
     const [cx, cy] = cellXY(k); const g = {x:cx, y:cy, r:u.r};
     let dmin = Infinity, shot = false, seen = 0; for(const e of en){ const d = Math.hypot(cx-e.x, cy-e.y)-u.r-e.r; if(d < dmin) dmin = d;
       if(maxR && !melee && d <= maxR*0.75 && (k % 3 === 0 || true) && hasLOS(g, e)) shot = true; }
+    if(!en.length) dmin = 0;   // plus aucun ennemi à viser (alliance) : seul l'objectif compte
     let s = 0;
     if(melee){ s = -dmin; }
     else { s = (shot ? 30 : 0) - Math.abs(dmin - maxR*0.4)*0.4; if(!shot) s -= dmin*0.8; }
@@ -790,7 +806,7 @@ function aiChargeTarget(u){
 async function aiUnit(u){
   if(lootersActive()&&await lootersAIAction(u))return;
   if(typeof aiBreathe==='function')await aiBreathe(u);if(u.dead || u.down || G.act?.done)return;
-  const en = foes(u); if(!en.length || u.dead) return;
+  const en = foes(u); if(!en.length && !betrayalActive() || u.dead) return;
   if(typeof aiTrain === 'function'){ const tr = await aiTrain(u); if(tr === 'done' || G.act.done || u.dead) return; }
   if(typeof aiSupply === 'function' && await aiSupply(u)){ if(G.act.done || u.dead) return; }
   if(typeof aiCourt === 'function'){ await aiCourt(u); if(G.act.done || u.dead) return; }
@@ -814,20 +830,21 @@ async function aiUnit(u){
   const eng = touching(u);
   if(eng.length){
     if(u.down) return;
-    const t = eng.sort((a, b) => (b.down - a.down) || (armTotal(b) - armTotal(a)))[0];
+    const t = fightable(u).sort((a, b) => (b.down - a.down) || (armTotal(b) - armTotal(a)))[0];
     // blessé et seul : se replier parfois
     if(u.blood >= 3 && eng.length >= 1 && Math.random() < .35 && !u.used.move && canRetreat(u)){
+      if(betrayalActive()) await btTrip(u, 'retreat');
       const R = reachOf(u, unitMove(u), 'retreat'); let bk = -1, bd = -1;
       for(let k = 0; k < GN*GN; k++) if(cellOK(u, R, k, unitMove(u), 'retreat')){ const [cx, cy] = cellXY(k); const d = Math.min(...foes(u).map(e => Math.hypot(cx-e.x, cy-e.y))); if(d > bd){ bd = d; bk = k; } }
       if(bk >= 0){ log(`${ulabel(u)} bat en retraite.`); await doMoveTo(u, bk, R, 'retreat'); return; }
     }
-    if(!u.used.fight && !u.shotNonAssault) await doFight(u, t);
+    if(t && !u.used.fight && !u.shotNonAssault) await doFight(u, t);
     return;
   }
   if(await aiShoot(u)){ if(G.act.done) return; }
   if(canCharge(u) && (wantsMelee(u) || (!u.ranged.length && !u.gren.length))){
     const t = aiChargeTarget(u);
-    if(t){ await doCharge(u, t); if(G.act.done || u.dead) return; const eng2 = touching(u); if(eng2.length && !u.used.fight && !u.shotNonAssault) await doFight(u, eng2[0]); return; }
+    if(t){ await doCharge(u, t); if(G.act.done || u.dead) return; const eng2 = fightable(u); if(eng2.length && !u.used.fight && !u.shotNonAssault) await doFight(u, eng2[0]); return; }
   }
   if(!u.used.move && !u.hevShot){
     await aiMove(u); if(G.act.done || u.dead) return;
@@ -853,7 +870,7 @@ async function aiRun(set){
 // Bandeau « Tour X » + score de chaque bande, qui disparaît en fondu
 async function turnBanner(){
   const b = $('#banner'); if(!b) return;
-  if(lootersActive()){b.innerHTML=`<h1>Tour ${G.turn}</h1><div class="tsub">${SETUP.map((S,s)=>`<span style="color:${HUD_COL[s]}">${S.name} <b>${G.vp[s]} VP</b></span>`).join(' · ')}</div><div class="tstamp">${G.turn===G.maxTurns?'Dernier tour':'Tour '+G.turn+' / '+G.maxTurns}</div>`;b.className='turn';b.style.animation='none';void b.offsetWidth;b.style.animation='';if(typeof layoutActiveBanners==='function')layoutActiveBanners();if(typeof SFX!=='undefined')SFX.bell();await sleep(G.fast?50:2300);b.classList.add('hidden');b.classList.remove('turn');if(typeof layoutActiveBanners==='function')layoutActiveBanners();return;}
+  if(multiActive()){b.innerHTML=`<h1>Tour ${G.turn}</h1><div class="tsub">${SETUP.map((S,s)=>`<span style="color:${HUD_COL[s]}">${S.name} <b>${G.vp[s]} VP</b></span>`).join(' · ')}</div><div class="tstamp">${G.turn===G.maxTurns?'Dernier tour':'Tour '+G.turn+' / '+G.maxTurns}</div>`;b.className='turn';b.style.animation='none';void b.offsetWidth;b.style.animation='';if(typeof layoutActiveBanners==='function')layoutActiveBanners();if(typeof SFX!=='undefined')SFX.bell();await sleep(G.fast?50:2300);b.classList.add('hidden');b.classList.remove('turn');if(typeof layoutActiveBanners==='function')layoutActiveBanners();return;}
   const sc = G.scn.id !== 'skirmish' ? [G.vp[0] + ' VP', G.vp[1] + ' VP'] : [casualtyValue(0) + ' d.', casualtyValue(1) + ' d.'];
   const fin = G.turn === G.maxTurns ? 'Dernier tour' : 'Tour ' + G.turn + ' / ' + G.maxTurns;
   b.innerHTML = `<h1>Tour ${G.turn}</h1><div class="tsub"><span style="color:${HUD_COL[0]}">${SETUP[0].name} <b>${sc[0]}</b></span> &nbsp;—&nbsp; <span style="color:${HUD_COL[1]}">${SETUP[1].name} <b>${sc[1]}</b></span></div><div class="tstamp">${fin}</div>`;

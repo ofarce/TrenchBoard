@@ -170,7 +170,7 @@ function validate(side){
   if(legion > Math.floor(troopers/2)) errs.push('Legionnaires : max la moitié des Troopers');
   total -= (typeof coldSteelDiscount === 'function' ? coldSteelDiscount(S) : 0);   // Cold Steel
   const bud = effBudget(S); if(total > bud) errs.push(`Budget dépassé (${total}/${bud})${budgetShift(S.fid) ? ' — Specialist Force : -' + budgetShift(S.fid) + ' ducats' : ''}`);
-  if(MULTIPLAYER && S.roster.length < 2) errs.push('The Looters nécessite au moins 2 modèles pour partager avant-garde et réserve.');
+  if(MULTIPLAYER && SCN_CFG.id === 'looters' && S.roster.length < 2) errs.push('The Looters nécessite au moins 2 modèles pour partager avant-garde et réserve.');
   const gloryCap = (Number(GLORY_LIMIT) || 0) + (isPapal(S.fid) ? GLORY_CAP_PAPAL : 0);
   if(gloryCap > 0 && glory > gloryCap) errs.push(`Gloire dépassée (${glory}/${gloryCap})${isPapal(S.fid) ? ' — Specialist Force' : ''}`);
   if(!CAMPAIGN && !isPapal(S.fid)){   // v1.1 : objets de gloire de campagne réservés aux parties de campagne (les mercenaires restent permis)

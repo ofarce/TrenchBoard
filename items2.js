@@ -113,7 +113,7 @@ function itemsOnRemoved(side){ alive(side).filter(f => f.tabot).forEach(f => { g
 
 // ---------- Avant / après le déploiement : Cup of Filth, Iron Maiden Flail, Smokescreen ----------
 async function itemsPreDeploy(){
-  for(const s of [0, 1]){
+  for(const s of SETUP.keys()){
     const cup = G.units.find(u => u.side === s && u.cupHolder && !u.dead);
     if(cup){
       let chosen = alive(s).filter(u => u.kw.has('elite')).slice(0, 1); if(!chosen.length) chosen = alive(s).filter(u => /Thrall|Bereaved/.test(u.def.n)).slice(0, 4);
@@ -130,7 +130,7 @@ async function itemsPostDeploy(){
   itemsPlaceDogs();   // Trench Dogs : déployés près de leur maître
   await itemsBlessings();
   const quarters = [{x:0, y:0, w:BW/2, h:BH/2, n:'haut-gauche'}, {x:BW/2, y:0, w:BW/2, h:BH/2, n:'haut-droite'}, {x:0, y:BH/2, w:BW/2, h:BH/2, n:'bas-gauche'}, {x:BW/2, y:BH/2, w:BW/2, h:BH/2, n:'bas-droite'}];
-  for(const s of [0, 1]){
+  for(const s of SETUP.keys()){
     if(!G.units.some(u => u.side === s && u.smokeHolder && !u.dead)) continue;
     const i = isAI(s) ? Math.floor(Math.random()*4) : await askFor(s,'Smokescreen', quarters.map((q, k) => ({label:q.n, value:k})), 'Swathed in Smoke : choisissez le quart du champ de bataille couvert de fumée (-1D aux tirs dont la ligne de vue le traverse).');
     G.smoke = {rect:quarters[i]}; log(`<b>Smokescreen :</b> le quart ${quarters[i].n} est couvert de fumée.`);
@@ -243,7 +243,7 @@ async function itemsVomitAt(u, px, py){
 }
 // Blessings of Beelzebub : choisir une Strain ; les modèles qui l'ont gagnent l'effet Favoured (seul Hellfly Host existe dans cette version)
 async function itemsBlessings(){
-  for(const s of [0, 1]){
+  for(const s of SETUP.keys()){
     if(!G.units.some(u => u.side === s && u.blessingsB && !u.dead)) continue;
     const names = (typeof STRAINS !== 'undefined' ? STRAINS : []).map(x => x.n);
     const k = isAI(s) || !names.length ? 'Hellfly Host' : await askFor(s,'Blessings of Beelzebub', names.map(n => ({label:n, value:n})), 'Favoured Strain : les modèles qui ont cette Strain gagnent son effet Favoured (Hellfly Host : Undead Fortitude).');

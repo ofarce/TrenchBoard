@@ -219,7 +219,7 @@ async function courtActivationEnd(u){
 // Début de partie
 async function courtGameStart(){
   for(const u of G.units) if(u.shovel && u.placed && !u.dead && !G.terrain.some(t => t.w > 0 && t.h > 0 && inRect(u.x, u.y, t))){ u.dugIn = true; log(`<small>Dug In : ${u.name} commence sur terrain ouvert et bénéficie du couvert tant qu'il ne bouge pas.</small>`); }   // Shovel : Dug In
-  for(const s of [0, 1]){
+  for(const s of SETUP.keys()){
     if(!isCourt(s)) continue; const v = courtVar(s), mine = alive(s);
     if(v === 'hungeringthroneofgluttony'){ const top = [...mine].sort((a, b) => b.cost - a.cost)[0]; if(top) gainSin(top, 2, 'Conspicuous Consumption'); }
     for(const u of mine.filter(x=>hasP(x,'Forbidden Pleasures'))){const t=mine.filter(x=>!isDemonic(x)&&!x.wrath).sort((a,b)=>a.cost-b.cost)[0];if(t){const n=await giveBlood(u,t,3);if(n)log(`<small>Forbidden Pleasures : ${n} marqueur(s) de sang sur ${t.name}.</small>`);}}

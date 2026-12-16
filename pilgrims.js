@@ -220,7 +220,7 @@ async function pilFollowers(u, set){   // Faithful Followers
 
 // ---------- Début de partie / de tour ----------
 async function pilGameStart(){
-  for(const s of [0, 1]){
+  for(const s of SETUP.keys()){
     if(!isPil(s)) continue;
     // Broken on the Wheel
     for(const sh of alive(s).filter(u => hasAb(u, 'Broken on the Wheel'))){
@@ -241,7 +241,7 @@ async function pilGameStart(){
   }
 }
 async function pilTurnStart(){
-  for(const s of [0, 1]){
+  for(const s of SETUP.keys()){
     if(!isPil(s) || pilVar(s) !== 'cavalcadeofthetenthplague') continue;
     const l = alive(s); if(!l.length) continue;
     let t;

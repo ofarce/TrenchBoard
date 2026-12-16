@@ -87,7 +87,7 @@ function meleeWhy(u){
   if(u.noAtk) return 'Aucune arme';
   if(u.used.fight) return 'Déjà combattu';
   if(u.shotNonAssault) return 'Après un tir (non Assault)';
-  if(!touching(u).length && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)) return 'Aucun ennemi au contact';
+  if(!fightable(u).length && !(typeof cacheTargets === 'function' && cacheTargets(u, 'melee').length)) return touching(u).length ? 'Bande alliée : attaque interdite' : 'Aucun ennemi au contact';
   return '';
 }
 function rangedWhy(u, wid){
@@ -158,6 +158,7 @@ function weaponHoverEnd(){ if(G) G.hoverWeapon = null; }
 
 // ---------- Conditions de gain de VP du scénario (rappel au-dessus des Hauts Faits) ----------
 const SCN_VP = {
+  betrayal:['Chaque fin de tour : <b>1 VP</b> en alliance mutuelle, <b>1 VP</b> par attaque qui met un ennemi hors de combat', '<b>2 VP</b> avec un modèle à 6″ du centre, <b>+3 VP</b> avec plus de modèles que quiconque à 3″ du centre', '<b>+1 VP</b> par Haut Fait à la fin de la partie', 'Cinq tours · victoire immédiate si toutes les autres bandes ont fui'],
   looters:['<b>1 VP</b> par caisse pillée, <b>2 VP</b> par caisse détruite, <b>3 VP</b> par caisse emportée dans sa zone', '<b>+1 VP</b> par Haut Fait accompli à la fin de la partie', 'Quatre tours · victoire immédiate si toutes les autres bandes fuient'],
   claim:['<b>2 VP</b> par objectif contrôlé à chaque fin de tour', '<b>+1 VP</b> par Haut Fait accompli', 'Victoire immédiate si l\'adversaire n\'a plus de modèle ou fuit'],
   supply:['<b>Attaquant</b> : 1 VP par caisse détruite', '<b>Défenseur</b> : 2 VP par caisse intacte', '<b>1 VP</b> par ennemi hors de combat, <b>+1 VP</b> par Haut Fait'],

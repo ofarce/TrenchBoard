@@ -5,6 +5,7 @@ const SCN = {name:'Trench Warfare', trenchMin:6};
 
 const SCN_CFG = {id:'claim', layout:'claimrandom', att:'auto', half:false, zone:'rand'};
 const SCENARIOS_ALL = {
+  betrayal:{name:'Alliance & Betrayal',turns:'5 tours',txt:'Multijoueur : 3 ou 4 bandes, une par coin (12″ × 12″) du plateau de 48″. À chaque tour, piochez des cartes de trahison, négociez puis écrivez en secret le nom d’un allié. Tenez le centre, tirez profit des alliances… et rompez-les au bon moment.'},
   looters:{name:'The Looters',turns:'4 tours',txt:'Multijoueur : 3 à 8 bandes, avant-garde et réserve, caisses de ravitaillement et initiative par cartes.'},
   breathe:{name:"Don't Breathe",turns:'5–6 tours',txt:'Plateau 48″ × 48″. Six tranchées, quatre bunkers, douze mines à gaz (quatre leurres). Déploiement 6 défenseurs / 6+D3 attaquants, renforts D3 par tour. Nuages explosifs, charges de démolition des Élites attaquantes. Score des tranchées chaque tour, +2 VP par bunker détruit ; en fin de partie +4 VP par bunker contrôlé et +1 VP par Haut Fait.'},
   supply:{name:'Supply Raid', turns:'4 tours', txt:'Scénario du compendium : 6 caisses de ravitaillement à détruire (attaquant) ou protéger (défenseur). Déploiement limité à 6 modèles (6+D3 pour l\'attaquant), le reste arrive en renforts à chaque tour. Fin de partie : attaquant 1 VP par caisse détruite, défenseur 2 VP par caisse intacte, 1 VP par ennemi hors de combat. Glorious Deeds (+1 VP chacun) : Daring Raid, Rampage, Hold Your Ground, Stop Them!, Save the Supplies. Anciennement non gérées pour l\'instant.'},
@@ -13,7 +14,9 @@ const SCENARIOS_ALL = {
   trench:{name:'Trench Warfare', turns:'5-6 tours', txt:'Scénario officiel du compendium. Trois tranchées de 8"+ devant le défenseur ; l\'attaquant (bande la plus nombreuse) doit les prendre. Points de victoire à chaque fin de tour (tranchées) + Glorious Deeds ; infiltrateurs autorisés. Fin aléatoire après le tour 5.'},
   skirmish:{name:'Escarmouche libre', turns:'6 tours', txt:'Sans objectif : victoire immédiate si la bande adverse est anéantie ou s\'enfuit, sinon la bande qui a mis hors de combat le plus de ducats ennemis gagne au bout de 6 tours.'},
 };
-const SCENARIOS = {looters:SCENARIOS_ALL.looters,breathe:SCENARIOS_ALL.breathe, train:SCENARIOS_ALL.train, supply:SCENARIOS_ALL.supply, claim:SCENARIOS_ALL.claim, skirmish:SCENARIOS_ALL.skirmish, trench:SCENARIOS_ALL.trench};
+const SCENARIOS = {looters:SCENARIOS_ALL.looters,betrayal:SCENARIOS_ALL.betrayal,breathe:SCENARIOS_ALL.breathe, train:SCENARIOS_ALL.train, supply:SCENARIOS_ALL.supply, claim:SCENARIOS_ALL.claim, skirmish:SCENARIOS_ALL.skirmish, trench:SCENARIOS_ALL.trench};
+const MULTI_SCN_LIST = ['looters', 'betrayal'];   // scénarios All Out War
+const multiScenarioFits = (id, n = SETUP.length) => MULTI_SCN_LIST.includes(id) && (id !== 'betrayal' || n <= 4);
 const SCN_LIST = ['claim', 'supply', 'train', 'breathe', 'skirmish']; // Trench Warfare désactivé.
 function pickRoles(){
   if(MULTIPLAYER)return {attacker:0,defender:1,tie:false};
@@ -290,6 +293,7 @@ function terrainPlacementError(p, ignoreId = null){
   if(G.scn.id==='breathe'){const error=breatheTerrainError(p,ignoreId);if(error)return error;}
   if(G.scn.id==='trench' && [zoneOf(0),zoneOf(1)].some(z=>rectsOverlap(p,{x:z.x0,y:z.y0,w:z.x1-z.x0,h:z.y1-z.y0})))return 'Les zones de déploiement doivent rester sans terrain.';
   if(G.scn.id==='looters' && p.kind==='trench' && !SETUP.some((_,side)=>{const z=zoneOf(side);return p.x>=z.x0&&p.y>=z.y0&&p.x+p.w<=z.x1&&p.y+p.h<=z.y1;}))return 'Les tranchées doivent rester entièrement dans une zone de déploiement.';
+  if(G.scn.id==='betrayal'){const error=btTerrainError(p);if(error)return error;}
   const existing = [...(G.terrainPieces || []).filter((q,i)=>i!==ignoreId), ...G.terrain.filter(t => t.pieceId === undefined)];
   if(G.scn.layout==='decimated'){const error=decimatedTerrainError([...existing,p]);if(error)return error;}
   if(G.ignoreTerrainSpacing){
@@ -377,6 +381,7 @@ function award(key, side, text){
 }
 function noteKill(att, t, w, o){
   if(G.scn.id==='looters'){lootersOnKill(att,t,w,o);return;}
+  if(G.scn.id==='betrayal'){btOnKill(att,t,w,o);return;}
   if(G.scn.id==='breathe'){if(G.phase==='play')breatheOnKill(att,t,o);return;}
   if(G.scn.id==='train'){ if(typeof trainOnKill === 'function') trainOnKill(att, t, w); return; }
   if(G.scn.id==='supply'){ if(G.phase==='play' && att.side!==t.side && att.side===G.defender && inDefenderZone(t)) completeSupplyDeed('stop', att.side); return; }
@@ -397,6 +402,7 @@ function noteKill(att, t, w, o){
 }
 const casualtyValue = s => G.units.filter(u => u.side === 1 - s && u.dead && !u.freed).reduce((t, u) => t + u.cost, 0);
 function scoreTurn(){
+  if(G.scn.id==='betrayal'){btScoreTurn();return;}
   if(G.scn.id==='looters'){G.vp=lootersScore();log(`<b>The Looters — VP</b> : ${SETUP.map((S,s)=>`${S.name} ${G.vp[s]}`).join(' · ')}`);return;}
   if(G.scn.id==='breathe'){breatheScoreTurn();return;}
   if(G.scn.id === 'train'){ trainScoreTurn(); return; }

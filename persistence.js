@@ -88,7 +88,7 @@ function saveGameSession(){
 }
 function isSafeGameSavePoint(){
   if(!G||G.busy||G.phase==='deploy'&&(!G.deploymentSaveReady||G.reinforce))return false;
-  if(G.phase==='play'&&!['activation','end','score','finishCheck','nextTurn'].includes(G.resumeStage))return false;
+  if(G.phase==='play'&&!['activation','end','score','finishCheck','nextTurn'].includes(G.resumeStage)&&!(G.resumeStage==='alliance'&&G.betrayal&&G.betrayal.window==='alliance'))return false;
   if(G.phase==='play'&&G.act&&isAI(G.act.unit.side))return false;
   return true;
 }
@@ -161,10 +161,12 @@ async function importGameFile(input){
 }
 function captureUndoPoint(){
   if(!G||G.phase!=='play'||!G.act||G.act.done||isAI(G.act.unit.side)||G.busy)return null;
+  if(G.betrayal)G.betrayal.noUndo=false;
   try{return serializeGameSession();}catch(error){console.warn('Annulation indisponible',error);return null;}
 }
 function storeUndoPoint(before){
   if(!before||!G||G.phase!=='play'||!G.act||G.act.done||isAI(G.act.unit.side))return;
+  if(G&&G.betrayal&&G.betrayal.noUndo){GAME_UNDO.length=0;return;}
   try{if(before===serializeGameSession())return;GAME_UNDO.push(before);if(GAME_UNDO.length>8)GAME_UNDO.shift();}catch(error){console.warn('Annulation indisponible',error);}
 }
 function applyGameSession(serialized,{resume=true,clearUndo=true}={}){
@@ -175,7 +177,7 @@ function applyGameSession(serialized,{resume=true,clearUndo=true}={}){
   lastSavedAt=state.savedAt||Date.now();
   G=state.G;G.busy=false;G.waitSelect=null;G.hover=null;G.reachCells=G.reachCells||[];
   if(G.scn.id==='trench'&&typeof trenchSecrets!=='undefined')trenchSecrets.set(G,new Set(G.trenchDuds||[]));
-  setBoardSize(['train','breathe','looters'].includes(G.scn.id)?48:36);for(const key in staticCache)delete staticCache[key];
+  setBoardSize(['train','breathe','looters','betrayal'].includes(G.scn.id)?48:36);for(const key in staticCache)delete staticCache[key];
   const fast=$('#fast');if(fast)fast.checked=!!G.fast;
   $('#pick').classList.add('hidden');$('#setup').classList.add('hidden');$('#scn').classList.add('hidden');$('#game').classList.remove('hidden');$('#restartBtn').style.display='';
   const logElement=$('#log');if(logElement)logElement.replaceChildren(...(G.logEntries||[]).map(entry=>{const row=document.createElement('div');row.className=String(entry.cls||'').replace(/[^a-zA-Z0-9 _-]/g,'');row.append(...safeGameLog(entry.html));return row;}));

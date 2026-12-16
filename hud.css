@@ -174,3 +174,13 @@ body:not(.hud-dice) #dicebox .dice-participants,body:not(.hud-dice) #dicebox .dl
   #game>aside,.hud-drawer #game>aside{width:100vw!important}.hud-drawer #hudBar{display:none}.hud-drawer #hudStripR{right:0}#dicebox{bottom:130px}
   #cv{width:calc(100vw - 8px)}
 }
+
+/* Alliance & Betrayal : alliances et mains, sous les cartes d'initiative */
+#btPanel{margin-top:9px;padding-top:8px;border-top:1px solid #3a474a;display:grid;gap:6px}
+.bt-row{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.25}.bt-row>span{flex:1;min-width:0}.bt-row small{display:block;color:var(--mut);font-size:12px}
+.bt-suit{width:20px;text-align:center;font-size:20px;color:#f1f4f3}.bt-suit.red{color:#ff7d70}
+.bt-row button{pointer-events:auto;min-height:30px;padding:0 10px;font-size:12px}
+.bt-hand{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px;text-align:left}.bt-hand li{display:flex;gap:12px;padding:7px 10px;border-left:3px solid #6b7779;background:#ffffff0d;font-size:14px}.bt-hand li>b{min-width:38px;font-size:19px}.bt-hand li.coup{border-color:var(--gold)}
+#btToast{position:absolute;left:50%;top:76px;transform:translateX(-50%);z-index:55;padding:10px 18px;background:#0d1214f0;border:1px solid var(--gold);color:#f1f4f3;font-size:15px;pointer-events:none;opacity:0;max-width:min(520px,90%);text-align:center}
+#btToast.show{animation:btToast 4s ease}@keyframes btToast{0%,100%{opacity:0}8%,85%{opacity:1}}
+@media(prefers-reduced-motion:reduce){#btToast.show{animation-timing-function:step-end}}

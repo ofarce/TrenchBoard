@@ -66,8 +66,8 @@ function prideActivationStart(u){
 }
 async function prideBurningShame(u){
   if(!isPride(u.side))return;
-  const candidates=alive(1-u.side);if(!candidates.length)return;
-  const target=isAI(1-u.side)?candidates.slice().sort((a,b)=>b.cost-a.cost)[0]:await askFor(1-u.side,'Burning Shame',[...candidates.map(t=>({label:t.name,value:t})),{label:'Ne pas placer de bénédiction',value:null}],'Choisissez le modèle de votre bande qui reçoit 1 bénédiction après cette retraite.');
+  const opp=rivalOf(u.side),candidates=alive(opp);if(!candidates.length)return;
+  const target=isAI(opp)?candidates.slice().sort((a,b)=>b.cost-a.cost)[0]:await askFor(opp,'Burning Shame',[...candidates.map(t=>({label:t.name,value:t})),{label:'Ne pas placer de bénédiction',value:null}],'Choisissez le modèle de votre bande qui reçoit 1 bénédiction après cette retraite.');
   if(target){gainBless(target);log(`<small>Burning Shame : ${target.name} reçoit 1 bénédiction.</small>`);}
 }
 async function prideForcedAway(target,source,distance){
