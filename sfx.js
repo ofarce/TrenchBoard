@@ -158,6 +158,15 @@ const SFX = (() => {
         const o = osc('sine', 110 + Math.random() * 40, t + dt, 0.08), go = ctx.createGain(); env(go, t + dt, 0.22, 0.004, 0.08); o.frequency.exponentialRampToValueAtTime(70, t + dt + 0.08); out(chain(o, go));   // « poum » sourd du tapis
       });
     },
+    // socle reposé sur la table : « toc » creux du bois, clic sec de la pierre, succion sourde de la boue
+    baseWood(){ const t = ctx.currentTime, g = ctx.createGain(); env(g, t, 0.55, 0.002, 0.07); out(chain(noise(t, 0.08), filt('bandpass', 1100 + Math.random()*200, 3), g));
+      const o = osc('triangle', 380 + Math.random()*40, t, 0.09), g2 = ctx.createGain(); env(g2, t, 0.35, 0.002, 0.08); o.frequency.exponentialRampToValueAtTime(260, t + 0.08); out(chain(o, g2)); },
+    baseStone(){ const t = ctx.currentTime, g = ctx.createGain(); env(g, t, 0.5, 0.001, 0.04); out(chain(noise(t, 0.05), filt('bandpass', 2800 + Math.random()*500, 2.2), g));
+      const o = osc('sine', 900 + Math.random()*120, t, 0.05), g2 = ctx.createGain(); env(g2, t, 0.18, 0.001, 0.04); out(chain(o, g2));
+      const g3 = ctx.createGain(); env(g3, t + 0.03, 0.12, 0.001, 0.03); out(chain(noise(t + 0.03, 0.04), filt('highpass', 3500), g3)); },   // gravier qui crisse
+    baseMud(){ const t = ctx.currentTime, g = ctx.createGain(); env(g, t, 0.6, 0.004, 0.12); out(chain(noise(t, 0.13), filt('lowpass', 380, 0.9), g));
+      const o = osc('sine', 85, t, 0.12), g2 = ctx.createGain(); env(g2, t, 0.45, 0.004, 0.1); o.frequency.exponentialRampToValueAtTime(48, t + 0.1); out(chain(o, g2));
+      const f = filt('bandpass', 700, 2.5); f.frequency.exponentialRampToValueAtTime(260, t + 0.16); const g3 = ctx.createGain(); env(g3, t + 0.02, 0.22, 0.02, 0.17); out(chain(noise(t + 0.02, 0.18), f, g3)); },
     // cloche grave (début de tour) : partiels inharmoniques à longue résonance, frappe sourde
     bell(){
       const t = ctx.currentTime, f0 = 98;
@@ -339,7 +348,7 @@ const SFX = (() => {
   const play = name => { try { if(!ensure()) return; loadSamples(); const s = sampleFor(name); if(s && !s.loop) playSample(s); else sounds[name](); } catch(e) { if(name !== '__noop') console.warn('SFX', name, e); } };
   const api = {
     play,
-    step: d => play(d ? 'stepD' : 'step'), end: () => play('end'), bell: () => play('bell'), dice: () => play('dice'), gun: k => play(k === 'red' ? 'gunD' : k === 'green' ? 'gunG' : (k && SHOTGUNS[k]) ? 'sg_' + k : 'gun'), flesh: d => play(d ? 'fleshD' : 'flesh'), clang: () => play('clang'), whoosh: () => play('whoosh'), ooa: (d, vt) => { play(d ? 'ooaD' : 'ooa'); if(!d && vt) setTimeout(() => speak('death', vt), 120); },   // cri de mort selon la faction
+    step: d => play(d ? 'stepD' : 'step'), base: k => play(k === 'wood' ? 'baseWood' : k === 'stone' ? 'baseStone' : 'baseMud'), end: () => play('end'), bell: () => play('bell'), dice: () => play('dice'), gun: k => play(k === 'red' ? 'gunD' : k === 'green' ? 'gunG' : (k && SHOTGUNS[k]) ? 'sg_' + k : 'gun'), flesh: d => play(d ? 'fleshD' : 'flesh'), clang: () => play('clang'), whoosh: () => play('whoosh'), ooa: (d, vt) => { play(d ? 'ooaD' : 'ooa'); if(!d && vt) setTimeout(() => speak('death', vt), 120); },   // cri de mort selon la faction
     pain: (vt) => speak('pain', vt), thunder: () => play('thunder'), weather: weatherSound, tension: v => { tensionTarget = Math.max(0, Math.min(1, v)); },
     music(on){ musicOff = !on; try { localStorage.setItem('tc_music_off', musicOff ? '1' : '0'); } catch(e) {} if(musicOff) musicStop(); else if(amb) musicStart(); return !musicOff; }, get musicOn(){ return !musicOff; }, boom: () => play('boom'),
     spell(){ const n = Date.now(); if(n - lastSpell < 700) return; lastSpell = n; play('spell'); },   // une seule incantation même si plusieurs fonctions s'enchaînent

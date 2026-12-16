@@ -1497,6 +1497,7 @@ function drawUnit(u){
   const transit=G.lhpFx&&G.lhpFx.uid===u.id?G.lhpFx:null;
   ctx.save();
   if(transit&&(transit.phase==='entering'||transit.phase==='emerging')){const t=lhpPhaseProgress(transit),scale=transit.phase==='entering'?1-t:t;ctx.translate(x,y);ctx.scale(Math.max(.015,scale),Math.max(.015,scale));ctx.translate(-x,-y);}
+  if(u.hop){ const k = 1 + u.hop*0.25; ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y); }   // soulevée pendant un déplacement
   ctx.save(); ctx.globalAlpha = u.acted && G.phase === 'play' ? 0.8 : 1;
   if(u.down){ ctx.translate(x, y); ctx.rotate(0.6); ctx.scale(1.35, 0.8); ctx.translate(-x, -y); }
   const vr = r*1.25, img = tokenImg(u);

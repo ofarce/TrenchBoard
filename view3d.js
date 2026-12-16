@@ -1758,7 +1758,7 @@ function updateModelBursts3d(){
   return R3.modelBursts.size>0;
 }
 function badgeHTML(u){
-  const chips = (u.carry ? '<i class="cb">📦</i>' : '') + (u.blood ? `<i class="cb">🩸${u.blood}</i>` : '') + (u.inf ? `<i class="cb">🦠${u.inf}</i>` : '') + (u.bless ? `<i class="cb">✨${u.bless}</i>` : '') + (u.sin ? `<i class="cb">☠${u.sin}</i>` : '') + (u.down ? '<i class="cb">↓</i>' : '');
+  const chips = (u.carry ? '<i class="cb">📦</i>' : '') + '';   // sang, infection, bénédiction, péché, à terre : jetons posés près du socle (tabletop3d.js)
   const init = u.def.n.split(' ').map(w => w[0]).join('').slice(0, 2);
   return `${u.def.img ? `<img src="${IMG_BASE}${u.def.img}" alt="" onerror="this.style.display='none'">` : ''}<span class="ini">${init}</span><div class="chips">${chips}</div>`;
 }
@@ -1795,15 +1795,18 @@ function render3d(){
     const live = u === gu || (!u.dead && !u.reserve && !u.escaped && u.placed);
     const mk = live ? modelKey(u) : null; if(mk) loadModel3d(mk.key, mk.spec);
     let g = R3.figs.get(u.id);
-    if(!live){ if(g) g.visible = false; continue; }
+    if(!live){ if(u.dead && typeof Tabletop3D !== 'undefined' && (g = Tabletop3D.casualty(u, g))){ seen.add(u.id); continue; }   // retirée de la table, posée à côté
+      if(g) g.visible = false; continue; }
     if(!g || Math.abs(g.userData.r - u.r) > 1e-6 || (!g.userData.model && mk && MODELS[mk.key] && MODELS[mk.key].state === 'ready')){ if(g) scene.remove(g); g = makeFigure(u); R3.figs.set(u.id, g); scene.add(g); }
     seen.add(u.id); g.visible = true;
     const ux = u === gu ? G.hover.x : u.x, uy = u === gu ? G.hover.y : u.y;
-    const lift = ((u.fly && !g.userData.model) ? 1.2 : 0) + (u===gu?trenchElevation(ux,uy):elevOf(u)); g.position.set(ux, lift, uy);
-    if(Number.isFinite(u.facing)) g.rotation.y=u.facing;
+    const lift = ((u.fly && !g.userData.model) ? 1.2 : 0) + (u===gu?trenchElevation(ux,uy):elevOf(u)) + (u.hop || 0); g.position.set(ux, lift, uy);
+    let yaw = g.userData.yaw ?? 0;
+    if(Number.isFinite(u.facing)) yaw = u.facing;
     else { let tgt = null, bd = Infinity; for(const e of G.units){ if(e.side === u.side || e.dead || e.reserve || e.escaped) continue; const d = Math.hypot(e.x - ux, e.y - uy); if(d < bd){ bd = d; tgt = e; } }   // ennemi le plus proche (sans allouer de tableau)
-      if(tgt) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(tgt.x - ux, tgt.y - uy), 0.2); }
-    const inner = g.userData.inner; inner.rotation.z += ((u.down ? 1.45 : 0) - inner.rotation.z)*0.25; inner.position.y += ((u.down ? u.r*0.55 : 0) - inner.position.y)*0.25;
+      if(tgt) yaw = lerpAngle(yaw, Math.atan2(tgt.x - ux, tgt.y - uy), 0.2); }
+    g.userData.yaw = yaw;
+    if(typeof Tabletop3D !== 'undefined') g.position.y += Tabletop3D.pose(u, g, yaw); else g.rotation.y = yaw;   // inclinaison, chute sur le flanc, pose (tabletop3d.js)
     g.userData.proxy.userData.at = {x:ux, y:uy}; if(u !== gu) R3.proxies.push(g.userData.proxy);
   }
   syncLhpPortals3d();
@@ -1825,6 +1828,7 @@ function render3d(){
   if(osig !== R3.osig || (G.shots && G.shots.length) || (G.lobs && G.lobs.length) || G.blastFx || fxLive || R3.fxLive || fno % 20 === 0){ R3.osig = osig; R3.tex.needsUpdate = true; }
   R3.fxLive = fxLive;
   forestFrame3();
+  if(typeof Tabletop3D !== 'undefined') Tabletop3D.frame();   // jetons, gabarits, dés sur la table
   if(typeof ambienceFrame === 'function') ambienceFrame();
   if(typeof AbilityFx !== 'undefined') AbilityFx.frame3d();   // effets des capacités (abilityfx.js)
   if(!(typeof postRender === 'function' && postRender())) renderer.render(scene, camera);   // post-traitement (postfx3d.js) ou rendu direct
@@ -1837,7 +1841,7 @@ function render3d(){
     if(!live){ if(b){ b.style.display = 'none'; b._st = null; } continue; }
     if(!b){ b = document.createElement('div'); b.className = 'b3 ' + (u.side % 2 ? 'sq' : ''); wrapEl.appendChild(b); R3.badgeEls.set(u.id, b); }
     const html = badgeHTML(u); if(b._h !== html){ b.innerHTML = html; b._h = html; }   // (les styles ci-dessous ne sont réécrits que s'ils changent : évite des recalculs de style inutiles)
-    const p = place(u.x, ((u.fly && !g.userData.model) ? 1.2 : 0) + elevOf(u) + g.userData.H*(u.down ? 0.45 : 1.18) + 0.5, u.y);
+    const p = place(u.x, ((u.fly && !g.userData.model) ? 1.2 : 0) + elevOf(u) + (u.hop || 0) + g.userData.H*(u.down ? 0.45 : 1.18) + 0.5, u.y);
     if(p.z > 1){ b.style.display = 'none'; b._st = null; continue; }
     const dist = camera.position.distanceTo(g.position), s = Math.max(24, Math.min(70, 1500*Math.max(u.r, 0.45)*1.4/dist));
     const col = G.phase === 'play' ? (u.acted ? '#ff9f1a' : '#4cd964') : OWNER_COL[u.side];

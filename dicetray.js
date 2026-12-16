@@ -123,6 +123,7 @@ const DiceTray = (() => {
     const pool = [...(r.kept || [])], kept = r.dice.map(v => { const i = pool.indexOf(v); if(i >= 0){ pool.splice(i, 1); return true; } return false; });
     const sides = detail.sides || 6, total = detail.total ?? (r.total + (detail.modifier || 0));
     const job = {label:String(label || ''), vals:r.dice.slice(0, 8), kept:kept.slice(0, 8), total, outcome:String(outcome || ''), cls:cls || '', d6:sides === 6 && r.dice.every(v => v >= 1 && v <= 6)};
+    if(typeof Tabletop3D !== 'undefined' && Tabletop3D.dice(job, detail)) return;   // vue 3D : les dés roulent sur la table, près de l'action
     if(cur && !cur.settled || cur && queue.length){ queue.push(job); if(queue.length > 3) queue.splice(0, queue.length - 3); }   // l'IA peut enchaîner beaucoup de jets : on garde les derniers
     else start(job);
   }

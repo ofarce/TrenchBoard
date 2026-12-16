@@ -213,14 +213,23 @@ const unitMove = u => (u.tripped ? .5 : 1) * (u.slowDash ? 3 : u.standing ? Math
 // Mouvement restant : un Déplacement (ou un Dash) peut être fractionné en plusieurs trajets tant qu'il reste du mouvement
 const moveBudget = (u, mode) => { const left = mode === 'dash' ? u.dashLeft : mode === 'move' ? u.moveLeft : null; return left != null ? Math.min(left, unitMove(u)) : unitMove(u); };
 
+// Déplacement affiché en ligne droite du départ à l'arrivée, figurine légèrement soulevée (u.hop), 4x plus vite qu'au pas à pas.
+// Les règles (mines, détonations) restent vérifiées case par case sur le vrai chemin, au rythme de l'animation.
 async function animatePath(u, path){
   if(path.length < 2) return;
-  let sinceStep = 0.6;   // un bruit de pas tous les ~0,9''
-  for(let i = 1; i < path.length; i++){
-    const [ax, ay] = path[i-1], [bx, by] = path[i]; const steps = 3;
-    sinceStep += Math.hypot(bx - ax, by - ay); if(sinceStep >= 0.9){ sinceStep = 0; if(typeof SFX !== 'undefined') SFX.step(u.kw && u.kw.has('demonic')); }
-    for(let s = 1; s <= steps; s++){ u.x = ax + (bx-ax)*s/steps; u.y = ay + (by-ay)*s/steps; if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation(); await trenchMineStep(u,i===path.length-1 && s===steps); if(typeof breatheMineStep==='function')await breatheMineStep(u,i===path.length-1 && s===steps); if(u.dead || u.down)return; await sleep(G.fast ? 2 : 9); }
-  }
+  const n = path.length - 1, [sx, sy] = path[0], [ex, ey] = path[n];
+  const len = Math.hypot(ex - sx, ey - sy), dur = n * (G.fast ? 6 : 27) / 4, hop = Math.min(0.6, 0.2 + len*0.03), t0 = performance.now();
+  if(len > .01) u.hopDir = [(ex - sx)/len, (ey - sy)/len];
+  try{
+    for(let i = 1; i <= n; i++){
+      const last = i === n; u.x = path[i][0]; u.y = path[i][1];
+      if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation(); await trenchMineStep(u, last); if(typeof breatheMineStep==='function')await breatheMineStep(u, last); if(u.dead || u.down)return;
+      if(last) break;
+      const t = i/n; u.x = sx + (ex - sx)*t; u.y = sy + (ey - sy)*t; u.hop = hop*Math.sin(Math.PI*t); u.lean = .2*Math.sin(Math.PI*Math.min(1, t*1.15));   // penchée vers l'avant, redressée avant de toucher la table
+      const wait = t0 + dur*t - performance.now(); if(wait > 1) await sleep(wait);
+    }
+  } finally { delete u.hop; delete u.lean; delete u.hopDir; }
+  u.x = ex; u.y = ey; if(typeof SFX !== 'undefined') SFX.base(typeof baseSurface === 'function' ? baseSurface(u) : 'mud');   // « toc » du socle reposé : bois, pierre ou boue
 }
 
 // ================= DÉS ET JETS =================
@@ -674,7 +683,7 @@ async function resolveAttack(att, tgt, wid, o = {}){
     if(!melee && typeof focusBoth === 'function'){ focusBoth(att, tgt); await sleep(G.fast ? 0 : 700); }   // avant le tir : un seul cadrage qui montre le tireur et la cible
     const verb = melee ? 'attaque' : (w.t === 'g' ? 'lance' : 'tire sur');
     log(`${ulabel(att)} ${verb} ${ulabel(tgt)} — ${w.n} <small>(${notes.join(', ')})</small>`);
-    if(w.kw.includes('flamethrower')){ res = 'success'; log('<small>Lance-flammes : touche automatiquement.</small>'); }
+    if(w.kw.includes('flamethrower')){ res = 'success'; if(typeof Tabletop3D !== 'undefined') Tabletop3D.flame(att, tgt); log('<small>Lance-flammes : touche automatiquement.</small>'); }
     else { G.lastRollInfo = null; res = await successRoll(att, {mod, risky:w.kw.includes('risky') || (melee && tgt.anqa), attack:true, melee, opp:tgt, notes, label:`Attaque (${w.n})`, noBlood:att.abil.has('absFaith') && !melee, noEnd:!(G.act && G.act.set.includes(att))}); }
     if(!G.fast && !w.kw.includes('flamethrower')) await sleep(1000);   // d'abord les dés : on les laisse rouler et s'arrêter
     { const li = G.lastRollInfo; rollTag(tgt, li ? `🎯 Toucher ${diceTxt(li.r)} = ${li.r.total} → ${res === 'fail' ? '✘' : '✔'} ${li.txt}` : '🎯 Touche automatique', res === 'fail' ? 'fail' : res, true); }
