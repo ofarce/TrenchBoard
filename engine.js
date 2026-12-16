@@ -258,6 +258,7 @@ function showDice(label, r, outcome, cls, detail = {}){
   el.prepend(card); el.scrollTop = 0;
   while(el.children.length > 30) el.lastChild.remove();
   if(typeof SFX !== 'undefined' && SFX.dice) SFX.dice();
+  if(typeof DiceTray !== 'undefined') DiceTray.roll(label, r, outcome, cls, detail);   // dés qui roulent dans la piste en bas à droite
   return card;
 }
 

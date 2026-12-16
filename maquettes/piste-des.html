@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Piste à dés : propositions</title>
+<style>
+:root{--glass:rgba(13,18,20,.92);--j1:#ff8673;--j2:#6fd0e6;--gold:#ecc86e;--ink:#e8e2d4;--mute:#9aa3a3}
+*{box-sizing:border-box}
+body{margin:0;background:#0a0d0e;color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px clamp(14px,3vw,40px) 60px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:.02em}
+.lead{color:var(--mute);margin:0 0 18px;max-width:900px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 22px;position:sticky;top:0;z-index:5;background:#0a0d0e;padding:10px 0;border-bottom:1px solid #1d2426}
+.bar span{color:var(--mute);margin-right:4px}
+button{font:inherit;color:var(--ink);background:#172022;border:1px solid #2c3638;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--gold)}button.on{background:#3a2f17;border-color:var(--gold);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,470px),1fr));gap:26px}
+.card{background:#11171a;border:1px solid #222b2e;padding:16px 16px 14px}
+.card h2{font-size:16px;margin:0 0 2px}.card h2 b{color:var(--gold);margin-right:6px}
+.card p{margin:4px 0 0;color:var(--mute);font-size:13px}
+.card ul{margin:8px 0 0;padding-left:18px;color:#c7c1b3;font-size:13px}
+/* faux écran de jeu : l'encart est posé en bas à droite, comme dans le jeu */
+.stage{position:relative;height:300px;margin:12px 0 8px;overflow:hidden;cursor:pointer;
+  background:radial-gradient(120% 90% at 30% 20%,#5d553f 0,#3c3628 45%,#221f18 100%)}
+.stage:before{content:"";position:absolute;inset:0;background:
+  repeating-linear-gradient(90deg,rgba(0,0,0,.08) 0 1px,transparent 1px 44px),repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 1px,transparent 1px 44px)}
+.stage .fake{position:absolute;border-radius:50%;width:26px;height:26px;border:2px solid #74d77c;background:#2c2a24}
+.stage .hint{position:absolute;left:10px;top:8px;font-size:11px;color:rgba(255,255,255,.55)}
+.inset{position:absolute;right:12px;bottom:12px;width:260px;height:180px}
+.inset canvas{position:absolute;inset:0;width:100%;height:100%}
+.insetA{box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.insetB{box-shadow:0 8px 24px rgba(0,0,0,.7)}
+.insetC{box-shadow:0 0 0 2px #0c0c0c,0 0 0 3px #3a3a3a,0 10px 26px rgba(0,0,0,.7)}
+.insetD{box-shadow:0 10px 30px rgba(0,0,0,.55)}
+.common{margin-top:30px;max-width:900px;background:#11171a;border:1px solid #222b2e;padding:16px 20px}
+.common h2{font-size:16px;margin:0 0 6px}.common li{margin:4px 0;color:#c7c1b3}
+</style>
+</head>
+<body>
+<h1>Piste à dés : quatre propositions</h1>
+<p class="lead">Chaque encart est vu d'en haut, comme filmé par une caméra au-dessus de la piste. Les dés sont lancés depuis la gauche, rebondissent sur les bords et se heurtent, puis le résultat s'affiche. Quand il y a plus de deux dés, ceux qui ne comptent pas sont estompés. Clique sur un écran ou choisis un jet ci-dessous pour relancer.</p>
+
+<div class="bar">
+  <span>Jet :</span>
+  <button data-s="0" class="on">2D6, réussite</button>
+  <button data-s="1">+1D (3 dés, 2 meilleurs)</button>
+  <button data-s="2">−2D (4 dés, 2 plus faibles)</button>
+  <button data-s="3">Blessure Deadly +1D (4 dés, 3 meilleurs)</button>
+  <button id="all">Relancer tout</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="common">
+  <h2>Commun à toutes les propositions</h2>
+  <ul>
+    <li><b>Déclenchement :</b> chaque appel à <code>showDice()</code> lance la piste avec les vrais dés du jet, sans changer les règles. Le son actuel des dés reste synchronisé avec le premier choc.</li>
+    <li><b>Durée :</b> environ 1,5 s de roulement, puis le résultat reste affiché 4 s, ou jusqu'au jet suivant. Un clic sur l'encart le ferme ou rejoue l'animation.</li>
+    <li><b>Jets enchaînés</b> (toucher puis blessure) : le second jet attend la fin du premier, ou le remplace en accéléré. À trancher.</li>
+    <li><b>Technique :</b> canvas 2D avec une petite simulation de rebonds. Aucune dépendance, fonctionne en double-clic (file://), en vue 2D comme en 3D.</li>
+    <li>Le détail du jet (modificateurs, participants) reste dans l'historique des dés.</li>
+  </ul>
+</div>
+
+<script>
+'use strict';
+const W = 260, H = 180, S = 26, DPR = Math.min(2, window.devicePixelRatio || 1);
+const PIPS = {1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8]};
+const SCEN = [
+  {label:'Jet de réussite', n:2, k:2, net:0, thr:7},
+  {label:'Jet de réussite +1D', n:3, k:2, net:1, thr:7},
+  {label:'Jet de réussite −2D', n:4, k:2, net:-2, thr:7},
+  {label:'Blessure Deadly +1D', n:4, k:3, net:1, thr:0},
+];
+const rnd = (a, b) => a + Math.random() * (b - a), d6 = () => 1 + (Math.random() * 6 | 0), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => 1 - Math.pow(1 - t, 3);
+
+function noise(w, h, [r, g, b], amp, streak = 0){
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), id = x.createImageData(w, h);
+  let line = 0;
+  for(let j = 0; j < h; j++){ if(streak) line = Math.sin(j * 0.21) * streak + (Math.random() - .5) * streak * .6;
+    for(let i = 0; i < w; i++){ const n = (Math.random() - .5) * amp + line, p = (j * w + i) * 4; id.data[p] = r + n; id.data[p+1] = g + n; id.data[p+2] = b + n; id.data[p+3] = 255; } }
+  x.putImageData(id, 0, 0); return c;
+}
+function rr(c, x, y, w, h, r){ c.beginPath(); c.roundRect(x, y, w, h, r); }
+
+// ---------- les quatre styles ----------
+const felt = noise(W, H, [118, 24, 30], 26), wood = noise(W, H, [92, 58, 32], 22, 14);
+const rust = noise(W, H, [58, 44, 36], 30), olive = noise(W, H, [72, 78, 44], 18);
+const planks = noise(W, H, [120, 104, 82], 30, 10);
+
+const STYLES = [
+ {id:'A', name:'Feutre et noyer', m:14, cls:'insetA',
+  desc:'La piste classique du joueur de figurines : cadre en bois, feutre bordeaux, dés couleur os. Les dés écartés deviennent gris et translucides, le total s\'affiche sur une plaque en bas.',
+  pros:['Lisible et chaleureux, très « table de jeu »', 'Contraste fort entre dés retenus et écartés'],
+  die:{body:['#fbf4e2', '#d8caa6'], edge:'#8f7d58', pip:'#2b1a10', r:.22}, fade:{a:.3, gray:1, bright:.75},
+  floor(c){ c.drawImage(wood, 0, 0); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1; for(let y = 4; y < H; y += 7){ c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(W*.3, y+3, W*.6, y-3, W, y+1); c.stroke(); }
+    const m = this.m; c.drawImage(felt, m, m, W-2*m, H-2*m, m, m, W-2*m, H-2*m);
+    const g = c.createLinearGradient(0, m, 0, m+10); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(m, m, W-2*m, 10);
+    const g2 = c.createLinearGradient(m, 0, m+10, 0); g2.addColorStop(0, 'rgba(0,0,0,.45)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.fillRect(m, m, 10, H-2*m);
+    c.strokeStyle = '#2a170a'; c.lineWidth = 2; c.strokeRect(m-1, m-1, W-2*m+2, H-2*m+2); },
+  result(u, T, t){ const txt = T.total + (T.sc.thr ? (T.total >= T.sc.thr ? '  réussite' : '  échec') : ''); u.globalAlpha = t;
+    u.font = '600 13px Georgia,serif'; const w = u.measureText(txt).width + 26; rr(u, W/2 - w/2, H - 30 + (1-t)*8, w, 22, 3); u.fillStyle = 'rgba(30,16,6,.92)'; u.fill(); u.strokeStyle = '#b8924a'; u.lineWidth = 1; u.stroke();
+    u.fillStyle = '#f1d38c'; u.textAlign = 'center'; u.textBaseline = 'middle'; u.fillText(txt, W/2, H - 19 + (1-t)*8); u.globalAlpha = 1; }},
+
+ {id:'B', name:'Caisse de munitions', m:12, cls:'insetB',
+  desc:'Une caisse militaire au fond rouillé, rivets et pochoir. Dés noirs à points rouge sang, dans l\'esprit Trench Crusade. Les dés écartés s\'assombrissent, le total est peint au pochoir dans le coin.',
+  pros:['Colle à l\'univers du jeu', 'Les dés noirs restent lisibles sur le fond rouille'],
+  die:{body:['#34302b', '#0f0e0d'], edge:'#000', pip:'#c8321f', r:.16}, fade:{a:.35, gray:0, bright:.45},
+  floor(c){ c.drawImage(olive, 0, 0); const m = this.m; c.drawImage(rust, m, m, W-2*m, H-2*m, m, m, W-2*m, H-2*m);
+    c.save(); c.translate(W*.55, H*.55); c.rotate(-.12); c.font = '900 22px Impact,"Arial Black",sans-serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(210,190,150,.09)'; c.fillText('MUNITIONS · 6', 0, 0); c.restore();
+    c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 3; c.strokeRect(m-1.5, m-1.5, W-2*m+3, H-2*m+3);
+    for(const [x, y] of [[6,6],[W-6,6],[6,H-6],[W-6,H-6],[W/2,6],[W/2,H-6],[6,H/2],[W-6,H/2]]){ const g = c.createRadialGradient(x-1, y-1, 0, x, y, 3.2); g.addColorStop(0, '#c9c2a0'); g.addColorStop(1, '#3a3a22'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); } },
+  result(u, T, t){ u.globalAlpha = t; u.font = '900 30px Impact,"Arial Black",sans-serif'; u.textAlign = 'left'; u.textBaseline = 'top'; u.fillStyle = 'rgba(230,214,170,.92)'; u.fillText(String(T.total), 20, 15);
+    if(T.sc.thr){ u.font = '900 11px Impact,"Arial Black",sans-serif'; u.fillStyle = T.total >= T.sc.thr ? '#9fd27a' : '#e0614f'; u.fillText(T.total >= T.sc.thr ? 'RÉUSSITE' : 'ÉCHEC', 22 + u.measureText(String(T.total)).width * 2.9, 28); }
+    u.globalAlpha = 1; }},
+
+ {id:'C', name:'Caméra de tranchée', m:0, cls:'insetC', sceneFilter:'grayscale(.8) sepia(.45) contrast(1.25) brightness(.92)',
+  desc:'L\'idée de la caméra poussée au bout : un flux de surveillance sépia avec lignes de balayage, « REC » et horodatage. Les dés retenus sont encadrés par des crochets ambrés de visée.',
+  pros:['Assume l\'effet « filmé d\'en haut »', 'Les crochets désignent les dés retenus sans ambiguïté'],
+  die:{body:['#f4efe2', '#c9bfa6'], edge:'#6d6450', pip:'#1a1612', r:.2}, fade:{a:.32, gray:0, bright:.6},
+  floor(c){ c.drawImage(planks, 0, 0); c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 1.5; for(let y = 0; y < H; y += 36){ c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); } },
+  ui(u, T, now, t){
+    if(t > 0) for(const d of T.dice.filter(d => d.kept)){ const k = S * .78 + (1-t) * 10, a = 6; u.strokeStyle = `rgba(255,179,71,${t})`; u.lineWidth = 1.6; u.beginPath();
+      for(const [sx, sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ const x = d.x + sx*k, y = d.y + sy*k; u.moveTo(x, y - sy*a); u.lineTo(x, y); u.lineTo(x - sx*a, y); } u.stroke(); }
+    u.fillStyle = 'rgba(0,0,0,.18)'; for(let y = (now/40) % 3; y < H; y += 3) u.fillRect(0, y, W, 1);
+    const v = u.createRadialGradient(W/2, H/2, H*.35, W/2, H/2, W*.62); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); u.fillStyle = v; u.fillRect(0, 0, W, H);
+    u.font = '600 10px ui-monospace,Consolas,monospace'; u.textBaseline = 'top'; u.textAlign = 'left';
+    if((now / 600 | 0) % 2){ u.fillStyle = '#ff4a3d'; u.beginPath(); u.arc(13, 13, 3.5, 0, 7); u.fill(); } u.fillStyle = 'rgba(255,240,220,.85)'; u.fillText('REC', 20, 8);
+    const s = ((now - T.start) / 1000); u.textAlign = 'right'; u.fillText('CAM 2  00:0' + (s|0) % 10 + ':' + String((s*24|0) % 24).padStart(2, '0'), W - 9, 8);
+    u.strokeStyle = 'rgba(255,240,220,.5)'; u.lineWidth = 1; u.beginPath(); u.moveTo(W/2 - 6, H/2); u.lineTo(W/2 + 6, H/2); u.moveTo(W/2, H/2 - 6); u.lineTo(W/2, H/2 + 6); u.stroke(); },
+  result(u, T, t){ u.globalAlpha = t; u.font = '700 13px ui-monospace,Consolas,monospace'; u.textAlign = 'right'; u.textBaseline = 'bottom'; u.fillStyle = '#ffb347';
+    u.fillText('Σ ' + T.total + (T.sc.thr ? (T.total >= T.sc.thr ? '  OK' : '  RATÉ') : ''), W - 10, H - 8); u.globalAlpha = 1; }},
+
+ {id:'D', name:'Verre du HUD', m:0, cls:'insetD', gather:true,
+  desc:'Dans le style de la nouvelle interface : panneau vitré sombre, liseré à la couleur du joueur. Une fois arrêtés, les dés retenus glissent en ligne à côté du total, et les dés écartés se rangent en petit en bas.',
+  pros:['Cohérent avec le HUD actuel', 'Le résultat se lit d\'un coup d\'œil, même sur petit écran'],
+  die:{body:['#f3eee4', '#cfc7b8'], edge:'#8d8778', pip:'#151a1c', r:.16}, fade:{a:.28, gray:1, bright:.8},
+  floor(c){ c.fillStyle = '#121a1d'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(255,255,255,.045)'; c.lineWidth = 1;
+    for(let x = 13; x < W; x += 26){ c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); } for(let y = 13; y < H; y += 26){ c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    c.fillStyle = 'var(--j2)'; c.fillStyle = '#6fd0e6'; c.fillRect(0, 0, W, 2); c.strokeStyle = 'rgba(255,255,255,.12)'; c.strokeRect(.5, .5, W-1, H-1); },
+  result(u, T, t){ u.globalAlpha = t; const ok = T.sc.thr ? T.total >= T.sc.thr : null;
+    u.textAlign = 'right'; u.textBaseline = 'middle'; u.font = '700 34px system-ui,sans-serif'; u.fillStyle = '#fff'; u.fillText(String(T.total), W - 16, H * .40);
+    u.font = '600 10px system-ui,sans-serif'; u.fillStyle = 'rgba(255,255,255,.55)'; u.textAlign = 'left'; u.fillText(T.sc.label.toUpperCase(), 12, 14);
+    if(ok != null){ u.textAlign = 'right'; u.font = '700 11px system-ui,sans-serif'; u.fillStyle = ok ? '#8fdc8a' : '#ff8673'; u.fillText((ok ? 'RÉUSSITE' : 'ÉCHEC') + ' · ' + T.sc.thr + ' requis', W - 16, H * .40 + 26); }
+    u.globalAlpha = 1; }},
+];
+
+// ---------- simulation d'une piste ----------
+class Tray{
+  constructor(host, st){
+    this.st = st; host.classList.add(st.cls);
+    this.cv = document.createElement('canvas'); this.uv = document.createElement('canvas');
+    for(const k of [this.cv, this.uv]){ k.width = W * DPR; k.height = H * DPR; host.appendChild(k); }
+    if(st.sceneFilter) this.cv.style.filter = st.sceneFilter;
+    this.c = this.cv.getContext('2d'); this.u = this.uv.getContext('2d'); this.dice = []; this.last = performance.now();
+    requestAnimationFrame(this.loop);
+  }
+  roll(sc){
+    this.sc = sc; const vals = Array.from({length:sc.n}, d6), idx = vals.map((v, i) => i).sort((a, b) => vals[a] - vals[b]);
+    const keep = new Set(sc.net >= 0 ? idx.slice(-sc.k) : idx.slice(0, sc.k));
+    const m = this.st.m || 8;
+    this.dice = vals.map((v, i) => ({final:v, face:d6(), kept:keep.has(i), x:m + S*.8 + rnd(0, 10), y:H/2 + (i - (sc.n-1)/2) * S * 1.15 + rnd(-4, 4),
+      vx:rnd(380, 520), vy:rnd(-160, 160), ang:rnd(0, 6.28), va:rnd(-14, 14), roll:0, sq:0, sc:1}));
+    this.total = this.dice.filter(d => d.kept).reduce((s, d) => s + d.final, 0);
+    this.state = 'roll'; this.start = performance.now(); this.settleAt = 0;
+    if(this.st.gather){ const kd = this.dice.filter(d => d.kept), od = this.dice.filter(d => !d.kept), cx = W * .38;
+      kd.forEach((d, j) => { d.gx = cx + (j - (kd.length-1)/2) * S * 1.2; d.gy = H * .40; d.gs = 1; });
+      od.forEach((d, j) => { d.gx = 22 + j * S * .82; d.gy = H - 22; d.gs = .66; }); }
+  }
+  step(dt){
+    const m = this.st.m || 4, L = m + S*.6, R = W - m - S*.6, T = m + S*.6, B = H - m - S*.6;
+    for(const d of this.dice){
+      d.x += d.vx * dt; d.y += d.vy * dt; d.ang += d.va * dt;
+      const sp = Math.hypot(d.vx, d.vy), f = sp < 40 ? .86 : .975; d.vx *= f; d.vy *= f; d.va *= sp < 40 ? .85 : .975;
+      if(d.x < L){ d.x = L; d.vx = Math.abs(d.vx) * .55; d.va += d.vy * .03; } if(d.x > R){ d.x = R; d.vx = -Math.abs(d.vx) * .55; d.va -= d.vy * .03; }
+      if(d.y < T){ d.y = T; d.vy = Math.abs(d.vy) * .55; d.va -= d.vx * .03; } if(d.y > B){ d.y = B; d.vy = -Math.abs(d.vy) * .55; d.va += d.vx * .03; }
+      d.roll += sp * dt; const step = S * .75;
+      if(d.roll > step){ d.roll -= step; d.face = sp > 90 ? d6() : d.final; }
+      d.sq = sp > 60 ? .22 * Math.sin(Math.PI * d.roll / step) : d.sq * .8;
+    }
+    for(let i = 0; i < this.dice.length; i++) for(let j = i + 1; j < this.dice.length; j++){
+      const a = this.dice[i], b = this.dice[j], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy) || .01, min = S * 1.02;
+      if(dist < min){ const nx = dx / dist, ny = dy / dist, o = (min - dist) / 2; a.x -= nx*o; a.y -= ny*o; b.x += nx*o; b.y += ny*o;
+        const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if(rel > 0){ const k = rel * .9; a.vx -= k*nx; a.vy -= k*ny; b.vx += k*nx; b.vy += k*ny; a.va += rnd(-4, 4); b.va += rnd(-4, 4); } }
+    }
+  }
+  loop = now => {
+    requestAnimationFrame(this.loop);
+    // pas fixes de 1/120 s : la simulation reste identique même si l'onglet ralentit l'affichage
+    const el = Math.min(.25, (now - this.last) / 1000); this.last = now;
+    if(this.state === 'roll'){ for(let n = Math.max(1, Math.round(el * 120)); n--;) this.step(1/120);
+      if(this.dice.every(d => Math.hypot(d.vx, d.vy) < 6) || now - this.start > 2600){ this.dice.forEach(d => { d.vx = d.vy = d.va = 0; d.face = d.final; d.sq = 0; d.x0 = d.x; d.y0 = d.y; d.a0 = d.ang; }); this.state = 'settled'; this.settleAt = now; } }
+    this.draw(now);
+  };
+  draw(now){
+    const {c, u, st} = this; c.setTransform(DPR, 0, 0, DPR, 0, 0); u.setTransform(DPR, 0, 0, DPR, 0, 0); u.clearRect(0, 0, W, H);
+    st.floor(c);
+    const t = this.state === 'settled' ? clamp((now - this.settleAt) / 450, 0, 1) : 0;
+    if(st.gather && this.state === 'settled'){ const g = ease(clamp((now - this.settleAt - 250) / 420, 0, 1));
+      for(const d of this.dice){ d.x = d.x0 + (d.gx - d.x0) * g; d.y = d.y0 + (d.gy - d.y0) * g; const ta = Math.round(d.a0 / (Math.PI/2)) * Math.PI/2; d.ang = d.a0 + (ta - d.a0) * g; d.sc = 1 + (d.gs - 1) * g; } }
+    const multi = this.dice.length > 2;
+    for(const d of [...this.dice].sort((a, b) => a.kept - b.kept)) drawDie(c, d, st, multi && !d.kept ? t : 0);
+    if(st.ui) st.ui(u, this, now, multi ? t : 0);
+    if(t > 0) st.result(u, this, ease(t));
+  }
+}
+function drawDie(c, d, st, fade){
+  const s = S * d.sc, D = st.die, r = s * D.r;
+  c.save(); c.translate(d.x, d.y);
+  if(fade){ c.globalAlpha = 1 - (1 - st.fade.a) * fade; c.filter = `grayscale(${st.fade.gray * fade}) brightness(${1 - (1 - st.fade.bright) * fade})`; }
+  c.fillStyle = 'rgba(0,0,0,.38)'; c.save(); c.rotate(d.ang); rr(c, -s/2 + 3, -s/2 + 4, s, s, r); c.restore(); c.fill();
+  c.rotate(d.ang);
+  if(d.sq > .01){ const va = Math.atan2(d.vy, d.vx) - d.ang; c.rotate(va); c.scale(1 - d.sq, 1); c.rotate(-va); }
+  const g = c.createLinearGradient(-s/2, -s/2, s/2, s/2); g.addColorStop(0, D.body[0]); g.addColorStop(1, D.body[1]);
+  rr(c, -s/2, -s/2, s, s, r); c.fillStyle = g; c.fill(); c.lineWidth = 1; c.strokeStyle = D.edge; c.stroke();
+  c.fillStyle = D.pip; const o = s * .27, pr = s * .085;
+  for(const p of PIPS[d.face]){ const px = (p % 3 - 1) * o, py = ((p / 3 | 0) - 1) * o; c.beginPath(); c.arc(px, py, pr, 0, 7); c.fill(); }
+  c.restore();
+}
+
+// ---------- planche ----------
+const grid = document.getElementById('grid'), trays = [];
+let cur = 0;
+for(const st of STYLES){
+  const card = document.createElement('section'); card.className = 'card';
+  card.innerHTML = `<h2><b>${st.id}</b>${st.name}</h2><div class="stage" title="Cliquer pour relancer"><span class="hint">Plateau (vue 2D ou 3D)</span>
+    <span class="fake" style="left:22%;top:30%"></span><span class="fake" style="left:30%;top:48%"></span><span class="fake" style="left:58%;top:22%;border-color:#e0614f"></span>
+    <div class="inset"></div></div><p>${st.desc}</p><ul>${st.pros.map(p => `<li>${p}</li>`).join('')}</ul>`;
+  grid.appendChild(card);
+  const tray = new Tray(card.querySelector('.inset'), st); trays.push(tray);
+  card.querySelector('.stage').onclick = () => tray.roll(SCEN[cur]);
+}
+const rollAll = () => trays.forEach((t, i) => setTimeout(() => t.roll(SCEN[cur]), i * 120));
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { cur = +b.dataset.s; document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b)); rollAll(); });
+document.getElementById('all').onclick = rollAll;
+rollAll();
+</script>
+</body>
+</html>
