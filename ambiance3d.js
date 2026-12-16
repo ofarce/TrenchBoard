@@ -141,28 +141,3 @@ function ambienceEnv(){
 AM.envMats = new Set();
 function shineMat(m, intensity){ m.envMap = ambienceEnv(); m.userData.envK = intensity; m.envMapIntensity = intensity; AM.envMats.add(m); return m; }
 function ambienceEnvUpdate(hi){ for(const m of AM.envMats) m.envMapIntensity = (m.userData.envK || 1) * (0.25 + hi * 1.1); }
-
-// Peint les flaques sur la texture du sol, fabrique la carte de rugosité (rayures, boue luisante, flaques miroir) et aplanit le relief dans les flaques
-function wetGround(gc, relief, seedKey){
-  const W = gc.width, H = gc.height, ppi = W / BW, random = mulberry(seedKey || 5151), R = (a, b) => a + random() * (b - a);
-  const g = gc.getContext('2d'), rough = document.createElement('canvas'); rough.width = W; rough.height = H;
-  const r = rough.getContext('2d'); r.fillStyle = 'rgb(205,205,205)'; r.fillRect(0, 0, W, H);
-  // plaques de boue détrempée : moins rugueuses, bords doux
-  for(let i = 0; i < 90; i++){ const x = R(0, W), y = R(0, H), rad = R(1.2, 4.5) * ppi, gr = r.createRadialGradient(x, y, 0, x, y, rad), v = R(120, 165); gr.addColorStop(0, `rgba(${v|0},${v|0},${v|0},.7)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); r.fillStyle = gr; r.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
-  // ornières et rayures : traits fins plus lisses qui accrochent la lumière
-  r.lineCap = 'round';
-  for(let i = 0; i < 70; i++){ const x = R(0, W), y = R(0, H), a = R(0, Math.PI), L = R(2, 9) * ppi, bend = R(-1, 1) * ppi; r.strokeStyle = `rgba(${R(70, 120)|0},${R(70, 120)|0},${R(70, 120)|0},${R(.35, .7)})`; r.lineWidth = R(.5, 1.6) * ppi * .12 + .6; r.beginPath(); r.moveTo(x, y); r.quadraticCurveTo(x + Math.cos(a) * L / 2 + bend, y + Math.sin(a) * L / 2 + bend, x + Math.cos(a) * L, y + Math.sin(a) * L); r.stroke(); }
-  // couche de relief aplanie dans les flaques
-  const flat = document.createElement('canvas'); flat.width = relief.width; flat.height = relief.height; const f = flat.getContext('2d'); f.drawImage(relief, 0, 0);
-  const n = 11 + Math.floor(random() * 5);
-  for(let i = 0; i < n; i++){
-    const cx = R(2, BW - 2) * ppi, cy = R(2, BH - 2) * ppi, size = R(0.9, 2.6) * ppi, lobes = 3 + Math.floor(random() * 3), spots = [];
-    for(let k = 0; k < lobes; k++) spots.push([cx + R(-1, 1) * size * 0.9, cy + R(-1, 1) * size * 0.6, size * R(0.55, 1)]);
-    for(const [x, y, rad] of spots){
-      const gd = g.createRadialGradient(x, y, rad * 0.25, x, y, rad); gd.addColorStop(0, 'rgba(18,26,34,.62)'); gd.addColorStop(0.7, 'rgba(24,30,36,.42)'); gd.addColorStop(1, 'rgba(24,30,36,0)'); g.fillStyle = gd; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-      const gr = r.createRadialGradient(x, y, rad * 0.3, x, y, rad); gr.addColorStop(0, 'rgb(8,8,8)'); gr.addColorStop(0.65, 'rgba(8,8,8,.9)'); gr.addColorStop(1, 'rgba(8,8,8,0)'); r.fillStyle = gr; r.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-      const gf = f.createRadialGradient(x, y, rad * 0.3, x, y, rad); gf.addColorStop(0, 'rgba(128,128,128,1)'); gf.addColorStop(0.7, 'rgba(128,128,128,.8)'); gf.addColorStop(1, 'rgba(128,128,128,0)'); f.fillStyle = gf; f.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-    }
-  }
-  return {rough, flat};
-}

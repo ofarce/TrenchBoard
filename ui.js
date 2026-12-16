@@ -1226,65 +1226,11 @@ function drawRollTags(){
 }
 // ---------- Rendu détaillé du terrain (couche statique mise en cache) ----------
 function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-// Le tapis reste stable lorsque l’on déplace un décor. Calculé une seule fois par résolution.
-let battlefieldMatCache;
-function battlefieldMat(W,H){
-  if(battlefieldMatCache && battlefieldMatCache.width===W && battlefieldMatCache.height===H) return battlefieldMatCache;
-  const c=document.createElement('canvas'); c.width=W; c.height=H;
-  const g=c.getContext('2d'), random=mulberry(17491), R=(a,b)=>a+random()*(b-a);
-  const fields=[7,17,39,83,193].map(n=>({n,data:Float32Array.from({length:(n+1)*(n+1)},()=>random())}));
-  const noise=(field,x,y)=>{
-    const n=field.n, fx=x/W*n, fy=y/H*n, ix=Math.floor(fx), iy=Math.floor(fy);
-    const sx=fx-ix, sy=fy-iy, u=sx*sx*(3-2*sx), v=sy*sy*(3-2*sy), k=iy*(n+1)+ix, d=field.data;
-    return (d[k]*(1-u)+d[k+1]*u)*(1-v)+(d[k+n+1]*(1-u)+d[k+n+2]*u)*v;
-  };
-  const pixels=g.createImageData(W,H);
-  const relief=document.createElement('canvas');relief.width=W;relief.height=H;
-  const reliefContext=relief.getContext('2d'), heights=reliefContext.createImageData(W,H);
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-    const a=noise(fields[0],x,y), b=noise(fields[1],x,y), fine=noise(fields[3],x,y), grit=random()-.5;
-    const grass=Math.max(0,Math.min(1,(a*.65+b*.35-.49)*2.5));
-    const mud=Math.max(0,(noise(fields[2],x,y)-.39)*1.8);
-    const light=(a-.5)*17+(b-.5)*13+(fine-.5)*12+(noise(fields[4],x,y)-.5)*9+grit*13;
-    const k=(y*W+x)*4;
-    pixels.data[k]=78+light-grass*14-mud*25;
-    pixels.data[k+1]=68+light-grass*2-mud*25;
-    pixels.data[k+2]=50+light-grass*12-mud*19;
-    pixels.data[k+3]=255;
-    const height=126+(fine-.5)*38+(noise(fields[4],x,y)-.5)*22-mud*24;
-    heights.data[k]=heights.data[k+1]=heights.data[k+2]=height;heights.data[k+3]=255;
-  }
-  g.putImageData(pixels,0,0);reliefContext.putImageData(heights,0,0);c.relief=relief;
-  // Ornières irrégulières, avec une lèvre sèche et un fond sombre.
-  g.save(); g.lineCap='round';
-  for(let i=0;i<11;i++){
-    const x=R(-60,W),y=R(0,H),length=R(65,180),angle=R(-.8,.8),bend=R(-18,18);
-    g.save();g.translate(x,y);g.rotate(angle);
-    for(const offset of [-5,5]){
-      for(const [dy,width,color] of [[1,3,'rgba(179,155,111,.13)'],[0,1.5,'rgba(26,22,16,.27)']]){
-        g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(0,offset+dy);g.bezierCurveTo(length*.3,offset+bend+dy,length*.7,offset-bend+dy,length,offset+dy);g.stroke();
-      }
-    }
-    g.restore();
-  }
-  // Herbe sèche en petites colonies, gravillons et débris minéraux.
-  for(let i=0;i<W*H/95;i++){
-    const x=R(0,W),y=R(0,H),vegetation=noise(fields[0],x,y)*.65+noise(fields[1],x,y)*.35;
-    if(vegetation>.55 && random()<.7){
-      g.strokeStyle=random()<.5?'rgba(152,143,88,.32)':'rgba(39,47,24,.38)';g.lineWidth=.65;
-      g.beginPath();for(let j=0;j<3;j++){const dx=R(-2,2);g.moveTo(x+dx,y);g.lineTo(x+dx+R(-2,2),y-R(1.5,4));}g.stroke();
-    }else{
-      const r=R(.35,1.3);g.fillStyle='rgba(22,20,15,.24)';g.beginPath();g.ellipse(x+.6,y+.7,r*1.2,r*.7,0,0,7);g.fill();
-      g.fillStyle=random()<.5?'rgba(177,162,130,.35)':'rgba(112,104,84,.4)';g.beginPath();g.ellipse(x,y,r,r*.65,R(0,3),0,7);g.fill();
-    }
-  }
-  g.restore(); battlefieldMatCache=c;return c;
-}
-function buildTerrainLayer(skipTrain){   // skipTrain : sol 3D sans le dessin 2D du train (remblais, pont, wagons : ce sont des modèles 3D)
-  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d');
+function buildTerrainLayer(skipTrain, scale = 1){   // skipTrain : sol 3D sans le dessin 2D du train (remblais, pont, wagons : ce sont des modèles 3D)
+  const c = document.createElement('canvas'); c.width = Math.round(cv.width * scale); c.height = Math.round(cv.height * scale); const g = c.getContext('2d'); g.scale(scale, scale); g.imageSmoothingQuality = 'high';   // scale : sol 3D peint plus fin que la vue 2D
   let seed = 7; G.terrain.forEach(t => { seed = (seed * 31 + Math.round(t.x * 10) + Math.round(t.y * 17)) | 0; }); const rnd = mulberry(seed), R = (a, b) => a + rnd() * (b - a);
   const W = cv.width, H = cv.height;
-  g.drawImage(battlefieldMat(W,H),0,0);
+  g.drawImage(battlefieldMat(),0,0,W,H);   // tapis choisi (mats.js)
   // Conserver la séquence aléatoire des textures des décors existants.
   for(let i=0;i<220;i++)for(let j=0;j<7;j++)rnd();
   for(let i=0;i<620;i++){rnd();rnd();if(rnd()<.5){rnd();rnd();rnd();}else{rnd();rnd();rnd();rnd();}}

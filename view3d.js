@@ -684,13 +684,11 @@ function build3dWorld(){
   if(!G.layer || G.layer.w !== cv.width || G.layer.src !== G.terrain){ G.layer = buildTerrainLayer(); G.layer.src = G.terrain; }
   const w = new THREE.Group(); R3.world = w; R3.worldKey = G.terrain; R3.forests = []; R3.cacheMeshes = []; R3.objMeshes = []; R3.trainDoors = [];
   // sol
-  const gl3 = buildTerrainLayer(true);   // Armoured Train : sol sans le dessin 2D du train (il masquait le dessous du pont)
-  const gc = document.createElement('canvas'); gc.width = gl3.c.width; gc.height = gl3.c.height; const gg = gc.getContext('2d'); gg.fillStyle = '#4a4436'; gg.fillRect(0, 0, gc.width, gc.height); gg.drawImage(gl3.c, 0, 0);
-  const wet = typeof wetGround === 'function' ? wetGround(gc, battlefieldMat(cv.width,cv.height).relief, Math.round(BW*31+G.terrain.length*977)) : null;   // flaques, boue luisante, rayures
+  const gc = buildTerrainLayer(true, MAT_HI / cv.width).c;   // Armoured Train : sol sans le dessin 2D du train (il masquait le dessous du pont)
   const gt = new THREE.CanvasTexture(gc); gt.encoding = THREE.sRGBEncoding; gt.anisotropy = 8;
-  const groundBump=new THREE.CanvasTexture(wet ? wet.flat : battlefieldMat(cv.width,cv.height).relief);groundBump.anisotropy=8;
-  const groundMat = new THREE.MeshStandardMaterial({map:gt,bumpMap:groundBump,bumpScale:.055,roughness:wet ? 1 : .88,metalness:0});
-  if(wet){ const rm = new THREE.CanvasTexture(wet.rough); rm.anisotropy = 8; groundMat.roughnessMap = rm; shineMat(groundMat, 0.9); AM.groundMat = groundMat; if(AM.wxTarget) ambienceEnvUpdate(R3.hemi.intensity); }
+  const groundBump = new THREE.CanvasTexture(battlefieldMat().relief), rm = new THREE.CanvasTexture(matRoughness()); groundBump.anisotropy = rm.anisotropy = 8;
+  const groundMat = new THREE.MeshStandardMaterial({map:gt, bumpMap:groundBump, bumpScale:.055, roughnessMap:rm, roughness:1, metalness:0, color:new THREE.Color().setScalar(MATS[matName].gain)});   // flaques et glace brillantes : rugosité peinte avec le tapis (mats.js)
+  shineMat(groundMat, 0.9); AM.groundMat = groundMat; if(AM.wxTarget) ambienceEnvUpdate(R3.hemi.intensity);
   const hasTrenches=G.terrain.some(t=>t.k==='trench');
   const ground = new THREE.Mesh(hasTrenches?trenchSurfaceGeometry():new THREE.PlaneGeometry(BW,BH).rotateX(-Math.PI/2),groundMat);
   ground.position.set(hasTrenches?0:BW/2,0,hasTrenches?0:BH/2); ground.receiveShadow = true; w.add(ground);
@@ -1678,15 +1676,14 @@ function loadModel3d(name, spec){
 function figH(u){ return Math.max(1.5, u.r*4.1); }
 // Dessus partagé : même terre que le tapis, à l’échelle d’un petit socle.
 let modelBaseTopMaterial3;
+function refreshModelBases3(){   // recopie un coin du tapis courant sur les socles
+  if(!modelBaseTopMaterial3)return;const mat=battlefieldMat();
+  for(const [texture,src] of [[modelBaseTopMaterial3.map,mat],[modelBaseTopMaterial3.bumpMap,mat.relief]]){const k=src.width/BW;texture.image.getContext('2d').drawImage(src,10.9*k,15.5*k,4.1*k,4.1*k,0,0,128,128);texture.needsUpdate=true;}
+}
 function modelBaseMaterials3(col){
   if(!modelBaseTopMaterial3){
-    const mat=battlefieldMat(cv.width,cv.height), c=document.createElement('canvas'), b=document.createElement('canvas');
-    c.width=c.height=b.width=b.height=128;
-    const patch=90,x=Math.min(240,Math.max(0,mat.width-patch)),y=Math.min(340,Math.max(0,mat.height-patch));
-    c.getContext('2d').drawImage(mat,x,y,patch,patch,0,0,128,128);
-    b.getContext('2d').drawImage(mat.relief,x,y,patch,patch,0,0,128,128);
-    const map=new THREE.CanvasTexture(c),bump=new THREE.CanvasTexture(b);map.encoding=THREE.sRGBEncoding;map.anisotropy=bump.anisotropy=8;
-    modelBaseTopMaterial3=new THREE.MeshStandardMaterial({map,bumpMap:bump,bumpScale:.025,roughness:.9,metalness:0});
+    const [map,bump]=[0,0].map(()=>{const c=document.createElement('canvas');c.width=c.height=128;return new THREE.CanvasTexture(c);});map.encoding=THREE.sRGBEncoding;map.anisotropy=bump.anisotropy=8;
+    modelBaseTopMaterial3=new THREE.MeshStandardMaterial({map,bumpMap:bump,bumpScale:.025,roughness:.9,metalness:0});refreshModelBases3();
   }
   const edge=new THREE.MeshStandardMaterial({color:col,roughness:.65});
   return [edge,modelBaseTopMaterial3,edge];

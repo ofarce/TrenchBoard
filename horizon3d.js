@@ -5,20 +5,20 @@
 // ---------- Sol lointain peint une fois (boue, cratères, tranchées, flaques) ----------
 const OUT_SIZE = 220, OUT_PX = 2048;
 function outerCanvases(){
-  if(AM.outerC) return AM.outerC;
+  const tone = MATS[matName].outer; if(AM.outerC && AM.outerC.mat === matName) return AM.outerC;   // sol lointain accordé au tapis
   const c = document.createElement('canvas'); c.width = c.height = OUT_PX; const g = c.getContext('2d');
   const rc = document.createElement('canvas'); rc.width = rc.height = 1024; const r = rc.getContext('2d');
   const random = mulberry(20417), R = (a, b) => a + random() * (b - a), ppi = OUT_PX / OUT_SIZE, rppi = 1024 / OUT_SIZE;
   const TB = {x0:(OUT_SIZE - BW) / 2 - 1, y0:(OUT_SIZE - BH) / 2 - 1, x1:(OUT_SIZE + BW) / 2 + 1, y1:(OUT_SIZE + BH) / 2 + 1};   // emprise de la table au centre de la toile
   const onTable = (x, y, rad) => x + rad > TB.x0 && x - rad < TB.x1 && y + rad > TB.y0 && y - rad < TB.y1;
-  g.fillStyle = '#383225'; g.fillRect(0, 0, OUT_PX, OUT_PX); r.fillStyle = 'rgb(205,205,205)'; r.fillRect(0, 0, 1024, 1024);
+  g.fillStyle = tone.base; g.fillRect(0, 0, OUT_PX, OUT_PX); r.fillStyle = 'rgb(205,205,205)'; r.fillRect(0, 0, 1024, 1024);
   const blob = (ctx, x, y, rad, col, a0) => { const gr = ctx.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, col.replace('A', a0)); gr.addColorStop(1, col.replace('A', 0)); ctx.fillStyle = gr; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
-  for(let i = 0; i < 520; i++){ const dark = random() < .55; blob(g, R(0, OUT_PX), R(0, OUT_PX), R(3, 16) * ppi, dark ? 'rgba(30,24,16,A)' : 'rgba(96,84,62,A)', R(.12, .3)); }   // plaques de boue claire et sombre
+  for(let i = 0; i < 520; i++){ const dark = random() < .55; blob(g, R(0, OUT_PX), R(0, OUT_PX), R(3, 16) * ppi, `rgba(${dark ? tone.dark : tone.light},A)`, R(.12, .3)); }   // plaques de boue claire et sombre
   for(let i = 0; i < 160; i++) blob(r, R(0, 1024), R(0, 1024), R(2, 9) * rppi, 'rgba(110,110,110,A)', R(.4, .7));
   // trous d'obus : bourrelet clair puis cuvette sombre, parfois remplie d'eau
   for(let i = 0; i < 150; i++){
     const x = R(0, OUT_PX), y = R(0, OUT_PX), rad = R(1.2, 6.5) * ppi; if(onTable(x / ppi, y / ppi, rad / ppi)) continue;
-    g.save(); g.translate(x, y); g.rotate(R(0, 3)); g.scale(1, R(.7, 1)); blob(g, 0, 0, rad * 1.45, 'rgba(120,106,80,A)', .55); blob(g, 0, 0, rad * 1.02, 'rgba(14,11,8,A)', .85); g.restore();
+    g.save(); g.translate(x, y); g.rotate(R(0, 3)); g.scale(1, R(.7, 1)); blob(g, 0, 0, rad * 1.45, `rgba(${tone.lip},A)`, .55); blob(g, 0, 0, rad * 1.02, 'rgba(14,11,8,A)', .85); g.restore();
     if(random() < .4){ g.save(); g.translate(x, y); blob(g, 0, 0, rad * .8, 'rgba(22,30,38,A)', .6); g.restore(); blob(r, x / 2, y / 2, rad * .4, 'rgba(8,8,8,A)', 1); }
   }
   // tranchées en zigzag : parapet clair, fossé sombre
@@ -35,7 +35,7 @@ function outerCanvases(){
   }
   // fondu des bords pour se raccorder au sol de base
   g.globalCompositeOperation = 'destination-in'; const fade = g.createRadialGradient(OUT_PX / 2, OUT_PX / 2, OUT_PX * .3, OUT_PX / 2, OUT_PX / 2, OUT_PX * .5); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = fade; g.fillRect(0, 0, OUT_PX, OUT_PX); g.globalCompositeOperation = 'source-over';
-  return AM.outerC = {c, rc};
+  return AM.outerC = {c, rc, mat:matName};
 }
 
 // Ajoute au monde 3D (groupe w) le sol lointain et les décors à bas coût (instances) qui se noient dans le brouillard
@@ -43,7 +43,7 @@ function ambienceLandscape(w0){
   const w = new THREE.Group(); w0.add(w); AM.outdoor = w;   // champ de bataille lointain : caché en mode « Table de jeu »
   gameRoom(w0);
   const cc = outerCanvases(), cx = BW / 2, cz = BH / 2;
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color:0x383225, roughness:1, metalness:0})); base.position.set(cx,G.terrain.some(t=>t.k==='trench')?-1.31:-.06,cz); w.add(base);
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color:new THREE.Color(MATS[matName].outer.base), roughness:1, metalness:0})); base.position.set(cx,G.terrain.some(t=>t.k==='trench')?-1.31:-.06,cz); w.add(base);
   const map = new THREE.CanvasTexture(cc.c); map.encoding = THREE.sRGBEncoding; map.anisotropy = 8; const bump = new THREE.CanvasTexture(cc.c), rm = new THREE.CanvasTexture(cc.rc);
   const mat = new THREE.MeshStandardMaterial({map, bumpMap:bump, bumpScale:.4, roughnessMap:rm, roughness:1, metalness:0, transparent:true}); shineMat(mat, 0.8);
   const land = new THREE.Mesh(new THREE.PlaneGeometry(OUT_SIZE, OUT_SIZE).rotateX(-Math.PI / 2), mat); land.position.set(cx,G.terrain.some(t=>t.k==='trench')?-1.29:-.04,cz); land.renderOrder = -1; w.add(land);
