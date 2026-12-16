@@ -213,12 +213,12 @@ const unitMove = u => (u.tripped ? .5 : 1) * (u.slowDash ? 3 : u.standing ? Math
 // Mouvement restant : un Déplacement (ou un Dash) peut être fractionné en plusieurs trajets tant qu'il reste du mouvement
 const moveBudget = (u, mode) => { const left = mode === 'dash' ? u.dashLeft : mode === 'move' ? u.moveLeft : null; return left != null ? Math.min(left, unitMove(u)) : unitMove(u); };
 
-// Déplacement affiché en ligne droite du départ à l'arrivée, figurine légèrement soulevée (u.hop), 4x plus vite qu'au pas à pas.
+// Déplacement affiché en ligne droite du départ à l'arrivée, figurine légèrement soulevée (u.hop), 2x plus vite qu'au pas à pas.
 // Les règles (mines, détonations) restent vérifiées case par case sur le vrai chemin, au rythme de l'animation.
 async function animatePath(u, path){
   if(path.length < 2) return;
   const n = path.length - 1, [sx, sy] = path[0], [ex, ey] = path[n];
-  const len = Math.hypot(ex - sx, ey - sy), dur = n * (G.fast ? 6 : 27) / 4, hop = Math.min(0.6, 0.2 + len*0.03), t0 = performance.now();
+  const len = Math.hypot(ex - sx, ey - sy), dur = n * (G.fast ? 6 : 27) / 2, hop = Math.min(0.6, 0.2 + len*0.03), t0 = performance.now();
   if(len > .01) u.hopDir = [(ex - sx)/len, (ey - sy)/len];
   try{
     for(let i = 1; i <= n; i++){

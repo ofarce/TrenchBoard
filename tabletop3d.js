@@ -1,7 +1,7 @@
 'use strict';
 // ===== Table de jeu « physique » (vue 3D) : on manipule de vraies figurines =====
 // Penchée vers l'avant quand on la déplace, petit tassement à la pose ; couchée sur le flanc quand elle est à terre ;
-// retirée de la table à sa mort ; jetons en plastique et en carton posés près du socle ; gabarits en plastique transparent ;
+// retirée de la table à sa mort ; jetons sculptés posés près du socle ; gabarits en plastique transparent ;
 // dés lancés sur la table près de l'action. Purement visuel : aucune règle n'en dépend.
 
 // Surface sous le socle, pour le « toc » de la pose (bois, pierre ou boue)
@@ -78,32 +78,41 @@ const Tabletop3D = (() => {
     moving = true; return g;
   }
 
-  // ---------- jetons posés à côté du socle ----------
-  const TOK = {
-    blood:{col:'#b3121b', glyph:'drop'}, inf:{col:'#2f8a2c', glyph:'☣'}, bless:{col:'#2a62c9', glyph:'✚'}, sin:{col:'#7a2fb5', glyph:'☠'},
-    down:{col:'#d8c49a', glyph:'↓', ink:'#7a2a14', card:true}, act:{col:'#c9a35c', glyph:'✓', ink:'#2b1a10', card:true}
-  };
-  const texCache = {};
-  function tokenTex(kind){
-    if(texCache[kind]) return texCache[kind];
-    const t = TOK[kind], c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = t.col; g.fillRect(0, 0, 64, 64);
-    if(t.card){ g.strokeStyle = 'rgba(60,40,20,.55)'; g.lineWidth = 4; g.strokeRect(4, 4, 56, 56); }
-    else { const gr = g.createRadialGradient(26, 24, 4, 32, 32, 34); gr.addColorStop(0, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-      g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 25, 0, 7); g.stroke(); }
-    g.fillStyle = t.ink || '#fff';
-    if(t.glyph === 'drop'){ g.beginPath(); g.moveTo(32, 13); g.bezierCurveTo(40, 26, 45, 32, 45, 39); g.arc(32, 39, 13, 0, Math.PI); g.bezierCurveTo(19, 32, 24, 26, 32, 13); g.fill(); }
-    else { g.font = `700 ${t.card ? 40 : 34}px Georgia,"DejaVu Sans",serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.glyph, 32, 34); }
-    const tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 4;
-    return texCache[kind] = tx;
+  // ---------- jetons sculptés posés à côté du socle ----------
+  // goutte de sang rouge, croix de bénédiction bleue, amas d'infection vert, crâne de péché violet, flèche « à terre », coche d'activation
+  const TOK_COL = {blood:0xb0101a, bless:0x2a62d9, inf:0x3c9a2e, sin:0x7a2fb5, down:0xd2702a, act:0xd8b04a};
+  const TOK_STEP = {blood:.3, bless:.3, inf:.34, sin:.32, down:.34, act:.36};
+  let tokParts = null;
+  function buildTokParts(){
+    const resin = (c, r = .18, m = 0) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
+    const P = {};
+    // goutte : profil tourné, ventre rond et pointe en haut
+    const pts = []; const R = .1;
+    for(let i = 0; i <= 10; i++){ const a = -Math.PI/2 + i/10*(Math.PI/2 + .45); pts.push(new THREE.Vector2(Math.max(.001, R*Math.cos(a)), R + R*Math.sin(a))); }
+    pts.push(new THREE.Vector2(.045, .25), new THREE.Vector2(.001, .33));
+    P.blood = [[new THREE.LatheGeometry(pts, 18), resin(TOK_COL.blood, .12), 0, 0, 0]];
+    // croix sur un petit socle rond
+    const cm = resin(TOK_COL.bless, .25, .3);
+    P.bless = [[new THREE.CylinderGeometry(.08, .09, .03, 16), cm, 0, .015, 0], [new THREE.BoxGeometry(.065, .32, .065), cm, 0, .19, 0], [new THREE.BoxGeometry(.22, .065, .065), cm, 0, .25, 0]];
+    // amas visqueux de bulles
+    const gm = resin(TOK_COL.inf, .1);
+    P.inf = [[0, .075, 0, .085], [.07, .055, .03, .06], [-.055, .055, .045, .055], [.01, .14, -.01, .055], [-.03, .045, -.07, .045]].map(([x, y, z, r]) => [new THREE.SphereGeometry(r, 14, 10), gm, x, y, z]);
+    // crâne : calotte, mâchoire, orbites sombres
+    const sm = resin(TOK_COL.sin, .3), dark = resin(0x1a0a22, .8);
+    P.sin = [[new THREE.SphereGeometry(.11, 16, 12).scale(1, .92, 1.05), sm, 0, .15, 0], [new THREE.BoxGeometry(.13, .07, .1), sm, 0, .055, .035],
+      [new THREE.SphereGeometry(.032, 10, 8), dark, -.045, .15, .09], [new THREE.SphereGeometry(.032, 10, 8), dark, .045, .15, .09], [new THREE.ConeGeometry(.018, .04, 6).rotateX(Math.PI), dark, 0, .1, .105]];
+    // flèche vers le bas et coche, découpées et extrudées, debout face au joueur
+    const flat = (pts2, s, col) => { const sh = new THREE.Shape(pts2.map(([x, y]) => new THREE.Vector2(x*s, y*s))); return new THREE.ExtrudeGeometry(sh, {depth:.06, bevelEnabled:true, bevelSize:.012, bevelThickness:.012, bevelSegments:2}).translate(0, 0, -.03); };
+    P.down = [[flat([[-.04, .34], [.04, .34], [.04, .14], [.11, .14], [0, .01], [-.11, .14], [-.04, .14]], 1), resin(TOK_COL.down, .3), 0, 0, 0]];
+    P.act = [[flat([[-.13, .17], [-.08, .22], [-.03, .14], [.1, .33], [.15, .28], [-.03, .03]], 1), resin(TOK_COL.act, .25, .6), 0, 0, 0]];
+    return P;
   }
-  const matCache = {};
-  function tokenMats(kind){
-    if(matCache[kind]) return matCache[kind];
-    const t = TOK[kind], side = new THREE.MeshStandardMaterial({color:new THREE.Color(t.col).multiplyScalar(t.card ? .75 : .8), roughness:t.card ? .9 : .35}), top = new THREE.MeshStandardMaterial({map:tokenTex(kind), roughness:t.card ? .9 : .3});
-    return matCache[kind] = t.card ? [side, side, top, side, side, side] : [side, top, side];
+  function makeToken(kind){
+    tokParts = tokParts || buildTokParts();
+    const g = new THREE.Group();
+    for(const [geo, mat, x, y, z] of tokParts[kind]){ const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); }
+    return g;
   }
-  let chipGeo, cardGeo;
   const tokens = new Map();   // id d'unité → {grp, sig}
   function syncTokens(u, g, show){
     let e = tokens.get(u.id);
@@ -117,12 +126,12 @@ const Tabletop3D = (() => {
     if(e.grp.parent !== scene()) root.add(e.grp);
     if(e.sig !== sig){ e.sig = sig;
       while(e.grp.children.length) e.grp.remove(e.grp.children[0]);
-      chipGeo = chipGeo || new THREE.CylinderGeometry(.2, .2, .065, 22); cardGeo = cardGeo || new THREE.BoxGeometry(.36, .04, .36);
-      const dist = u.r*1.18 + .34; let a = .6;   // en arc, devant à droite du socle (vu de la position de jeu par défaut)
-      for(const [k, n] of items){
-        const x = Math.sin(a)*dist, z = Math.cos(a)*dist, card = TOK[k].card;
-        for(let i = 0; i < n; i++){ const m = new THREE.Mesh(card ? cardGeo : chipGeo, tokenMats(k)); m.position.set(x + (i ? (Math.random() - .5)*.03 : 0), (card ? .02 : .033) + i*.066, z); m.rotation.y = card ? a + (Math.random() - .5)*.3 : Math.random()*6.28; m.castShadow = true; m.receiveShadow = true; e.grp.add(m); }
-        a += .5/dist;
+      const dist = u.r*1.18 + .24; let a = .55;   // en arc autour du socle, devant à droite (vu de la position de jeu par défaut)
+      for(const [k, n] of items) for(let i = 0; i < n; i++){
+        const m = makeToken(k), d = dist + (i % 2)*.12;   // les jetons d'un même type se serrent sur deux rangs
+        m.position.set(Math.sin(a)*d, 0, Math.cos(a)*d);
+        m.rotation.y = (k === 'down' || k === 'act' || k === 'sin') ? 0 : Math.random()*6.28;   // flèche, coche et crâne regardent le joueur
+        e.grp.add(m); a += (i % 2 || i === n - 1 ? TOK_STEP[k] : TOK_STEP[k]*.45)/dist;
       }
     }
     e.grp.visible = items.length > 0;
