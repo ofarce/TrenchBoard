@@ -169,7 +169,7 @@ function parseCompendium(txt){
     else if(t === 'GM'){ GMAX[p[1]] = +p[2]; }
     else if(t === 'GU'){ const F = FACTIONS[p[1]]; if(F){ (F.goetic = F.goetic || []).push({n:p[2], c:+p[3] || 0, lim:+p[4] || 0, apply:p[5].split(';'), spell:p[6], cast:p[7] === '1', kind:p[8], text:p.slice(9).join('|')}); } }
     else if(t === 'EQ'){ EQ_INFO[p[1]] = {cat:p[2], desc:p[3], abs:(p.slice(4).join('|') || '').split(';;').filter(Boolean).map(x => { const q = x.split('::'); return {n:q[0], kind:q[1], desc:q.slice(2).join('::')}; })}; }
-    else if(t === 'M'){ GLOSS[p[1]] = {mv:p[2], r:p[3], m:p[4], a:p[5], base:p[6], kw:p[7], img:p[8]}; }
+    else if(t === 'M'){ GLOSS[p[1]] = {mv:p[2], r:p[3], m:p[4], a:p[5], base:p[6], kw:p[7], img:(GLOSS[p[1]] || {}).img || p[8] || ''}; }   // portrait : la première image connue (officielle) l'emporte sur les variantes ajoutées ensuite (photos de joueurs, entrées sans image)
   }
   for(const k of FACTION_ORDER){ const F = FACTIONS[k]; (F.ruleUps || []).forEach(ru => F.units.forEach(u => { if(!u.merc && !u.up.some(x => x.n === ru.n)) u.up.push(Object.assign({}, ru)); })); }
   for(const k of FACTION_ORDER){ FACTIONS[k].units.forEach(u => { u.gmax = GMAX[u.n] || 0; if(ABILITY_FULL[u.n] === undefined && false) {} }); }

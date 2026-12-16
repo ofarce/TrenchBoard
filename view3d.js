@@ -93,7 +93,7 @@ function bind3d(){
   window.addEventListener('mouseup', e => {
     const d = R3.drag; R3.drag = null; if(!d || e.target !== el) return;
     if(!d.moved && d.b === 0 && G){ const p = pick(e); if(p) boardClick(p.x, p.y); }
-    if(!d.moved && d.b === 2 && G) boardRightClick();   // clic droit : annule l'action puis désélectionne le modèle
+    if(!d.moved && d.b === 2 && G) boardRightClick();   // clic droit : annule l'action en cours, la figurine reste sélectionnée
   });
   el.addEventListener('mousemove', e => {
     const d = R3.drag;
@@ -1775,11 +1775,9 @@ function updateModelBursts3d(){
   }
   return R3.modelBursts.size>0;
 }
-function badgeHTML(u){
-  const chips = (u.carry ? '<i class="cb">📦</i>' : '') + '';   // sang, infection, bénédiction, péché, à terre : jetons posés près du socle (tabletop3d.js)
-  const init = u.def.n.split(' ').map(w => w[0]).join('').slice(0, 2);
-  return `${u.def.img ? `<img src="${IMG_BASE}${u.def.img}" alt="" onerror="this.style.display='none'">` : ''}<span class="ini">${init}</span><div class="chips">${chips}</div>`;
-}
+// Plus de bulle-portrait au-dessus des figurines : seul un 📦 signale une figurine qui porte une caisse
+// (sang, infection, bénédiction, péché, à terre : jetons posés près du socle, tabletop3d.js)
+function badgeHTML(u){ return '📦'; }
 const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI; return a + d*t; };
 
 function render3d(){
@@ -1855,18 +1853,13 @@ function render3d(){
   const wrapEl = R3.badges; Object.assign(wrapEl.style, {left:el.offsetLeft + 'px', top:el.offsetTop + 'px', width:W + 'px', height:Hh + 'px'});
   for(const u of G.units){
     let b = R3.badgeEls.get(u.id); const g = R3.figs.get(u.id);
-    const live = g && g.visible && !u.dead;
+    const live = g && g.visible && !u.dead && (u.carry || u.carryingCrate);
     if(!live){ if(b){ b.style.display = 'none'; b._st = null; } continue; }
-    if(!b){ b = document.createElement('div'); b.className = 'b3 ' + (u.side % 2 ? 'sq' : ''); wrapEl.appendChild(b); R3.badgeEls.set(u.id, b); }
-    const html = badgeHTML(u); if(b._h !== html){ b.innerHTML = html; b._h = html; }   // (les styles ci-dessous ne sont réécrits que s'ils changent : évite des recalculs de style inutiles)
-    const p = place(u.x, ((u.fly && !g.userData.model) ? 1.2 : 0) + elevOf(u) + (u.hop || 0) + g.userData.H*(u.down ? 0.45 : 1.18) + 0.5, u.y);
+    if(!b){ b = document.createElement('div'); b.className = 'b3'; wrapEl.appendChild(b); R3.badgeEls.set(u.id, b); b.innerHTML = badgeHTML(u); }
+    const p = place(u.x, ((u.fly && !g.userData.model) ? 1.2 : 0) + elevOf(u) + (u.hop || 0) + g.userData.H*(u.down ? 0.45 : 1.18) + 0.3, u.y);
     if(p.z > 1){ b.style.display = 'none'; b._st = null; continue; }
-    const dist = camera.position.distanceTo(g.position), s = Math.max(24, Math.min(70, 1500*Math.max(u.r, 0.45)*1.4/dist));
-    const col = G.phase === 'play' ? (u.acted ? '#ff9f1a' : '#4cd964') : OWNER_COL[u.side];
-    const st = [s.toFixed(0), (p.sx - s/2).toFixed(1), (p.sy - s).toFixed(1), Math.round((1 - p.z)*10000), G.cur === u && G.act ? '#fff' : col, G.hl === u.id ? 1 : 0].join('|');
-    if(b._st !== st){ b._st = st;
-      b.style.display = 'block'; b.style.width = b.style.height = s + 'px'; b.style.transform = `translate(${(p.sx - s/2).toFixed(1)}px, ${(p.sy - s).toFixed(1)}px)`; b.style.zIndex = String(Math.round((1 - p.z)*10000));
-      b.style.borderColor = G.cur === u && G.act ? '#fff' : col; b.style.boxShadow = `0 0 0 2px ${OWNER_COL[u.side]}, 0 2px 6px #000${G.hl === u.id ? ', 0 0 14px 4px #ffeb50' : ''}`; b.style.fontSize = Math.max(10, s*0.34) + 'px'; }
+    const st = [p.sx.toFixed(1), p.sy.toFixed(1), Math.round((1 - p.z)*10000)].join('|');
+    if(b._st !== st){ b._st = st; b.style.display = 'block'; b.style.transform = `translate(${p.sx.toFixed(1)}px, ${p.sy.toFixed(1)}px) translate(-50%, -100%)`; b.style.zIndex = String(Math.round((1 - p.z)*10000)); }
   }
   lootersCrateBadges3d(place,wrapEl);
   // jets de l'attaque sous la figurine ciblée

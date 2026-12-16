@@ -107,7 +107,6 @@ body[data-phase=terrain] #panel select{width:100%}body[data-phase=deploy] #hover
 
 /* ---------- Finitions ---------- */
 html{color-scheme:dark}*{scrollbar-width:thin;scrollbar-color:#56646a transparent}
-.b3.sq,.b3.sq img{border-radius:3px}   /* joueur 2 : marqueurs carrés, pour ne pas dépendre de la seule couleur */
 #dicebox.fresh .dice-entry{height:auto;flex-wrap:wrap;gap:6px 14px;overflow:hidden}
 body:not(.hud-dice) #dicebox .dice-participants,body:not(.hud-dice) #dicebox .dl,body:not(.hud-dice) #dicebox .dice-modifiers{display:none}
 #musbtn::after{content:'  Musique'}#sfxbtn::after{content:'  Bruitages'}
@@ -237,6 +236,6 @@ body:not(.hud-dice) #dicebox .dice-participants,body:not(.hud-dice) #dicebox .dl
 .fiche .id{font-size:14px;color:var(--sepia);line-height:1.35}
 .fiche .irow[onmouseover]:hover{background:rgba(175,31,36,.08)}
 .fiche .fcap summary{font:15px "IM Fell English SC",serif;letter-spacing:.06em;color:var(--sepia);margin-top:10px}
+.fiche .fcap summary:hover{color:var(--blood)}
 /* piste à dés : seulement en partie, et décalée quand le tiroir de droite est ouvert */
 body:not(.playing) #diceTray{display:none}.hud-drawer #diceTray{right:392px!important}
-.fiche .fcap summary:hover{color:var(--blood)}

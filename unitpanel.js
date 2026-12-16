@@ -164,7 +164,7 @@ function unitCard(u, inter){
     ${weapons ? `<div class="fsec">Armes${inter ? '<small> · cliquez pour agir</small>' : ''}</div>${weapons}` : ''}
     ${protHTML ? `<div class="fsec">Protection</div>${protHTML}` : ''}
     ${objHTML ? `<div class="fsec">Objets</div>${objHTML}` : ''}
-    ${nCap ? `<details class="fcap"><summary>Capacités (${nCap})</summary>${abil}${pow}</details>` : ''}
+    ${nCap ? `<details class="fcap" open><summary>Capacités (${nCap})</summary>${abil}${pow}</details>` : ''}
   </div>`;
 }
 

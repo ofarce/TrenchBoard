@@ -778,13 +778,12 @@ function unitAt(x, y, side){
   for(const u of alive()){ if(side !== undefined && u.side !== side) continue; const d = Math.hypot(x-u.x, y-u.y); if(d <= u.r+0.35 && d < bd){ best = u; bd = d; } }
   return best;
 }
-// Clic droit : annule l'action en cours puis désélectionne le modèle (s'il n'a encore rien fait)
+// Clic droit : annule l'action en cours ; la figurine reste sélectionnée (le clic gauche ailleurs la désélectionne)
 function boardRightClick(){
   if(G && G.lhpChoice){ G.lhpChoice.resolve(null); return; }   // Left-Hand Path : annuler le sort
   if(G && G.phase === 'deploy' && G.deploy && (typeof onlineActive==='function'&&onlineActive()?onlineInternal('deployCancel'):deployCancelHand())) return;   // clic droit pendant le déploiement : la figurine en main est reposée
   if(!G || !G.act || G.busy || G.cmdLock || isAI(G.act.unit.side)) return;
-  G.mode = null; G.reachCells = []; G.losUnit = null; G.hoverWeapon = null;
-  if(canCancel()){if(typeof onlineActive==='function'&&onlineActive())onlineInternal('cancelActivation');else cancelActivation();}else refresh();
+  G.mode = null; G.reachCells = []; G.losUnit = null; G.hoverWeapon = null; refresh();   // clic droit : annule l'action en cours, la figurine reste sélectionnée (menu circulaire)
 }
 // Galerie de déploiement : portraits des figurines restant à poser ; un clic prend la figurine en main, un clic droit la repose
 function deployPick(id){
@@ -847,7 +846,16 @@ async function boardClick(x, y){
   if(G.waitSelect){ const u = unitAt(x, y, G.waitSelect.side); if(u && !u.acted){ const r = G.waitSelect.res; G.waitSelect = null; G.losUnit = null; r(u); } else if(hit) toggleLOS(hit); return; }
   if(!G.act || isAI(G.act.unit.side)) return;
   const u = G.cur, m = G.mode;
-  if(!m){ const p = unitAt(x, y); if(p && G.act.set.includes(p) && canCancel()){ if(typeof onlineActive==='function'&&onlineActive())onlineInternal('cancelActivation');else cancelActivation(); return; } if(p && G.act.set.includes(p)){ G.cur = p; refresh(); } if(p) toggleLOS(p); return; }
+  if(!m){ const p = unitAt(x, y); if(p && G.act.set.includes(p) && canCancel()){ if(typeof onlineActive==='function'&&onlineActive())onlineInternal('cancelActivation');else cancelActivation(); return; } if(p && G.act.set.includes(p)){ G.cur = p; refresh(); }
+    else if(canCancel()){   // clic ailleurs (terrain ou autre figurine) : la figurine se désélectionne ; une autre figurine prête du même joueur est sélectionnée à la place
+      const side = G.act.unit.side, next = p && p.side === side && !p.acted && !p.dead ? p : null;
+      G.losUnit = null; G.hoverWeapon = null;
+      if(typeof onlineActive==='function'&&onlineActive()){ onlineInternal('cancelActivation'); return; }
+      cancelActivation();
+      if(next) for(let i = 0; i < 40 && !G.waitSelect; i++) await new Promise(r => setTimeout(r, 25));
+      if(next && G.waitSelect && G.waitSelect.side === side) boardClick(next.x, next.y);
+      return; }
+    if(p) toggleLOS(p); return; }
   const t = unitAt(x, y), ok = t && m.targets && m.targets.includes(t);
   if(m.type==='shoot' && G.scn.id==='breathe'){const c=breatheCloudTargets(u,m.wid).find(c=>Math.hypot(x-c.x,y-c.y)<=.65);if(c){await UI.run(async()=>{G.mode=null;await breatheAttackCloud(u,m.wid,c);});return;}}
   if(!t && (m.type === 'fight' || m.type === 'shoot') && typeof cacheAt === 'function'){ const c = cacheAt(x, y); if(c && cacheTargets(u, m.type === 'fight' ? 'melee' : 'ranged').includes(c)){ await UI.run(async () => { G.mode = null; await doCacheAttack(u, m.type === 'fight' ? u.melee[0] : (u.ranged.find(id => WEAPONS[id].kw.includes('heavy') && id === m.wid) || m.wid), c, m.type === 'fight'); }); return; } }
