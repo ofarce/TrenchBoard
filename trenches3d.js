@@ -62,7 +62,7 @@ function trenchMudGeometry(){
 }
 // ---- Textures peintes une fois (les toiles sont conservées, les textures recréées à chaque reconstruction) ----
 const trenchCanvases={};
-const TRENCH_SIGNS=['RUE DE L’ENFER','BOYAU DES DAMNÉS','VIA DOLOROSA','PORTE DU PURGATOIRE','ABRI N° 7','HELLFIRE CORNER','POSTE DE SECOURS →','SILENCE ! L’ENNEMI ÉCOUTE'];
+const TRENCH_SIGNS=['RUE DE L’ENFER','BOYAU DES DAMNÉS','VIA DOLOROSA','PORTE DU PURGATOIRE','ABRI N° 7','HELLFIRE CORNER','POSTE DE SECOURS →','SILENCE ! L’ENNEMI ÉCOUTE','ACHTUNG MINEN','DANGER · MINES'];
 function trenchCanvas(name){
   if(trenchCanvases[name])return trenchCanvases[name];
   const c=document.createElement('canvas'),R=trenchRng(name.length*7919+name.charCodeAt(0)),r=(a,b)=>a+R()*(b-a);let g;
@@ -123,7 +123,7 @@ function trenchMaterials(){
     wood:M({map:wood,bumpMap:wood,bumpScale:.012}),woodV:M({map:woodV,bumpMap:woodV,bumpScale:.012}),
     bag:M({map:burlap,bumpMap:burlap,bumpScale:.01,roughness:1}),
     iron:M({map:iron,bumpMap:tex('ironBump'),bumpScale:.05,roughness:.7,metalness:.35}),
-    metal:M({roughness:.5,metalness:.65}),cloth:M({map:cloth,roughness:1}),
+    metal:M({roughness:.5,metalness:.65}),cloth:M({map:cloth,roughness:1}),plain:M({roughness:.92}),
     dark:new THREE.MeshStandardMaterial({color:0x070605,roughness:1,metalness:0}),
     lamp:new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff7a1a,emissiveIntensity:1.6,roughness:.4}),
     sign:new THREE.MeshStandardMaterial({map:tex('signs'),roughness:.95,metalness:0}),
@@ -198,14 +198,13 @@ function drawTrenchNetwork2d(g){
   }
   g.restore();
 }
-function buildTrenchNetwork3d(addMesh){
+// Boîte à outils commune aux tranchées et aux autres décors : matériaux, repère local, accessoires, fusion finale.
+function terrainKit3d(addMesh){
   const created=[],add=(...args)=>{const mesh=addMesh(...args);created.push(mesh);return mesh;};
-  const topology=trenchTopology();if(!topology.rects.length)return;
-  const D=TRENCH_DEPTH,M=trenchMaterials(),PI=Math.PI;
-  const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,7),CONE=new THREE.CylinderGeometry(1,.72,1,8),BAG=trenchBagGeometry(),LUMP=trenchLumpGeometry();
-  const inside=(x,z)=>topology.rects.some(t=>inRect(x,z,t));
+  const M=trenchMaterials(),PI=Math.PI;
+  const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,7),CONE=new THREE.CylinderGeometry(1,.72,1,8),BAG=trenchBagGeometry(),LUMP=trenchLumpGeometry(),TORUS=new THREE.TorusGeometry(1,.09,5,14),BALL=new THREE.SphereGeometry(1,8,6);
   // Chaque élément est posé dans un repère local : X le long de la paroi, Z vers l'intérieur du boyau, Y vers le haut.
-  let F=new THREE.Matrix4(),piece,R=trenchRng(1),lastPart;
+  let F=new THREE.Matrix4(),piece,R=trenchRng(1),lastPart,B=0,T=.95,groundY=()=>B;   // B : sol, T : sommet de la paroi d'appui
   const L=new THREE.Matrix4(),E=new THREE.Euler(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),S=new THREE.Vector3(),W=new THREE.Vector3();
   const r=(a,b)=>a+R()*(b-a),pick=list=>list[Math.floor(R()*list.length)];
   const tint=(hex,jitter=.2)=>{const c=new THREE.Color(hex);return c.multiplyScalar(1+(R()-.5)*jitter);};
@@ -217,86 +216,117 @@ function buildTrenchNetwork3d(addMesh){
   const within=(x,y,z,rx,ry,rz,fn)=>{const keep=F;F=F.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)),new THREE.Vector3(1,1,1)));fn();F=keep;};
   // Libre de tout décor et sur le plateau : pour ce qui dépasse à l'extérieur du boyau.
   const clear=(x,z)=>{const p=world(x,0,z);return p.x>.15&&p.z>.15&&p.x<BW-.15&&p.z<BH-.15&&!G.terrain.some(t=>inRect(p.x,p.z,t));};
-  const mudY=(x,z)=>{const p=world(x,0,z);return trenchMudHeight(p.x,p.z);};
   const WOOD=[0x5d4c39,0x6d5a44,0x4a3d2e,0x5a544b,0x77664c],BAGS=[0x7d7254,0x8c8060,0x696148,0x5e5643,0x847a5c,0x73705f],EARTH=[0x44321f,0x3a2a1c,0x4d3b28],RUST=[0x8a6a52,0x9a9a94,0x7a5038,0xa08468],STEEL=0x4a4d48,BRASS=0xb48a34,OLIVE=0x4d5238,COAT=[0x5a6a78,0x6a6654,0x4f5a4a,0x7a7262];
   const wood=(j=.3)=>tint(pick(WOOD),j),earth=()=>tint(pick(EARTH),.25);
   const sandbag=(x,y,z,k=1,ry=0,name='trench-sandbag')=>part(BAG,M.bag,name,x,y,z,.19*r(.92,1.08),.095*r(.9,1.1),.125*r(.92,1.08),r(-.04,.04),ry+r(-.1,.1),r(-.05,.05),tint(pick(BAGS),.18).multiplyScalar(k));
-  // ---- Fond : boue modelée, eau stagnante dans les creux ----
-  F=new THREE.Matrix4();piece=undefined;
-  add(trenchMudGeometry(),M.mud,0,0,0,false).name='trench-excavated-floor';
-  add(trenchSurfaceGeometry(true,-D),M.water,0,0,0,false).name='trench-standing-water';
+  const signPlane=row=>{const n=TRENCH_SIGNS.length,plane=new THREE.PlaneGeometry(1,1),uv=plane.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-(row+1-uv.getY(i))/n);return plane;};
   // ---- Accessoires ----
   const props={
-    ladder(x){within(x,-D+.03,.37,-.27,0,r(-.03,.03),()=>{
+    ladder(x){within(x,B+.03,.37,-.27,0,r(-.03,.03),()=>{
       for(const s of [-1,1])part(BOX,M.woodV,'trench-ladder',s*.14,.63,0,.045,1.26,.045,0,0,0,wood());
       for(let i=0;i<5;i++)if(R()>.1)part(BOX,M.wood,'trench-ladder',0,.2+i*.22,0,.3,.035,.035,0,0,r(-.04,.04),wood());});},
     crates(x){
-      const n=1+Math.floor(R()*3);let top=-D+.07;
+      const n=1+Math.floor(R()*3);let top=B+.07;
       for(let i=0;i<n;i++){
-        const beside=i===2,cx=x+(beside?.4:r(-.03,.03)),y=(beside?-D+.07:top)+.11,ry=r(-.25,.25),colour=R()<.5?tint(OLIVE,.25):wood(.2);
+        const beside=i===2,cx=x+(beside?.4:r(-.03,.03)),y=(beside?B+.07:top)+.11,ry=r(-.25,.25),colour=R()<.5?tint(OLIVE,.25):wood(.2);
         within(cx,y,.21,0,ry,0,()=>{part(BOX,M.wood,'trench-ammo-crate',0,0,0,.36,.22,.26,0,0,0,colour);for(const s of [-1,1]){part(BOX,M.wood,'trench-ammo-crate',s*.12,.115,0,.045,.02,.27,0,0,0,wood(.2));part(BOX,M.metal,'trench-ammo-crate',s*.181,0,0,.008,.05,.09,0,0,0,STEEL);}});
         if(!beside)top+=.22;
       }
       if(R()<.6){part(CONE,M.metal,'trench-mess-tin',x+r(-.08,.08),top+.035,.2,.035,.07,.035,0,0,0,tint(0x8b8c84,.2));}
     },
-    rifle(x){within(x,-D+.07,.3,-.23,r(-.3,.3),r(-.1,.1),()=>{
+    rifle(x){within(x,B+.07,.3,-.23,r(-.3,.3),r(-.1,.1),()=>{
       part(BOX,M.wood,'trench-rifle',0,.3,0,.04,.6,.055,0,0,0,tint(0x4a3220,.2));part(CYL,M.metal,'trench-rifle',0,.74,-.008,.011,.34,.011,0,0,0,0x2c2d2b);
       part(BOX,M.metal,'trench-rifle',0,.36,.03,.02,.1,.03,0,0,0,0x2c2d2b);if(R()<.5)part(BOX,M.metal,'trench-bayonet',0,1,-.008,.008,.2,.02,0,0,0,0x8d9092);});},
     tools(x){
-      within(x,-D+.07,.26,-.2,r(-.5,.5),r(-.12,.12),()=>{part(CYL,M.woodV,'trench-shovel',0,.42,0,.014,.62,.014,0,0,0,wood());part(BOX,M.metal,'trench-shovel',0,.08,0,.12,.17,.012,0,0,0,tint(STEEL,.3));part(BOX,M.wood,'trench-shovel',0,.74,0,.09,.022,.022,0,0,0,wood());});
-      if(R()<.6)within(x+.22,-D+.07,.24,-.18,r(-.4,.4),r(-.1,.1),()=>{part(CYL,M.woodV,'trench-pickaxe',0,.36,0,.016,.72,.016,0,0,0,wood());part(BOX,M.metal,'trench-pickaxe',0,.7,0,.34,.03,.03,0,0,.1,tint(STEEL,.3));});
+      within(x,B+.07,.26,-.2,r(-.5,.5),r(-.12,.12),()=>{part(CYL,M.woodV,'trench-shovel',0,.42,0,.014,.62,.014,0,0,0,wood());part(BOX,M.metal,'trench-shovel',0,.08,0,.12,.17,.012,0,0,0,tint(STEEL,.3));part(BOX,M.wood,'trench-shovel',0,.74,0,.09,.022,.022,0,0,0,wood());});
+      if(R()<.6)within(x+.22,B+.07,.24,-.18,r(-.4,.4),r(-.1,.1),()=>{part(CYL,M.woodV,'trench-pickaxe',0,.36,0,.016,.72,.016,0,0,0,wood());part(BOX,M.metal,'trench-pickaxe',0,.7,0,.34,.03,.03,0,0,.1,tint(STEEL,.3));});
     },
     slump(x){
-      for(let i=0;i<4;i++)part(LUMP,M.earth,'trench-wall-slump',x+r(-.3,.3),-D+r(0,.08),r(.08,.28),r(.16,.32),r(.09,.2),r(.14,.24),0,r(0,6),0,earth());
-      part(BOX,M.wood,'trench-wall-slump',x+r(-.1,.1),-D+.17,.24,r(.4,.7),.03,.14,r(-.3,.3),r(-.5,.5),r(-.35,.35),wood());
+      for(let i=0;i<4;i++)part(LUMP,M.earth,'trench-wall-slump',x+r(-.3,.3),B+r(0,.08),r(.08,.28),r(.16,.32),r(.09,.2),r(.14,.24),0,r(0,6),0,earth());
+      part(BOX,M.wood,'trench-wall-slump',x+r(-.1,.1),B+.17,.24,r(.4,.7),.03,.14,r(-.3,.3),r(-.5,.5),r(-.35,.35),wood());
     },
-    casings(x){for(let i=0;i<9;i++){const cx=x+r(-.3,.3),cz=r(.12,.55);part(CYL,M.metal,'trench-spent-casing',cx,mudY(cx,cz)+.022,cz,.016,.085,.016,0,r(0,6),PI/2,tint(BRASS,.3));}
-      if(R()<.5)part(BOX,M.metal,'trench-ammo-tin',x+.2,-D+.13,.18,.2,.13,.1,0,r(-.3,.3),0,tint(OLIVE,.2));},
-    bucket(x){part(CONE,M.metal,'trench-bucket',x,-D+.15,.22,.09,.17,.09,0,0,0,tint(0x6d7068,.2));part(CYL,M.water,'trench-bucket',x,-D+.215,.22,.078,.01,.078);
-      if(R()<.7)part(CYL,M.metal,'trench-rum-jar',x+.24,-D+.16,.2,.075,.19,.075,0,0,0,tint(0xb9a98a,.12)),part(CYL,M.metal,'trench-rum-jar',x+.24,-D+.275,.2,.03,.05,.03,0,0,0,0x5a3a22);},
+    casings(x){for(let i=0;i<9;i++){const cx=x+r(-.3,.3),cz=r(.12,.55);part(CYL,M.metal,'trench-spent-casing',cx,groundY(cx,cz)+.022,cz,.016,.085,.016,0,r(0,6),PI/2,tint(BRASS,.3));}
+      if(R()<.5)part(BOX,M.metal,'trench-ammo-tin',x+.2,B+.13,.18,.2,.13,.1,0,r(-.3,.3),0,tint(OLIVE,.2));},
+    bucket(x){part(CONE,M.metal,'trench-bucket',x,B+.15,.22,.09,.17,.09,0,0,0,tint(0x6d7068,.2));part(CYL,M.water,'trench-bucket',x,B+.215,.22,.078,.01,.078);
+      if(R()<.7)part(CYL,M.metal,'trench-rum-jar',x+.24,B+.16,.2,.075,.19,.075,0,0,0,tint(0xb9a98a,.12)),part(CYL,M.metal,'trench-rum-jar',x+.24,B+.275,.2,.03,.05,.03,0,0,0,0x5a3a22);},
     brazier(x){
-      part(CYL,M.metal,'trench-brazier',x,-D+.24,.3,.11,.2,.11,0,0,0,tint(0x3a2a22,.2));
-      for(let i=0;i<3;i++){const a=i*PI*2/3+.4;part(CYL,M.metal,'trench-brazier',x+Math.cos(a)*.09,-D+.1,.3+Math.sin(a)*.09,.012,.16,.012,0,0,0,0x2a2420);}
-      for(let i=0;i<6;i++){const a=r(0,6),d=r(0,.07);part(LUMP,i%2?M.lamp:M.dark,'trench-brazier-embers',x+Math.cos(a)*d,-D+.345,.3+Math.sin(a)*d,.035,.025,.035,0,r(0,6),0);}
-      part(CONE,M.metal,'trench-mess-tin',x+.24,-D+.12,.26,.045,.06,.045,0,0,0,tint(0x8b8c84,.2));
+      part(CYL,M.metal,'trench-brazier',x,B+.24,.3,.11,.2,.11,0,0,0,tint(0x3a2a22,.2));
+      for(let i=0;i<3;i++){const a=i*PI*2/3+.4;part(CYL,M.metal,'trench-brazier',x+Math.cos(a)*.09,B+.1,.3+Math.sin(a)*.09,.012,.16,.012,0,0,0,0x2a2420);}
+      for(let i=0;i<6;i++){const a=r(0,6),d=r(0,.07);part(LUMP,i%2?M.lamp:M.dark,'trench-brazier-embers',x+Math.cos(a)*d,B+.345,.3+Math.sin(a)*d,.035,.025,.035,0,r(0,6),0);}
+      part(CONE,M.metal,'trench-mess-tin',x+.24,B+.12,.26,.045,.06,.045,0,0,0,tint(0x8b8c84,.2));
     },
     coat(x){
-      part(CYL,M.metal,'trench-coat-nail',x,-.2,.04,.012,.08,.012,PI/2,0,0,0x2a2420);
-      const colour=tint(pick(COAT),.2);part(BOX,M.cloth,'trench-greatcoat',x,-.5,.065,.3,.56,.04,.05,0,r(-.05,.05),colour);
-      for(const s of [-1,1])part(BOX,M.cloth,'trench-greatcoat',x+s*.17,-.42,.06,.08,.36,.045,.04,0,s*.14,colour);
-      if(R()<.6)props.helmet(x+r(-.02,.02),-.2,.09,.5);
+      part(CYL,M.metal,'trench-coat-nail',x,T-.2,.04,.012,.08,.012,PI/2,0,0,0x2a2420);
+      const colour=tint(pick(COAT),.2);part(BOX,M.cloth,'trench-greatcoat',x,T-.5,.065,.3,.56,.04,.05,0,r(-.05,.05),colour);
+      for(const s of [-1,1])part(BOX,M.cloth,'trench-greatcoat',x+s*.17,T-.42,.06,.08,.36,.045,.04,0,s*.14,colour);
+      if(R()<.6)props.helmet(x+r(-.02,.02),T-.2,.09,.5);
     },
-    stretcher(x){within(x,-D+.06,.3,-.2,0,r(-.04,.04),()=>{
+    stretcher(x){within(x,B+.06,.3,-.2,0,r(-.04,.04),()=>{
       for(const s of [-1,1])part(CYL,M.woodV,'trench-stretcher',s*.15,.6,0,.016,1.2,.016,0,0,0,wood(.2));
       part(BOX,M.cloth,'trench-stretcher',0,.6,.005,.29,.86,.012,0,0,0,tint(0x8a8068,.2));if(R()<.6)part(BOX,M.cloth,'trench-stretcher',r(-.05,.05),r(.4,.7),.013,.16,.2,.004,0,0,r(-.4,.4),0x4a1512);});},
     helmet(x,y,z,tilt=0){part(LUMP,M.metal,'trench-helmet',x,y,z,.085,.06,.085,tilt,r(0,6),r(-.2,.2),tint(0x4c5548,.2));part(CYL,M.metal,'trench-helmet',x,y-.012,z,.115,.012,.115,tilt,0,lastPart.rotation.z,tint(0x4c5548,.2));},
     lantern(x){
-      part(CYL,M.metal,'trench-lantern',x,-.2,.16,.007,.1,.007,PI/2,0,0,0x1c1a18);
-      part(BOX,M.metal,'trench-lantern',x,-.27,.2,.07,.02,.07,0,0,0,0x1c1a18);part(BOX,M.lamp,'trench-lantern-glow',x,-.32,.2,.05,.08,.05);part(BOX,M.metal,'trench-lantern',x,-.37,.2,.07,.02,.07,0,0,0,0x1c1a18);
+      part(CYL,M.metal,'trench-lantern',x,T-.2,.16,.007,.1,.007,PI/2,0,0,0x1c1a18);
+      part(BOX,M.metal,'trench-lantern',x,T-.27,.2,.07,.02,.07,0,0,0,0x1c1a18);part(BOX,M.lamp,'trench-lantern-glow',x,T-.32,.2,.05,.08,.05);part(BOX,M.metal,'trench-lantern',x,T-.37,.2,.07,.02,.07,0,0,0,0x1c1a18);
     },
     sign(x){
-      part(BOX,M.woodV,'trench-signpost',x,-.1,.1,.07,1.7,.07,0,0,r(-.04,.04),wood());
-      const tilt=r(-.07,.07),row=Math.floor(R()*TRENCH_SIGNS.length),n=TRENCH_SIGNS.length,plane=new THREE.PlaneGeometry(1,1),uv=plane.attributes.uv;
-      for(let i=0;i<uv.count;i++)uv.setY(i,1-(row+1-uv.getY(i))/n);
-      part(BOX,M.wood,'trench-signboard',x,.56,.15,.86,.24,.035,0,0,tilt,wood(.15));part(plane,M.sign,'trench-signboard',x,.56,.169,.8,.2,1,0,0,tilt);
+      part(BOX,M.woodV,'trench-signpost',x,(B+T+.75)/2,.1,.07,T+.75-B,.07,0,0,r(-.04,.04),wood());
+      const tilt=r(-.07,.07),plane=signPlane(Math.floor(R()*(TRENCH_SIGNS.length-2)));
+      part(BOX,M.wood,'trench-signboard',x,T+.56,.15,.86,.24,.035,0,0,tilt,wood(.15));part(plane,M.sign,'trench-signboard',x,T+.56,.169,.8,.2,1,0,0,tilt);
     },
     dugout(x){
-      part(BOX,M.dark,'trench-dugout-entrance',x,-.5,.032,.64,.86,.03);
-      for(const s of [-1,1])part(BOX,M.woodV,'trench-dugout-frame',x+s*.37,-.47,.08,.11,.95,.13,0,0,r(-.02,.02),wood(.2));
-      part(BOX,M.wood,'trench-dugout-frame',x,-.04,.08,.96,.12,.15,0,0,r(-.02,.02),wood(.2));
-      const colour=tint(pick(COAT),.2);part(BOX,M.cloth,'trench-gas-curtain',x-.13,-.42,.07,.36,.66,.014,.03,0,r(-.04,.04),colour);part(CYL,M.cloth,'trench-gas-curtain',x+.15,-.13,.075,.04,.3,.04,0,0,PI/2,colour);
-      for(const s of [-1,1])sandbag(x+s*.2,-D+.13,.2,.8,0,'trench-dugout-step');
+      part(BOX,M.dark,'trench-dugout-entrance',x,T-.5,.032,.64,.86,.03);
+      for(const s of [-1,1])part(BOX,M.woodV,'trench-dugout-frame',x+s*.37,T-.47,.08,.11,.95,.13,0,0,r(-.02,.02),wood(.2));
+      part(BOX,M.wood,'trench-dugout-frame',x,T-.04,.08,.96,.12,.15,0,0,r(-.02,.02),wood(.2));
+      const colour=tint(pick(COAT),.2);part(BOX,M.cloth,'trench-gas-curtain',x-.13,T-.42,.07,.36,.66,.014,.03,0,r(-.04,.04),colour);part(CYL,M.cloth,'trench-gas-curtain',x+.15,T-.13,.075,.04,.3,.04,0,0,PI/2,colour);
+      for(const s of [-1,1])sandbag(x+s*.2,B+.13,.2,.8,0,'trench-dugout-step');
       if(R()<.5)props.lantern(x+.37);
     },
   };
+  const finish=()=>{
+  // Fusionner les éléments statiques par matériau et section : quelques dizaines
+  // de dessins GPU plutôt que plusieurs milliers de planches et sacs indépendants.
+  const groups=new Map(),geometries=new Set();
+  for(const mesh of created){const key=mesh.material.uuid+':'+mesh.userData.terrainPieceId;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(mesh);}
+  for(const meshes of groups.values()){
+    const positions=[],normals=[],uvs=[],colours=[],normalMatrix=new THREE.Matrix3(),v=new THREE.Vector3(),n=new THREE.Vector3();
+    for(const mesh of meshes){
+      mesh.updateMatrix();normalMatrix.getNormalMatrix(mesh.matrix);
+      const geo=mesh.geometry,p=geo.attributes.position,norm=geo.attributes.normal,uv=geo.attributes.uv,col=geo.attributes.color,t=mesh.userData.tint,index=geo.index,count=index?index.count:p.count;
+      for(let i=0;i<count;i++){
+        const k=index?index.getX(i):i;v.fromBufferAttribute(p,k).applyMatrix4(mesh.matrix);positions.push(v.x,v.y,v.z);
+        if(norm){n.fromBufferAttribute(norm,k).applyMatrix3(normalMatrix).normalize();normals.push(n.x,n.y,n.z);}else normals.push(0,1,0);
+        uvs.push(uv?uv.getX(k):0,uv?uv.getY(k):0);
+        colours.push((col?col.getX(k):1)*(t?t.r:1),(col?col.getY(k):1)*(t?t.g:1),(col?col.getZ(k):1)*(t?t.b:1));
+      }
+      geometries.add(geo);if(mesh.parent)mesh.parent.remove(mesh);
+    }
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+    const cast=![M.water,M.mud].includes(meshes[0].material);
+    const merged=addMesh(geo,meshes[0].material,0,0,0,cast);merged.name='trench-network-batch';merged.userData.trenchParts=[...new Set(meshes.map(m=>m.name))];merged.userData.terrainPieceId=meshes[0].userData.terrainPieceId;
+  }
+  for(const geo of [...geometries,BOX,CYL,CONE,BAG,LUMP,TORUS,BALL])geo.dispose();
+  };
+  return {M,BOX,CYL,CONE,BAG,LUMP,TORUS,BALL,add,part,within,world,clear,r,pick,tint,wood,earth,sandbag,props,finish,signPlane,R:()=>R(),last:()=>lastPart,
+    WOOD,BAGS,EARTH,RUST,STEEL,BRASS,OLIVE,COAT,
+    seed(n){R=trenchRng(n);},frame(m){F=m;},piece(id){piece=id;},level(b,t){B=b;T=t;},ground(fn){groundY=fn||(()=>B);}};
+}
+function buildTrenchNetwork3d(addMesh){
+  const topology=trenchTopology();if(!topology.rects.length)return;
+  const K=terrainKit3d(addMesh),{M,BOX,CYL,CONE,BAG,LUMP,part,within,world,clear,r,pick,tint,wood,earth,sandbag,props,R,WOOD,BAGS,EARTH,RUST,STEEL,BRASS,OLIVE,COAT}=K,D=TRENCH_DEPTH,PI=Math.PI;
+  const mudY=(x,z)=>{const p=world(x,0,z);return trenchMudHeight(p.x,p.z);};
+  K.level(-D,0);K.ground(mudY);
+  // ---- Fond : boue modelée, eau stagnante dans les creux ----
+  K.add(trenchMudGeometry(),M.mud,0,0,0,false).name='trench-excavated-floor';
+  K.add(trenchSurfaceGeometry(true,-D),M.water,0,0,0,false).name='trench-standing-water';
   const FEATURES=['ladder','crates','crates','rifle','tools','slump','casings','bucket','brazier','coat','stretcher'];
   // ---- Parois, parapets et vie du boyau, travée par travée ----
   for(const e of topology.boundary){
     if(trenchBunkerBoundary(e)||trenchOpenEdge(e))continue;
     const horizontal=e.axis==='x',length=e.b-e.a,mid=(e.a+e.b)/2,half=length/2;
-    R=trenchRng(Math.round(e.fixed*977+e.a*131+e.normal*7+(horizontal?3:11)));
-    F=new THREE.Matrix4().makeRotationY(horizontal?(e.normal<0?0:PI):(e.normal<0?PI/2:-PI/2)).setPosition(horizontal?mid:e.fixed,0,horizontal?e.fixed:mid);
-    {const p=world(0,0,.05).clone(),t=topology.rects.find(t=>inRect(p.x,p.z,t));piece=t?.pieceId;}
+    K.seed(Math.round(e.fixed*977+e.a*131+e.normal*7+(horizontal?3:11)));
+    K.frame(new THREE.Matrix4().makeRotationY(horizontal?(e.normal<0?0:PI):(e.normal<0?PI/2:-PI/2)).setPosition(horizontal?mid:e.fixed,0,horizontal?e.fixed:mid));
+    {const p=world(0,0,.05).clone(),t=topology.rects.find(t=>inRect(p.x,p.z,t));K.piece(t?.pieceId);}
     const bays=Math.max(1,Math.round(length/1.05)),bay=length/bays,wired=length>2.5&&R()<.55;
     let style='planks',dugouts=0,signs=0,lastFeature=-9;
     const upright=x=>{
@@ -352,7 +382,7 @@ function buildTrenchNetwork3d(addMesh){
     // Sur le parapet : plaque de tir blindée, casque oublié, pelle plantée, piquets.
     for(let x=-half+r(.8,2.6);x<half-.6;x+=r(1.8,4.5)){
       if(!clear(x,-.35))continue;const v=R(),top=.085+courses(x)*.155;
-      if(v<.3){part(BOX,M.metal,'trench-loophole-plate',x,.2,-.13,.52,.4,.028,r(-.08,.02),0,r(-.03,.03),tint(0x3b3d38,.25));part(BOX,M.dark,'trench-loophole-plate',x,.24,-.13,.17,.05,.034,lastPart.rotation.x,0,lastPart.rotation.z);}
+      if(v<.3){part(BOX,M.metal,'trench-loophole-plate',x,.2,-.13,.52,.4,.028,r(-.08,.02),0,r(-.03,.03),tint(0x3b3d38,.25));part(BOX,M.dark,'trench-loophole-plate',x,.24,-.13,.17,.05,.034,K.last().rotation.x,0,K.last().rotation.z);}
       else if(v<.5)props.helmet(x,top+.01,-.3);
       else if(v<.7)within(x,0,-.62,r(-.3,.1),r(0,6),r(-.25,.25),()=>{part(CYL,M.woodV,'trench-shovel',0,.4,0,.014,.6,.014,0,0,0,wood());part(BOX,M.wood,'trench-shovel',0,.7,0,.09,.022,.022,0,0,0,wood());part(BOX,M.metal,'trench-shovel',0,.1,0,.12,.17,.012,0,0,0,tint(STEEL,.3));});
       else if(v<.88)for(let i=0;i<2;i++)part(CYL,M.woodV,'trench-picket',x+i*r(.5,.8),.2,-.7+r(-.1,.1),.022,.5,.022,r(-.25,.25),0,r(-.25,.25),wood());
@@ -362,8 +392,8 @@ function buildTrenchNetwork3d(addMesh){
   // ---- Caillebotis : une piste étroite posée sur la boue, lattes inégales ou manquantes ----
   for(let ri=0;ri<topology.rects.length;ri++){
     const q=topology.rects[ri];if(q.bunkerInterior)continue;const horizontal=q.w>=q.h,len=horizontal?q.w:q.h,width=horizontal?q.h:q.w,tw=Math.min(1.25,width-.5);
-    R=trenchRng(Math.round(q.x*313+q.y*571+q.w*17));piece=q.pieceId;
-    F=horizontal?new THREE.Matrix4().makeTranslation(q.x,0,q.y+q.h/2):new THREE.Matrix4().makeRotationY(-PI/2).setPosition(q.x+q.w/2,0,q.y);
+    K.seed(Math.round(q.x*313+q.y*571+q.w*17));K.piece(q.pieceId);
+    K.frame(horizontal?new THREE.Matrix4().makeTranslation(q.x,0,q.y+q.h/2):new THREE.Matrix4().makeRotationY(-PI/2).setPosition(q.x+q.w/2,0,q.y));
     const covered=a=>{const p=world(a,0,0);return topology.rects.slice(0,ri).some(o=>inRect(p.x,p.z,o));};
     if(tw>=.5){
       for(let a=0;a<len;a+=3){const seg=Math.min(3,len-a);for(const s of [-1,1])part(BOX,M.wood,'trench-floor-runner',a+seg/2,-D+.05,s*tw*.34,seg-.03,.07,.09,0,r(-.008,.008),0,wood());}
@@ -384,28 +414,7 @@ function buildTrenchNetwork3d(addMesh){
       else{part(CYL,M.metal,'trench-tin-can',a,y+.04,z,.04,.09,.04,0,r(0,6),PI/2,tint(0x8a7a66,.3));part(CYL,M.metal,'trench-tin-can',a+.14,y+.055,z+.08,.04,.09,.04,0,0,0,tint(0x7d5a3e,.3));}
     }
   }
-  // Fusionner les éléments statiques par matériau et section : quelques dizaines
-  // de dessins GPU plutôt que plusieurs milliers de planches et sacs indépendants.
-  const groups=new Map(),geometries=new Set();
-  for(const mesh of created){const key=mesh.material.uuid+':'+mesh.userData.terrainPieceId;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(mesh);}
-  for(const meshes of groups.values()){
-    const positions=[],normals=[],uvs=[],colours=[],normalMatrix=new THREE.Matrix3(),v=new THREE.Vector3(),n=new THREE.Vector3();
-    for(const mesh of meshes){
-      mesh.updateMatrix();normalMatrix.getNormalMatrix(mesh.matrix);
-      const geo=mesh.geometry,p=geo.attributes.position,norm=geo.attributes.normal,uv=geo.attributes.uv,col=geo.attributes.color,t=mesh.userData.tint,index=geo.index,count=index?index.count:p.count;
-      for(let i=0;i<count;i++){
-        const k=index?index.getX(i):i;v.fromBufferAttribute(p,k).applyMatrix4(mesh.matrix);positions.push(v.x,v.y,v.z);
-        if(norm){n.fromBufferAttribute(norm,k).applyMatrix3(normalMatrix).normalize();normals.push(n.x,n.y,n.z);}else normals.push(0,1,0);
-        uvs.push(uv?uv.getX(k):0,uv?uv.getY(k):0);
-        colours.push((col?col.getX(k):1)*(t?t.r:1),(col?col.getY(k):1)*(t?t.g:1),(col?col.getZ(k):1)*(t?t.b:1));
-      }
-      geometries.add(geo);if(mesh.parent)mesh.parent.remove(mesh);
-    }
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
-    const cast=![M.water,M.mud].includes(meshes[0].material);
-    const merged=addMesh(geo,meshes[0].material,0,0,0,cast);merged.name='trench-network-batch';merged.userData.trenchParts=[...new Set(meshes.map(m=>m.name))];merged.userData.terrainPieceId=meshes[0].userData.terrainPieceId;
-  }
-  for(const geo of [...geometries,BOX,CYL,CONE,BAG,LUMP])geo.dispose();
+  K.finish();
 }
 // Les raccords suivent les sections lorsque le terrain est édité.
 function reconnectGameTrenches(){

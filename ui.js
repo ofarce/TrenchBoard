@@ -428,6 +428,7 @@ function generateGameTerrain(){
   else if(G.scn.id==='trench'){G.objectives=[];G.scn.layout='nml';G.terrain=genTerrain(scenarioTrenches(G.defender,G.zones),'nml');trenchSetupMines();}
   else if(G.scn.id==='betrayal'){const m=btRuinsMap();G.objectives=[];G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.layout==='trenchlines'){const m=trenchLinesMap(G.scn.id==='claim'?claimObjectives():[]);G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
+  else if(G.scn.layout==='salient'){const m=salientMap(G.scn.id==='claim'?claimObjectives():[],!['t','b'].includes(G.zones[G.defender]));G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;G.deco=m.deco;}
   else if(G.scn.layout==='decimated'){const m=decimatedRuinsMap(G.scn.id==='claim'?claimObjectives():[],['l','r'].includes(G.zones[G.defender]));G.objectives=m.objs;G.terrain=m.T;G.terrainPieces=m.pieces;}
   else if(G.scn.id==='looters'){const m=lootersDenseMap();G.scn.layout='claimrandom';G.objectives=[];G.terrain=m.T;G.deco=m.deco;G.terrainPieces=m.pieces;}
   else if(G.scn.id === 'claim'){ const m = claimRandomMap(); G.scn.layout = 'claimrandom'; G.objectives = m.objs; G.terrain = m.T; G.deco = m.deco; G.terrainPieces = m.pieces; }
@@ -452,7 +453,7 @@ function generateGameTerrain(){
     p.buildingFace=pick(['x','z']);
   }
   const originalCount=G.terrainPieces.length;
-  G.terrainPieces=(G.scn.layout==='trenchlines'||['trench','breathe','looters','betrayal'].includes(G.scn.id))?G.terrainPieces:deploymentTerrainPieces(G.terrainPieces,lootersActive()?SETUP.map((_,s)=>zoneOf(s)):[zoneOf(0),zoneOf(1)],G.scn.layout!=='decimated');
+  G.terrainPieces=(['trenchlines','salient'].includes(G.scn.layout)||['trench','breathe','looters','betrayal'].includes(G.scn.id))?G.terrainPieces:deploymentTerrainPieces(G.terrainPieces,lootersActive()?SETUP.map((_,s)=>zoneOf(s)):[zoneOf(0),zoneOf(1)],G.scn.layout!=='decimated');
   G.terrain.push(...G.terrainPieces.slice(originalCount).flatMap((p,i)=>terrainPieceParts(p,originalCount+i)));
 }
 function regenerateTerrain(){
@@ -653,7 +654,7 @@ function scenarioEvents(){
     const t = e.target;
     if(t.name === 'scn'){ SCN_CFG.id = t.value; SCN_CFG.layout=scenarioLayouts(t.value).includes(SCN_CFG.layout)?SCN_CFG.layout:(t.value==='claim'?'claimrandom':'nml'); } else if(t.name === 'lay') SCN_CFG.layout = t.value; else if(t.id === 'oatt') SCN_CFG.att = t.value; else if(t.id === 'ohalf') SCN_CFG.half = t.checked; else if(t.id === 'ozone') SCN_CFG.zone = t.value; else if(t.id === 'oalign') SCN_CFG.alignment = t.checked;
     if(['train','trench','breathe'].includes(SCN_CFG.id)) SCN_CFG.layout = 'nml';
-    if(SCN_CFG.id === 'supply' && !['nml', 'decimated','trenchlines'].includes(SCN_CFG.layout)) SCN_CFG.layout = 'nml';   // Supply Raid : No Man's Land ou Decimated Ruins
+    if(SCN_CFG.id === 'supply' && !['nml', 'decimated','trenchlines','salient'].includes(SCN_CFG.layout)) SCN_CFG.layout = 'nml';   // Supply Raid : No Man's Land ou Decimated Ruins
     renderScenario();
   });
 }

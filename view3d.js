@@ -774,7 +774,7 @@ function build3dWorld(){
     } else if(t.k === 'low'){
       const len = horiz ? t.w : t.h, n = Math.max(1, Math.round(len/0.9)), seg = len/n, masonry=t.style==='wall';
       const materials=masonry ? wallMats : linearTerrainMaterials3();
-      for(let row = 0; row < 2; row++) for(let i = 0; i < n; i++){
+      if(masonry || typeof buildDecorDetails3d !== 'function') for(let row = 0; row < 2; row++) for(let i = 0; i < n; i++){   // sacs de sable : posés un à un par decor3d.js
         const c = Math.min(len-seg*.5,(i + .5)*seg + (row ? seg*.15 : 0));
         const geo = roundedTerrainBox3(horiz ? seg*.94 : Math.max(t.w,.6)*(row ? .85 : 1), .3, horiz ? Math.max(t.h,.6)*(row ? .85 : 1) : seg*.94, masonry ? .025 : .12);
         const m = add(geo, materials[(rnd()*3)|0], horiz ? t.x + c : t.x + t.w/2, 0.15 + row*0.28, horiz ? t.y + t.h/2 : t.y + c); m.scale.set(1, 1, 1);
@@ -845,7 +845,7 @@ function build3dWorld(){
         add(new THREE.BoxGeometry(.1,.6,.12),bronze,cx,1,cz-.08);
         add(new THREE.BoxGeometry(.4,.1,.12),bronze,cx,1.12,cz-.08);
         const roof=add(new THREE.ConeGeometry(.78,.48,4),stone,cx,1.78,cz);roof.rotation.y=Math.PI/4;
-      } else {
+      } else if(typeof buildDecorDetails3d !== 'function'){   // statue détaillée : decor3d.js
         add(new THREE.BoxGeometry(.65,.45,.65),wallMats[0],cx,.62,cz);
         add(new THREE.CylinderGeometry(.18,.35,.85,7),stone,cx,1.26,cz);
         add(new THREE.SphereGeometry(.19,8,6),stone,cx,1.85,cz);
@@ -870,6 +870,7 @@ function build3dWorld(){
     for(const mesh of w.children.slice(firstTerrainMesh))mesh.userData.terrainPieceId=t.pieceId;
   }
   if(hasTrenches)buildTrenchNetwork3d(add);
+  if(typeof buildDecorDetails3d === 'function')buildDecorDetails3d(add);   // détails et accessoires des autres décors
   R3.bunkerRoofs=[];
   for(const [id,piece] of (G.terrainPieces||[]).entries())if(piece?.kind==='bunker'){const start=w.children.length,roofs=buildIntactBunker3d(piece,add);for(const mesh of w.children.slice(start))mesh.userData.terrainPieceId=id;R3.bunkerRoofs.push({piece,roofs});}
   if(typeof isTrain === 'function' && isTrain() && G.train) trainBattery(add);   // Gun Battery : Grand Cannon sur le wagon central

@@ -10,7 +10,7 @@ let reliefState = null;
 function reliefBuild(){
   const mat = battlefieldMat(), src = mat.elev;
   if(!mat.elevData){ const n = src.width; mat.elevData = {n, d:src.getContext('2d').getImageData(0, 0, n, n).data}; }
-  reliefState = {mat, rects:G.terrain.map(t => ({x:t.x, y:t.y, w:t.w, h:t.h}))};
+  reliefState = {mat, rects:G.terrain.map(t => ({x:t.x, y:t.y, w:t.w, h:t.h})), craters:G.terrain.filter(t => t.k === 'crater').map(t => ({x:t.x + t.w/2, y:t.y + t.h/2, r:Math.min(t.w, t.h)/2}))};
 }
 // Altitude brute du tapis (pouces), interpolée entre les pixels de la toile d'altitude
 function reliefRaw(x, y){
@@ -26,7 +26,13 @@ function reliefMask(x, y){
 }
 // Hauteur du sol peint sous un point du plateau (0 tant que la vue 3D n'a pas construit son relief)
 function groundHeight(x, y){
-  if(!reliefState) return 0; const m = reliefMask(x, y); return m ? reliefRaw(x, y) * m : 0;
+  if(!reliefState) return 0; const m = reliefMask(x, y); return (m ? reliefRaw(x, y) * m : 0) + reliefCrater(x, y);
+}
+// Cuvette des cratères : le sol se creuse vraiment sous la lèvre de terre (les figurines y descendent)
+function reliefCrater(x, y){
+  let h = 0;
+  for(const c of reliefState.craters){ const d = Math.hypot(x - c.x, y - c.y) / (c.r * .47); if(d < 1) h -= (typeof craterBowlDepth === 'function' ? craterBowlDepth(c.r) : .2) * Math.pow(1 - d * d, 1.5); }
+  return h;
 }
 // Grille du sol : maille régulière, plus les lignes du réseau de tranchées pour que le bord du sol tombe pile sur les parois
 function reliefLines(len, extra){
