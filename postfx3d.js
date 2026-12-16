@@ -12,6 +12,7 @@ const GRADES = {
   crepuscule:{sat:1.08, con:1.1, tint:[1.06, .96, .9], vig:.34, bloom:.7, mist:.06, mistCol:[.7, .52, .48]},
   nuit:{sat:.92, con:1.12, tint:[.9, .97, 1.1], vig:.42, bloom:.8, mist:.085, mistCol:[.22, .27, .38]},
   orage:{sat:.78, con:1.12, tint:[.92, .98, 1.06], vig:.4, bloom:.6, mist:.075, mistCol:[.34, .4, .46]},
+  table:{sat:1.16, con:1.02, tint:[1.02, 1.0, .97], vig:.1, bloom:.3, mist:0, mistCol:[.8, .78, .74]},
   cendres:{sat:.96, con:1.1, tint:[1.08, .94, .86], vig:.38, bloom:.75, mist:.1, mistCol:[.5, .36, .3]}
 };
 const FX_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -111,7 +112,7 @@ function postRender(){
   try { fxTargets(w, h); } catch(e) { console.warn('[fx] cibles indisponibles', e); FX.ready = false; AM.lin.value = 0; FX.active = false; return false; }
   FX.active = true; AM.lin.value = 1;
   const g = GRADES[AM.wxName] || GRADES.standard, T = FX.T, k = .06;   // fondu progressif entre les ambiances
-  T.sat += (g.sat - T.sat) * k; T.con += (g.con - T.con) * k; T.vig += (g.vig - T.vig) * k; T.bloom += (g.bloom - T.bloom) * k; T.mist += (g.mist - T.mist) * k;
+  T.sat += (g.sat - T.sat) * k; T.con += (g.con - T.con) * k; T.vig += (g.vig - T.vig) * k; T.bloom += (g.bloom - T.bloom) * k; T.mist += (g.mist - T.mist) * k; if(!g.mist && T.mist < .004) T.mist = 0;   // Table de jeu : la brume en hauteur noierait la salle sous le plateau
   T.tint.x += (g.tint[0] - T.tint.x) * k; T.tint.y += (g.tint[1] - T.tint.y) * k; T.tint.z += (g.tint[2] - T.tint.z) * k; T.mistCol.x += (g.mistCol[0] - T.mistCol.x) * k; T.mistCol.y += (g.mistCol[1] - T.mistCol.y) * k; T.mistCol.z += (g.mistCol[2] - T.mistCol.z) * k;
   r.setRenderTarget(FX.rtS); r.render(scene, cam);
   const full = FX.mode === 'full';

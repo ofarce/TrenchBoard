@@ -72,6 +72,7 @@ const WEATHERS = {
   crepuscule:{label:'Crépuscule', bg:0x4a3a40, fog:[0x6a4a44, 60, 150], hemi:[0xffb88a, 0x2a2230, 0.7], sun:[0xff8a4a, 0.95, [-32, 11, 6]], rain:0, ash:0},
   nuit:{label:'Nuit', bg:0x070a12, fog:[0x0a0e18, 50, 125], hemi:[0x6a86c0, 0x10141c, 0.5], sun:[0x9ab4ff, 0.38, [10, 30, -12]], rain:0, ash:0},
   orage:{label:'Orage', bg:0x20262c, fog:[0x2b3238, 32, 105], hemi:[0x8fa0b0, 0x1c2128, 0.6], sun:[0xaabbd0, 0.32, [-6, 30, 6]], rain:1, ash:0, bolts:true},
+  table:{label:'Table de jeu', bg:0x4f4a42, fog:[0x4f4a42, 220, 480], hemi:[0xfff5e6, 0x6e6252, 1.05], sun:[0xfff1dc, 0.85, [-6, 36, 8]], rain:0, ash:0},
   cendres:{label:'Cendres', bg:0x3a2f2a, fog:[0x4a3a30, 40, 120], hemi:[0xffc89a, 0x2a1f1a, 0.75], sun:[0xffb070, 0.6, [-18, 24, 8]], rain:0, ash:1},
 };
 function buildRain(){
@@ -95,6 +96,7 @@ function setWeather(name, quiet){
   if(w.rain && !R3.rain) R3.rain = buildRain(); if(R3.rain) R3.rain.visible = !!w.rain;
   if(w.ash && !R3.ash) R3.ash = buildAsh(); if(R3.ash) R3.ash.visible = !!w.ash;
   AM.bolts = !!w.bolts; AM.bolt.next = performance.now() + 4000 + Math.random() * 6000;
+  if(typeof tableModeApply === 'function') tableModeApply();   // Table de jeu : salle de jeu à la place du champ de bataille (horizon3d.js)
   try { localStorage.setItem('tc_weather', AM.wxName); } catch(e) {}
   const sel = document.getElementById('wxsel'); if(sel && sel.value !== AM.wxName) sel.value = AM.wxName;
   if(!quiet && typeof SFX !== 'undefined') SFX.weather(w.rain ? (w.bolts ? 'storm' : 'rain') : (w.ash ? 'ash' : 'none'));

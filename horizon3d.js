@@ -39,7 +39,9 @@ function outerCanvases(){
 }
 
 // Ajoute au monde 3D (groupe w) le sol lointain et les décors à bas coût (instances) qui se noient dans le brouillard
-function ambienceLandscape(w){
+function ambienceLandscape(w0){
+  const w = new THREE.Group(); w0.add(w); AM.outdoor = w;   // champ de bataille lointain : caché en mode « Table de jeu »
+  gameRoom(w0);
   const cc = outerCanvases(), cx = BW / 2, cz = BH / 2;
   const base = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color:0x383225, roughness:1, metalness:0})); base.position.set(cx,G.terrain.some(t=>t.k==='trench')?-1.31:-.06,cz); w.add(base);
   const map = new THREE.CanvasTexture(cc.c); map.encoding = THREE.sRGBEncoding; map.anisotropy = 8; const bump = new THREE.CanvasTexture(cc.c), rm = new THREE.CanvasTexture(cc.rc);
@@ -74,6 +76,76 @@ function ambienceLandscape(w){
   const trunks = [], limbs = [];
   for(let i = 0; i < 22; i++){ const p = outside(14, 95), hh = R(3, 6.5), ry = R(0, 6); trunks.push({x:p.x, y:hh / 2, z:p.z, rz:R(-.08, .08), sy:hh}); for(let k = 0; k < 3; k++) limbs.push({x:p.x + Math.cos(ry + k * 2.1) * .5, y:hh * R(.45, .7), z:p.z + Math.sin(ry + k * 2.1) * .5, rz:(k % 2 ? 1 : -1) * R(.7, 1.1), ry:ry + k * 2.1, sy:R(1.2, 2.6)}); }
   inst(new THREE.CylinderGeometry(.06, .22, 1, 5), dark, trunks); inst(new THREE.CylinderGeometry(.02, .08, 1, 4), dark, limbs);
+  tableModeApply();
+}
+
+// ---------- Table de jeu : le plateau posé sur une table de salle de jeu, bordures en bois à bandes jaunes et noires ----------
+function hazardCanvas(){
+  if(AM.hazardC) return AM.hazardC;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#e9b21c'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#16130f';
+  for(let i = -128; i < 256; i += 64){ g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 32, 0); g.lineTo(i + 32 + 128, 128); g.lineTo(i + 128, 128); g.closePath(); g.fill(); }   // diagonales à 45° : motif raccordable
+  const random = mulberry(771); for(let i = 0; i < 260; i++){ g.fillStyle = `rgba(${random() < .5 ? '255,240,200' : '20,16,10'},${.04 + random() * .08})`; g.fillRect(random() * 128, random() * 128, 1 + random() * 3, 1); }   // usure de la peinture
+  return AM.hazardC = c;
+}
+function woodCanvas(base, seed){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d'), random = mulberry(seed), R = (a, b) => a + random() * (b - a);
+  g.fillStyle = base; g.fillRect(0, 0, 512, 64);
+  for(let i = 0; i < 70; i++){ const y = R(0, 64), a = R(.04, .14); g.strokeStyle = random() < .6 ? `rgba(20,8,4,${a})` : `rgba(255,210,170,${a * .6})`; g.lineWidth = R(.5, 2); g.beginPath(); g.moveTo(0, y); for(let x = 0; x <= 512; x += 32) g.lineTo(x, y + Math.sin(x / R(40, 90) + i) * R(.5, 2.5)); g.stroke(); }
+  return c;
+}
+function gameRoom(w0){
+  const room = new THREE.Group(); w0.add(room); AM.room = room;
+  const hasTrenches = G.terrain.some(t => t.k === 'trench'), top = hasTrenches ? -1.31 : -.06, cx = BW / 2, cz = BH / 2;
+  const tex = (c, rx, ry) => { const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t; };
+  const box = (sx, sy, sz, mat, x, y, z, cast) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat); m.position.set(x, y, z); m.receiveShadow = true; m.castShadow = !!cast; room.add(m); return m; };
+  // bordures : bois rouge sombre, dessus à bandes de signalisation
+  const woodC = woodCanvas('#5b2219', 4021), RW = 1.4, RH = .75 - top, ry = top + RH / 2;
+  const rail = (len, alongX, x, z) => {
+    const woodT = tex(woodC, len / 24, 1);
+    const wood = new THREE.MeshStandardMaterial({map:woodT, roughness:.6, metalness:0});
+    const hz = tex(hazardCanvas(), alongX ? len / 2.2 : RW / 2.2, alongX ? RW / 2.2 : len / 2.2), haz = new THREE.MeshStandardMaterial({map:hz, roughness:.5, metalness:0});
+    box(alongX ? len : RW, RH, alongX ? RW : len, [wood, wood, haz, wood, wood, wood], x, ry, z, true);
+  };
+  rail(BW + RW * 2, true, cx, -RW / 2); rail(BW + RW * 2, true, cx, BH + RW / 2);
+  rail(BH, false, -RW / 2, cz); rail(BH, false, BW + RW / 2, cz);
+  // table de salle de jeu : plateau stratifié, chant en bois, pieds
+  const TW = BW + 22, TD = BH + 16, TT = 1.4, LEG = 29;
+  const tableTop = new THREE.MeshStandardMaterial({color:0x34383b, roughness:.7, metalness:0}), edgeM = new THREE.MeshStandardMaterial({map:tex(woodCanvas('#6b3a24', 9113), 4, 1), roughness:.55});
+  box(TW, TT, TD, [edgeM, edgeM, tableTop, edgeM, edgeM, edgeM], cx, top - TT / 2, cz);
+  const legM = new THREE.MeshStandardMaterial({color:0x2a2a2c, roughness:.5, metalness:.4}), floorY = top - TT - LEG;
+  for(const sx of [-1, 1]) for(const sz of [-1, 1]) box(1.6, LEG, 1.6, legM, cx + sx * (TW / 2 - 2.5), top - TT - LEG / 2, cz + sz * (TD / 2 - 2.5));
+  // salle : sol, murs, plafond lumineux, autres tables et une vitrine de figurines
+  const floorC = document.createElement('canvas'); floorC.width = floorC.height = 256; { const g = floorC.getContext('2d'), random = mulberry(661); g.fillStyle = '#3e3933'; g.fillRect(0, 0, 256, 256); for(let i = 0; i < 1600; i++){ const v = 50 + random() * 40 | 0; g.fillStyle = `rgba(${v},${v - 6},${v - 14},.35)`; g.fillRect(random() * 256, random() * 256, 2, 2); } g.strokeStyle = 'rgba(30,26,20,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256); }
+  const S = 320, H = 130;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({map:tex(floorC, S / 24, S / 24), roughness:.9})); floor.position.set(cx, floorY, cz); floor.receiveShadow = true; room.add(floor);
+  const wallM = new THREE.MeshStandardMaterial({color:0x5e584f, roughness:.95}), lowM = new THREE.MeshStandardMaterial({color:0x263038, roughness:.8});
+  for(const [x, z, ry] of [[cx, cz - S / 2, 0], [cx, cz + S / 2, Math.PI], [cx - S / 2, cz, Math.PI / 2], [cx + S / 2, cz, -Math.PI / 2]]){
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(S, H), wallM); wall.position.set(x, floorY + H / 2, z); wall.rotation.y = ry; room.add(wall);
+    const low = new THREE.Mesh(new THREE.PlaneGeometry(S, 36), lowM); low.position.set(x, floorY + 18, z); low.rotation.y = ry; low.translateZ(.2); room.add(low);   // soubassement
+  }
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(S, S).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({color:0x7a756c, roughness:1})); ceil.position.set(cx, floorY + H, cz); room.add(ceil);
+  const lampM = new THREE.MeshBasicMaterial({color:0xfff6e2}); for(let i = -1; i <= 1; i++) for(let j = -1; j <= 1; j++){ const l = new THREE.Mesh(new THREE.BoxGeometry(18, .6, 6), lampM); l.position.set(cx + i * 70, floorY + H - .4, cz + j * 70); room.add(l); }
+  const random = mulberry(5150), R = (a, b) => a + random() * (b - a);
+  for(const [ox, oz] of [[-95, -20], [95, 30], [-30, 105], [70, -100]]){   // autres tables, avec quelques décors posés
+    const x = cx + ox, z = cz + oz, w = R(44, 60), d = R(30, 44);
+    box(w, TT, d, [edgeM, edgeM, tableTop, edgeM, edgeM, edgeM], x, top - TT / 2, z, true);
+    for(const sx of [-1, 1]) for(const sz of [-1, 1]) box(1.6, LEG, 1.6, legM, x + sx * (w / 2 - 2.5), top - TT - LEG / 2, z + sz * (d / 2 - 2.5));
+    box(w - 4, .2, d - 4, new THREE.MeshStandardMaterial({color:[0x6b6150, 0x5c6a4a, 0x7a6f62][Math.floor(random() * 3)], roughness:1}), x, top + .1, z);
+    for(let k = 0; k < 5; k++) box(R(2, 6), R(2, 9), R(2, 6), new THREE.MeshStandardMaterial({color:[0x5a5650, 0x46423c, 0x6e6658][k % 3], roughness:.9}), x + R(-w / 3, w / 3), top + 1, z + R(-d / 3, d / 3), true).position.y = top + .2 + R(1, 4.5);
+  }
+  const vit = new THREE.Group(); vit.position.set(cx + 40, floorY, cz - S / 2 + 10); room.add(vit);   // vitrine éclairée
+  const frameM = new THREE.MeshStandardMaterial({color:0x1e1e20, roughness:.4, metalness:.5}), glowM = new THREE.MeshBasicMaterial({color:0x8a8478});
+  const vb = (sx, sy, sz, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(x, y, z); vit.add(o); };
+  vb(46, 74, 16, glowM, 0, 37, 0); vb(48, 2, 18, frameM, 0, 1, 0); vb(48, 2, 18, frameM, 0, 75, 0);
+  for(let s = 1; s < 5; s++){ vb(46, .5, 16, frameM, 0, s * 15, .2); for(let k = 0; k < 9; k++) vb(1.2, R(1.6, 2.6), 1.2, frameM, -20 + k * 5 + R(-1, 1), s * 15 + 1.3, R(-4, 4)); }
+  tableModeApply();
+}
+function tableModeApply(){
+  const t = AM.wxName === 'table';
+  if(AM.outdoor) AM.outdoor.visible = !t; if(AM.room) AM.room.visible = t;
+  if(AM.dome) AM.dome.visible = !t; if(AM.ring) AM.ring.visible = !t;
+  if(typeof R3 !== 'undefined' && R3 && R3.renderer) R3.renderer.shadowMap.needsUpdate = true;
 }
 
 // ---------- Horizon : dôme de ciel + anneau de collines et de fumées ----------
@@ -83,7 +155,8 @@ const SKYS = {   // couleur du zénith, nuages, lueur des incendies, étoiles, i
   crepuscule:{top:0x2e2f4e, cloud:.5, fire:.75, stars:.2, sunI:.9},
   nuit:{top:0x03050d, cloud:.25, fire:1, stars:1, sunI:.55},
   orage:{top:0x151a20, cloud:1, fire:.3, stars:0, sunI:0},
-  cendres:{top:0x3a1c14, cloud:.9, fire:1.3, stars:0, sunI:.15}
+  cendres:{top:0x3a1c14, cloud:.9, fire:1.3, stars:0, sunI:.15},
+  table:{top:0x9c9384, cloud:0, fire:0, stars:0, sunI:0}
 };
 const SKY_VS = 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * .9999; }';
 const SKY_FS = [
@@ -137,6 +210,7 @@ function skyInit(){
   const tex = new THREE.CanvasTexture(ringTexture()); tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 4;
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(300, 300, 90, 64, 1, true), new THREE.MeshBasicMaterial({map:tex, color:0x222222, transparent:true, side:THREE.BackSide, depthWrite:false, fog:false}));
   ring.renderOrder = -10; ring.frustumCulled = false; R3.scene.add(ring); AM.ring = ring;
+  tableModeApply();
 }
 function skyFrame(dt){
   if(!AM.dome) return; const u = AM.skyU, sk = SKYS[AM.wxName] || SKYS.standard, k = Math.min(1, dt * 1.6), cam = R3.camera;
