@@ -18,7 +18,7 @@ function baseSurface(u){
 }
 
 const Tabletop3D = (() => {
-  if(typeof THREE === 'undefined') return {pose:() => 0, casualty:() => null, frame(){}, dice:() => false, flame(){}};
+  if(typeof THREE === 'undefined') return {pose:() => 0, casualty:() => null, frame(){}, flame(){}};
   const UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3(), QY = new THREE.Quaternion(), QF = new THREE.Quaternion(), QL = new THREE.Quaternion();
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2;
   const groundY = (x, y) => (typeof trenchElevation === 'function' ? trenchElevation(x, y) : 0) + (typeof groundHeight === 'function' ? groundHeight(x, y) : 0);
@@ -175,129 +175,15 @@ const Tabletop3D = (() => {
     }
   }
 
-  // ---------- dés lancés sur la table ----------
-  const S = .62, FACE_V = [3, 4, 1, 6, 2, 5], FACE_N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];   // faces de BoxGeometry : +x −x +y −y +z −z
-  const PIP = {1:[4], 2:[0, 8], 3:[0, 4, 8], 4:[0, 2, 6, 8], 5:[0, 2, 4, 6, 8], 6:[0, 2, 3, 5, 6, 8]};
-  const faceTex = {};
-  function dieTex(v, num){
-    const key = (num ? 'n' : 'p') + v; if(faceTex[key]) return faceTex[key];
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-    const gr = g.createLinearGradient(0, 0, 64, 64); gr.addColorStop(0, '#fbf4e2'); gr.addColorStop(1, '#d8caa6'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    g.strokeStyle = 'rgba(120,100,70,.55)'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 60);
-    g.fillStyle = '#2b1a10';
-    if(!num){ for(const p of PIP[v] || []){ g.beginPath(); g.arc(32 + (p % 3 - 1)*17, 32 + ((p/3 | 0) - 1)*17, 5.6, 0, 7); g.fill(); } }
-    else if(v != null){ g.font = '700 34px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(v), 32, 34); }
-    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return faceTex[key] = t;
-  }
-  let dieGeo;
-  const sets = [];
-  function spotFor(detail){
-    const a = detail.actor, t = detail.target, cam = R3.camera.position;
-    let cx, cz, px, pz;
-    if(a && t && a !== t){ cx = (a.x + t.x)/2; cz = (a.y + t.y)/2; const dx = t.x - a.x, dz = t.y - a.y, l = Math.hypot(dx, dz) || 1; px = -dz/l; pz = dx/l; }
-    else { const u = a || t; cx = u ? u.x : R3.cam.tx; cz = u ? u.y : R3.cam.tz; const dx = cam.x - cx, dz = cam.z - cz, l = Math.hypot(dx, dz) || 1; px = dx/l; pz = dz/l; }
-    if(px*(cam.x - cx) + pz*(cam.z - cz) < 0){ px = -px; pz = -pz; }   // du côté du joueur (de la caméra)
-    let best = null, bs = -Infinity;
-    for(const off of [2.6, -2.6, 4, -4, 5.5, -5.5]){
-      const x = clamp(cx + px*off, 2, BW - 2), z = clamp(cz + pz*off, 2, BH - 2);
-      let m = 9; for(const u of G.units) if(!u.dead && u.placed) m = Math.min(m, Math.hypot(u.x - x, u.y - z) - u.r);
-      for(const s of sets) if(!s.gone) m = Math.min(m, Math.hypot(s.cx - x, s.cz - z) - 1.6);
-      const sc = m - Math.abs(off)*.15; if(sc > bs){ bs = sc; best = {x, z}; }
-    }
-    return best;
-  }
-  function dice(job, detail){
-    if(!R3 || !VIEW3D || !G || typeof document === 'undefined' || document.hidden) return false;
-    dieGeo = dieGeo || new THREE.BoxGeometry(S, S, S);
-    const spot = spotFor(detail || {}), cam = R3.camera.position, grp = new THREE.Group(); scene().add(grp);
-    let tx = cam.x - spot.x, tz = cam.z - spot.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;   // lancés depuis le bord du joueur, vers l'action
-    const n = job.vals.length, reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const set = {grp, dice:[], cx:spot.x, cz:spot.z, t0:performance.now(), settled:0, job, plate:null};
-    job.vals.forEach((v, i) => {
-      const mats = FACE_V.map((fv, f) => new THREE.MeshStandardMaterial({map:dieTex(job.d6 ? fv : (f === 2 ? v : null), !job.d6), roughness:.35, transparent:true}));
-      const m = new THREE.Mesh(dieGeo, mats); m.castShadow = true; grp.add(m);
-      const side = (i - (n - 1)/2)*.75, sx = -tz, sz = tx;
-      const p = new THREE.Vector3(spot.x + tx*4 + sx*side + (Math.random() - .5)*.4, groundY(spot.x, spot.z) + 3.6 + Math.random()*.6, spot.z + tz*4 + sz*side + (Math.random() - .5)*.4);
-      const vel = new THREE.Vector3(-tx*(11 + Math.random()*2.5) + sx*(Math.random() - .5)*4, 1 + Math.random()*2, -tz*(11 + Math.random()*2.5) + sz*(Math.random() - .5)*4);
-      m.position.copy(p); m.quaternion.setFromEuler(new THREE.Euler(Math.random()*6.28, Math.random()*6.28, Math.random()*6.28));
-      set.dice.push({m, mats, v, kept:job.kept[i], vel, w:new THREE.Vector3((Math.random() - .5)*24, (Math.random() - .5)*10, (Math.random() - .5)*24), q0:null, qT:null, st:0});
-    });
-    if(reduce) for(const d of set.dice) settleDie(d, set, performance.now() - 300);
-    sets.push(set); while(sets.filter(s => !s.gone).length > 3) sets.find(s => !s.gone).gone = performance.now();
-    return true;
-  }
-  function settleDie(d, set, now){
-    const n = new THREE.Vector3(...FACE_N[set.job.d6 ? FACE_V.indexOf(d.v) : 2]);
-    const e = new THREE.Euler().setFromQuaternion(d.m.quaternion, 'YXZ');
-    d.qT = new THREE.Quaternion().setFromAxisAngle(UP, e.y).multiply(new THREE.Quaternion().setFromUnitVectors(n, UP));   // la bonne face en haut, en gardant à peu près l'angle du dé
-    d.q0 = d.m.quaternion.clone(); d.st = now; d.vel.set(0, 0, 0);
-  }
-  const DQ = new THREE.Quaternion(), DV = new THREE.Vector3();
-  function stepDice(set, dt, now){
-    const half = S/2;
-    for(const d of set.dice){
-      if(d.st) continue;
-      const p = d.m.position, gy = groundY(p.x, p.z) + half;
-      d.vel.y -= 140*dt; p.addScaledVector(d.vel, dt);
-      if(p.y <= gy){ p.y = gy;
-        if(d.vel.y < -4){ d.vel.y = -d.vel.y*.36; d.vel.x *= .78; d.vel.z *= .78; d.w.multiplyScalar(.6); }   // rebond
-        else { d.vel.y = 0; const f = Math.exp(-6*dt); d.vel.x *= f; d.vel.z *= f;
-          const sp = Math.hypot(d.vel.x, d.vel.z); d.w.set(d.vel.z, 0, -d.vel.x).multiplyScalar(sp > .01 ? 1/half : 0); }   // il roule
-      }
-      if(p.x < .4 || p.x > BW - .4){ p.x = clamp(p.x, .4, BW - .4); d.vel.x *= -.5; }
-      if(p.z < .4 || p.z > BH - .4){ p.z = clamp(p.z, .4, BH - .4); d.vel.z *= -.5; }
-      const wl = d.w.length(); if(wl > 1e-4){ DQ.setFromAxisAngle(DV.copy(d.w).divideScalar(wl), wl*dt); d.m.quaternion.premultiply(DQ); }
-      if((p.y <= gy + 1e-3 && Math.hypot(d.vel.x, d.vel.z) < .6) || now - set.t0 > 1900) settleDie(d, set, now);
-    }
-    for(let i = 0; i < set.dice.length; i++) for(let j = i + 1; j < set.dice.length; j++){   // les dés s'écartent l'un de l'autre
-      const a = set.dice[i].m.position, b = set.dice[j].m.position, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || .01, min = S*1.2;
-      if(l < min){ const o = (min - l)/2, nx = dx/l, nz = dz/l; a.x -= nx*o; a.z -= nz*o; b.x += nx*o; b.z += nz*o;
-        const A = set.dice[i], B = set.dice[j], rel = (A.vel.x - B.vel.x)*nx + (A.vel.z - B.vel.z)*nz; if(rel > 0 && !A.st && !B.st){ A.vel.x -= rel*nx*.9; A.vel.z -= rel*nz*.9; B.vel.x += rel*nx*.9; B.vel.z += rel*nz*.9; } }
-    }
-  }
-  const OUT_COL = {success:'#9fdc8a', fail:'#ff8673', ooa:'#ff8673', down:'#ffb45e', minorDown:'#ffb45e', minor:'#f1d38c', none:'#d8cfb8'};
-  function plateFor(set){
-    const el = document.createElement('div'), j = set.job;
-    el.style.cssText = 'position:absolute;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap;background:rgba(30,16,6,.93);border:1px solid #b8924a;border-radius:3px;padding:3px 9px;font:600 12px Georgia,serif;color:#f1d38c;box-shadow:0 4px 12px rgba(0,0,0,.5);opacity:0;transition:opacity .35s;text-align:center;line-height:1.25';
-    el.innerHTML = `<div style="font-size:10px;opacity:.8;max-width:220px;overflow:hidden;text-overflow:ellipsis">${esc(j.label)}</div><b style="font-size:14px">${esc(String(j.total))}</b>${j.outcome ? ` <span style="color:${OUT_COL[j.cls] || '#f1d38c'}">${esc(j.outcome)}</span>` : ''}`;
-    (R3.badges || R3.el.parentNode).appendChild(el); return el;
-  }
-  const PV = new THREE.Vector3();
-  function updateDice(now, dt){
-    for(let si = sets.length - 1; si >= 0; si--){
-      const set = sets[si];
-      if(!set.settled){
-        for(let n = Math.max(1, Math.round(dt*120)); n--;) stepDice(set, 1/120, now);
-        if(set.dice.every(d => d.st)) set.settled = now;
-        moving = true;
-      }
-      for(const d of set.dice) if(d.st){ const k = clamp((now - d.st)/240, 0, 1); d.m.quaternion.copy(d.q0).slerp(d.qT, ease(k)); d.m.position.y = groundY(d.m.position.x, d.m.position.z) + S/2; if(k < 1) moving = true; }
-      if(set.settled && !set.plate){ set.plate = plateFor(set); requestAnimationFrame(() => { if(set.plate) set.plate.style.opacity = '1'; }); }
-      const held = set.settled ? now - set.settled : 0;
-      if(held > 5200 && !set.gone) set.gone = now;
-      const fadeUnkept = set.settled ? clamp((held - 200)/450, 0, 1) : 0, out = set.gone ? clamp((now - set.gone)/500, 0, 1) : 0;
-      for(const d of set.dice){ const op = (d.kept ? 1 : 1 - .6*fadeUnkept)*(1 - out); for(const m of d.mats){ m.opacity = op; m.color.setScalar(d.kept ? 1 : 1 - .45*fadeUnkept); } }
-      if(set.plate){
-        let x = 0, z = 0; for(const d of set.dice){ x += d.m.position.x; z += d.m.position.z; } x /= set.dice.length; z /= set.dice.length;
-        PV.set(x, groundY(x, z) + S*1.4, z).project(R3.camera);
-        set.plate.style.left = ((PV.x*.5 + .5)*R3.W).toFixed(1) + 'px'; set.plate.style.top = ((-PV.y*.5 + .5)*R3.H).toFixed(1) + 'px';
-        set.plate.style.display = PV.z > 1 ? 'none' : ''; if(set.gone) set.plate.style.opacity = String(1 - out);
-      }
-      if(out >= 1){ root.remove(set.grp); set.dice.forEach(d => d.mats.forEach(m => m.dispose())); if(set.plate) set.plate.remove(); sets.splice(si, 1); }
-      else if(out > 0) moving = true;
-    }
-  }
-
   // ---------- une image ----------
-  let lastT = 0;
   function frame(){
     if(!R3 || !G) return;
-    const now = performance.now(), dt = Math.min(.25, (now - (lastT || now))/1000); lastT = now;
+    const now = performance.now();
     if(G !== lastG){ lastG = G; deadSeq.clear(); seqN = 0; lastBlast = G.blastFx; }
     scene();
     for(const u of G.units){ const g = R3.figs.get(u.id); syncTokens(u, g, !!(g && g.visible && !u.dead && u.placed && !(g.userData.cas))); }
-    updateTemplates(now); updateDice(now, dt);
+    updateTemplates(now);
     if(moving){ R3.renderer.shadowMap.needsUpdate = true; moving = false; }
   }
-  return {pose, casualty, frame, dice, flame};
+  return {pose, casualty, frame, flame};
 })();

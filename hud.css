@@ -237,4 +237,6 @@ body:not(.hud-dice) #dicebox .dice-participants,body:not(.hud-dice) #dicebox .dl
 .fiche .id{font-size:14px;color:var(--sepia);line-height:1.35}
 .fiche .irow[onmouseover]:hover{background:rgba(175,31,36,.08)}
 .fiche .fcap summary{font:15px "IM Fell English SC",serif;letter-spacing:.06em;color:var(--sepia);margin-top:10px}
+/* piste à dés : seulement en partie, et décalée quand le tiroir de droite est ouvert */
+body:not(.playing) #diceTray{display:none}.hud-drawer #diceTray{right:392px!important}
 .fiche .fcap summary:hover{color:var(--blood)}
