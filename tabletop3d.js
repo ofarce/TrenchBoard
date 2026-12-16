@@ -21,8 +21,8 @@ const Tabletop3D = (() => {
   if(typeof THREE === 'undefined') return {pose:() => 0, casualty:() => null, frame(){}, dice:() => false, flame(){}};
   const UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3(), QY = new THREE.Quaternion(), QF = new THREE.Quaternion(), QL = new THREE.Quaternion();
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2)/2;
-  const groundY = (x, y) => typeof trenchElevation === 'function' ? trenchElevation(x, y) : 0;
-  const tableY = () => G.terrain.some(t => t.k === 'trench') ? -1.3 : -.05;   // dessus de la table (ou du sol) hors du plateau
+  const groundY = (x, y) => (typeof trenchElevation === 'function' ? trenchElevation(x, y) : 0) + (typeof groundHeight === 'function' ? groundHeight(x, y) : 0);
+  const tableY = () => G.terrain.some(t => t.k === 'trench') ? -1.3 : -.05 - RELIEF_BED;   // dessus de la table (ou du sol) hors du plateau
   const sfx = k => { if(typeof SFX !== 'undefined' && SFX.base) SFX.base(k); };
   let root = null, lastG = null, moving = false;
   const scene = () => { if(!root || root.parent !== R3.scene){ root = new THREE.Group(); R3.scene.add(root); } return root; };

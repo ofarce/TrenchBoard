@@ -43,10 +43,10 @@ function ambienceLandscape(w0){
   const w = new THREE.Group(); w0.add(w); AM.outdoor = w;   // champ de bataille lointain : caché en mode « Table de jeu »
   gameRoom(w0);
   const cc = outerCanvases(), cx = BW / 2, cz = BH / 2;
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color:new THREE.Color(MATS[matName].outer.base), roughness:1, metalness:0})); base.position.set(cx,G.terrain.some(t=>t.k==='trench')?-1.31:-.06,cz); w.add(base);
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color:new THREE.Color(MATS[matName].outer.base), roughness:1, metalness:0})); base.position.set(cx,G.terrain.some(t=>t.k==='trench')?-1.31:-.06-RELIEF_BED,cz); w.add(base);
   const map = new THREE.CanvasTexture(cc.c); map.encoding = THREE.sRGBEncoding; map.anisotropy = 8; const bump = new THREE.CanvasTexture(cc.c), rm = new THREE.CanvasTexture(cc.rc);
   const mat = new THREE.MeshStandardMaterial({map, bumpMap:bump, bumpScale:.4, roughnessMap:rm, roughness:1, metalness:0, transparent:true}); shineMat(mat, 0.8);
-  const land = new THREE.Mesh(new THREE.PlaneGeometry(OUT_SIZE, OUT_SIZE).rotateX(-Math.PI / 2), mat); land.position.set(cx,G.terrain.some(t=>t.k==='trench')?-1.29:-.04,cz); land.renderOrder = -1; w.add(land);
+  const land = new THREE.Mesh(new THREE.PlaneGeometry(OUT_SIZE, OUT_SIZE).rotateX(-Math.PI / 2), mat); land.position.set(cx,G.terrain.some(t=>t.k==='trench')?-1.29:-.04-RELIEF_BED,cz); land.renderOrder = -1; w.add(land);
   (AM.groundMats = AM.groundMats || new Set()).clear(); AM.groundMats.add(mat);
   const random = mulberry(30011), R = (a, b) => a + random() * (b - a);
   const outside = (min, max) => { for(let i = 0; i < 80; i++){ const a = R(0, Math.PI * 2), d = R(min, max), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if(x < -7 || x > BW + 7 || z < -7 || z > BH + 7) return {x, z, a}; } return {x:cx + max, z:cz, a:0}; };
@@ -96,7 +96,7 @@ function woodCanvas(base, seed){
 }
 function gameRoom(w0){
   const room = new THREE.Group(); w0.add(room); AM.room = room;
-  const hasTrenches = G.terrain.some(t => t.k === 'trench'), top = hasTrenches ? -1.31 : -.06, cx = BW / 2, cz = BH / 2;
+  const hasTrenches = G.terrain.some(t => t.k === 'trench'), top = hasTrenches ? -1.31 : -.06 - RELIEF_BED, cx = BW / 2, cz = BH / 2;
   const tex = (c, rx, ry) => { const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t; };
   const box = (sx, sy, sz, mat, x, y, z, cast) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat); m.position.set(x, y, z); m.receiveShadow = true; m.castShadow = !!cast; room.add(m); return m; };
   // bordures : bois rouge sombre, dessus à bandes de signalisation

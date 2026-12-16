@@ -53,7 +53,7 @@ function resize3dBoard(){
   const s = R3.sun, k = BW*0.85; if(s){ s.target.position.set(BW/2, 0, BH/2); s.position.set(BW/2 - 26, 30, BH/2 - 14); const c = s.shadow.camera; c.left = -k; c.right = k; c.top = k; c.bottom = -k; c.updateProjectionMatrix(); }
   R3.worldKey = null;
 }
-const elevOf = u => (typeof trainElev==='function'?trainElev(u.x,u.y,typeof trainLevel==='function'?trainLevel(u):false):0)+(typeof trenchElevation==='function'?trenchElevation(u.x,u.y):0);   // hauteur du sol sous la figurine (toit de wagon, remblai…)
+const elevOf = u => (typeof trainElev==='function'?trainElev(u.x,u.y,typeof trainLevel==='function'?trainLevel(u):false):0)+(typeof trenchElevation==='function'?trenchElevation(u.x,u.y):0)+(typeof groundHeight==='function'?groundHeight(u.x,u.y):0);   // hauteur du sol sous la figurine (toit de wagon, remblai…)
 function setView(on){
   VIEW3D = on && typeof THREE !== 'undefined'; try { localStorage.setItem('tc_view3d', VIEW3D ? '1' : '0'); } catch(e){}
   if(VIEW3D && typeof untaintBoardCanvas === 'function') untaintBoardCanvas();   // canvas contaminé par les portraits de la vue 2D : on le remplace
@@ -77,7 +77,7 @@ function bind3d(){
     if(hit && hit.object.userData.at) return {x:hit.object.userData.at.x, y:hit.object.userData.at.y};
     if(G && typeof trenchElevation==='function'){const q=new THREE.Vector3();if(R3.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),TRENCH_DEPTH-.12),q) && trenchElevation(q.x,q.z)<0)return {x:q.x,y:q.z};}
     if(typeof trainPickElev === 'function'){ const q = trainPickElev(R3.ray.ray); if(q) return q; }   // toits de wagons, remblais, pont
-    const pt = new THREE.Vector3(); if(!R3.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt)) return null;
+    const pt = typeof reliefPick === 'function' ? reliefPick(R3.ray.ray) : null; if(!pt) return null;   // sol en relief (relief3d.js)
     return {x:Math.max(0, Math.min(BW, pt.x)), y:Math.max(0, Math.min(BH, pt.z))};
   };
   R3.pick = pick;
@@ -694,17 +694,18 @@ function build3dWorld(){
   if(!G.layer || G.layer.w !== cv.width || G.layer.src !== G.terrain){ G.layer = buildTerrainLayer(); G.layer.src = G.terrain; }
   const w = new THREE.Group(); R3.world = w; R3.worldKey = G.terrain; R3.forests = []; R3.cacheMeshes = []; R3.objMeshes = []; R3.trainDoors = [];
   // sol
+  reliefBuild(); reliefDrapeOverlay();   // altitude du sol peint et calque 2D posé dessus (relief3d.js)
   const gc = buildTerrainLayer(true, MAT_HI / cv.width).c;   // Armoured Train : sol sans le dessin 2D du train (il masquait le dessous du pont)
   const gt = new THREE.CanvasTexture(gc); gt.encoding = THREE.sRGBEncoding; gt.anisotropy = 8;
   const groundBump = new THREE.CanvasTexture(battlefieldMat().relief), rm = new THREE.CanvasTexture(matRoughness()); groundBump.anisotropy = rm.anisotropy = 8;
   const groundMat = new THREE.MeshStandardMaterial({map:gt, bumpMap:groundBump, bumpScale:.055, roughnessMap:rm, roughness:1, metalness:0, color:new THREE.Color().setScalar(MATS[matName].gain)});   // flaques et glace brillantes : rugosité peinte avec le tapis (mats.js)
   shineMat(groundMat, 0.9); AM.groundMat = groundMat; if(AM.wxTarget) ambienceEnvUpdate(R3.hemi.intensity);
   const hasTrenches=G.terrain.some(t=>t.k==='trench');
-  const ground = new THREE.Mesh(hasTrenches?trenchSurfaceGeometry():new THREE.PlaneGeometry(BW,BH).rotateX(-Math.PI/2),groundMat);
-  ground.position.set(hasTrenches?0:BW/2,0,hasTrenches?0:BH/2); ground.receiveShadow = true; w.add(ground);
+  const ground = new THREE.Mesh(reliefGroundGeometry(),groundMat);   // sol irrégulier, troué par le réseau de tranchées
+  ground.receiveShadow = true; w.add(ground); reliefProps3d(w, groundMat);   // pierres, planches, herbes… du tapis en volume
   if(typeof ambienceLandscape === 'function') ambienceLandscape(w);   // sol lointain, décors et horizon (horizon3d.js)
-  else { const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI/2), mat3(0x1d1a14, 1)); outer.position.set(BW/2,hasTrenches?-1.25:-.05,BH/2); outer.receiveShadow = true; w.add(outer); }
-  const rim = new THREE.Mesh(new THREE.BoxGeometry(BW + 1, 0.5, BH + 1), mat3(0x2a251c)); rim.position.set(BW/2,hasTrenches?-1.3:-.27,BH/2); w.add(rim);
+  else { const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI/2), mat3(0x1d1a14, 1)); outer.position.set(BW/2,hasTrenches?-1.25:-.05-RELIEF_BED,BH/2); outer.receiveShadow = true; w.add(outer); }
+  { const rimM = mat3(0x2a251c), ry = hasTrenches ? -1.3 : -.27; for(const [sx, sz, x, z] of [[BW + 1, .5, BW/2, -.25], [BW + 1, .5, BW/2, BH + .25], [.5, BH, -.25, BH/2], [.5, BH, BW + .25, BH/2]]){ const rim = new THREE.Mesh(new THREE.BoxGeometry(sx, .5, sz), rimM); rim.position.set(x, ry, z); w.add(rim); } }   // socle du plateau : un cadre, pour que les creux du sol restent visibles
   let seed = 11; G.terrain.forEach(t => { seed = (seed*31 + Math.round(t.x*10) + Math.round(t.y*17)) | 0; }); const rnd = mulberry(seed), R = (a, b) => a + rnd()*(b - a);
   const add = (geo, m, x, y, z, cast = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; w.add(o); return o; };
   const wallMats = ruinWallMaterials3();
@@ -928,7 +929,7 @@ function sync3dProps(){
       ring.renderOrder=5;mesh.add(ring);mesh.userData.crateRing=ring;R3.scene.add(mesh);R3.looterCrates[i]=mesh;}
     const carrier=c.state==='carried'?G.units.find(u=>u.id===c.carrier):null;
     if(carrier){c.x=carrier.x;c.y=carrier.y;}
-    mesh.visible=true;mesh.position.set(c.x,carrier?1.4:.325,c.y);
+    mesh.visible=true;mesh.position.set(c.x,(carrier?1.4:.325)+groundHeight(c.x,c.y),c.y);
     mesh.userData.crateRing.position.y=.06-mesh.position.y;
   });
   for(let i=lootCrates.length;i<R3.looterCrates.length;i++)R3.looterCrates[i].visible=false;
@@ -943,14 +944,14 @@ function sync3dProps(){
     if(!m){ const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), crateMats()); box.position.y = 0.6; box.castShadow = true; g.add(box);
       const disc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffc83a, transparent:true, opacity:0.22, depthWrite:false})); disc.position.y = 0.07; g.add(disc);   // repère au sol : disque + anneau doré
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 1.95, 48).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({color:0xffd24a, transparent:true, opacity:0.95, depthWrite:false})); ring.position.y = 0.08; g.add(ring);
-      const beacon = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({color:0xffd24a})); beacon.position.y = 2.1; g.add(beacon); R3.cacheBeacons = (R3.cacheBeacons || []).concat(beacon); const px_ = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), new THREE.MeshBasicMaterial({visible:false})); px_.position.y = 0.6; px_.userData.at = {x:c.x, y:c.y}; g.add(px_); g.position.set(c.x, 0, c.y); R3.scene.add(g); m = R3.cacheMeshes[i] = {g, proxy:px_}; }
+      const beacon = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({color:0xffd24a})); beacon.position.y = 2.1; g.add(beacon); R3.cacheBeacons = (R3.cacheBeacons || []).concat(beacon); const px_ = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 1.5), new THREE.MeshBasicMaterial({visible:false})); px_.position.y = 0.6; px_.userData.at = {x:c.x, y:c.y}; g.add(px_); g.position.set(c.x, groundHeight(c.x, c.y), c.y); R3.scene.add(g); m = R3.cacheMeshes[i] = {g, proxy:px_}; }
     m.g.visible = !!c.alive; m.proxy.userData.cache = c;
     const bk = m.g.children[3]; if(bk) bk.position.y = 2.1 + 0.15*Math.sin(performance.now()/300 + i);
   });
   // objectifs : mât et fanion
   (G.objectives || []).forEach((o, i) => {
     let m = R3.objMeshes[i];
-    if(!m){ const g = new THREE.Group(); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 6), mat3(0x4a3d2a)); pole.position.y = 1.7; g.add(pole); const flag = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.7, 0.04), new THREE.MeshStandardMaterial({color:0xe8d27a, side:THREE.DoubleSide})); flag.position.set(0.62, 3.0, 0); g.add(flag); g.position.set(o.cx, 0, o.cy); g.traverse(x => { x.castShadow = true; }); R3.scene.add(g); m = R3.objMeshes[i] = {g, flag}; }
+    if(!m){ const g = new THREE.Group(); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 6), mat3(0x4a3d2a)); pole.position.y = 1.7; g.add(pole); const flag = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.7, 0.04), new THREE.MeshStandardMaterial({color:0xe8d27a, side:THREE.DoubleSide})); flag.position.set(0.62, 3.0, 0); g.add(flag); g.position.set(o.cx, groundHeight(o.cx, o.cy), o.cy); g.traverse(x => { x.castShadow = true; }); R3.scene.add(g); m = R3.objMeshes[i] = {g, flag}; }
     const c = claimControl(o); m.flag.material.color.set(c < 0 ? '#e8d27a' : OWNER_COL[c]);
   });
 }
@@ -1817,7 +1818,7 @@ function render3d(){
     if(!g || Math.abs(g.userData.r - u.r) > 1e-6 || (!g.userData.model && mk && MODELS[mk.key] && MODELS[mk.key].state === 'ready')){ if(g) scene.remove(g); g = makeFigure(u); R3.figs.set(u.id, g); scene.add(g); }
     seen.add(u.id); g.visible = true;
     const ux = u === gu ? G.hover.x : u.x, uy = u === gu ? G.hover.y : u.y;
-    const lift = ((u.fly && !g.userData.model) ? 1.2 : 0) + (u===gu?trenchElevation(ux,uy):elevOf(u)) + (u.hop || 0); g.position.set(ux, lift, uy);
+    const lift = ((u.fly && !g.userData.model) ? 1.2 : 0) + (u===gu?trenchElevation(ux,uy)+groundHeight(ux,uy):elevOf(u)) + (u.hop || 0); g.position.set(ux, lift, uy);
     let yaw = g.userData.yaw ?? 0;
     if(Number.isFinite(u.facing)) yaw = u.facing;
     else { let tgt = null, bd = Infinity; for(const e of G.units){ if(e.side === u.side || e.dead || e.reserve || e.escaped) continue; const d = Math.hypot(e.x - ux, e.y - uy); if(d < bd){ bd = d; tgt = e; } }   // ennemi le plus proche (sans allouer de tableau)
