@@ -8,6 +8,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const OWNER_COL = ['#d63a3a', '#3fb4c8', '#e2ad35', '#9b72d0', '#70bd69', '#dd70a6', '#51a8b5', '#b9b9b9'];
+// Teintes des camps éclaircies : lisibles en texte sur fond sombre (OWNER_COL reste la couleur des socles et du plateau)
+const HUD_COL = ['#ff8673', '#6fd0e6', '#f0c25a', '#c3a5ee', '#9ad993', '#f19cc6', '#86d0da', '#d5d5d5'];
 
 let G = null;           // partie en cours
 const SETUP = [
@@ -27,7 +29,7 @@ const friends = u => alive(u.side).filter(f => f !== u);
 const edge = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r;
 const engagedWith = u => foes(u).filter(e => edge(u, e) <= 1.0);
 const armTotal = u => u.arm + u.aMod + u.sMod;
-const ulabel = u => `<b style="color:${OWNER_COL[u.side]}">${u.name}</b>`;
+const ulabel = u => `<b style="color:${HUD_COL[u.side]}">${u.name}</b>`;
 const isAI = side => SETUP[side].ai;
 const modStr = n => (n > 0 ? '+' : '') + n + 'D';
 

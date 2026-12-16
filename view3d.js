@@ -39,10 +39,11 @@ function fit3dCamera(){
   cm.aspect = W / H; cm.updateProjectionMatrix(); c.tx = BW / 2; c.tz = BH / 2; const v = new THREE.Vector3(), pts = [[-0.7, -0.7], [BW + 0.7, -0.7], [-0.7, BH + 0.7], [BW + 0.7, BH + 0.7]];
   const place = d => { cm.position.set(c.tx + d * Math.sin(c.yaw) * Math.cos(c.el), d * Math.sin(c.el), c.tz + d * Math.cos(c.yaw) * Math.cos(c.el)); cm.lookAt(c.tx, 0, c.tz); cm.updateMatrixWorld(); };
   const ext = () => { let mx = 0, ylo = 9, yhi = -9; pts.forEach(([x, z]) => { v.set(x, 0, z).project(cm); mx = Math.max(mx, Math.abs(v.x)); ylo = Math.min(ylo, v.y); yhi = Math.max(yhi, v.y); }); return {mx, ylo, yhi}; };
-  const search = () => { for(let d = 14; d <= 140; d += 0.25){ place(d); const e = ext(); if(e.mx <= 0.97 && e.ylo >= -0.97 && e.yhi <= 0.97) return d; } return 95; };
+  const lo = -1 + 2*104/H, hi = 1 - 2*100/H;   // bandes occupées par les barres du HUD (hud.css) : la table est cadrée entre les deux
+  const search = () => { for(let d = 14; d <= 140; d += 0.25){ place(d); const e = ext(); if(e.mx <= 0.91 && e.yhi - e.ylo <= hi - lo) return d; } return 95; };
   let d = search();
   for(let i = 0; i < 4; i++){   // recentre verticalement la table puis resserre la caméra
-    place(d); const e = ext(), mid = (e.ylo + e.yhi) / 2; c.tz -= mid * BH * 0.5; d = search();
+    place(d); const e = ext(), mid = (e.ylo + e.yhi - lo - hi) / 2; c.tz -= mid * BH * 0.5; d = search();
   }
   c.dist = d; place(d);
 }
@@ -59,7 +60,6 @@ function setView(on){
   if(cv) cv.style.display = VIEW3D ? 'none' : 'block';
   if(R3){ R3.el.style.display = VIEW3D ? 'block' : 'none'; R3.badges.style.display = VIEW3D ? 'block' : 'none'; }
   const b = document.getElementById('view3d'); if(b) b.textContent = VIEW3D ? 'Vue 2D' : 'Vue 3D';
-  const h = document.querySelector('header h1'); if(h) h.textContent = 'Trench Crusade — ' + (VIEW3D ? 'vue 3D' : 'vue de dessus');
 }
 
 // ---------- Caméra et entrées ----------
@@ -1336,7 +1336,7 @@ function render3d(){
     let b = R3.badgeEls.get(u.id); const g = R3.figs.get(u.id);
     const live = g && g.visible && !u.dead;
     if(!live){ if(b){ b.style.display = 'none'; b._st = null; } continue; }
-    if(!b){ b = document.createElement('div'); b.className = 'b3'; wrapEl.appendChild(b); R3.badgeEls.set(u.id, b); }
+    if(!b){ b = document.createElement('div'); b.className = 'b3 ' + (u.side % 2 ? 'sq' : ''); wrapEl.appendChild(b); R3.badgeEls.set(u.id, b); }
     const html = badgeHTML(u); if(b._h !== html){ b.innerHTML = html; b._h = html; }   // (les styles ci-dessous ne sont réécrits que s'ils changent : évite des recalculs de style inutiles)
     const p = place(u.x, ((u.fly && !g.userData.model) ? 1.2 : 0) + elevOf(u) + g.userData.H*(u.down ? 0.45 : 1.18) + 0.5, u.y);
     if(p.z > 1){ b.style.display = 'none'; b._st = null; continue; }

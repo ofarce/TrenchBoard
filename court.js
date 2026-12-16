@@ -106,7 +106,7 @@ function allocationModal(caster, cost, title){
     const draw = () => {
       const sum = take.reduce((a, b) => a + b, 0);
       m.innerHTML = `<div class="box wide"><h3>${title} — payer ${cost} marqueur(s)</h3><p>${isCourt(caster.side) ? 'Retirez des marqueurs de Péché de modèles amis.' : 'Retirez des marqueurs de sang (modèles non Démoniaques, amis ou ennemis) ou de Péché (modèles amis).'} <b>${sum} / ${cost}</b></p>
-        <div class="alloc">${pool.map((e, i) => `<div class="arow"><span style="color:${OWNER_COL[e.u.side]}">${e.u.name}</span> <small>${e.kind === 'sang' ? '🩸 sang' : '☠ péché'} (${e.n})</small><span><button data-i="${i}" data-d="-1">−</button> <b>${take[i]}</b> <button data-i="${i}" data-d="1">+</button></span></div>`).join('')}</div>
+        <div class="alloc">${pool.map((e, i) => `<div class="arow"><span style="color:${HUD_COL[e.u.side]}">${e.u.name}</span> <small>${e.kind === 'sang' ? '🩸 sang' : '☠ péché'} (${e.n})</small><span><button data-i="${i}" data-d="-1">−</button> <b>${take[i]}</b> <button data-i="${i}" data-d="1">+</button></span></div>`).join('')}</div>
         <div class="btns"><button id="aAuto">Auto</button><button id="aOk" ${sum === cost ? '' : 'disabled'}>Payer</button><button id="aNo">Annuler</button></div></div>`;
       m.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i, d = +b.dataset.d; take[i] = clamp(take[i] + d, 0, pool[i].n); if(take.reduce((a, c) => a + c, 0) > cost) take[i] -= 1; draw(); });
       $('#aAuto').onclick = () => { const a = autoAllocate(caster, cost) || []; take.fill(0); a.forEach(x => { const i = pool.findIndex(e => e.u === x.u && e.kind === x.kind); if(i >= 0) take[i] = x.n; }); draw(); };

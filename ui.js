@@ -14,7 +14,7 @@ const GUIDE_STEPS=[
   ['Choisir le scénario','Sélectionnez un scénario et sa disposition. Le bouton « Prévisualiser le terrain » lance la préparation de la table.'],
   ['Préparer le terrain','Ajoutez, déplacez ou tournez les décors si la disposition le permet, puis cliquez sur « Commencer le déploiement ».'],
   ['Déployer les figurines','Cliquez sur le plateau pour placer la figurine indiquée. Le clic droit repose la figurine en main ; le déploiement automatique est aussi disponible.'],
-  ['Jouer une activation','Les activations alternent entre les bandes. Sélectionnez un modèle, choisissez une action dans le panneau, puis cliquez sur une case ou une cible valide. Tant que l’activation est en cours, « Annuler l’action » revient sur l’état qui précédait la dernière action.'],
+  ['Jouer une activation','Les activations alternent entre les bandes. Sélectionnez un modèle sur le plateau ou dans la colonne de portraits, choisissez une action autour du pion, puis cliquez sur une case ou une cible valide. Tant que l’activation est en cours, « Annuler l’action » revient sur l’état qui précédait la dernière action.'],
   ['Suivre la partie','Le journal détaille les jets et les effets. Le bouton de vue bascule en 2D ou 3D ; « Règles / simplifications » rappelle le fonctionnement simulé.']
 ];
 let guideIndex=0;
@@ -74,7 +74,7 @@ function claimDeedsHTML(open=false){
   if(!T || G.phase==='terrain')return '';
   const keys=Object.keys(T),counts=SETUP.map((_,side)=>keys.filter(key=>done(key,side)).length);
   return `<details ${open?'open':''}><summary>★ Hauts Faits — ${counts.map((n,s)=>`${SETUP[s].name} ${n}`).join(' · ')}</summary><p><small>${loot||['trench','breathe'].includes(G.scn.id)?'+1 VP en fin de partie':'+1 VP immédiatement'}. Chaque Haut Fait ne s’accomplit qu’une fois par partie, par la première bande qui le réalise.</small></p>${keys.map(key=>{
-    const d=T[key],states=SETUP.map((S,side)=>`<span style="color:${OWNER_COL[side]}">${deedText(S.name)} : ${done(key,side)?'✓ +1 VP':'—'}</span>`).join(' · ');
+    const d=T[key],states=SETUP.map((S,side)=>`<span style="color:${HUD_COL[side]}">${deedText(S.name)} : ${done(key,side)?'✓ +1 VP':'—'}</span>`).join(' · ');
     const manual=G.scn.id==='breathe' && key==='deep'?`<p>Pour les déplacements résolus manuellement :</p>${[0,1].map(side=>`<button onclick="breatheDeclareDeep(${side})" ${G.phase!=='play' || G.busy || breatheDeedCompleted('deep',side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:d.manual?`<p>Déclaration manuelle : les hauteurs et chutes ne sont pas simulées.</p>${[0,1].map(side=>`<button onclick="recordClaimFall(${side})" ${G.phase!=='play' || G.busy || G.act && isAI(G.act.unit.side) || claimDeedCompleted(key,side)?'disabled':''}>Déclarer pour ${deedText(SETUP[side].name)}</button>`).join('')}`:'';
     return `<div class="deed-row" data-deed="${key}"><b>${d.name}</b><p>${d.description}</p><div class="deed-states">${states}</div>${manual}</div>`;
   }).join('')}</details>`;
@@ -184,8 +184,8 @@ function sideHTML(s){
   const S = SETUP[s], F = FACTIONS[S.fid], v = validate(s);
   const rows = S.roster.map((e, i) => rowHTML(s, i, e)).join('');
   const bySec = {}; buildable(S.fid).forEach(d => (bySec[d.sec] = bySec[d.sec] || []).push(d));
-  return `<div class="side" style="border-color:${OWNER_COL[s]}">
-    <h2 style="color:${OWNER_COL[s]}">${S.name}</h2>
+  return `<div class="side" style="border-color:${HUD_COL[s]}">
+    <h2 style="color:${HUD_COL[s]}">${S.name}</h2>
     ${(S.importWarnings || []).length?`<div class="warn"><b>Import à vérifier</b><ul>${S.importWarnings.map(w=>`<li>${deedText(w)}</li>`).join('')}</ul></div>`:''}
     <div class="line">
       <b class="fname">${F.name}</b> <small style="color:var(--mut)">${F.parent ? '(' + FACTIONS[F.parent].name + ')' : ''}</small>
@@ -292,41 +292,57 @@ function factionGroups(){
   const groups = FACTION_ORDER.filter(k => !FACTIONS[k].parent);
   return groups.sort((a, b) => FACTIONS[a].name.localeCompare(FACTIONS[b].name));
 }
-// Factions vérifiées et déboguées (✅) ; les autres sont en cours (🚧)
+// Factions vérifiées et déboguées ; les autres sont en cours
 const VERIFIED = new Set(['fc_cultoftheblackgrail_fv_dirgeofthegreathegemon', 'fc_newantioch_fv_papalstatesinterventionforce', 'fc_hereticlegion_fv_knightsofavarice', 'fc_cf_processionofthesacredaffliction', 'fc_courtofthesevenheadedserpent_fv_fleshdivanoflust']);
-const fmark = k => VERIFIED.has(k) ? '✅ ' : '🚧 ';
+const fmark = k => VERIFIED.has(k) ? ' (vérifiée)' : ' (en cours)';
 const subsOf = g => FACTION_ORDER.filter(k => FACTIONS[k].parent === g);
 function pickRostersLoaded(){return SETUP.every(S=>['import','favorite'].includes(S.rosterSource) && S.roster.length);}
 function pickRostersReady(){return pickRostersLoaded() && SETUP.every((_,side)=>!validate(side).errs.length && !(SETUP[side].importWarnings || []).length);}
+// Nom court et figure de proue de chaque faction de base (images hud/*.webp : rendus des modèles 3D du jeu)
+const PICK_LOOK={fc_newantioch:['New Antioch','antioch'],fc_hereticlegion:['Heretic Legion','legion'],fc_cultoftheblackgrail:['Black Grail','grail'],fc_courtofthesevenheadedserpent:['Seven-Headed Serpent','court'],fc_ironsultanate:['Iron Sultanate','sultanate'],fc_trenchpilgrim:['Trench Pilgrims','pilgrims'],fc_cf_processionofthesacredaffliction:['Sacred Affliction','affliction'],fc_cf_hereticnavalraiders:['Naval Raiders','raiders']};
+let PICK_SIDE=0;   // joueur dont le bandeau des factions change la bande
 function renderPick(){
+  if(PICK_SIDE>=SETUP.length)PICK_SIDE=0;
+  const tint=side=>HUD_COL[side],groupOf=S=>FACTIONS[S.fid].parent || FACTIONS[S.fid].key;
   const col=side=>{
-    const S=SETUP[side],F=FACTIONS[S.fid],group=F.parent || F.key,subs=subsOf(group),loaded=S.roster.length>0;
-    const gOpts=factionGroups().map(key=>`<option value="${key}" ${key===group?'selected':''}>${fmark(key)}${deedText(FACTIONS[key].name)}</option>`).join('');
-    const sOpts=`<option value="${group}" ${S.fid===group?'selected':''}>${fmark(group)}${deedText(FACTIONS[group].name)} (bande de base)</option>`+subs.map(key=>`<option value="${key}" ${key===S.fid?'selected':''}>${fmark(key)}${deedText(FACTIONS[key].name)}</option>`).join('');
+    const S=SETUP[side],F=FACTIONS[S.fid],group=groupOf(S),subs=subsOf(group),loaded=S.roster.length>0,look=PICK_LOOK[group]||[FACTIONS[group].name,''],title=F.parent?F.name:look[0];
+    const sOpts=`<option value="${group}" ${S.fid===group?'selected':''}>Bande de base${fmark(group)}</option>`+subs.map(key=>`<option value="${key}" ${key===S.fid?'selected':''}>${deedText(FACTIONS[key].name)}${fmark(key)}</option>`).join('');
     const gallery=loaded?S.roster.map(entry=>({def:unitDef(S.fid,entry.t),cost:unitDef(S.fid,entry.t).merc?unitDef(S.fid,entry.t).glory:entryCost(S.fid,entry)})):F.units.filter(def=>!def.merc).map(def=>({def,cost:def.cost}));
-    const units=gallery.map(({def,cost})=>`<div class="pu">${def.img?`<img src="${IMG_BASE}${def.img}" alt="" data-initials="${portraitInitials(def.n)}" loading="lazy" onerror="imageFallback(this)">`:`<span class="portrait-fallback">${portraitInitials(def.n)}</span>`}<br>${deedText(def.n)}<br>${cost}${def.est?'*':''} ${def.merc?'G':'d.'}</div>`).join('');
-    const validation=loaded?validate(side):null;
-    return `<div class="pcol" style="border-color:${OWNER_COL[side]}"><h3 style="color:${OWNER_COL[side]}">Joueur ${side+1}</h3>
-      <h3 style="color:${OWNER_COL[side]}">${deedText(S.name || 'Joueur '+(side+1))}</h3><label class="ck"><input type="checkbox" data-ps="${side}" data-pf="ai" ${S.ai?'checked':''}> Contrôlé par l’IA</label>
-      <div class="pick-actions"><button data-pimport="${side}">Importer...</button>${loaded?`<button data-pfavadd="${side}">★ Ajouter aux favoris</button>`:''}</div>
-      <div class="plab">★ Rosters favoris</div><select data-ps="${side}" data-pf="fav">${favOpts(S.favoriteId)}</select> <button data-pdel="${side}" title="Supprimer le favori sélectionné">🗑</button> <button onclick="alert(favExport()+' favori(s) exporté(s) : remplacez favorites.js à la racine du projet puis commitez.')" title="Télécharge tous vos favoris dans favorites.js (à mettre dans le dépôt Git)">⬇ Exporter</button>
-      <div class="plab">Faction <small style="color:var(--mut)">(✅ vérifiée et déboguée · 🚧 en cours)</small></div><select data-ps="${side}" data-pf="group">${gOpts}</select>
-      <div class="plab">Sous-faction / variante</div><select data-ps="${side}" data-pf="sub">${sOpts}</select>
-      ${loaded?`<div class="pick-roster-summary"><b>${S.rosterSource==='favorite'?'Favori chargé':S.rosterSource==='import'?'Roster importé':'Roster en cours'}</b> — ${S.roster.length} modèles · ${validation.total}/${effBudget(S)} ducats</div>`:''}
+    const units=gallery.map(({def,cost})=>{const tip=`${def.n}, ${cost}${def.est?'*':''} ${def.merc?'gloire':'ducats'}${!def.merc&&def.glory?` + ${def.glory} gloire`:''}`.replace(/"/g,'&quot;');return `<span class="pu" title="${tip}">${def.img?`<img src="${IMG_BASE}${def.img}" alt="${tip}" data-initials="${portraitInitials(def.n)}" loading="lazy" onerror="imageFallback(this)">`:`<span class="portrait-fallback">${portraitInitials(def.n)}</span>`}<small>${!def.merc&&!cost&&def.glory?def.glory:cost}${def.merc||(!cost&&def.glory)?' G':def.est?'*':''}</small></span>`;}).join('');
+    const validation=loaded?validate(side):null,warns=(S.importWarnings || []).filter(w=>!(S.pickMessage || '').includes(w));
+    return `<section class="pcol${side===PICK_SIDE?' active':''} ${side%2?'r':'l'}" style="--oc:${tint(side)}" aria-label="Joueur ${side+1}">
+      ${look[1]?`<img class="plead" src="hud/${look[1]}.webp" alt="">`:''}
+      <div class="phead"><div class="pwho"><button type="button" class="pside" data-pside="${side}" aria-pressed="${side===PICK_SIDE}" title="Le bandeau du bas change la faction de ce joueur">Joueur ${side+1}</button><label class="ck"><input type="checkbox" data-ps="${side}" data-pf="ai" ${S.ai?'checked':''}> Contrôlé par l’IA</label></div>
+      <h2 style="--fs:${title.length>26?34:title.length>18?44:64}px">${deedText(title)}</h2><p>${F.parent?'Variante de '+deedText(FACTIONS[F.parent].name):F.name===title?'Bande de base':deedText(F.name)+', bande de base'}</p></div>
+      <div class="pbody">
+      <div class="pick-roster-summary">${loaded?`<b>${validation.total}</b> / ${effBudget(S)} ducats, ${S.roster.length} modèles <small>(${S.rosterSource==='favorite'?'favori chargé':S.rosterSource==='import'?'roster importé':'roster en cours'})</small>`:`${gallery.length} profils disponibles, coût en ducats`}</div>
       ${S.pickMessage?`<div class="pick-roster-message ${S.pickMessageError?'bad':(S.importWarnings || []).length?'warn':'okm'}" role="status">${deedText(S.pickMessage)}</div>`:''}
-      ${(S.importWarnings || []).filter(w=>!(S.pickMessage || '').includes(w)).length?`<ul class="warn pick-roster-message">${S.importWarnings.filter(w=>!(S.pickMessage || '').includes(w)).map(w=>`<li>${deedText(w)}</li>`).join('')}</ul>`:''}
+      ${warns.length?`<ul class="warn pick-roster-message">${warns.map(w=>`<li>${deedText(w)}</li>`).join('')}</ul>`:''}
       ${validation && validation.errs.length?`<ul class="errs">${validation.errs.map(error=>`<li>${deedText(error)}</li>`).join('')}</ul>`:''}
-      <div class="plab">Règles de la bande (${F.rules.length})</div><ul class="prules">${F.rules.map(rule=>`<li>${rule}</li>`).join('')}</ul>
-      <div class="plab">${loaded?'Modèles du roster ('+S.roster.length+')':'Modèles disponibles'} (coût en ducats)</div><div class="punits">${units}</div></div>`;
+      <div class="punits">${units}</div>
+      <div class="pick-actions"><label>Variante <select data-ps="${side}" data-pf="sub">${sOpts}</select></label>
+        <label>Favoris <select data-ps="${side}" data-pf="fav">${favOpts(S.favoriteId)}</select></label>
+        <button data-pimport="${side}">Importer</button>${loaded?`<button data-pfavadd="${side}">Ajouter aux favoris</button>`:''}
+        <details class="pmore"><summary>Règles et favoris</summary><div><b>Règles de la bande (${F.rules.length})</b><ul class="prules">${F.rules.map(rule=>`<li>${rule}</li>`).join('')}</ul><button data-pdel="${side}" title="Supprimer le favori sélectionné">Supprimer le favori</button> <button onclick="alert(favExport()+' favori(s) exporté(s) : remplacez favorites.js à la racine du projet puis commitez.')" title="Télécharge tous vos favoris dans favorites.js (à mettre dans le dépôt Git)">Exporter les favoris</button></div></details></div></div></section>`;
   };
+  $('#pickrail').innerHTML=`<span class="prlab" style="color:${tint(PICK_SIDE)}">Faction du<br><b>joueur ${PICK_SIDE+1}</b></span>`+Object.keys(PICK_LOOK).filter(k=>FACTIONS[k]).concat(factionGroups().filter(k=>!PICK_LOOK[k])).map(key=>{
+    const owners=SETUP.map((S,side)=>groupOf(S)===key?side:-1).filter(side=>side>=0);
+    return `<button type="button" data-prail="${key}" class="${owners.length?'on':''}" aria-pressed="${groupOf(SETUP[PICK_SIDE])===key}" style="--bar:${owners.length?`linear-gradient(90deg,${owners.map((o,i)=>`${tint(o)} ${i*100/owners.length}% ${(i+1)*100/owners.length}%`).join(',')})`:'linear-gradient(#4b585a,#4b585a)'}">${deedText((PICK_LOOK[key]||[FACTIONS[key].name])[0])}</button>`;}).join('');
+  $('#pickgrid').className=SETUP.length===2?'duel':'many';
   $('#pickgrid').innerHTML=SETUP.map((_,side)=>col(side)).join('');
   const loaded=pickRostersLoaded(),ready=loaded && pickRostersReady(),button=$('#pickScenarioBtn');
-  button.classList.toggle('hidden',!loaded);button.disabled=!ready;button.title=loaded && !ready?'Vérifiez les erreurs ou avertissements dans la composition des bandes.':'';
+  button.classList.toggle('hidden',!loaded);button.disabled=!ready;$('#pickBtn').classList.toggle('second',loaded);button.title=loaded && !ready?'Vérifiez les erreurs ou avertissements dans la composition des bandes.':'';
   $('#pickReadyMessage').textContent=loaded && !ready?'Vérifiez les erreurs ou avertissements dans la composition des bandes avant de passer au scénario.':'';
 }
 function pickEvents(){
+  $('#pickrail').addEventListener('click',event=>{
+    const key=event.target.closest('[data-prail]')?.dataset.prail;if(!key)return;
+    const S=SETUP[PICK_SIDE];if((FACTIONS[S.fid].parent || S.fid)===key)return;
+    S.fid=key;S.roster=[];rosterEdited(PICK_SIDE);renderPick();$('#pickrail').querySelector(`[data-prail="${key}"]`)?.focus();
+  });
   $('#pickgrid').addEventListener('click',event=>{
     const button=event.target.closest('button');if(!button)return;
+    if(button.dataset.pside!==undefined){PICK_SIDE=+button.dataset.pside;renderPick();return;}
     if(button.dataset.pimport!==undefined){openRosterImport(+button.dataset.pimport);return;}
     if(button.dataset.pfavadd!==undefined){const side=+button.dataset.pfavadd,result=favAdd(side);if(result){SETUP[side].pickMessage=result.msg;SETUP[side].pickMessageError=!result.ok;renderPick();}return;}
     if(button.dataset.pdel!==undefined){
@@ -338,7 +354,7 @@ function pickEvents(){
     const t=event.target,side=+t.dataset.ps,field=t.dataset.pf;if(field===undefined)return;
     if(field==='fav'){if(t.value){favApply(side,t.value);renderPick();}return;}
     if(field==='ai'){SETUP[side].ai=t.checked;return;}
-    if(field==='group' || field==='sub'){SETUP[side].fid=t.value;SETUP[side].roster=[];rosterEdited(side);renderPick();}
+    if(field==='sub'){SETUP[side].fid=t.value;SETUP[side].roster=[];rosterEdited(side);renderPick();}
   });
 }
 function setPlayerNames(){SETUP.forEach((S,side)=>{S.name='Joueur '+(side+1)+(S.ai?' (IA)':'');});}
@@ -588,7 +604,7 @@ async function startGame(){
 function restartGame(){
   if(document.getElementById('restartDlg')) return;
   const d = document.createElement('div'); d.id = 'restartDlg'; d.style = 'position:fixed;inset:0;z-index:100;background:#000a;display:flex;align-items:center;justify-content:center';
-  d.innerHTML = '<div class="box" style="background:#26231e;border:1px solid #b9a36c;border-radius:10px;padding:18px 22px;max-width:380px;text-align:center"><h3 style="margin:0 0 8px">Recommencer la partie ?</h3><p style="margin:0 0 14px">La partie en cours sera abandonnée. Mêmes bandes, même scénario, nouveau terrain.</p><div class="btns"><button id="rsYes">↻ Recommencer</button> <button id="rsNo">Annuler</button></div></div>';
+  d.innerHTML = '<div class="box" style="max-width:420px"><h3 style="margin:0 0 8px">Recommencer la partie ?</h3><p style="margin:0 0 14px">La partie en cours sera abandonnée. Mêmes bandes, même scénario, nouveau terrain.</p><div class="btns"><button id="rsYes">Recommencer</button> <button id="rsNo">Annuler</button></div></div>';
   document.body.append(d);
   d.querySelector('#rsNo').onclick = () => d.remove();
   d.querySelector('#rsYes').onclick = () => { try { sessionStorage.setItem('tc_restart', JSON.stringify({SETUP:JSON.parse(JSON.stringify(SETUP)), SCN:JSON.parse(JSON.stringify(SCN_CFG)), fast:!!(G && G.fast),multi:MULTIPLAYER,count:SETUP.length,glory:GLORY_LIMIT,campaign:CAMPAIGN,ducats:Number($('#ducatLimit').value)||700})); } catch(e) { d.remove(); alert('Impossible de mémoriser la partie pour la relancer.'); return; } location.reload(); };
@@ -608,7 +624,7 @@ function renderScenario(){
   const sc = (MULTIPLAYER?['looters']:SCN_LIST).map(k => `<label class="opt ${c.id === k ? 'sel' : ''}"><input type="radio" name="scn" value="${k}" ${c.id === k ? 'checked' : ''}> <b>${SCENARIOS[k].name}</b> <small>(${SCENARIOS[k].turns})</small><br><small>${SCENARIOS[k].txt}</small></label>`).join('');
   const lay = scenarioLayouts(c.id).map(k => `<label class="opt ${c.layout === k ? 'sel' : ''}"><input type="radio" name="lay" value="${k}" ${c.layout === k ? 'checked' : ''}> <b>${c.id==='looters'&&k==='claimrandom'?'No Man’s Land aléatoire — dense':LAYOUTS[k].name}</b><br><small>${c.id==='looters'&&k==='claimrandom'?'Décors répartis sur tout le plateau de 48″, espacés d’au moins 3″. Tranchées entièrement dans les zones de déploiement.':LAYOUTS[k].txt}${trench ? ' (+ 3 tranchées du scénario)' : ''}</small></label>`).join('');
   const dc = validate(roles.defender).total, half = BUDGET / 2, over = trench && dc > half;
-  const bands=SETUP.map((S,s)=>`<div class="sumline" style="color:${OWNER_COL[s]}">${S.name} — ${FACTIONS[S.fid].name} (${validate(s).total} d., ${S.roster.length} modèles)</div>`).join('');
+  const bands=SETUP.map((S,s)=>`<div class="sumline" style="color:${HUD_COL[s]}">${S.name} — ${FACTIONS[S.fid].name} (${validate(s).total} d., ${S.roster.length} modèles)</div>`).join('');
   $('#scnbody').innerHTML = `<div class="scol"><h3>Scénario</h3>${sc}</div>
     <div class="scol"><h3>Disposition du terrain</h3>${lay}</div>
     <div class="scol"><h3>Options</h3>
@@ -648,9 +664,9 @@ function refresh(){
   const ps = SETUP.map((S,s) => {
     const army=G.units.filter(u=>u.side===s);
     const count=lootersActive()?`${army.filter(u=>u.placed&&!u.reserve&&!u.dead&&!u.escaped).length} sur table · ${army.filter(u=>u.reserve&&!u.dead&&!u.escaped).length} en réserve`:`${alive(s).length}/${army.length}`;
-    return `<span style="color:${OWNER_COL[s]}">${S.name}</span> : ${count} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`;
+    return `<span style="color:${HUD_COL[s]}">${S.name}</span> : ${count} ${G.players[s].shaken ? '<b class="fail">Ébranlée</b>' : ''}`;
   }).join(' &nbsp;|&nbsp; ');
-  const vps=lootersActive()?`<span class="vp">VP : ${SETUP.map((S,s)=>`<b style="color:${OWNER_COL[s]}">${S.name} ${G.vp[s]}</b>`).join(' · ')}</span>`:G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${OWNER_COL[0]}">${G.vp[0]}</b> – <b style="color:${OWNER_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`;
+  const vps=lootersActive()?`<span class="vp">VP : ${SETUP.map((S,s)=>`<b style="color:${HUD_COL[s]}">${S.name} ${G.vp[s]}</b>`).join(' · ')}</span>`:G.scn.id !== 'skirmish' ? `<span class="vp">VP : <b style="color:${HUD_COL[0]}">${G.vp[0]}</b> – <b style="color:${HUD_COL[1]}">${G.vp[1]}</b></span> <small>(Att. : ${SETUP[G.attacker].name} · Déf. : ${SETUP[G.defender].name})</small>` : `<small>Ducats ennemis hors de combat : ${casualtyValue(0)} – ${casualtyValue(1)}</small>`;
   st.innerHTML = `<b>${G.phase === 'terrain' ? 'Préparation du terrain' : G.phase === 'deploy' ? 'Déploiement' : G.phase === 'over' ? 'Partie terminée' : 'Tour ' + G.turn + '/' + G.maxTurns}</b> <small>· ${SCENARIOS[G.scn.id].name}</small><br>${ps}<br>${vps}`;
   const undoButton=$('#undoActionBtn');if(undoButton)undoButton.style.display=G.act&&!G.act.done&&!isAI(G.act.unit.side)&&GAME_UNDO.length?'':'none';
   for(const id of ['exportGameBtn','importGameBtn']){const button=$('#'+id);if(button)button.style.display='';}
@@ -666,7 +682,18 @@ function refresh(){
 }
 function renderHist(){
   const el = $('#hist'); if(!el || !G.hist) return;
-  el.innerHTML = G.hist.slice(0, 14).map(h => `<div class="hrow" data-uid="${h.uid}"><span class="ht">T${h.turn}</span> <b style="color:${OWNER_COL[h.side]}">${h.name}</b> <small>${h.notes.length ? h.notes.join(' · ') : (G.act && G.hist[0] === h ? 'en cours…' : 'sans action')}</small></div>`).join('');
+  el.innerHTML = G.hist.slice(0, 14).map(h => `<div class="hrow" data-uid="${h.uid}"><span class="ht">T${h.turn}</span> <b style="color:${HUD_COL[h.side]}">${h.name}</b> <small>${h.notes.length ? h.notes.join(' · ') : (G.act && G.hist[0] === h ? 'en cours…' : 'sans action')}</small></div>`).join('');
+}
+// Actions de mouvement d'une figurine et leurs conditions : source unique du cercle d'actions (hud.js) et de la fiche complète
+function moveActionsFor(u){
+  const m = G.mode, eng = touching(u), carrying = u.carry || u.carryingCrate, left = v => v >= 0.5 ? `${v.toFixed(1)}″ restants` : '';
+  const act = (icon, label, js, off, sub, tip) => { const lock = carrying && !['move', 'retreat'].includes(icon); return {icon, label, js, off:!!(off || lock), sub:lock ? 'Porte une caisse' : sub, tip:lock ? 'Porte une caisse' : (tip || sub), on:!!m && m.type === (icon === 'dash' ? 'dashmove' : icon)}; };
+  return [
+    act('move', 'Déplacer', "UI.mode('move')", (u.used.move && !(u.moveLeft >= 0.5)) || eng.length || u.hevShot, eng.length ? 'Au contact' : u.hevShot ? 'Après un tir lourd' : left(u.moveLeft) || (u.used.move ? 'Fait' : `${unitMove(u)}″`), eng.length ? 'Au contact : Retraite ou Combat' : ''),
+    act('dash', 'Dash', 'UI.dash()', (u.used.dash && !(u.dashLeft >= 0.5)) || u.hevShot, u.hevShot ? 'Après un tir lourd' : left(u.dashLeft) || (u.used.dash ? 'Fait' : 'Jet risqué'), 'Jet risqué puis déplacement supplémentaire'),
+    act('charge', 'Charger', "UI.mode('charge')", !canCharge(u) || !chargeCandidates(u).length, canCharge(u) ? (chargeCandidates(u).length ? 'Jusqu’à 12″' : 'Aucune cible') : 'Indisponible'),
+    act('retreat', 'Retraite', "UI.mode('retreat')", !eng.length || u.used.move || !canRetreat(u), !eng.length ? 'Pas au contact' : u.used.move ? 'Déjà déplacé' : 'Frappes adverses d’abord', 'Les ennemis au contact vous frappent avant que vous bougiez')
+  ];
 }
 function panelHTML(){
   if(G.prideMoveChoice)return `<div class="hint">${G.hint}</div>`;
@@ -683,13 +710,9 @@ function panelHTML(){
   if(G.cmdLock) return `${unitCard(u)}<div class="hint">${modeHint()}</div>${G.cmdCancel ? '<div class="actions"><button class="end" onclick="cmdFinish()">Terminer les commandes</button></div>' : ''}`;   // Hegemon's Will en cours : seules les actions de la séquence sont proposées
   const m = G.mode, eng = touching(u), carryOK = js => !(u.carry||u.carryingCrate) || /UI\.mode\('(move|retreat)'\)|UI\.end|cancelActivation|toggleLOS/.test(js), btn = (cls, label, js, dis, tip) => `<button class="${cls}" ${dis || !carryOK(js) ? 'disabled' : ''} onclick="${js}" title="${tip || ''}">${label}</button>`;
   // Colonne de droite : MOUVEMENT puis SPÉCIAL au-dessus de la fiche ; Combat et Tir se lancent en cliquant l'arme dans la fiche
-  const mv = (cls, ico, label, js, dis, tip) => `<button class="mvb ${cls}" ${dis || !carryOK(js) ? 'disabled' : ''} onclick="${js}" title="${tip || ''}"><b>${ico}</b>${label}</button>`;
-  let b = `<div class="lab"><span>MOUVEMENT</span><button class="mini${G.losUnit === u ? ' on' : ''}" onclick="toggleLOS(G.cur);refresh()" title="Affiche la ligne de vue du modèle (touche L sur un pion)">👁 Ligne de vue</button></div><div class="mvg">`;
-  b += mv((m && m.type === 'move' ? 'on ' : '') + 'exA', '🥾', 'Déplacer', "UI.mode('move')", (u.used.move && !(u.moveLeft >= 0.5)) || eng.length || u.hevShot, eng.length ? 'Au contact : Retraite ou Combat' : (u.moveLeft >= 0.5 ? `Il reste ${u.moveLeft.toFixed(1)}'' de mouvement` : ''));
-  b += mv(m && m.type === 'dashmove' ? 'on' : '', '⚡', 'Dash', 'UI.dash()', (u.used.dash && !(u.dashLeft >= 0.5)) || u.hevShot, u.dashLeft >= 0.5 ? `Il reste ${u.dashLeft.toFixed(1)}'' de Dash` : 'Jet risqué puis déplacement supplémentaire');
-  b += mv((m && m.type === 'charge' ? 'on ' : '') + 'exA exB', '➤', 'Charger', "UI.mode('charge')", !canCharge(u) || !chargeCandidates(u).length);
-  b += mv((m && m.type === 'retreat' ? 'on ' : '') + 'exA', '↩', 'Retraite', "UI.mode('retreat')", !eng.length || u.used.move || !canRetreat(u), 'Les ennemis au contact vous frappent avant que vous bougiez');
-  b += '</div>';
+  const ICO = {move:'🥾', dash:'⚡', charge:'➤', retreat:'↩'}, EX = {move:'exA', charge:'exA exB', retreat:'exA'};
+  let b = `<div class="lab"><span>MOUVEMENT</span><button class="mini${G.losUnit === u ? ' on' : ''}" onclick="toggleLOS(G.cur);refresh()" title="Affiche la ligne de vue du modèle (touche L sur un pion)">👁 Ligne de vue</button></div><div class="mvg">`
+    + moveActionsFor(u).map(a => `<button class="mvb ${a.on ? 'on ' : ''}${EX[a.icon] || ''}" ${a.off ? 'disabled' : ''} onclick="${a.js}" title="${a.tip || ''}"><b>${ICO[a.icon]}</b>${a.label}</button>`).join('') + '</div>';
   const sp = specialsFor(u);
   if(sp.length) b += '<div class="lab" style="margin-top:7px"><span>SPÉCIAL</span><span>' + sp.length + '</span></div><div class="spg">' + sp.map(x => `<button class="${(m && m.type === x.key ? 'on ' : '') + (x.coded ? '' : 'man')}" ${x.used || ((u.carry||u.carryingCrate) && !/^ex:tr:/.test(x.key)) ? 'disabled' : ''} onclick="UI.special('${x.key.replace(/'/g, "\\'")}')" onmouseover="UI.tip('${x.key.replace(/'/g, "\\'")}', this)" onmouseout="UI.tipOut()">${x.n}${x.coded ? '' : ' ✎'}</button>`).join('') + '</div>';
   const fin = `<div class="fin">${btn('end', 'Terminer l\'activation', 'UI.end()', false)}${canCancel() ? btn('', 'Annuler la sélection', 'cancelActivation()', false, 'Disponible tant que le modèle n\'a rien fait (ou cliquez de nouveau sur le pion)') : ''}</div>`;
@@ -781,7 +804,7 @@ function toggleLOS(u){ G.losUnit = G.losUnit === u ? null : u; }
 // Orientation visuelle indépendante des actions et de la sélection de cible.
 function rotationControls(u){
   let box=document.getElementById('unitRotation');
-  if(!box){box=document.createElement('div');box.id='unitRotation';box.style='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:40;background:#26231eee;border:1px solid #b9a36c;border-radius:8px;padding:10px;box-shadow:0 4px 18px #0009;max-width:90vw';document.body.append(box);}
+  if(!box){box=document.createElement('div');box.id='unitRotation';document.body.append(box);}
   G.rotationUnit=u;
   box.innerHTML=`<b>${deedText(u.name)}</b> · Orientation <button onclick="rotateSelected(-45)" title="Tourner de 45° à gauche">↶ 45°</button> <button onclick="rotateSelected(45)" title="Tourner de 45° à droite">↷ 45°</button> <button onclick="G.rotatingUnit=G.rotationUnit;this.textContent='Cliquez vers où regarder…'">Orienter vers…</button> <button onclick="G.rotationUnit.facing=null;G.rotatingUnit=null;rotationControls(G.rotationUnit)">Auto</button> <button onclick="closeRotationControls()" aria-label="Fermer l’orientation">×</button>`;
 }

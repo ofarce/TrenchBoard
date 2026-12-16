@@ -854,10 +854,10 @@ async function aiRun(set){
 // Bandeau « Tour X » + score de chaque bande, qui disparaît en fondu
 async function turnBanner(){
   const b = $('#banner'); if(!b) return;
-  if(lootersActive()){b.innerHTML=`<h1>Tour ${G.turn}</h1><div class="tsub">${SETUP.map((S,s)=>`<span style="color:${OWNER_COL[s]}">${S.name} <b>${G.vp[s]} VP</b></span>`).join(' · ')}</div><div class="tstamp">${G.turn===G.maxTurns?'Dernier tour':'Tour '+G.turn+' / '+G.maxTurns}</div>`;b.className='turn';b.style.animation='none';void b.offsetWidth;b.style.animation='';if(typeof layoutActiveBanners==='function')layoutActiveBanners();if(typeof SFX!=='undefined')SFX.bell();await sleep(G.fast?50:2300);b.classList.add('hidden');b.classList.remove('turn');if(typeof layoutActiveBanners==='function')layoutActiveBanners();return;}
+  if(lootersActive()){b.innerHTML=`<h1>Tour ${G.turn}</h1><div class="tsub">${SETUP.map((S,s)=>`<span style="color:${HUD_COL[s]}">${S.name} <b>${G.vp[s]} VP</b></span>`).join(' · ')}</div><div class="tstamp">${G.turn===G.maxTurns?'Dernier tour':'Tour '+G.turn+' / '+G.maxTurns}</div>`;b.className='turn';b.style.animation='none';void b.offsetWidth;b.style.animation='';if(typeof layoutActiveBanners==='function')layoutActiveBanners();if(typeof SFX!=='undefined')SFX.bell();await sleep(G.fast?50:2300);b.classList.add('hidden');b.classList.remove('turn');if(typeof layoutActiveBanners==='function')layoutActiveBanners();return;}
   const sc = G.scn.id !== 'skirmish' ? [G.vp[0] + ' VP', G.vp[1] + ' VP'] : [casualtyValue(0) + ' d.', casualtyValue(1) + ' d.'];
   const fin = G.turn === G.maxTurns ? 'Dernier tour' : 'Tour ' + G.turn + ' / ' + G.maxTurns;
-  b.innerHTML = `<h1>Tour ${G.turn}</h1><div class="tsub"><span style="color:${OWNER_COL[0]}">${SETUP[0].name} <b>${sc[0]}</b></span> &nbsp;—&nbsp; <span style="color:${OWNER_COL[1]}">${SETUP[1].name} <b>${sc[1]}</b></span></div><div class="tstamp">${fin}</div>`;
+  b.innerHTML = `<h1>Tour ${G.turn}</h1><div class="tsub"><span style="color:${HUD_COL[0]}">${SETUP[0].name} <b>${sc[0]}</b></span> &nbsp;—&nbsp; <span style="color:${HUD_COL[1]}">${SETUP[1].name} <b>${sc[1]}</b></span></div><div class="tstamp">${fin}</div>`;
   b.className = 'turn'; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
   if(typeof layoutActiveBanners==='function')layoutActiveBanners();
   if(typeof SFX !== 'undefined') SFX.bell();   // cloche grave au début de chaque tour

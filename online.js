@@ -281,7 +281,7 @@ async function onlineMorale(side,summary,net,resolveEffect,forced) {
 }
 function onlineLockControls() {
   const blocked=!onlineCanAct()||!!ONLINE.pending||!!G?.busy;
-  for(const root of ['panel','deployBar','deeds'])document.getElementById(root)?.querySelectorAll('button').forEach(button=>{if(blocked)button.disabled=true;});
+  for(const root of ['panel','deployBar','deeds','hudRadial','hudBar'])document.getElementById(root)?.querySelectorAll('button').forEach(button=>{if(blocked)button.disabled=true;});
   // Save/import/undo/restart can invalidate a running host coroutine.
   for(const id of ['undoActionBtn','importGameBtn','restartBtn','replayPlayBtn','replaySpeedBtn','replayStopBtn']){const button=$('#'+id);if(button)button.style.display='none';}
   $('#exportGameBtn').style.display=ONLINE.role==='host'?'':'none';
