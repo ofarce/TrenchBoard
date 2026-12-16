@@ -314,15 +314,21 @@ const SFX = (() => {
   // ---- Échantillons réels (CC0) : sounds/manifest.json associe un nom de son à une ou plusieurs variantes ----
   // { "gun": ["gun_1.ogg", "gun_2.ogg"], "pain_human": [...], "rain": {"files": ["rain.ogg"], "loop": true, "gain": 0.5} }
   // Un son présent dans le manifeste remplace la synthèse ; sinon on garde la version synthétisée.
-  const samples = {}, decoded = {}; let manifestReq = null;
+  // Le jeu s'ouvre en file:// où fetch() est interdit : manifeste et fichiers sont regroupés dans sounds/sounds.js
+  // (tools/build-sounds.py), chargé par une balise <script> au premier geste.
+  const samples = {}; let bankReq = null;
+  const b64buf = s => { const bin = atob(s), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+  const decodeBank = bank => {
+    const decoded = {}, dec = f => decoded[f] || (decoded[f] = bank.data[f] ? new Promise(res => ctx.decodeAudioData(b64buf(bank.data[f]), res, () => res(null))) : Promise.resolve(null));   // un fichier partagé n'est décodé qu'une fois
+    return Promise.all(Object.keys(bank.manifest).map(k => {
+      const e = Array.isArray(bank.manifest[k]) ? {files:bank.manifest[k]} : bank.manifest[k];
+      return Promise.all((e.files || []).map(dec)).then(bufs => { bufs = bufs.filter(Boolean); if(bufs.length) samples[k] = {bufs, gain:e.gain == null ? 1 : e.gain, loop:!!e.loop, rate:e.rate || 1, pitch:e.pitch == null ? 0.06 : e.pitch, last:-1}; });
+    })).then(() => { delete window.SFX_BANK; if(wx && wx.kind && (samples[wx.kind] || (wx.kind === 'storm' && samples.rain))) weatherSound(wx.kind); });   // la pluie déjà lancée passe à l'enregistrement
+  };
   const loadSamples = () => {
-    if(manifestReq || !ctx) return; const base = 'sounds/';
-    const fetchBuf = f => decoded[f] || (decoded[f] = fetch(base + f).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && new Promise(res => ctx.decodeAudioData(a, res, () => res(null)))).catch(() => null));   // un fichier partagé par plusieurs sons n'est chargé qu'une fois
-    manifestReq = fetch(base + 'manifest.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(man => Promise.all(Object.keys(man).filter(k => k[0] !== '_').map(k => {
-      const e = Array.isArray(man[k]) ? {files:man[k]} : man[k];
-      return Promise.all((e.files || []).map(fetchBuf))
-        .then(bufs => { bufs = bufs.filter(Boolean); if(bufs.length) samples[k] = {bufs, gain:e.gain == null ? 1 : e.gain, loop:!!e.loop, rate:e.rate || 1, pitch:e.pitch == null ? 0.06 : e.pitch, last:-1}; });
-    })));
+    if(bankReq || !ctx) return;
+    bankReq = new Promise(res => { if(window.SFX_BANK) return res(window.SFX_BANK); const sc = document.createElement('script'); sc.src = 'sounds/sounds.js'; sc.onload = () => res(window.SFX_BANK); sc.onerror = () => res(null); document.head.appendChild(sc); })
+      .then(bank => bank && decodeBank(bank)).catch(e => console.warn('SFX banque', e));
   };
   const sampleFor = name => samples[name] || (name.includes('_') && /^(pain|death)_/.test(name) ? samples[name.split('_')[0]] : null);
   const playSample = (s, dest = master, when = 0) => {

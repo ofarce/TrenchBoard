@@ -2,6 +2,8 @@
 
 Seuls des fichiers **CC0 (domaine public)** sont acceptés dans ce dossier.
 Licence vérifiée sur la page de chaque source le 16/12/2026.
+**Après toute modification de ce dossier ou de `manifest.json`, lancer `python3 tools/build-sounds.py`.** Le jeu s'ouvre en `file://`, où le navigateur interdit de lire les fichiers locaux. Il charge donc `sounds/sounds.js`, qui regroupe le manifeste et tous les sons.
+
 Les sons non fournis (cloche, fin de partie, incantation, tonnerre isolé, armes démoniaques et du Graal, pas démoniaques, chutes) restent synthétisés par `sfx.js`.
 
 Fichiers retouchés : les tirs, les cris de `death pain grunts` et l'explosion lointaine ont été découpés en sons isolés, mixés en mono, rééchantillonnés à 44,1 kHz et normalisés. Les autres fichiers sont copiés tels quels, seulement renommés.
