@@ -59,7 +59,7 @@ function setView(on){
   if(VIEW3D && typeof untaintBoardCanvas === 'function') untaintBoardCanvas();   // canvas contaminé par les portraits de la vue 2D : on le remplace
   if(VIEW3D && !R3) init3d();
   if(cv) cv.style.display = VIEW3D ? 'none' : 'block';
-  if(R3){ R3.el.style.display = VIEW3D ? 'block' : 'none'; R3.badges.style.display = VIEW3D ? 'block' : 'none'; }
+  if(R3){ R3.el.style.display = VIEW3D ? 'block' : 'none'; R3.badges.style.display = VIEW3D ? 'block' : 'none'; if(!VIEW3D && typeof AbilityFx !== 'undefined') AbilityFx.hide3d(); }
   const b = document.getElementById('view3d'); if(b) b.textContent = VIEW3D ? 'Vue 2D' : 'Vue 3D';
 }
 
@@ -1327,8 +1327,12 @@ function render3d(){
   usig += ':' + scene.children.length + ':' + (R3.trainCrates || []).reduce((s, m) => s + (m.visible ? m.position.x + m.position.z : 0), 0).toFixed(2);
   if(usig !== R3.usig || R3.shadowWorld !== R3.world || fno % 40 === 0){ R3.usig = usig; R3.shadowWorld = R3.world; renderer.shadowMap.needsUpdate = true; }
   const osig = [G.phase, G.turn, G.cur && G.cur.id, G.mode && G.mode.type, G.mode && G.mode.targets ? G.mode.targets.length : 0, G.reachCells ? G.reachCells.length : 0, G.losUnit && G.losUnit.id, G.hover ? (G.hover.x * 4 | 0) + ',' + (G.hover.y * 4 | 0) : '', G.hoverKey, G.hl, G.markerPlace ? `${G.markerPlace.side}:${G.markerPlace.n}` : '', (G.crates||[]).map(c=>`${c.id}:${c.state}:${c.x}:${c.y}`).join(';'), G.terrainPlacement ? 1 : 0, G.terrainMoving ? 1 : 0, G.terrainSelected, (G.caches || []).map(c => c.alive ? 1 : 0).join(''), (G.rollTags || []).length, G.deploy && G.deploy.queue ? G.deploy.queue.length : 0, G.waitSelect ? 1 : 0, (G.objectives || []).map(o => claimControl(o)).join(''), R3.worldKey === G.terrain ? 1 : 0, usig].join('|');
-  if(osig !== R3.osig || (G.shots && G.shots.length) || (G.lobs && G.lobs.length) || G.blastFx || fno % 20 === 0){ R3.osig = osig; R3.tex.needsUpdate = true; }
+  // effets dessinés au sol : renvoyés à chaque image tant qu'ils durent, plus une fois après leur fin pour effacer la dernière (textes flottants et colonne de Samael ne sont pas sur ce calque)
+  const fxLive = !!((G.fx && G.fx.some(f => f.kind && f.kind !== 'samael')) || (G.slashes && G.slashes.length));
+  if(osig !== R3.osig || (G.shots && G.shots.length) || (G.lobs && G.lobs.length) || G.blastFx || fxLive || R3.fxLive || fno % 20 === 0){ R3.osig = osig; R3.tex.needsUpdate = true; }
+  R3.fxLive = fxLive;
   if(typeof ambienceFrame === 'function') ambienceFrame();
+  if(typeof AbilityFx !== 'undefined') AbilityFx.frame3d();   // effets des capacités (abilityfx.js)
   if(!(typeof postRender === 'function' && postRender())) renderer.render(scene, camera);   // post-traitement (postfx3d.js) ou rendu direct
   // badges (portraits) et textes flottants
   const v = new THREE.Vector3(), place = (x, y, z) => { v.set(x, y, z).project(camera); return {sx:(v.x*0.5 + 0.5)*W, sy:(-v.y*0.5 + 0.5)*Hh, z:v.z}; };

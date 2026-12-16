@@ -723,7 +723,7 @@ function panelHTML(){
 function modeHint(){
   const m = G.mode; if(!m) return 'Choisissez une action.';
   return {move:'Cliquez sur une case verte pour vous déplacer.', dashmove:'Dash réussi : cliquez sur une case verte.', retreat:'Cliquez sur une case verte (à plus de 1\'\' des ennemis).',
-    sacrament:'Cliquez sur l\'allié à 1\'\' qui reçoit le sacrement.', spell:'Cliquez sur la cible du sort.', gaze:'Cliquez sur l\'ennemi visé (24\'\', en vue).', vengeful:'Cliquez sur l\'ennemi visé (18\'\', en vue).', portal:'Cliquez sur l\'emplacement de redéploiement (6\'\' max).', charge:'Cliquez sur l\'ennemi à charger (portée 12\'\').', shoot:(m.targets && !m.targets.length && !m.clouds?.length) ? 'Aucune cible en vue dans la portée de cette arme (' + WEAPONS[m.wid].range + "''). Rapprochez-vous ou choisissez une autre arme." : 'Cliquez sur la cible (portée et ligne de vue requises).', fight:'Cliquez sur l\'ennemi au contact.',
+    sacrament:'Cliquez sur l\'allié à 1\'\' qui reçoit le sacrement.', spell:'Cliquez sur la cible du sort.', gaze:'Cliquez sur l\'ennemi visé (24\'\', en vue).', vengeful:'Cliquez sur l\'ennemi visé (18\'\', en vue).', portal:'Cliquez sur l\'emplacement de redéploiement (6\'\' max).', charge:'Cliquez sur l\'ennemi à charger (portée 12\'\').', shoot:(m.type === 'shoot' && m.targets && !m.targets.length && !m.clouds?.length) ? 'Aucune cible en vue dans la portée de cette arme (' + WEAPONS[m.wid].range + "''). Rapprochez-vous ou choisissez une autre arme." : 'Cliquez sur la cible (portée et ligne de vue requises).', fight:'Cliquez sur l\'ennemi au contact.',
     god:'Cliquez sur un allié à 6\'\' (ou le modèle lui-même).', treat:'Cliquez sur un allié à 1\'\' (ou le modèle lui-même).', puppet1:'Cliquez sur le modèle à manipuler (12\'\', en vue).',
     puppet2:'Cliquez pour indiquer la direction du déplacement (D6\'\').', holdFire:'Cliquez sur l\'ennemi qui devra être activé ensuite.', pick:m.hint || '', cmdmove:m.hint || ''}[m.type] || '';
 }
@@ -749,8 +749,7 @@ const UI = {
     await this.run(async () => {
       if(key.startsWith('breathe:'))return breatheSpecial(u,key);
       if(key.startsWith('cast:')) return castSpell(u, key.slice(5));
-      if(key === 'gaze'){ u.used.gaze = true; G.mode = {type:'gaze', targets:foes(u).filter(t => edge(u, t) <= 24 && hasLOS(u, t) && !isHidden(t))}; return; }
-      if(key === 'vengeful'){ u.used.vengeful = true; G.mode = {type:'vengeful', targets:foes(u).filter(t => edge(u, t) <= 18 && hasLOS(u, t) && !isHidden(t))}; return; }
+      if(key === 'gaze' || key === 'vengeful'){ if(key === 'vengeful' && u.used.shoot){ log('<small>Déjà tiré pendant cette activation.</small>'); return; } const R = key === 'gaze' ? 24 : 18, targets = foes(u).filter(t => edge(u, t) <= R && hasLOS(u, t) && !isHidden(t)); if(!targets.length){ log('<small>Aucune cible en vue et à portée.</small>'); return; } u.used[key] = true; G.mode = {type:key, targets}; return; }
       if(key === 'portal'){ if(await specialRoll(u, key, 1)) G.mode = {type:'portal', targets:[]}; return; }
       if(key.startsWith('man:')) return runManual(u, key);
       if(key.startsWith('pl:')) return pilRun(u, key);
@@ -864,7 +863,7 @@ async function boardClick(x, y){
       case 'spell': if(ok){ G.mode = null; await CAST[m.key].run(u, m.c, t); } break;
       case 'gaze': if(ok){ G.mode = null; await doGaze(u, t); } break;
       case 'vengeful': if(ok){ G.mode = null; await doVengeful(u, t); } break;
-      case 'portal': G.mode = null; await doPortal(u, x, y); break;
+      case 'portal': if(await doPortal(u, x, y)) G.mode = null; break;   // point invalide : on peut en choisir un autre
       case 'sacrament': if(ok){ G.mode = null; await applySacrament(u, t, m.sac); } break;
       case 'god': if(ok){ G.mode = null; await applyGod(u, t); } break;
       case 'treat': if(ok){ G.mode = null; await applyTreat(u, t); } break;
@@ -1042,6 +1041,7 @@ function draw(){
       ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText((au.label ? au.label + ' · ' : '') + au.r + '″', px(ao.x), px(ao.y) - R - 6);
       ctx.restore();
       alive().filter(f => f !== ao && edge(ao, f) <= au.r).forEach(f => { ctx.strokeStyle = f.side === ao.side ? 'rgba(120,230,150,.9)' : 'rgba(255,120,100,.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(px(f.x), px(f.y), px(f.r + 0.4), 0, 7); ctx.stroke(); }); }   // modèles inclus : vert pour les alliés, rouge pour les ennemis
+  if(G.mode && G.mode.type === 'portal' && G.cur){ ctx.save(); ctx.strokeStyle = '#bd75ff'; ctx.fillStyle = 'rgba(167,77,255,.10)'; ctx.lineWidth = 2; ctx.setLineDash([9, 6]); ctx.beginPath(); ctx.arc(px(G.cur.x), px(G.cur.y), px(6), 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); }   // Goetic Portal : zone de redéploiement
   }
   if(G.hoverKey === 'ex:cmd' && G.cur && !G.mode && !isAI(G.cur.side) && typeof cmdCandidates === 'function'){   // survol de Hegemon's Will : zone de 18'' et Bereaved candidats
     const hu = G.cur; ctx.save(); ctx.fillStyle = 'rgba(120,210,255,.08)'; ctx.strokeStyle = 'rgba(120,210,255,.7)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(px(hu.x), px(hu.y), px(18 + hu.r), 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
@@ -1101,6 +1101,7 @@ function draw(){
     const active=(a.abil.has('hymns')&&foes(a).some(e=>edge(a,e)<=hymnRange(a)))||(a.abil.has('dread')&&foes(a).some(e=>edge(a,e)<=8))||(a.abil.has('cleric')&&alive(a.side).some(f=>edge(a,f)<=8&&foes(f).some(e=>e.kw.has('fear')&&edge(f,e)<=1)));
     if(!active)return;const pulse=.75+.12*Math.sin(Date.now()/170),col=a.abil.has('dread')?'#d17aff':a.abil.has('hymns')?'#f05b76':'#ffe18a';
     ctx.save();ctx.globalAlpha=.7;ctx.strokeStyle=col;ctx.shadowColor=col;ctx.shadowBlur=10;ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(px(a.x),px(a.y),px(a.r+pulse),0,Math.PI*2);ctx.stroke();ctx.restore();
+  if(!V3 && typeof AbilityFx !== 'undefined') AbilityFx.draw2d();   // effets des capacités, vus de dessus
   });
   G.fx = G.fx.filter(f => (f.t = ['samael','crucifix','portal','puppet','sacrament','fortify','blessing','heal','conceal','holdfire','ability','deathBurst'].includes(f.kind) ? (Date.now()-f.started)/f.duration : f.t+(f.spd || 0.012)) < 1);
   G.fx.forEach(f => {

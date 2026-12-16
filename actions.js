@@ -307,7 +307,7 @@ const SPECIALS = {
 // Liste des actions disponibles pour un modèle : codées + « manuelles » (effet à appliquer par le joueur)
 function specialsFor(u){
   const out = [], coded = new Set();
-  for(const k in SPECIALS){ const S = SPECIALS[k]; if((S.abil && u.abil.has(S.abil)) || (S.eqs && u.eq.has(S.eqs))){ coded.add(k); out.push({key:k, n:S.n, tip:SPECIALS[k].tip, used:!!u.used[k], coded:true}); } }
+  for(const k in SPECIALS){ const S = SPECIALS[k]; if((S.abil && u.abil.has(S.abil)) || (S.eqs && u.eq.has(S.eqs))){ coded.add(k); out.push({key:k, n:S.n, tip:SPECIALS[k].tip, used:!!u.used[k] || (k === 'vengeful' && !!u.used.shoot), coded:true}); } }
   castableSpells(u).forEach(sp => out.push({key:'cast:' + sp.key, n:'✦ ' + sp.n + ' (' + sp.costs.join('/') + ')', tip:sp.txt, used:!!(u.cast && u.cast[sp.key]), coded:sp.impl, spell:true}));
   (u.items || []).forEach(it => { const info = EQ_INFO[it]; if(!info) return; info.abs.filter(x => x.kind === 'A' && !(typeof PIL_PASSIVE_EQ !== 'undefined' && PIL_PASSIVE_EQ.has(it))).forEach(x => { const key = 'man:eq:' + it + ':' + x.n; out.push({key, n:it + ' — ' + x.n, tip:x.desc, used:!!u.used[key], coded:/Break Vessel/i.test(x.n)}); }); });
   if(typeof pilSpecials === 'function') out.push(...pilSpecials(u));
@@ -797,7 +797,6 @@ async function aiUnit(u){
   if(typeof aiPil === 'function'){ await aiPil(u); if(G.act.done || u.dead) return; }
   if(typeof aiEx === 'function'){ await aiEx(u); if(G.act.done || u.dead) return; }
   // actions spéciales utiles
-  if(u.abil.has('aim') && !u.used.aim && validShootTargets(u, u.ranged[0] || '').length === 0 && false){}
   if(u.abil.has('aim') && u.ranged.length && !touching(u).length && !u.used.aim && bestShot(u)){ await runSpecial(u, 'aim'); if(G.act.done) return; }
   if(u.abil.has('sacrament') && !u.used.sacrament){ const tg = friends(u).filter(f => edge(u, f) <= 1 && f.ranged.length && hasLOS(u, f))[0]; if(tg && await specialRoll(u, 'sacrament')){ await applySacrament(u, tg, pick(['guided', 'wrath', 'word'])); } if(G.act.done) return; }
   if(u.abil.has('hide') && !u.used.hide && !u.hidden && Math.random() < .35){ await runSpecial(u, 'hide'); if(G.act.done) return; }

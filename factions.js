@@ -55,7 +55,8 @@ function itemFrom(cat, name, cost, lim, restrict, range, hands, kws){
 }
 
 const ABIL_CODE = {'aim':'aim', 'absolute faith':'absFaith', 'onward christian soldiers':'cleric', 'god is with us':'godWith', 'fortify':'fortify', 'puppet master':'puppet',
-  'unholy hymns':'hymns', 'stealth generator':'stealth', 'mist shrouded':'stealth', 'hold your fire':'holdFire', 'ammunition sacrement':'sacrament', 'the ammunition sacrement':'sacrament', 'the ammunition sacrament':'sacrament', 'ammunition sacrament':'sacrament', 'hide':'hide', 'shock charge':'shockCharge', 'levitate':'levitate'};
+  'unholy hymns':'hymns', 'stealth generator':'stealth', 'mist shrouded':'stealth', 'hold your fire':'holdFire', 'ammunition sacrement':'sacrament', 'the ammunition sacrement':'sacrament', 'the ammunition sacrament':'sacrament', 'ammunition sacrament':'sacrament', 'hide':'hide', 'shock charge':'shockCharge', 'levitate':'levitate',
+  'goetic portal':'portal', 'goetic gaze':'gaze', 'necrotic gaze':'gaze', 'vengeful scripture':'vengeful'};
 function kitItems(namesCsv){
   // équipement obligatoire : « catégorie:Nom~portée~mains~mots-clés » (base du site)
   const fixed = {equip:[]}, lock = new Set(), melees = [];

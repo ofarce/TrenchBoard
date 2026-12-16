@@ -324,6 +324,7 @@ async function doGaze(u, t){
   if(add > 0) await giveBlood(u, t, add); log(`<small>Necrotic Gaze : ${t.name} passe de ${b} à ${t.blood} marqueur(s) de sang.</small>`);
 }
 async function doVengeful(u, t){
+  u.used.vengeful = u.used.shoot = true; u.hidden = false;   // v1.1 : Vengeful Scripture est l'arme de tir du Guardian, pas une attaque en plus
   abilityFx('scripture',u,t);
   note(u, 'Vengeful Scripture'); const near = edge(u, t) <= 9;
   void near; const res = await successRoll(u, {mod:2, label:'Vengeful Scripture', attack:true});   // v1.1 : tir +2 dés
@@ -333,15 +334,15 @@ async function doVengeful(u, t){
 }
 async function doPortal(u, x, y){
   const d = Math.hypot(x - u.x, y - u.y); const st = getStatic(u.r);
-  if(d > 6 || x < u.r || y < u.r || x > BW - u.r || y > BH - u.r || st.blocked[cellIdx(x, y)] || alive().some(o => o !== u && Math.hypot(x - o.x, y - o.y) < u.r + o.r)){ log('<small>Emplacement invalide : le Warlock reste en place.</small>'); return; }
+  if(d > 6 || x < u.r || y < u.r || x > BW - u.r || y > BH - u.r || st.blocked[cellIdx(x, y)] || alive().some(o => o !== u && Math.hypot(x - o.x, y - o.y) < u.r + o.r)){ log('<small>Emplacement invalide : choisissez un point libre à 6″ du Warlock.</small>'); return false; }
   const ox=u.x, oy=u.y;
-  note(u, 'Goetic Portal'); timedFx('portal', ox, oy); u.x = x; u.y = y; u.fort = false; timedFx('portal', x, y); fx(x, y, 'Portail', '#c9a0ff');
+  note(u, 'Goetic Portal'); timedFx('portal', ox, oy); u.x = x; u.y = y; u.fort = false; timedFx('portal', x, y); fx(x, y, 'Portail', '#c9a0ff'); return true;
 }
 // IA du Court : regard, sorts offensifs, écritures vengeresses
 async function aiCourt(u){
-  if(!isCourt(u.side) && !u.def.abilList.some(a => /Vengeful Scripture|Goetic Gaze/i.test(a[0]))) return;
+  if(!isCourt(u.side) && !u.def.abilList.some(a => /Vengeful Scripture|Goetic Gaze|Necrotic Gaze/i.test(a[0]))) return;
   if(u.abil.has('gaze') && !u.used.gaze){ const t = foes(u).filter(e => edge(u, e) <= 24 && hasLOS(u, e) && !isHidden(e)).sort((a, b) => b.cost - a.cost)[0]; if(t){ u.used.gaze = true; await doGaze(u, t); if(G.act.done) return; } }
-  if(u.abil.has('vengeful') && !u.used.vengeful){ const t = foes(u).filter(e => edge(u, e) <= 18 && hasLOS(u, e) && !isHidden(e)).sort((a, b) => edge(u, a) - edge(u, b))[0]; if(t){ u.used.vengeful = true; await doVengeful(u, t); if(G.act.done) return; } }
+  if(u.abil.has('vengeful') && !u.used.vengeful && !u.used.shoot){ const t = foes(u).filter(e => edge(u, e) <= 18 && hasLOS(u, e) && !isHidden(e)).sort((a, b) => edge(u, a) - edge(u, b))[0]; if(t){ u.used.vengeful = true; await doVengeful(u, t); if(G.act.done) return; } }
   for(const sp of castableSpells(u)){
     if(!sp.impl || (u.cast && u.cast[sp.key]) || !['burning inferno', 'raining blood', 'dispassionate gaze', 'light of samael', 'exquisite pain'].includes(sp.key)) continue;
     if(poolTotal(u) < sp.costs[0] || Math.random() < .35) continue;
