@@ -1,0 +1,165 @@
+{
+ "note": "Anchorite Shrine, assemblé à partir de ses pièces (11 des 13 : la roue au crucifié, une seule des deux plaques de saint, identiques). R, t : placement de chaque pièce, recalé sur la sculpture du jeu (masse et plaque posées à la main). Repère : mm, Z vers le haut, -Y = face, socle centré en 0. out : remplace la sculpture shrine du jeu.",
+ "type": "rules",
+ "parts": [
+  {
+   "name": "base",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_base.stl",
+   "R": [
+    [1.0, 0.000702, 0.000487],
+    [-0.000702, 1.0, -0.00054],
+    [-0.000487, 0.000539, 1.0]
+   ],
+   "t": [493.9899, 499.9786, -0.0038]
+  },
+  {
+   "name": "lower1",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_lower 1.stl",
+   "R": [
+    [0.999999, -0.001069, -0.000176],
+    [0.001069, 0.999999, -0.000115],
+    [0.000177, 0.000115, 1.0]
+   ],
+   "t": [0.5542, -0.5195, 7.8353]
+  },
+  {
+   "name": "lower2",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_lower 2.stl",
+   "R": [
+    [0.999996, -0.001578, 0.002124],
+    [0.00158, 0.999998, -0.001069],
+    [-0.002123, 0.001072, 0.999997]
+   ],
+   "t": [0.7679, -0.7651, 8.5294]
+  },
+  {
+   "name": "generator",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_generator.stl",
+   "R": [
+    [0.999999, 1.7e-05, 0.001561],
+    [-1.5e-05, 1.0, -0.000958],
+    [-0.001561, 0.000958, 0.999998]
+   ],
+   "t": [-0.011, 0.0113, 40.2996]
+  },
+  {
+   "name": "chest",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_chest.stl",
+   "R": [
+    [1.0, 0.000345, -0.000676],
+    [-0.000345, 1.0, -0.000145],
+    [0.000676, 0.000145, 1.0]
+   ],
+   "t": [-0.1773, 0.1946, 47.5785]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_head.stl",
+   "R": [
+    [0.999998, -0.002092, -0.000725],
+    [0.002092, 0.999998, -0.000162],
+    [0.000725, 0.000161, 1.0]
+   ],
+   "t": [0.9023, 0.6963, 67.206]
+  },
+  {
+   "name": "armL",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_arm L.stl",
+   "R": [
+    [0.99994, -0.004806, 0.009877],
+    [0.004951, 0.999879, -0.014732],
+    [-0.009805, 0.01478, 0.999843]
+   ],
+   "t": [-15.9987, -3.0965, 21.2079]
+  },
+  {
+   "name": "armR",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_arm R.stl",
+   "R": [
+    [0.999984, 0.005651, -0.000151],
+    [-0.00565, 0.999981, 0.002586],
+    [0.000166, -0.002585, 0.999997]
+   ],
+   "t": [14.1626, 2.7947, 22.2076]
+  },
+  {
+   "name": "mace",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_mace.stl",
+   "R": [
+    [0.259578, 0.957981, -0.122034],
+    [-0.962783, 0.266565, 0.044634],
+    [0.075288, 0.105906, 0.991522]
+   ],
+   "t": [-127.4313, 845.3998, -88.3831]
+  },
+  {
+   "name": "wheel1",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_wheel 1.stl",
+   "R": [
+    [0.999999, -0.000386, -0.001014],
+    [0.000387, 0.999999, 0.000979],
+    [0.001014, -0.000979, 0.999999]
+   ],
+   "t": [35.6122, -0.4689, 7.6783]
+  },
+  {
+   "name": "relief1",
+   "file": "RawModels/TCDM3009 Shrine Anchorite/Unsupported/TCDM3009 Shrine Anchorite_relief 1.stl",
+   "R": [
+    [0.868864, 0.491452, -0.059582],
+    [-0.495051, 0.862548, -0.104573],
+    [-0.0, 0.120356, 0.992731]
+   ],
+   "t": [-189.9836, 311.3929, -37.4579]
+  }
+ ],
+ "shift": [500, 500.4, 0],
+ "out": "shrine_hd",
+ "seam_zones": false,
+ "seam_angle": 100,
+ "seam_grid": 12,
+ "feet": [
+  0,
+  0
+ ],
+ "names": [
+  "fer rouillé",
+  "fer",
+  "sang",
+  "bois",
+  "peau pâle",
+  "lin",
+  "laine",
+  "jute",
+  "laiton",
+  "icône",
+  "pierre",
+  "terre"
+ ],
+ "default": "fer rouillé",
+ "rules": [
+  ["pierre", "part('base')"],
+  ["terre", "part('base') & (nz > 0.75) & (noise(1.5, 21) > 0.45)"],
+  ["fer", "part('lower1', 'lower2', 'armL', 'armR') & (relief > 0.35) & (noise(2.5, 4) > 0.5)"],
+  ["bois", "part('wheel1')"],
+  ["fer", "part('wheel1') & ((cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[1] > 20.6) | ((cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[1] > 15.5) & ((np.abs(((cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[2] + 360) % 72) - 36) > 31))))"],
+  ["fer", "part('wheel1') & (cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[0] < -4.5) & (cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[1] < 9)"],
+  ["peau pâle", "part('wheel1') & (cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[1] < 15.2) & (cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[0] > 2.2)"],
+  ["lin", "part('wheel1') & (cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[1] < 15.2) & (cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[0] > 2.2) & (z > 21) & (z < 28.5) & (y > -3) & (y < 7)"],
+  ["sang", "part('wheel1') & (cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[1] < 15.2) & (cyl([34.77, 0.67, 31.69], [0.849, 0.482, 0.216])[0] > 2) & (noise([0.7, 0.7, 5], 31) > 0.6)"],
+  ["laine", "part('lower1') & box(-5, 11, None, -9.6, 30.5, 43)"],
+  ["sang", "part('lower1') & box(-5, 11, None, -9.6, 29, 43) & (noise([0.6, 0.6, 3], 33) > 0.62)"],
+  ["jute", "part('lower1') & (box(-4, -0.5, None, -8.5, 38.5, 47.5) | box(8, 13, None, -8.5, 38.5, 47.5))"],
+  ["laiton", "part('lower1') & box(3.3, 7.8, None, -9.5, 23.2, 28.3)"],
+  ["laiton", "part('lower1') & box(-2.5, 3.2, None, -9.5, 24.8, 31.5)"],
+  ["laiton", "part('lower1') & box(5.8, 13, None, -8.5, 24.5, 35.5) & (relief > 0.15)"],
+  ["icône", "part('lower1') & box(6.5, 12.5, None, -8.5, 25.5, 34.5) & (relief <= 0.15) & (nz < 0.5)"],
+  ["laiton", "part('relief1')"],
+  ["fer", "part('mace')"],
+  ["sang", "part('mace') & ((noise([1.2, 1.2, 1.2], 50) > 0.42) | (z < 9))"],
+  ["sang", "part('head', 'chest', 'armL', 'armR', 'generator') & (noise([0.45, 0.45, 7], 61) > 0.64) & (noise(7, 65) > 0.5)"],
+  ["sang", "part('head', 'chest', 'armL', 'armR') & (nz > 0.55) & (noise(3.0, 62) > 0.6)"],
+  ["sang", "part('head') & (z > 92 + 6 * noise([0.6, 0.6, 4], 63))"],
+  ["sang", "part('lower1', 'lower2') & (noise([0.45, 0.45, 6], 64) > 0.68) & (noise(7, 66) > 0.55)"]
+ ]
+}

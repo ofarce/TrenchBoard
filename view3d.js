@@ -1658,7 +1658,7 @@ const MODELS = {};
 const MODEL_BASES = ['public/models/', 'models/', '/models/', '/public/models/'];   // selon la racine du serveur local
 // Sculptures repeintes en textures (tools/minipaint/bake.py) : models3d/<clé>_hd.js remplace la peinture par sommets.
 // localStorage tc_hd = '0' revient à l'ancienne peinture pour comparer.
-const MODEL_HD = new Set(['pilgrim_1', 'stigmaticnun']);
+const MODEL_HD = new Set(['pilgrim_1', 'stigmaticnun', 'shrine']);
 let MODEL_HD_ON = true; try { MODEL_HD_ON = localStorage.getItem('tc_hd') !== '0'; } catch(e) {}
 
 function loadModel3d(key, spec){

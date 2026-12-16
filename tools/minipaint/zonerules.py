@@ -1,4 +1,4 @@
-"""Zones de peinture décrites par la géométrie (sculptures d'un seul tenant, sans pièces séparées).
+"""Zones de peinture décrites par la géométrie de la sculpture.
 
 Un fichier zones/<clé>.json de type "rules" donne une zone par défaut puis une liste de règles
 [zone, expression] appliquées dans l'ordre : la dernière règle vraie l'emporte. Les expressions sont
@@ -9,6 +9,8 @@ du numpy sur les coordonnées du STL (mm, Z vers le haut, Y vers le dos, -Y = fa
   tube([[x, y, z], ...], r)    distance à une ligne brisée inférieure à r (r peut varier par point)
   relief                       hauteur au-dessus de la surface lissée (mm) : chaînes, rivets, bijoux en saillie
   noise(cell, seed)            bruit lissé entre 0 et 1, grain cell en mm (ou [cx, cy, cz] : grain étiré, coulures)
+  cyl(c, a)                    (hauteur, rayon, angle en degrés) autour de l'axe passant par c, de direction a
+  part('nom', ...)             sommets des pièces nommées (modèle assemblé de plusieurs STL, spec 'parts')
 Les fichiers sont écrits à la main pour ce projet : ils sont évalués tels quels.
 """
 import numpy as np
@@ -55,8 +57,17 @@ def relief(P, N, F=None, cell=0.5):
     return ((P - S / C[:, None]) * N).sum(1)
 
 
-def zones(spec, P, N, F=None):
-    """Indice de zone (dans spec['names']) de chaque sommet."""
+def _cyl(P, c, a):
+    """Coordonnées cylindriques autour de l'axe (c, a) : hauteur le long de a, rayon, angle en degrés
+    (0 = vers le haut du monde projeté sur le plan, sens direct autour de a)."""
+    a = np.asarray(a, float); a = a / np.linalg.norm(a); d = P - np.asarray(c, float); h = d @ a; dp = d - np.outer(h, a)
+    up = np.array([0, 0, 1.0]) - a * a[2]; up /= np.linalg.norm(up); e1 = np.cross(a, up)
+    return h, np.linalg.norm(dp, axis=1), np.degrees(np.arctan2(dp @ e1, dp @ up))
+
+
+def zones(spec, P, N, F=None, part=None):
+    """Indice de zone (dans spec['names']) de chaque sommet. part : indice de pièce de chaque sommet
+    (modèle en plusieurs pièces), pour les règles part('nom')."""
     names = spec['names']; out = np.full(len(P), names.index(spec['default']))
     x, y, z = P.T; nx, ny, nz = N.T
     rel = relief(P, N) if any('relief' in e for _, e in spec['rules']) else None
@@ -64,11 +75,41 @@ def zones(spec, P, N, F=None):
     env = dict(np=np, x=x, y=y, z=z, nx=nx, ny=ny, nz=nz,
                box=lambda x0, x1, y0, y1, z0, z1: lim(x, x0, x1) & lim(y, y0, y1) & lim(z, z0, z1),
                ball=lambda cx, cy, cz, r: (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < r * r,
-               tube=lambda pts, r: _tube(P, pts, r), noise=lambda cell, seed=0: noise(P, cell, seed), relief=rel)
+               tube=lambda pts, r: _tube(P, pts, r), noise=lambda cell, seed=0: noise(P, cell, seed), relief=rel,
+               cyl=lambda c, a: _cyl(P, c, a),
+               part=lambda *ns: np.isin(part, [[p['name'] for p in spec['parts']].index(n) for n in ns]))
     for name, expr in spec['rules']:
         m = eval(expr, {'__builtins__': {}}, env)
         out[np.broadcast_to(m, out.shape)] = names.index(name)
     return out
+
+
+def load(spec, root):
+    """Importe la sculpture : un STL ('source'), ou plusieurs pièces assemblées ('parts' : liste de
+    {name, file, R, t}, R matrice 3×3 et t translation en mm, puis 'shift' retranché à l'ensemble).
+    Chaque sommet garde l'indice de sa pièce dans l'attribut 'part'. À appeler dans Blender."""
+    import os, bpy, numpy as np
+    if 'parts' not in spec:
+        bpy.ops.wm.stl_import(filepath=os.path.join(root, spec['source'])); return bpy.context.selected_objects[0]
+    objs = []
+    for i, p in enumerate(spec['parts']):
+        bpy.ops.wm.stl_import(filepath=os.path.join(root, p['file'])); o = bpy.context.selected_objects[0]
+        me = o.data; P = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', P)
+        P = P.reshape(-1, 3) @ np.array(p['R']).T + np.array(p['t']) - np.array(spec.get('shift', (0, 0, 0)))
+        me.vertices.foreach_set('co', P.ravel()); me.update()
+        me.attributes.new('part', 'INT', 'POINT').data.foreach_set('value', np.full(len(me.vertices), i))
+        objs.append(o)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join()
+    return objs[0]
+
+
+def part_of(me):
+    """Indice de pièce de chaque sommet (None pour un STL d'un seul tenant)."""
+    import numpy as np
+    if 'part' not in me.attributes: return None
+    a = np.zeros(len(me.vertices), np.int64); me.attributes['part'].data.foreach_get('value', a); return a
 
 
 def orient(obj, spec):

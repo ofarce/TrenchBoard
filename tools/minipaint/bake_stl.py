@@ -3,7 +3,7 @@
 Usage : blender -b -P tools/minipaint/bake_stl.py -- <clé> [--size 2048] [--faces 40000]
 (clé = nom du fichier de zones ; le modèle produit s'appelle comme la clé, ou comme 'out' dans ce fichier)
 
-Entrées : tools/minipaint/zones/<clé>.json (chemin du STL et règles de zones, voir zonerules.py),
+Entrées : tools/minipaint/zones/<clé>.json (STL ou pièces à assembler, et règles de zones, voir zonerules.py),
 tools/minipaint/recipes.json. Sortie : models3d/<clé ou out>.js (GLB : maillage allégé, couleur, ORM et
 carte de normales en WebP), et les images intermédiaires dans RawModels/minipaint/<clé>/.
 
@@ -71,12 +71,12 @@ def fbm(P, cell, seed, octaves=4):
 
 # ---------- Sculpture complète ----------
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.wm.stl_import(filepath=os.path.join(ROOT, SPEC['source'])); hi = bpy.context.selected_objects[0]; hi.name = KEY + '_hi'
+hi = zonerules.load(SPEC, ROOT); hi.name = KEY + '_hi'
 zonerules.orient(hi, SPEC)
 bm = bmesh.new(); bm.from_mesh(hi.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.to_mesh(hi.data); bm.free()
 hme = hi.data; hme.shade_smooth()
 P, N, F = arrays(hme); say(f'STL : {len(F)} triangles, {len(P)} sommets')
-zv = zonerules.zones(SPEC, P, N, F)
+zv = zonerules.zones(SPEC, P, N, F, zonerules.part_of(hme))
 curv = compose.curvature(P, N, F, smooth=3)
 span = np.ptp(P, 0).max(); zr = (P[:, 2] - P[:, 2].min()) / np.ptp(P[:, 2])
 grime = np.clip(0.25 + 0.6 * fbm(P, span / 8, 1) + 0.35 * (1 - zr) ** 2, 0, 1)
@@ -99,16 +99,20 @@ lme = hme.copy(); lme.materials.clear(); [lme.color_attributes.remove(a) for a i
 lo = bpy.data.objects.new(KEY, lme); bpy.context.scene.collection.objects.link(lo)
 dec = lo.modifiers.new('d', 'DECIMATE'); dec.ratio = FACES / len(F); dec.use_collapse_triangulate = True
 bpy.context.view_layer.objects.active = lo; bpy.ops.object.modifier_apply(modifier='d')
-lP, lN, lF = arrays(lme); lzone = face_zones(zonerules.zones(SPEC, lP, lN, lF), lF)
+lP, lN, lF = arrays(lme); lzone = face_zones(zonerules.zones(SPEC, lP, lN, lF, zonerules.part_of(lme)), lF)
 say(f'allégé : {len(lF)} triangles')
-bm = bmesh.new(); bm.from_mesh(lme); bm.faces.ensure_lookup_table(); cell = span / 6
+bm = bmesh.new(); bm.from_mesh(lme); bm.faces.ensure_lookup_table(); cell = span / SPEC.get('seam_grid', 6)
+sharp = math.radians(SPEC.get('seam_angle', 60))   # modèle allégé très froissé (chaînes) : relever l'angle, ou 180 pour aucune
+if not SPEC.get('seam_zones', True): lzone = np.zeros_like(lzone)   # zones morcelées (coulures, éclaboussures) : pas de couture à leurs limites
 for e in bm.edges:                       # coutures : limites de zones, arêtes vives, grille 3D (pas de grandes pièces étirées)
     f = e.link_faces; a, b = (np.floor(np.array(v.co) / cell) for v in e.verts)
-    e.seam = bool(len(f) != 2 or lzone[f[0].index] != lzone[f[1].index] or e.calc_face_angle(0) > math.radians(60) or (a != b).any())
+    e.seam = bool(len(f) != 2 or lzone[f[0].index] != lzone[f[1].index] or e.calc_face_angle(0) > sharp or (a != b).any())
 bm.to_mesh(lme); bm.free(); lme.shade_smooth()
 for o in bpy.context.scene.objects: o.select_set(o == lo)
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0.0015); bpy.ops.uv.pack_islands(margin=0.0015, rotate=True)
+bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0.0015)
+bpy.ops.uv.average_islands_scale()      # même densité de pixels partout (sinon les grandes pièces froissées écrasent les autres)
+bpy.ops.uv.pack_islands(margin=0.0015, rotate=True)
 bpy.ops.object.mode_set(mode='OBJECT'); say('dépliage fait')
 tgt = bpy.data.materials.new('target'); tgt.use_nodes = True; tnode = tgt.node_tree.nodes.new('ShaderNodeTexImage')
 tgt.node_tree.nodes.active = tnode; lme.materials.append(tgt)
