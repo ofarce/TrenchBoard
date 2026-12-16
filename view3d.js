@@ -930,7 +930,7 @@ const MODEL3D = {
   'Hell Knight':{keys:['hellknight_1', 'hellknight_2', 'hellknight_3'], scale:1/25.4, rotY:0, tint:0xb8a88c, paint:sc => paintFigure(sc, PAL.hell)},
 };
 Object.assign(MODEL3D, {
-  'Stigmatic Nun':G3(['stigmaticnun'], 'nun'),
+  'Stigmatic Nun':G3(['stigmaticnun'], 'nun', {paint:paint_stigmaticnun}),
   'Plague Knight':G3(['plagueknight'], 'grail'),
   'Executor':G3(['plagueknight'], 'grail', {scale:1.12/25.4}),
   'Corpse Guard':G3(['corpseguard_1', 'corpseguard_2'], 'grail'),
@@ -962,17 +962,17 @@ Object.assign(MODEL3D, {
   'Combat Engineer':G3(['engineer'], 'yeoman'),
   'Mechanized Heavy Infantry':G3(['mhi_mg', 'mhi_polearm', 'mhi_hammer'], 'mhi'),
   'Shocktrooper':G3(['shock_1', 'shock_2', 'shock_3', 'shock_4'], 'shock'),
-  'Communicant':G3(['communicant'], 'communicant'),
-  'Lazarist Communicant':G3(['communicant'], 'communicant'),
-  'Lazarist Communicant of the Flock':G3(['communicant'], 'communicant'),
-  'Communicant Anti-Tank Hunter':G3(['cath'], 'communicant'),
+  'Communicant':G3(['communicant'], 'communicant', {paint:paintCommunicant}),
+  'Lazarist Communicant':G3(['communicant'], 'communicant', {paint:paintCommunicant}),
+  'Lazarist Communicant of the Flock':G3(['communicant'], 'communicant', {paint:paintCommunicant}),
+  'Communicant Anti-Tank Hunter':G3(['cath'], 'communicant', {paint:paint_cath}),
   'Grail Thrall':G3(['thrall_1', 'thrall_2', 'thrall_3', 'thrall_4'], 'thrall'),
   'Fly Thrall':G3(['flythrall_1', 'flythrall_2', 'flythrall_3'], 'thrall'),
-  'Castigator':G3(['castigator'], 'pilgrim'),
-  'Lazarist Castigator':G3(['castigator'], 'pilgrim'),
-  'Trench Pilgrim':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4'], 'pilgrim'),
-  'Leper-Pilgrims':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4'], 'pilgrim'),
-  'War Prophet':G3(['warprophet'], 'pilgrim'),
+  'Castigator':G3(['castigator'], 'pilgrim', {paint:paint_castigator}),
+  'Lazarist Castigator':G3(['castigator'], 'pilgrim', {paint:paint_castigator}),
+  'Trench Pilgrim':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4'], 'pilgrim', {paintBy:{pilgrim_1:paint_pilgrim_1, pilgrim_2:paint_pilgrim_2, pilgrim_3:paint_pilgrim_3, pilgrim_4:paint_pilgrim_4}}),
+  'Leper-Pilgrims':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4'], 'pilgrim', {paintBy:{pilgrim_1:paint_pilgrim_1, pilgrim_2:paint_pilgrim_2, pilgrim_3:paint_pilgrim_3, pilgrim_4:paint_pilgrim_4}}),
+  'War Prophet':G3(['warprophet'], 'pilgrim', {paint:paint_warprophet}),
   'Observer':G3(['observer'], 'observer'),
   'Mamluk Faris':G3(['mamluk'], 'sultan'),
   'Fāris':G3(['faris'], 'sultan'),
@@ -992,7 +992,7 @@ Object.assign(MODEL3D, {
   'Desecrated Saint of Pride':G3(['saint'], 'hell'),
   'Desecrated Saint of Sloth':G3(['saint'], 'hell'),
   'Scripture Guardian':G3(['guardian'], 'pilgrim'),
-  'Anchorite Shrine':G3(['shrine'], 'shrine'),
+  'Anchorite Shrine':G3(['shrine'], 'shrine', {paint:paint_shrine}),
   'Lord of Tumors':G3(['tumours'], 'grail'),
   'Amalgam':G3(['amalgam'], 'grail'),
   'Herald of Beelzebub':G3(['herald'], 'hound'),
@@ -1012,7 +1012,7 @@ Object.assign(MODEL3D, {
 });
 MODEL3D['Survivor Yeoman'] = MODEL3D['Yeoman'];   // même modèle que le Yeoman classique
 Object.assign(MODEL3D, {
-  'Ecclesiastic Prisoner':G3(['prisoner_1', 'prisoner_2'], 'prisoner'),
+  'Ecclesiastic Prisoner':G3(['prisoner_1', 'prisoner_2'], 'prisoner', {paintBy:{prisoner_1:paint_prisoner_1, prisoner_2:paint_prisoner_2}}),
   'Brazen Bull':G3(['bull'], 'bull'),
   'Lion of Jabir':G3(['lion'], 'lion'),
 });
@@ -1131,7 +1131,7 @@ function paintFigure(scenes, P){
 // Peinture procédurale : les STL n'ont ni couleur ni texture ; on colore par zone (hauteur / côté) et par orientation des faces
 function paintVertices(root, fn){
   root.traverse(o => { if(!o.isMesh) return; const g = o.geometry; if(!g.attributes.normal) g.computeVertexNormals(); const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, col = new Float32Array(n*3), c = new THREE.Color();
-    for(let i = 0; i < n; i++){ const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ny = nor.getY(i); fn(c, x, y, z); const h = Math.sin(x*12.9898 + y*78.233 + z*37.719)*43758.5453, grain = h - Math.floor(h); c.multiplyScalar(1 + 0.13*Math.max(0, ny) - 0.4*Math.max(0, -ny) + (grain - 0.5)*0.09); c.convertSRGBToLinear(); col[i*3] = c.r; col[i*3 + 1] = c.g; col[i*3 + 2] = c.b; }
+    for(let i = 0; i < n; i++){ const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ny = nor.getY(i); fn(c, x, y, z, i, g);const h = Math.sin(x*12.9898 + y*78.233 + z*37.719)*43758.5453, grain = h - Math.floor(h); c.multiplyScalar(1 + 0.13*Math.max(0, ny) - 0.4*Math.max(0, -ny) + (grain - 0.5)*0.09); c.convertSRGBToLinear(); col[i*3] = c.r; col[i*3 + 1] = c.g; col[i*3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); o.material = new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.55, metalness:0.12}); });
 }
 const lerpHex = (c, a, b, t) => { const k = Math.max(0, Math.min(1, t)); c.set(a).lerp(new THREE.Color(b), k); };
@@ -1148,6 +1148,472 @@ function paintPraetor(scenes){   // corps, queue et ailes sont fondus dans un se
     else if(x < -2 && t > 0.6) c.set(0x9ea5ad);                                                   // lame de l'épée
     else if(x > 34) c.set(0x3f4348);                                                              // gantelet de l'autre bras
     else lerpHex(c, 0x4a4e54, 0x62666d, (t - 0.3)*2);                                             // armure gris acier
+  });
+}
+// Convexité par sommet (écart au barycentre des voisins, le long de la normale) : repère rivets, clous et pointes
+function vertexConvexity(g){
+  const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, idx = g.index ? g.index.array : null, m = idx ? idx.length : n;
+  const sum = new Float32Array(n*3), cnt = new Uint16Array(n), out = new Float32Array(n);
+  const link = (a, b) => { sum[a*3] += pos.getX(b); sum[a*3 + 1] += pos.getY(b); sum[a*3 + 2] += pos.getZ(b); cnt[a]++; };
+  for(let f = 0; f < m; f += 3){ const a = idx ? idx[f] : f, b = idx ? idx[f + 1] : f + 1, c = idx ? idx[f + 2] : f + 2; link(a, b); link(a, c); link(b, a); link(b, c); link(c, a); link(c, b); }
+  for(let i = 0; i < n; i++){ if(!cnt[i]) continue; const nx = nor.getX(i), ny = nor.getY(i), nz = nor.getZ(i), l = Math.hypot(nx, ny, nz) || 1;
+    out[i] = ((pos.getX(i) - sum[i*3]/cnt[i])*nx + (pos.getY(i) - sum[i*3 + 1]/cnt[i])*ny + (pos.getZ(i) - sum[i*3 + 2]/cnt[i])*nz)/l; }
+  return out;
+}
+// Communicant (Pèlerins) : peinture fine par pièce d'équipement, repérée dans les coordonnées du maillage (face vers +z, pieds en y = 0)
+function paintCommunicant(scenes){
+  const A = new THREE.Vector3(9.58, 18.73, 17.61), D = new THREE.Vector3(3.74, 50.05, -22.13).sub(A), LEN = D.length(); D.normalize();   // axe de la hampe
+  const BALLS = [[4.2, 25.2, -34.0, 3.2], [11.6, 18.2, -24.6, 3.2], [-3.0, 31.0, -19.6, 2.7], [3.5, 32.2, -17.5, 2.7]];   // boules cloutées du fléau
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), DIRT = new THREE.Color(0x5c4a36); let conv = null, geo = null;
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    p.set(x, y, z); const t = q.copy(p).sub(A).dot(D), r = q.addScaledVector(D, -t).length(), stud = conv[i] > 0.35, studW = conv[i] > 0.45;
+    if(r < 1.6 && t > -1 && t < LEN*0.86) return lerpHex(c, 0x4e3420, 0x3a2616, noise(x*3, y*3, z*3) + 0.5);   // hampe en bois
+    if(r < 3.5 && t >= LEN*0.86) return c.set(stud ? 0x8a8d92 : 0x55575c);                                         // fer de lance
+    if((x > 14 && z < -6 && y > 16 && y < 32) || (x > 22.5 && y > 9 && y < 28.5)) return c.set(studW ? 0xb08d45 : 0x5a4028);   // cage-reliquaire
+    if(z < -9.5 && y > 9){                                                                                             // fléau : chaînes, boules, cloche
+      for(const [bx, by, bz, R] of BALLS){ const d = Math.hypot(x - bx, y - by, z - bz); if(d < R + 0.4) return lerpHex(c, 0x8a6a35, 0x5e4a2a, noise(x*2, y*2, z*2) + 0.4); if(d < R + 3) return c.set(0x3f4044); }
+      if(y < 23 && z < -25) return lerpHex(c, 0x9a7434, 0x5f7a5c, Math.max(0, noise(x*1.5, y*1.5, z*1.5))*0.9);       // cloche en bronze, vert-de-gris
+      return c.set(stud ? 0x7a7d82 : 0x505256);                                                                        // chaînes
+    }
+    if(x > 19 && y > 32 && Math.abs(z - (-4 + 0.667*(y - 34))) < 3.2) return c.set(studW ? 0xb08d45 : 0x4a3424);   // tablette sainte dans le dos
+    if((x < 9.5 && y > 31 && y < 44) || (z < -3 && y > 33 && y < 43 && x < 19) || (x > 19 && y > 32 && y < 42 && z > -4)) return c.set(stud ? 0xb08d45 : 0x6d7075);   // bras armuré, épaulière
+    if(y > 23.5 && y < 31.5 && z > 5 && x > 11) return c.set(stud ? 0x9a9ca0 : 0x3b2b20);                           // brassard de cuir clouté
+    if(y < 4.5) return c.set(0x9c8574);                                                                                // pieds nus
+    if(y < 27){ lerpHex(c, 0x4e3e2e, 0xb3a688, (y - 4.5)/12); return c.lerp(DIRT, Math.max(0, noise(x, y, z))*0.45); }   // robe de lin, crottée et tachée
+    if(y < 29.5) return c.set(0x3a2a1f);                                                                               // ceinture
+    if(y > 41.5 && z > 12) return c.set(stud ? 0x6d7075 : 0x34353a);                                                  // masque de fer
+    if(y > 42) return lerpHex(c, 0x5e1a17, 0x461310, noise(x, y, z) + 0.5);                                         // capuche pourpre
+    lerpHex(c, 0xb8a493, 0x9c7f72, Math.max(0, noise(x*1.3, y*1.3, z*1.3))*1.5);                                     // peau pâle, meurtrie
+  });
+}
+// Castigator (Pèlerins) : peinture fine par pièce, repérée dans les coordonnées du maillage (corps tourné vers +x+z, axe du torse en x = 11.5, z = -8.5, pieds en y = 0)
+function paint_castigator(scenes){
+  const G = new THREE.Vector3(20.97, 29.49, 17.07), D = new THREE.Vector3(0.4835, 0.0394, 0.8745), S = new THREE.Vector3(0.8756, 0, -0.4838);   // axe du fusil
+  const p = new THREE.Vector3(), DIRT = new THREE.Color(0x5c4a36); let conv = null, geo = null;
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    p.set(x, y, z).sub(G); const t = p.dot(D), up = y - G.y - t*D.y, sd = p.dot(S), ra = Math.hypot(up, sd), stud = conv[i] > 0.12;
+    const fwd = (x - 11.5)*0.5 + (z + 8.5)*0.866, side = (x - 11.5)*0.866 - (z + 8.5)*0.5, rr = Math.hypot(x - 11.5, z + 8.5), n = Math.max(0, noise(x, y, z));
+    if(t > -21 && t < 6 && Math.abs(sd) < 1.4 && up > -7 && up < 4) return c.set(stud ? 0x6d7075 : 0x3c3e42);              // fusil-mitrailleur, acier bruni
+    if(t > -30 && t <= -21 && Math.abs(sd) < 1.3 && up > -4 && up < 2.5) return c.set(0x4e3420);                           // crosse en bois
+    if(y > 31 && z < -5) return c.set(z > -8.05 && x > 12 && x < 15 && y > 32.3 ? 0xb08d45 : 0x55575c);                      // heaume de fer, croix de laiton
+    if(z > -6.6 && ((x > 8.4 && x < 11.8 && y > 14.4 && y < 21.6) || (x > 11.7 && x < 15.6 && y > 14.6 && y < 19.4))) return c.set(stud ? 0xb08d45 : 0x8a6a35);   // plaques saintes (ventre)
+    if(x > 11.5 && x < 17.5 && y > 20.3 && y < 29.3 && Math.abs(z - (0.616*x + 0.192*y - 26.876)) < 0.8) return c.set(stud ? 0xb08d45 : 0x8a6a35);   // plaque-reliquaire dorsale
+    if(z > -16.4 && z < -11 && x > 8.6 && x < 11.6 && y > 21.3 && y < 27.7) return c.set(stud ? 0xb08d45 : 0x8a6a35);       // seconde plaque dorsale
+    if(y > 22 && t > -25 && t < -6 && ra < 3.4) return c.set(0x2a211b);                                                      // gants de cuir
+    if(y > 23 && rr > 7) return c.set(y < 27.5 && rr > 8.5 ? 0x3b2b20 : 0x55575c);                                         // brassards de cuir, épaulières de fer
+    if(y > 27.5) return lerpHex(c, 0x5e1a17, 0x461310, noise(x*2, y*2, z*2) + 0.5);                                         // camail pourpre
+    if(y > 19 && y < 22.5) return c.set(0x3b2b20);                                                                           // ceinturon et cartouchières
+    if(y < 2.5) return c.set(0x3b2b20);                                                                                      // bottes
+    if(fwd < -3 || Math.abs(side) > 7 || (x > 18.3 && z < 0)){ lerpHex(c, 0x2a1f1c, 0x4a1512, (y - 2)/14); return c.multiplyScalar(1 - 0.15*n); }   // cape rouge sang séché
+    lerpHex(c, 0x4e3e2e, 0xb3a688, (y - 2.5)/12); c.lerp(DIRT, n*0.35);                                                      // robe de lin, crottée et tachée
+  });
+}
+// War Prophet (Pèlerins) : peinture fine par pièce, repérée dans les coordonnées du maillage (face vers +z, dos chargé de cloches vers -z, pieds en y = 0)
+function paint_warprophet(scenes){
+  const A = new THREE.Vector3(13.1, 22.98, -30.61), D = new THREE.Vector3(0.7249, 0.265, -0.6359);   // axe de la hampe du pic de guerre
+  const p = new THREE.Vector3(), DIRT = new THREE.Color(0x5c4a36); let conv = null, geo = null;
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    p.set(x, y, z).sub(A); const t = p.dot(D), r = p.addScaledVector(D, -t).length(), n = Math.max(0, noise(x, y, z)), stud = conv[i] > 0.3;
+    if(r < 1.08 && t > -23 && t < 17){ if(t > -1) return c.set(Math.sin(t*5) > 0 ? 0x3b2b20 : 0x2e2119); return lerpHex(c, 0x4e3420, 0x3a2616, noise(x*3, y*3, z*3) + 0.5); }   // hampe : bois, poignée gainée de cuir
+    if(x < -2.6) return c.set(stud ? 0x8a8d92 : 0x55575c);                                                              // tête de pic et contrepoids en fer
+    if(x > 16.5 && z > -12 && y > 12 && y < 26.8){                                                                      // bannière de parchemin
+      if((x - 20.8)**2 + (y - 19.6)**2 < 0.6) return c.set(0x7a1a14);                                                    // sceau de cire
+      return lerpHex(c, 0xcfc0a0, 0x8a7656, n*1.2 + Math.max(0, 14.5 - y)*0.25);
+    }
+    if((y > 12.5 && z < -23) || (y > 24 && y < 33 && z < -21.5 && x > 9 && x < 23) || (x > 18.5 && z < -20.5 && y > 12 && y < 24)){   // cloches dans le dos
+      if(y > 29.8 && y < 33.8 && x > 11 && x < 18 && z > -24) return c.set(0x8a7a55);                                   // corde qui les retient
+      return lerpHex(c, 0x9a7434, 0x5f7a5c, Math.max(0, noise(x*1.5, y*1.5, z*1.5))*0.9);                                 // bronze, vert-de-gris
+    }
+    if(y > 29.8 && y < 33.8 && x > 11 && x < 18 && z < -20) return c.set(0x8a7a55);                                     // corde de chanvre
+    if(y > 29.3 && y < 31.2 && x > 9.5 && x < 17.5 && z > -20) return lerpHex(c, 0x5e1a17, 0x461310, noise(x*2, y*2, z*2) + 0.5);   // écharpe pourpre
+    if(y > 30.8 && x > 10 && x < 17.5 && z > -21.5){                                                                    // tête
+      if(y > 36.3 || z < -19.3) return c.set(0x2e231c);                                                                  // cheveux ras
+      return lerpHex(c, 0xb8a493, 0x9c7f72, n*1.5);                                                                      // visage pâle
+    }
+    if((y > 29.5 && (x < 10 || x > 17.5 || y > 37)) || (z < -19.5 && y > 31)) return c.set(stud ? 0xb08d45 : 0x4e3420);   // croix-reliquaires de bois, clous de laiton
+    if(y > 19.3 && y < 21.5) return c.set(x > 12 && x < 14.3 && z > -14.6 ? 0xb08d45 : 0x3b2b20);                      // ceinturon, étoile de laiton
+    if(y >= 21.5) return c.set(stud ? 0x8a8d92 : 0x6d7075);                                                             // armure d'acier (plastron, bras)
+    if(((x > 5.3 && x < 10.3) || (x > 14.8 && x < 20.8)) && y > 8.8 && y < 19.5 && z > -17) return c.set(0x55575c);    // tassettes de fer
+    if(x > 10.9 && x < 12.8 && z > -13 && y < 19.3) return c.set(0xd4c8a8);                                             // chapelet d'os
+    if(y < 1.6) return c.set(0x3b2b20);                                                                                  // bottes
+    lerpHex(c, 0x4e3e2e, 0xb3a688, (y - 1.6)/12); c.lerp(DIRT, n*0.35);                                                 // robe de lin, crottée et tachée
+  });
+}
+// Communicant Anti-Tank Hunter (Pèlerins) : peinture fine par pièce, repérée dans les coordonnées du maillage (face vers +z, fusil pointé vers +x+z, pieds en y = 0)
+function paint_cath(scenes){
+  const G = new THREE.Vector3(20.49, 27.14, 54.78), D = new THREE.Vector3(0.7012, -0.3918, 0.5957);   // axe du fusil antichar
+  const E1 = new THREE.Vector3(0.2986, 0.92, 0.2537), E2 = new THREE.Vector3(-0.6475, 0, 0.7621);     // repère de section de la crosse
+  const ARMS = [[-7.5, 46.5, 28, -11.5, 39.5, 28.5], [-11.5, 39.5, 28.5, 0.5, 36, 35.5], [7.5, 46.5, 28.5, 9.5, 40, 31.5], [9.5, 40, 31.5, 9.5, 32.5, 45.5], [0.5, 36, 35.5, 2.2, 34.6, 36.2]];   // bras : épaule-coude-main
+  const p = new THREE.Vector3(); let conv = null, geo = null;
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  const seg = (x, y, z, s) => { const dx = s[3] - s[0], dy = s[4] - s[1], dz = s[5] - s[2], u = Math.max(0, Math.min(1, ((x - s[0])*dx + (y - s[1])*dy + (z - s[2])*dz)/(dx*dx + dy*dy + dz*dz)));
+    return Math.hypot(x - s[0] - u*dx, y - s[1] - u*dy, z - s[2] - u*dz); };
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    p.set(x, y, z).sub(G); const t = p.dot(D), a = p.dot(E1), b = p.dot(E2), r = Math.sqrt(Math.max(0, p.lengthSq() - t*t)), n = Math.max(0, noise(x, y, z)), stud = conv[i] > 0.2;
+    const k = (y - 4)/18, dl = Math.hypot(x - (-1.5 - 1.3*k), z - (27.2 + 2.8*k)), dr = Math.hypot(x - (8.5 - 3.1*k), z - (34 + 0.5*k)), leg = Math.min(dl, dr);   // axes des jambes
+    let arm = 1e9; for(const s of ARMS) arm = Math.min(arm, seg(x, y, z, s));
+    if(t >= -22 && t < 21 && r < 2.0) return c.set(stud ? 0x8a8d92 : 0x3c3e42);                                        // canon bruni
+    if(y > 36.3 && y < 39.8 && arm > 1.7 && Math.hypot(x - 1.5, z - 31.5) < 8) return y < 37.2 ? c.set(0x3b2b20) : lerpHex(c, 0xb08d45, 0x8a6a35, n*1.5);   // cartouchière : ceinture, obus de laiton
+    if(arm < 2.3) return lerpHex(c, 0xb8a493, 0x9c7f72, n*1.5);                                                           // bras nus, meurtris
+    if((t >= -22 && t < 21 && r < 2.7) || (t > -43 && t < -22 && ((b > -2.1 && b < 2.0 && a > -1.8 && a < 4.2) || (Math.abs(b) < 1.0 && a > -4.8 && a <= -1.8)))){   // fusil antichar
+      if(t < -30) return lerpHex(c, 0x4e3420, 0x3a2616, noise(x*3, y*3, z*3) + 0.5);                                     // crosse en bois
+      return c.set(stud ? 0x8a8d92 : (t > -8 ? 0x3c3e42 : 0x55575c));                                                     // boîtier de fer, manchon
+    }
+    if(y > 50.3) return c.set(stud ? 0xb08d45 : 0x55575c);                                                                // heaume-masque riveté
+    if(y < 3.5) return c.set(stud ? 0x6d7075 : 0x3b2b20);                                                                 // sabots ferrés
+    if(y < 21.5 && leg < 4.5){
+      if(y > 16) return c.set(stud ? 0x8a8d92 : 0x55575c);                                                                // genouillères de fer
+      lerpHex(c, 0xb3a688, 0x4e3e2e, (16 - y)/12); return c.multiplyScalar(1 - 0.3*n);                                  // bandes de lin crottées
+    }
+    if(y < 30.5 && leg < 3.4) return c.set(stud ? 0x8a8d92 : 0x3b2b20);                                                  // sangles de cuisse cloutées
+    if(y < 36.3 && x > -3.2 && x < 3.2 && z > 31) return lerpHex(c, 0xb08d45, 0x8a6a35, n*1.5);                         // chapelet d'obus devant
+    if(y < 36.3 && y > 30.5 && z < 29.5) return c.set(stud ? 0x8a8d92 : 0x55575c);                                       // plaque de reins rivetée
+    if(y < 36.3) return lerpHex(c, 0xb3a688, 0x5c4a36, n*0.6 + Math.max(0, 30 - y)*0.08);                                // pagne de toile sale
+    if(stud) return c.set(0x55575c);                                                                                       // anneaux de fer percés dans la chair
+    lerpHex(c, 0xb8a493, 0x9c7f72, n*1.5);                                                                                // peau nue, pâle et meurtrie
+  });
+}
+// Pèlerin de tranchée n°1 : peinture fine par pièce (face vers +z, pieds en y = 0) ; capuche et cape pourpres, tabard de lin
+function paint_pilgrim_1(scenes){
+  const C = [-48.83, 22.24, -30.27], SN = [0.9537, 0.1305, -0.271], SA = [-0.2268, -0.28, -0.9328], SB = [-0.1976, 0.9511, -0.2375];   // repère du bouclier
+  const ARMS = [[-3.26, 3.26, 2.68, -2.2], [-2.65, -1.66, 2.08, 2.89]];                  // croix du bouclier (coordonnées dans son plan)
+  const M = [-46.2, 22.3, -22.2], S = [-66.0, 21.0, -33.5];                              // fusil : bouche -> crosse
+  const RL = Math.sqrt((S[0]-M[0])*(S[0]-M[0]) + (S[1]-M[1])*(S[1]-M[1]) + (S[2]-M[2])*(S[2]-M[2])), RD = [(S[0]-M[0])/RL, (S[1]-M[1])/RL, (S[2]-M[2])/RL];
+  const HANDS = [[-60.0, 21.6, -30.6, 1.9], [-52.4, 22.0, -28.0, 1.8]];                   // mains sur le fusil
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  const seg2 = (u, v, s) => { const dx = s[2] - s[0], dy = s[3] - s[1], t = Math.min(1, Math.max(0, ((u - s[0])*dx + (v - s[1])*dy)/(dx*dx + dy*dy))); return Math.sqrt((u - s[0] - t*dx)*(u - s[0] - t*dx) + (v - s[1] - t*dy)*(v - s[1] - t*dy)); };
+  let conv = null, geo = null;
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    const stud = conv[i] > 0.1, qx = x - C[0], qy = y - C[1], qz = z - C[2];
+    const d = qx*SN[0] + qy*SN[1] + qz*SN[2], A = qx*SA[0] + qy*SA[1] + qz*SA[2], B = qx*SB[0] + qy*SB[1] + qz*SB[2];
+    if(d > -1.6 && Math.abs(A) < 10.5 && Math.abs(B) < 8.2 && x > -51.5){                // bouclier : lin peint, croix pourpre, rivets, revers en bois
+      if(stud) return c.set(0xb08d45);
+      if(d > -0.4 && Math.min(seg2(A, B, ARMS[0]), seg2(A, B, ARMS[1])) < 0.45) return c.set(0x5e1a17);
+      if(d < -0.5) return c.set(0x4e3420);
+      return lerpHex(c, 0xb3a688, 0x5c4a36, Math.max(0, noise(x*2, y*2, z*2))*0.8);
+    }
+    const mx = x - M[0], my = y - M[1], mz = z - M[2], t = mx*RD[0] + my*RD[1] + mz*RD[2];
+    const r = Math.sqrt(Math.max(0, mx*mx + my*my + mz*mz - t*t));
+    for(const h of HANDS){ const hx = x - h[0], hy = y - h[1], hz = z - h[2]; if(hx*hx + hy*hy + hz*hz < h[3]*h[3] && r > 0.9) return c.set(0xb8a493); }   // mains
+    if(t > -0.5 && t < RL + 1 && r < (t < 15 ? 1.1 : 1.9)){                               // fusil : pompe et crosse en bois, canon en fer
+      if((x > -55 && x < -51.3) || x < -59.5) return c.set(0x4e3420);
+      return c.set(stud ? 0x8a8d92 : 0x55575c);
+    }
+    if(y > 33.6 && y < 38.2 && Math.abs(x + 55.6) < 0.8 && z > -30.7) return c.set(0xb08d45);   // croix frontale en laiton
+    if(y > 33.7) return stud ? c.set(0xb08d45) : lerpHex(c, 0x5e1a17, 0x461310, noise(x, y, z) + 0.5);   // capuche pointue pourpre
+    if(y > 26.8 && x > -58.6 && x < -53 && z > -38) return c.set(stud ? 0xb08d45 : (conv[i] < -0.08 ? 0x2a2a2c : 0x55575c));   // masque de fer percé
+    if(x < -60.2 && y > 8.5 && y < 19.6 && z > -37.5) return c.set(stud ? 0x8a8d92 : (x > -62.3 && y > 12.5 ? 0x3b2b20 : 0x55575c));   // poignée gainée, masse et chaîne
+    if(y > 23.5 && x < -59 && z > -38) return c.set(stud ? 0xb08d45 : 0x6d7075);          // épaulière
+    if(z < -38.3 && ((Math.abs(x + 56.1) < 0.55 && y > 20.8 && y < 25.7) || (Math.abs(y - 24) < 0.6 && Math.abs(x + 56) < 2))) return c.set(0xd4c8a8);   // croix brodée de la cape
+    if(z < -38.3 && y > 9.5 && y < 28) return lerpHex(c, 0x5e1a17, 0x461310, noise(x, y, z) + 0.5);   // cape pourpre
+    if(y > 23.2 && y < 27.5) return c.set(stud ? 0xb08d45 : 0x6d7075);                    // gorgerin riveté
+    if(y > 17.6 && y < 19.6) return c.set(stud ? 0xb08d45 : 0x3b2b20);                    // ceinture
+    if(x > -58.3 && x < -52.8 && y > 10.5 && y < 17.6 && z > -33) return lerpHex(c, 0xb3a688, 0x5c4a36, Math.max(0, noise(x, y, z))*0.6);   // tabard de lin taché
+    if(y < 5.6) return lerpHex(c, 0x6e5a48, 0x9c8574, y/3);                               // jambes et pieds nus
+    lerpHex(c, 0x4e3e2e, 0x8a7c62, (y - 5)/8);                                            // chausses de toile, bas crotté
+  });
+}
+// Pèlerin de tranchée n°2 : peinture fine par pièce (face vers +z, pieds en y = 0) ; capuche bordeaux, cape de lin, tabard pourpre
+function paint_pilgrim_2(scenes){
+  const nrm = v => { const l = Math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]); return [v[0]/l, v[1]/l, v[2]/l]; };
+  const SC = [-11.82, 19.17, -32.43], SN = nrm([0.961, 0.113, -0.252]);                        // plan du bouclier
+  const CROSS = [[-12.39, 23.83, -32.50, -12.21, 16.11, -35.28], [-11.40, 19.17, -30.83, -13.13, 20.83, -36.67]];   // croix du bouclier
+  const M = [-8.2, 18.9, -25.9], RD0 = [-31.8 + 8.2, 18.3 - 18.9, -35.6 + 25.9];               // fusil : bouche -> crosse
+  const RL = Math.sqrt(RD0[0]*RD0[0] + RD0[1]*RD0[1] + RD0[2]*RD0[2]);
+  const RD = nrm(RD0);
+  const HANDS = [[-24.8, 17.8, -32.9, 1.9], [-15.3, 18.6, -28.8, 1.8]];                         // mains sur le fusil
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  const seg3 = (x, y, z, s) => { const dx = s[3] - s[0], dy = s[4] - s[1], dz = s[5] - s[2], t = Math.min(1, Math.max(0, ((x - s[0])*dx + (y - s[1])*dy + (z - s[2])*dz)/(dx*dx + dy*dy + dz*dz)));
+    const ex = x - s[0] - t*dx, ey = y - s[1] - t*dy, ez = z - s[2] - t*dz; return Math.sqrt(ex*ex + ey*ey + ez*ez); };
+  let conv = null, geo = null;
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    const stud = conv[i] > 0.1, mx = x - M[0], my = y - M[1], mz = z - M[2], t = mx*RD[0] + my*RD[1] + mz*RD[2];
+    const r = Math.sqrt(Math.max(0, mx*mx + my*my + mz*mz - t*t));
+    for(const h of HANDS){ const hx = x - h[0], hy = y - h[1], hz = z - h[2]; if(hx*hx + hy*hy + hz*hz < h[3]*h[3] && r > 0.9) return lerpHex(c, 0xb8a493, 0x9c7f72, Math.max(0, noise(x*2, y*2, z*2))); }   // mains
+    if(t > -0.5 && t < RL + 1 && r < (x > -25 ? 1.1 : 2.0)){                                     // fusil : pompe et crosse en bois, canon en fer
+      if((x > -18.6 && x < -14.4) || x < -24.6) return c.set(0x4e3420);
+      return c.set(stud ? 0x8a8d92 : 0x55575c);
+    }
+    const d = (x - SC[0])*SN[0] + (y - SC[1])*SN[1] + (z - SC[2])*SN[2];
+    if(d > -1.6 && x > -15 && -z > 27.2 && -z < 38.2 && y > 11 && y < 26.8){                      // bouclier : lin peint, croix bordeaux, rivets, revers en bois
+      if(stud) return c.set(0xb08d45);
+      if(d > -0.4 && Math.min(seg3(x - SN[0]*d, y - SN[1]*d, z - SN[2]*d, CROSS[0]), seg3(x - SN[0]*d, y - SN[1]*d, z - SN[2]*d, CROSS[1])) < 0.45) return c.set(0x461310);
+      if(d < -0.5) return c.set(0x4e3420);
+      return lerpHex(c, 0xb3a688, 0x5c4a36, Math.max(0, noise(x*2, y*2, z*2))*0.8);
+    }
+    if(y > 31.2 && y < 35.8 && Math.abs(x + 19.9) < 0.8 && z > -31.0) return c.set(0xb08d45);    // croix frontale en laiton
+    if(y > 31.2) return stud ? c.set(0xb08d45) : lerpHex(c, 0x4a1614, 0x330e0c, noise(x, y, z) + 0.5);   // capuche pointue bordeaux
+    if(y > 24.4 && x > -23.4 && x < -16.6 && z > -39) return c.set(stud ? 0xb08d45 : (conv[i] < -0.08 ? 0x2a2a2c : 0x55575c));   // masque de fer percé
+    if(x < -25.5 && y > 19.8 && z > -40) return c.set(stud ? 0xb08d45 : 0x6d7075);              // épaulière
+    if(z < -41.5 && y > 18.3 && y < 23.6 && (Math.abs(x + 21.3) < 0.5 || (Math.abs(y - 22.7) < 0.55 && Math.abs(x + 21.4) < 2.1))) return c.set(0xb08d45);   // pendentif en croix dans le dos
+    if(z < -40.5 && y > 4.5 && y < 27.5) return lerpHex(c, 0x4e3e2e, 0xb3a688, (y - 4.5)/10);   // cape de lin, bas crotté
+    if(y > 20.3 && y < 22.3 && Math.abs(x + 20.3) < 1.3 && z > -33) return c.set(0xb08d45);     // cadenas sur la poitrine
+    if(y > 19.6 && y < 27.5) return c.set(stud ? 0xb08d45 : 0x6d7075);                          // gorgerin et plastron
+    if(x < -26.3 && y > 10.5 && y < 15.8) return c.set(stud ? 0x8a8d92 : 0x55575c);             // tête du fléau
+    if(y > 15.4 && y < 17.2) return c.set(stud ? 0xb08d45 : 0x3b2b20);                          // ceinture
+    if(x > -23.2 && x < -18.4 && y > 2.5 && y < 15.2 && z > -38 && !(z > -35 && y > 8)) return lerpHex(c, 0x5e1a17, 0x461310, noise(x, y, z) + 0.5);   // tabard pourpre
+    if(y < 5.8) return lerpHex(c, 0x6e5a48, 0x9c8574, y/3);                                     // jambes et pieds nus
+    lerpHex(c, 0x4e3e2e, 0x8a7c62, (y - 5)/8);                                                  // chausses de toile, bas crotté
+  });
+}
+// Pèlerin de tranchée n°3 (accroupi sur un rocher, face vers +z) : peinture fine par pièce ; capuche rouille inclinée, cape de toile brune
+function paint_pilgrim_3(scenes){
+  const SN = [0.7269, -0.1992, 0.6572], SO = -11.0;                                           // plan du bouclier (face avant : p·SN = SO)
+  const CROSS = [[12.13, 18.40, -24.58, 14.05, 11.50, -28.79], [10.70, 13.60, -24.45, 15.25, 16.30, -28.66]];   // croix du bouclier
+  const M = [8.3, 12.7, -18.1], RD0 = [5.9 - 8.3, 18.6 - 12.7, -35.0 + 18.1];                 // fusil : bouche -> crosse
+  const RL = Math.sqrt(RD0[0]*RD0[0] + RD0[1]*RD0[1] + RD0[2]*RD0[2]);
+  const RD = [RD0[0]/RL, RD0[1]/RL, RD0[2]/RL];
+  const HANDS = [[7.0, 14.6, -26.6, 1.8], [6.3, 17.6, -32.0, 1.9]];                           // mains sur le fusil
+  const AP = [10.4, 37.5, -26.9], HC = [11.5, 22.6, -32.5], CD0 = [11.5 - 10.4, 22.6 - 37.5, -32.5 + 26.9];   // capuche : pointe -> centre de la tête
+  const CL = Math.sqrt(CD0[0]*CD0[0] + CD0[1]*CD0[1] + CD0[2]*CD0[2]);
+  const CD = [CD0[0]/CL, CD0[1]/CL, CD0[2]/CL];
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  const seg3 = (x, y, z, s) => { const dx = s[3] - s[0], dy = s[4] - s[1], dz = s[5] - s[2], t = Math.min(1, Math.max(0, ((x - s[0])*dx + (y - s[1])*dy + (z - s[2])*dz)/(dx*dx + dy*dy + dz*dz)));
+    const ex = x - s[0] - t*dx, ey = y - s[1] - t*dy, ez = z - s[2] - t*dz; return Math.sqrt(ex*ex + ey*ey + ez*ez); };
+  let conv = null, geo = null;
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    const stud = conv[i] > 0.1, mx = x - M[0], my = y - M[1], mz = z - M[2], t = mx*RD[0] + my*RD[1] + mz*RD[2];
+    const r = Math.sqrt(Math.max(0, mx*mx + my*my + mz*mz - t*t));
+    for(const h of HANDS){ const hx = x - h[0], hy = y - h[1], hz = z - h[2]; if(hx*hx + hy*hy + hz*hz < h[3]*h[3] && r > 0.9) return lerpHex(c, 0xb8a493, 0x9c7f72, Math.max(0, noise(x*2, y*2, z*2))); }   // mains
+    if(t > -0.5 && t < RL + 1 && r < (z > -31 ? 1.1 : 2.0)){                                     // fusil : pompe et crosse en bois, canon en fer
+      if((z > -28.8 && z < -24.4) || z < -31.5) return c.set(0x4e3420);
+      return c.set(stud ? 0x8a8d92 : 0x55575c);
+    }
+    const d = x*SN[0] + y*SN[1] + z*SN[2] - SO;
+    if(d > -1.6 && x > 7.5 && y > 6 && y < 21.6 && z > -31.5 && z < -19){                       // bouclier : lin peint, croix pourpre, rivets, revers en bois
+      if(stud) return c.set(0xb08d45);
+      if(d < -0.9) return c.set(0x4e3420);
+      if(d > -0.4 && Math.min(seg3(x - SN[0]*d, y - SN[1]*d, z - SN[2]*d, CROSS[0]), seg3(x - SN[0]*d, y - SN[1]*d, z - SN[2]*d, CROSS[1])) < 0.45) return c.set(0x5e1a17);
+      return lerpHex(c, 0xb3a688, 0x5c4a36, Math.max(0, noise(x*2, y*2, z*2))*0.8);
+    }
+    const ax = x - AP[0], ay = y - AP[1], az = z - AP[2], ct = ax*CD[0] + ay*CD[1] + az*CD[2], cr = Math.sqrt(Math.max(0, ax*ax + ay*ay + az*az - ct*ct));
+    if(ct < 14 && cr < ct*0.33 + 1.0 && !(z > -32.2 && y < 26.5)) return stud ? c.set(0xb08d45) : lerpHex(c, 0x6b2a1c, 0x4a1c12, noise(x, y, z) + 0.5);   // capuche pointue rouille (inclinée)
+    const kx = x - HC[0], ky = y - HC[1], kz = z - HC[2];
+    if(kx*kx + ky*ky + kz*kz < 4.2*4.2 && y > 19.5) return c.set(stud ? 0xb08d45 : (conv[i] < -0.08 ? 0x2a2a2c : 0x55575c));   // masque de fer percé et heaume
+    if(x < 12.2 && y > 19.3 && z > -46 && z < -35.5) return c.set(stud ? 0xb08d45 : 0x6d7075);   // épaulière
+    const gx = x - 10.5, gy = y - 19.0, gz = z + 33.5;
+    if(gx*gx + gy*gy + gz*gz < 3.6*3.6) return c.set(stud ? 0xb08d45 : 0x6d7075);              // gorgerin et chaîne de poitrine
+    if(y < 4.4 && z > -45) return lerpHex(c, 0x4a4540, 0x6b6259, noise(x*1.5, y*1.5, z*1.5) + 0.5);   // rocher du socle
+    if(z < -40.5 && y > 6) return lerpHex(c, 0x3e3024, 0x7a6a52, (y - 6)/9);                  // cape de toile brune, bas crotté
+    if(y < 5.5) return lerpHex(c, 0x6e5a48, 0x9c8574, y/3);                                    // jambes et pieds nus
+    lerpHex(c, 0x4e3e2e, 0x8a7c62, (y - 5)/8);                                                 // chausses de toile, bas crotté
+  });
+}
+// Pèlerin de tranchée n°4 : peinture fine par pièce (face vers +z, pieds en y = 0) ; capuche pourpre, cape de laine sombre, tabard parchemin
+function paint_pilgrim_4(scenes){
+  const SN = [0.9533, 0.1104, -0.281], SO = 65.0;                                             // plan du bouclier (face avant : p·SN = SO)
+  const CROSS = [[54.74, 25.97, -34.94, 54.82, 18.47, -37.61], [55.73, 21.61, -33.28, 53.71, 23.06, -39.56]];   // croix du bouclier
+  const M = [60.4, 22.0, -29.4], RD0 = [35.6 - 60.4, 20.4 - 22.0, -36.5 + 29.4];              // fusil : bouche -> crosse
+  const RL = Math.sqrt(RD0[0]*RD0[0] + RD0[1]*RD0[1] + RD0[2]*RD0[2]);
+  const RD = [RD0[0]/RL, RD0[1]/RL, RD0[2]/RL];
+  const HANDS = [[42.5, 21.3, -34.5, 2.0], [52.8, 21.5, -31.6, 1.8]];                         // mains sur le fusil
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  const seg3 = (x, y, z, s) => { const dx = s[3] - s[0], dy = s[4] - s[1], dz = s[5] - s[2], t = Math.min(1, Math.max(0, ((x - s[0])*dx + (y - s[1])*dy + (z - s[2])*dz)/(dx*dx + dy*dy + dz*dz)));
+    const ex = x - s[0] - t*dx, ey = y - s[1] - t*dy, ez = z - s[2] - t*dz; return Math.sqrt(ex*ex + ey*ey + ez*ez); };
+  let conv = null, geo = null;
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    const stud = conv[i] > 0.1, mx = x - M[0], my = y - M[1], mz = z - M[2], t = mx*RD[0] + my*RD[1] + mz*RD[2];
+    const r = Math.sqrt(Math.max(0, mx*mx + my*my + mz*mz - t*t));
+    for(const h of HANDS){ const hx = x - h[0], hy = y - h[1], hz = z - h[2]; if(hx*hx + hy*hy + hz*hz < h[3]*h[3] && r > 0.9) return lerpHex(c, 0xb8a493, 0x9c7f72, Math.max(0, noise(x*2, y*2, z*2))); }   // mains
+    if(t > -0.5 && t < RL + 1 && r < (x > 43 ? 1.1 : 2.0)){                                     // fusil : pompe et crosse en bois, canon en fer
+      if((x > 50.4 && x < 54.4) || x < 42.8) return c.set(0x4e3420);
+      return c.set(stud ? 0x8a8d92 : 0x55575c);
+    }
+    const d = x*SN[0] + y*SN[1] + z*SN[2] - SO;
+    if(d > -2.2 && x > 51.2 && -z > 29.5 && -z < 41.8 && y > 13.3 && y < 28.8){                 // bouclier : lin peint, croix pourpre, rivets, revers en bois
+      if(stud) return c.set(0xb08d45);
+      if(d < -0.9) return c.set(0x4e3420);
+      if(d > -0.4 && Math.min(seg3(x - SN[0]*d, y - SN[1]*d, z - SN[2]*d, CROSS[0]), seg3(x - SN[0]*d, y - SN[1]*d, z - SN[2]*d, CROSS[1])) < 0.45) return c.set(0x5e1a17);
+      return lerpHex(c, 0xb3a688, 0x5c4a36, Math.max(0, noise(x*2, y*2, z*2))*0.8);
+    }
+    if(y > 32.6 && y < 36.4 && Math.abs(x - 46.1) < 0.7 && z > -37.0) return c.set(0xb08d45);   // croix frontale en laiton
+    if(y > 32.4) return stud ? c.set(0xb08d45) : lerpHex(c, 0x5e1a17, 0x461310, noise(x, y, z) + 0.5);   // capuche pointue pourpre
+    if(y > 27.6 && x > 43.2 && x < 49 && z > -42.5) return c.set(stud ? 0xb08d45 : (conv[i] < -0.08 ? 0x2a2a2c : 0x55575c));   // masque de fer percé
+    if(x < 36.8 && y > 9 && y < 17) return c.set(stud ? 0x8a8d92 : 0x55575c);                  // têtes du fléau
+    if(x < 42 && y > 21.9 && z > -42) return c.set(stud ? 0xb08d45 : 0x6d7075);                // épaulière
+    if(z < -42.3 && y > 16.8 && y < 23 && (Math.abs(x - 45.3) < 0.5 || (Math.abs(y - 21.8) < 0.55 && Math.abs(x - 45.3) < 2.6))) return c.set(0xb08d45);   // pendentif en croix dans le dos
+    if(z < -41.8 && y > 5.5 && y < 28.5) return lerpHex(c, 0x2e2622, 0x4a4038, (y - 5.5)/10);   // cape de laine sombre, bas crotté
+    if(y > 24.2 && y < 26.2 && Math.abs(x - 46.5) < 1.1 && z > -35.5) return c.set(0xb08d45);   // cadenas sur la poitrine
+    if(y > 21.6 && y < 28.6) return c.set(stud ? 0xb08d45 : 0x6d7075);                         // gorgerin et plastron
+    if(y > 17.6 && y < 19.7) return c.set(stud ? 0xb08d45 : 0x3b2b20);                         // ceinture
+    if(x > 45.2 && x < 48.6 && y > 7.8 && y < 17.6 && z > -36.5) return lerpHex(c, 0xcfc0a0, 0x5c4a36, Math.max(0, noise(x, y, z))*0.6);   // tabard parchemin taché
+    if(y < 5.8) return lerpHex(c, 0x6e5a48, 0x9c8574, y/3);                                    // jambes et pieds nus
+    lerpHex(c, 0x4e3e2e, 0x8a7c62, (y - 5)/8);                                                 // chausses de toile, bas crotté
+  });
+}
+// Nonne stigmatisée : armure à pointes ensanglantée, voile-guimpe, coordonnées brutes du maillage (face vers -z, pieds en y ≈ -6.6)
+function paint_stigmaticnun(scenes){
+  const SA = new THREE.Vector3(20.3, -5.5, -4.0), SD = new THREE.Vector3(-0.13, 1.0, 0.85).normalize();   // axe de l'épée (depuis la pointe)
+  const HC = new THREE.Vector3(10.28, 26.18, 12.47);   // centre du heaume (r 2.67)
+  const p = new THREE.Vector3(), q = new THREE.Vector3(); let conv = null, geo = null;
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  const blood = (x, y, z) => Math.max(0, noise(x*2.6, y*0.35, z*2.6) - 0.3)*2.2;   // coulures de sang verticales
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    const spike = conv[i] > 0.3;
+    p.set(x, y, z); const st = q.copy(p).sub(SA).dot(SD), sr = q.addScaledVector(SD, -st).length();
+    if(x > 15 && sr < 1.1 && st < 15.6) return lerpHex(c, 0x9a9ca0, 0x6d7075, Math.abs(noise(x*4, y*4, z*4)));        // lame de l'épée
+    if(x > 14.5 && sr < 3.2 && st >= 15.6 && st < 16.9) return c.set(0x55575c);                                         // garde
+    if(x > 14.5 && sr < 1.0 && st >= 16.9 && st < 21) return c.set(0x3b2b20);                                           // fusée de cuir
+    if(x < 4.6 && y > 1.5 && y < 7.6 && z > 12.6) return c.set(x < 3.4 ? 0x55575c : 0x4e3420);                                       // pistolet : canon de fer, crosse de bois
+    const dh = p.distanceTo(HC);
+    if(dh < 3.05 && y > 22.8) return spike ? c.set(0x8a8d92) : lerpHex(c, 0x6d7075, 0x5a0f0c, blood(x, y, z)*1.4);   // heaume, larmes de sang
+    if(y > 23.2 && (z < 10.4 || dh > 5.0)) return c.set(spike ? 0xc9a65a : 0xb08d45);                                  // liseré de laiton du voile
+    if(y > 23.2) return spike ? c.set(0xb08d45) : lerpHex(c, 0xd8ceb4, 0xb3a688, noise(x*2, y*2, z*2) + 0.5);         // voile-guimpe crème
+    if(Math.abs(x - 11.3) < 0.7 && y > 19.8 && y < 21.4 && z < 10.5) return c.set(0xb08d45);                           // médaillon-reliquaire
+    if(z > 14.2 && y > 3 && y < 15.5 && x > 6) return y > 6.5 ? lerpHex(c, 0x1e1a1a, 0x2e2626, noise(x, y, z) + 0.5) : lerpHex(c, 0x3a2e24, 0x1e1a1a, (y - 3)/3.5);   // habit noir, bas crotté
+    const mail = (x > 14.8 && x < 18 && y > 15 && y < 18.5) || (x > 3.8 && x < 7 && y > 13.8 && y < 17.3) || (Math.abs(x - 12.7) < 2.1 && y > 8.2 && y < 10.8 && z < 10);
+    if(mail && !spike) return lerpHex(c, 0x3c3e42, 0x6d7075, Math.abs(noise(x*5, y*5, z*5))*1.5);                      // cotte de mailles (bras, entrejambe)
+    const b = blood(x, y, z);
+    if(spike) return lerpHex(c, 0x9a9ca0, 0x7a1a14, b*1.2);                                                              // pointes (stigmates)
+    if(y < -4) return c.set(0x4a4c50);                                                                                   // solerets
+    if(b > 0) return lerpHex(c, 0x55575c, 0x5a0f0c, b*1.3);                                                              // armure de fer, sang
+    lerpHex(c, 0x55575c, 0x6d7075, noise(x*0.7, y*0.7, z*0.7) + 0.5);                                                   // armure de fer ternie
+  });
+}
+// Prisonnier ecclésiastique 1 : peinture fine par pièce, coordonnées brutes du maillage (face vers +z, pieds en y ≈ 119)
+function paint_prisoner_1(scenes){
+  const A = new THREE.Vector3(48.2, 139.5, 4.5), D = new THREE.Vector3(52.5, 149.8, 9.5).sub(A), LEN = D.length(); D.normalize();   // axe de la bombe dorsale
+  const BA = new THREE.Vector3(51.0, 133.6, 16.0), BD = new THREE.Vector3(61.5, 135.3, 8.5).sub(BA), BL = BD.length(); BD.normalize();   // barre tenue à deux mains
+  const H = new THREE.Vector3(57.6, 147.3, 13.4);   // centre du casque-bombe
+  const p = new THREE.Vector3(), q = new THREE.Vector3(); let conv = null, geo = null;
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    const cv = conv[i], stud = cv > 0.18;
+    p.set(x, y, z); const t = q.copy(p).sub(A).dot(D), r = q.addScaledVector(D, -t).length();
+    if(t > LEN - 0.3 && r < 4.5 && y > 149) return c.set(stud ? 0x6d7075 : 0x55575c);                                   // ailettes de la bombe
+    if(t > -1 && t <= LEN && r < 3.6) return r > 3.05 ? c.set(0xb3a688) : lerpHex(c, 0x4a4f3a, 0x3a3d30, noise(x*2, y*2, z*2) + 0.5);   // bombe vert-de-gris, cordes
+    const tb = q.copy(p).sub(BA).dot(BD), rb = q.addScaledVector(BD, -tb).length();
+    if(tb > -0.8 && tb < BL + 0.8 && rb < 1.5) return c.set(stud ? 0x9a9ca0 : (tb < 1.2 || tb > BL - 1.2 || Math.abs(tb - BL/2) < 0.8) ? 0x55575c : 0x4e3420);   // barre de bois ferrée
+    const dh = p.distanceTo(H);
+    if(dh < 4.6 && y > 143.3){                                                                                           // casque-bombe à pointes
+      if(cv > 0.25) return c.set(0x8a8d92);                                                                              // pointes
+      if(y < 145.2) return dh < 3.7 ? lerpHex(c, 0xb8a493, 0x9c7f72, 0.4) : c.set(0x7a6030);                           // menton, bord de laiton
+      return c.set(0x3c3e42);                                                                                            // calotte de fer
+    }
+    if(x > 53 && z < 7.5 && y > 140.5 && y < 152) return (y > 148.5 && x > 56) ? c.set(0x55575c) : lerpHex(c, 0x4e3420, 0x3a2616, noise(x*3, y*3, z*3) + 0.5);   // planche dorsale, platine de serrure
+    if(z < 5 && y > 130 && y < 138.5 && x < 54.5) return c.set(x > 47.5 && x < 52 && z < 3 ? 0x8a6a35 : 0x4e3420);     // dévidoir de bois, fil de cuivre
+    if(cv > 0.12 && y > 137 && y < 147 && x > 49 && x < 59 && z > 6) return c.set(0xa8987a);                          // cordes sur le torse
+    if(y < 121) return c.set(0x9c8574);                                                                                  // pieds nus
+    if(y > 136.8 && y < 138.6) return c.set(0xb3a688);                                                                   // corde à la taille
+    if(y > 130.3 && y <= 136.8 && x > 49.5 && x < 58.5) return lerpHex(c, 0x4e3e2e, 0x8a7d62, (y - 130.3)/5);          // pagne crotté
+    lerpHex(c, 0xb8a493, 0x9c7f72, Math.max(0, noise(x*1.3, y*1.3, z*1.3))*1.5);                                       // peau pâle, meurtrie
+  });
+}
+// Prisonnier ecclésiastique 2 (qui court) : peinture fine par pièce, coordonnées brutes du maillage (face vers +z, socle en y ≈ 119)
+function paint_prisoner_2(scenes){
+  const A = new THREE.Vector3(52.6, 140.5, 10.9), D = new THREE.Vector3(49.4, 151.0, 15.2).sub(A), LEN = D.length(); D.normalize();   // axe de la bombe dorsale
+  const H = new THREE.Vector3(51.2, 148.65, 20.1);   // centre du casque-bombe (r 3.6)
+  const p = new THREE.Vector3(), q = new THREE.Vector3(); let conv = null, geo = null;
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); }
+    const cv = conv[i], stud = cv > 0.18;
+    p.set(x, y, z); const t = q.copy(p).sub(A).dot(D), r = q.addScaledVector(D, -t).length();
+    if(t > LEN - 0.5 && r < 4.5 && y > 150) return c.set(stud ? 0x6d7075 : 0x55575c);                                   // ailettes de la bombe
+    if(t > -2.5 && t <= LEN && r < 3.9 && z < A.z + t*D.z + 0.6 && !(x > 54.2 && y < 147.5))                           // bombe (moitié arrière), cordes
+      return (cv > 0.1 || r > 3.65) ? c.set(0xb3a688) : lerpHex(c, 0x4a4f3a, 0x3a3d30, noise(x*2, y*2, z*2) + 0.5);
+    if(p.distanceTo(H) < 4.8 && y > 145.2) return c.set(cv > 0.25 ? 0x8a8d92 : 0x3c3e42);                              // casque-bombe à pointes
+    if(x > 43 && x < 48.5 && y > 138.8 && y < 148.5 && z < 19.5) return lerpHex(c, 0x4e3420, 0x3a2616, noise(x*3, y*3, z*3) + 0.5);   // planche dorsale
+    if(z < 9 && y > 134 && y < 140.5 && x > 51) return c.set(z < 6.5 && x > 52.5 && x < 56.5 ? 0x8a6a35 : 0x4e3420);   // dévidoir de bois, fil de cuivre
+    if((z > 9 && y > 128.6 && y < 131.3 && x > 52.5) || (z < 9 && y > 124.2 && y < 127.1 && x > 51.3)) return c.set(stud ? 0x8a8d92 : 0x55575c);   // fers aux chevilles
+    if((z > 9 && x > 56.4 && y > 125 && y < 131.3) || (z < 9 && x < 51.8 && y > 122.2 && y < 127.1)) return c.set(stud ? 0x7a7d82 : 0x4a4c50);    // chaînons brisés
+    if((x > 56.3 && z < 9.6 && y > 140.8 && y < 145) || (x < 47 && z > 17 && z < 21.5 && y > 140.8 && y < 144.6)) return c.set(stud ? 0x8a8d92 : 0x55575c);   // fers aux poignets
+    if(y > 138.6 && y < 140.6) return c.set(0xb3a688);                                                                   // corde à la taille
+    if(y > 135.3 && y <= 138.6 && Math.abs(x - 52.8) < 0.6 + (y - 135.3)*1.05) return lerpHex(c, 0x4e3e2e, 0x8a7d62, (y - 135.3)/3);   // pagne crotté
+    if(cv > 0.12 && y > 140.6 && y < 147.5 && x > 47.5 && x < 56.5 && z > 12) return c.set(0xa8987a);                  // cordes sur le torse
+    if(y < 121.6) return lerpHex(c, 0x4a4038, 0x6b5d4c, noise(x*2, y*2, z*2) + 0.5);                                    // socle : gravats
+    if(y < 123.3) return c.set(0x9c8574);                                                                                // pieds nus
+    lerpHex(c, 0xb8a493, 0x9c7f72, Math.max(0, noise(x*1.3, y*1.3, z*1.3))*1.5);                                       // peau pâle, meurtrie
+  });
+}
+// Anchorite Shrine (Pèlerins) : peinture fine par pièce. Les pièces sont les composantes connexes du maillage
+// (sommets soudés par position), reconnues par un sommet-graine ; puis zones dans les coordonnées brutes (face vers +z, socle en y = 0)
+function paint_shrine(scenes){
+  const SEEDS = {arm:[487.08, 44.19, -501.42], base:[498.53, 5.51, -498.83], shL:[479.12, 46.38, -504.2], cell:[499.68, 67.45, -498.99],
+    leg:[498.35, 24.08, -500.14], spire:[497.42, 80.91, -496.48], body:[499.49, 29.93, -500.17], core:[502.39, 57.76, -504.33],
+    shR:[515.29, 43.55, -504.13], wheel:[534.18, 29.17, -502.8]};
+  const WC = [534.91, 31.18, -500.13], WA = [0.847, 0.218, -0.485];   // centre et axe de la roue
+  const DIRT = new THREE.Color(0x5c4a36); let conv = null, geo = null, part = null;
+  const noise = (x, y, z) => Math.sin(x*0.9 + z*0.4)*Math.sin(y*0.7 - x*0.3)*Math.sin(z*0.8 + y*0.25);
+  const parts = g => {   // union-find sur les faces, sommets soudés par position, puis nom de pièce par graine
+    const pos = g.attributes.position, n = pos.count, idx = g.index ? g.index.array : null, m = idx ? idx.length : n, key = new Map(), w = new Int32Array(n);
+    for(let i = 0; i < n; i++){ const k = pos.getX(i).toFixed(3) + ',' + pos.getY(i).toFixed(3) + ',' + pos.getZ(i).toFixed(3); if(!key.has(k)) key.set(k, key.size); w[i] = key.get(k); }
+    const par = new Int32Array(key.size).map((_, i) => i), find = a => { while(par[a] !== a){ par[a] = par[par[a]]; a = par[a]; } return a; };
+    for(let f = 0; f < m; f += 3){ const a = w[idx ? idx[f] : f], b = w[idx ? idx[f + 1] : f + 1], c = w[idx ? idx[f + 2] : f + 2]; par[find(a)] = find(b); par[find(b)] = find(c); }
+    const name = new Map();
+    for(const [nm, [sx, sy, sz]] of Object.entries(SEEDS)){ let best = 0, bd = Infinity;
+      for(let i = 0; i < n; i++){ const d = (pos.getX(i) - sx)**2 + (pos.getY(i) - sy)**2 + (pos.getZ(i) - sz)**2; if(d < bd){ bd = d; best = i; } }
+      name.set(find(w[best]), nm); }
+    const out = new Array(n); for(let i = 0; i < n; i++) out[i] = name.get(find(w[i])) || 'misc'; return out;
+  };
+  const metal = (c, stud, base) => c.set(stud ? 0xb08d45 : base);   // plaque de fer, rivets de laiton
+  const purple = (c, n) => lerpHex(c, 0x5e1a17, 0x461310, n + 0.5);
+  paintVertices(scenes[0], (c, x, y, z, i, g) => {
+    if(g !== geo){ geo = g; conv = vertexConvexity(g); part = parts(g); }
+    const pt = part[i], n = noise(x, y, z), cv = conv[i], stud = cv > 1.25;
+    if(pt === 'base') return lerpHex(c, 0x3e3226, 0x6e6456, n*0.8 + 0.45 + (y - 6)*0.05);                       // socle : terre et gravats
+    if(pt === 'spire'){                                                                                          // flèche gothique
+      if(stud || y > 101) return c.set(0xb08d45);                                                                 // crochets et pointe en laiton
+      if(y < 70.6) return c.set(0x8a6a35);                                                                        // anneau de base, bronze
+      if(y < 81) return lerpHex(c, 0x8c8474, 0x2e2a26, -cv*1.5);                                                  // remplages de pierre, creux sombres
+      return lerpHex(c, 0x45474c, 0x34353a, n + 0.5);                                                             // toit de plomb
+    }
+    if(pt === 'cell'){                                                                                           // cellule de l'anachorète
+      if(z < -510 && x > 493 && x < 507 && y > 54 && y < 64.5) return lerpHex(c, 0x1c1612, 0x6a4a22, (y - 54)/12);   // lucarne : intérieur sombre, lueur de cierge
+      if((x < 489.5 || x > 510.5) && Math.hypot(y - 62.8, z + 500) < 5) return metal(c, stud, 0x8a6a35);         // bossages latéraux en bronze
+      if(y < 53.5) return metal(c, stud, 0x55575c);                                                               // cerclage de fer
+      if(z > -491) return purple(c, n);                                                                           // suaire pourpre sur la façade
+      return lerpHex(c, 0x7d7466, 0x5f574c, n + 0.5);                                                             // pierre de la cellule
+    }
+    if(pt === 'core') return y > 58.5 ? metal(c, stud, 0x8a6a35) : c.set(0x3f4044);                              // carcasse interne, cheminées d'encensoir
+    if(pt === 'wheel'){                                                                                          // roue de supplice cloutée
+      const dx = x - WC[0], dy = y - WC[1], dz = z - WC[2], h = dx*WA[0] + dy*WA[1] + dz*WA[2], r = Math.hypot(dx - h*WA[0], dy - h*WA[1], dz - h*WA[2]);
+      if(r > 21.8 || (stud && r > 12)) return c.set(0x8a8d92);                                                   // pointes d'acier
+      if(r > 12.3) return c.set(Math.abs(r - 17) > 3 ? 0x55575c : 0x4e3420);                                      // jante en bois cerclée de fer
+      if(r < 4.5) return metal(c, stud, 0x55575c);                                                                // moyeu
+      return lerpHex(c, 0x4e3420, 0x3a2616, n + 0.5);                                                             // rayons
+    }
+    if(pt === 'arm') return metal(c, stud, 0x6d7075);                                                            // bras gauche : canon d'avant-bras
+    if(pt === 'leg'){                                                                                            // jambe avant
+      if(y < 15) return c.set(0x3f4044);                                                                          // soleret
+      if(y < 25) return metal(c, stud, 0x55575c);                                                                 // grève
+      return lerpHex(c, 0xb3a688, 0x5c4a36, n*0.6 + 0.2);                                                         // cuisse bandée de lin
+    }
+    if(pt === 'shL' || pt === 'shR'){                                                                            // épaulières et lambeaux
+      if(y > 52){
+        if(((pt === 'shL' && x < 476) || (pt === 'shR' && x > 524)) && Math.hypot(y - 60.5, z + 495) < 4.8) return c.set(0xb08d45);   // bossage de laiton
+        return metal(c, stud, 0x55575c);                                                                          // épaulière de fer
+      }
+      if(pt === 'shR' && z > -500.5 && y > 32) return metal(c, stud, 0x6d7075);                                   // bras droit armé
+      if(Math.sin(x*0.8 + z*1.1) > 0.88) return purple(c, n);                                                     // rubans pourpres
+      return lerpHex(c, 0xb3a688, 0x5c4a36, Math.max(0, n)*0.9 + (32 - y)/20);                                    // lambeaux de lin
+    }
+    if(pt === 'body'){                                                                                           // bassin, jambe arrière, robe en lambeaux
+      if(y > 44) return metal(c, stud, 0x55575c);                                                                 // plastron de bassin
+      if(z > -495 && x > 485 && x < 495.5 && y > 29.5 && y < 44) return c.set(0xcfc0a0);                         // tablette de prière (avant gauche)
+      if(z > -494 && x > 503.5 && x < 514 && y > 25.5 && y < 37.5) return c.set(0xcfc0a0);                       // icône (avant)
+      if(z > -495 && x > 496 && x < 511 && y > 33.5 && y < 42) return metal(c, stud, 0x8a6a35);                   // reliquaire de poitrine
+      if(z < -505 && x > 503.5 && x < 514.5 && y > 29.5 && y < 44.5) return c.set(0x77705f);                     // pierre tombale (dos)
+      if(z < -504.5 && x > 495.5 && x < 502.5 && y > 37.5 && y < 43.5) return c.set(0xcfc0a0);                   // sceau de parchemin (dos)
+      if(x < 497 && y < 33.5 && z > -497) return metal(c, stud, 0x55575c);                                        // grève gauche, plaques
+      if(y < 13.5) return c.set(0x3f4044);                                                                        // pieds
+      if(y > 20 && Math.sin(x*0.8 + z*1.1) > 0.88) return purple(c, n);                                           // rubans pourpres
+      lerpHex(c, 0x4e3e2e, 0xb3a688, (y - 13)/12); return c.lerp(DIRT, Math.max(0, n)*0.45);                      // robe de lin, bas crotté et taché
+    }
+    c.set(0x55575c);                                                                                             // éclats isolés : fer
   });
 }
 const MODELS = {};
@@ -1169,8 +1635,9 @@ function loadModel3d(name, spec){
   fromEmbedded().catch(() => tryBase(0)).then(scenes => {
     const g = new THREE.Group(); scenes.forEach(s => g.add(s));
     if(spec.rotX) g.rotation.x = spec.rotX;   // modèle exporté couché (axe vertical = Z) : on le redresse avant de le poser sur son socle
-    if(spec.paint) spec.paint(scenes);
-    g.traverse(o => { if(o.isMesh){ if(!spec.paint) o.material = new THREE.MeshStandardMaterial({color:spec.tint, roughness:0.65, metalness:0.1}); o.castShadow = true; o.receiveShadow = true; } });
+    const paint = (spec.paintBy && spec.paintBy[name]) || spec.paint;   // paintBy : une peinture par variante de sculpture
+    if(paint) paint(scenes);
+    g.traverse(o => { if(o.isMesh){ if(!paint) o.material = new THREE.MeshStandardMaterial({color:spec.tint, roughness:0.65, metalness:0.1}); o.castShadow = true; o.receiveShadow = true; } });
     const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3());
     const wrap = new THREE.Group(); g.position.set(-c.x, -box.min.y, -c.z); wrap.add(g); wrap.scale.setScalar(spec.scale); wrap.rotation.y = spec.rotY;
     m.group = wrap; m.height = (box.max.y - box.min.y)*spec.scale; m.state = 'ready';
