@@ -406,5 +406,15 @@
   "hl": 0.65,
   "grime": 0.55,
   "rust": 0
+ },
+ "ocre": {
+  "name": "fond d'or des icônes",
+  "base": "#a8823c",
+  "metal": 0.05,
+  "rough": 0.5,
+  "wash": 0.7,
+  "hl": 0.4,
+  "grime": 0.25,
+  "rust": 0
  }
 }
