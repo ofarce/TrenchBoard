@@ -1,0 +1,220 @@
+{
+ "note": "Recettes de peinture par zone. Clé = couleur de zone (pal des fichiers zones/). base : couleur de fond (sRGB) ; metal, rough : PBR ; wash : force du lavis dans les creux ; hl : éclaircissement des arêtes (brossage à sec) ; grime : salissure ; rust : rouille et vert-de-gris (métal). Clé = couleur de zone (zones par sommets) ou nom de zone (zones par règles).",
+ "#3b2b20": {
+  "name": "cuir sombre",
+  "base": "#4d3221",
+  "metal": 0,
+  "rough": 0.62,
+  "wash": 0.8,
+  "hl": 0.55,
+  "grime": 0.3
+ },
+ "#4e3e2e": {
+  "name": "toile brune",
+  "base": "#5f4b36",
+  "metal": 0,
+  "rough": 0.92,
+  "wash": 0.9,
+  "hl": 0.45,
+  "grime": 0.6
+ },
+ "#b08d45": {
+  "name": "laiton",
+  "base": "#b98b3c",
+  "metal": 0.6,
+  "rough": 0.38,
+  "wash": 0.85,
+  "hl": 0.85,
+  "grime": 0.3
+ },
+ "#b3a688": {
+  "name": "lin",
+  "base": "#cbb995",
+  "metal": 0,
+  "rough": 0.86,
+  "wash": 1.0,
+  "hl": 0.55,
+  "grime": 0.55
+ },
+ "#6d7075": {
+  "name": "acier",
+  "base": "#7c8086",
+  "metal": 0.55,
+  "rough": 0.42,
+  "wash": 0.9,
+  "hl": 0.95,
+  "grime": 0.35
+ },
+ "#2a2a2c": {
+  "name": "creux sombre",
+  "base": "#1d1d20",
+  "metal": 0.2,
+  "rough": 0.6,
+  "wash": 0.5,
+  "hl": 0.1,
+  "grime": 0
+ },
+ "#55575c": {
+  "name": "fer",
+  "base": "#5e6167",
+  "metal": 0.5,
+  "rough": 0.5,
+  "wash": 0.9,
+  "hl": 0.9,
+  "grime": 0.45
+ },
+ "#5e1a17": {
+  "name": "tissu pourpre",
+  "base": "#7d201b",
+  "metal": 0,
+  "rough": 0.88,
+  "wash": 0.95,
+  "hl": 0.5,
+  "grime": 0.35
+ },
+ "#8a8d92": {
+  "name": "acier poli",
+  "base": "#a6a9ae",
+  "metal": 0.65,
+  "rough": 0.34,
+  "wash": 0.6,
+  "hl": 0.9,
+  "grime": 0.2
+ },
+ "#d4c8a8": {
+  "name": "broderie claire",
+  "base": "#e2d6b2",
+  "metal": 0,
+  "rough": 0.8,
+  "wash": 0.7,
+  "hl": 0.35,
+  "grime": 0.3
+ },
+ "#b8a493": {
+  "name": "peau",
+  "base": "#c79c82",
+  "metal": 0,
+  "rough": 0.62,
+  "wash": 0.8,
+  "hl": 0.5,
+  "grime": 0.2
+ },
+ "#4e3420": {
+  "name": "bois",
+  "base": "#6c4529",
+  "metal": 0,
+  "rough": 0.7,
+  "wash": 0.85,
+  "hl": 0.5,
+  "grime": 0.3
+ },
+ "#6e5a48": {
+  "name": "peau crottée",
+  "base": "#9b7761",
+  "metal": 0,
+  "rough": 0.7,
+  "wash": 0.85,
+  "hl": 0.45,
+  "grime": 0.6
+ },
+ "jute": {
+  "name": "jute sombre (tabard)",
+  "base": "#4a453c",
+  "metal": 0,
+  "rough": 0.95,
+  "wash": 0.95,
+  "hl": 0.55,
+  "grime": 0.5,
+  "rust": 0
+ },
+ "cape": {
+  "name": "cape brun-noir",
+  "base": "#3a2e26",
+  "metal": 0,
+  "rough": 0.92,
+  "wash": 0.85,
+  "hl": 0.6,
+  "grime": 0.6,
+  "rust": 0
+ },
+ "bandes": {
+  "name": "bandages kaki",
+  "base": "#8c8463",
+  "metal": 0,
+  "rough": 0.9,
+  "wash": 1.0,
+  "hl": 0.5,
+  "grime": 0.5,
+  "rust": 0
+ },
+ "toile brune": {
+  "name": "toile des jambes",
+  "base": "#4f3f2e",
+  "metal": 0,
+  "rough": 0.92,
+  "wash": 1.0,
+  "hl": 0.5,
+  "grime": 0.7,
+  "rust": 0
+ },
+ "peau": {
+  "name": "peau",
+  "base": "#b88e72",
+  "metal": 0,
+  "rough": 0.62,
+  "wash": 0.85,
+  "hl": 0.45,
+  "grime": 0.75,
+  "rust": 0
+ },
+ "fer rouillé": {
+  "name": "fer rouillé",
+  "base": "#5d5650",
+  "metal": 0.55,
+  "rough": 0.55,
+  "wash": 0.9,
+  "hl": 0.85,
+  "grime": 0.2,
+  "rust": 1.0
+ },
+ "fer": {
+  "name": "fer sombre",
+  "base": "#55585d",
+  "metal": 0.6,
+  "rough": 0.45,
+  "wash": 0.9,
+  "hl": 0.95,
+  "grime": 0.2,
+  "rust": 0.35
+ },
+ "laiton": {
+  "name": "laiton",
+  "base": "#a8803a",
+  "metal": 0.7,
+  "rough": 0.35,
+  "wash": 0.85,
+  "hl": 0.9,
+  "grime": 0.1,
+  "rust": 0.25
+ },
+ "bois": {
+  "name": "bois du fusil",
+  "base": "#6e4126",
+  "metal": 0,
+  "rough": 0.5,
+  "wash": 0.8,
+  "hl": 0.5,
+  "grime": 0.15,
+  "rust": 0
+ },
+ "cuir": {
+  "name": "cuir",
+  "base": "#5c3b24",
+  "metal": 0,
+  "rough": 0.6,
+  "wash": 0.85,
+  "hl": 0.55,
+  "grime": 0.3,
+  "rust": 0
+ }
+}

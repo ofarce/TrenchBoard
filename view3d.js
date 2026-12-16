@@ -997,8 +997,8 @@ Object.assign(MODEL3D, {
   'Fly Thrall':G3(['flythrall_1', 'flythrall_2', 'flythrall_3'], 'thrall'),
   'Castigator':G3(['castigator'], 'pilgrim', {paint:paint_castigator}),
   'Lazarist Castigator':G3(['castigator'], 'pilgrim', {paint:paint_castigator}),
-  'Trench Pilgrim':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4'], 'pilgrim', {paintBy:{pilgrim_1:paint_pilgrim_1, pilgrim_2:paint_pilgrim_2, pilgrim_3:paint_pilgrim_3, pilgrim_4:paint_pilgrim_4}}),
-  'Leper-Pilgrims':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4'], 'pilgrim', {paintBy:{pilgrim_1:paint_pilgrim_1, pilgrim_2:paint_pilgrim_2, pilgrim_3:paint_pilgrim_3, pilgrim_4:paint_pilgrim_4}}),
+  'Trench Pilgrim':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4', 'pilgrim_5'], 'pilgrim', {paintBy:{pilgrim_1:paint_pilgrim_1, pilgrim_2:paint_pilgrim_2, pilgrim_3:paint_pilgrim_3, pilgrim_4:paint_pilgrim_4}}),
+  'Leper-Pilgrims':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4', 'pilgrim_5'], 'pilgrim', {paintBy:{pilgrim_1:paint_pilgrim_1, pilgrim_2:paint_pilgrim_2, pilgrim_3:paint_pilgrim_3, pilgrim_4:paint_pilgrim_4}}),
   'War Prophet':G3(['warprophet'], 'pilgrim', {paint:paint_warprophet}),
   'Observer':G3(['observer'], 'observer'),
   'Mamluk Faris':G3(['mamluk'], 'sultan'),
@@ -1645,9 +1645,14 @@ function paint_shrine(scenes){
 }
 const MODELS = {};
 const MODEL_BASES = ['public/models/', 'models/', '/models/', '/public/models/'];   // selon la racine du serveur local
+// Sculptures repeintes en textures (tools/minipaint/bake.py) : models3d/<clé>_hd.js remplace la peinture par sommets.
+// localStorage tc_hd = '0' revient à l'ancienne peinture pour comparer.
+const MODEL_HD = new Set(['pilgrim_1']);
+let MODEL_HD_ON = true; try { MODEL_HD_ON = localStorage.getItem('tc_hd') !== '0'; } catch(e) {}
 
-function loadModel3d(name, spec){
+function loadModel3d(key, spec){
   if(!spec) return null;
+  const name = MODEL_HD_ON && MODEL_HD.has(key) ? key + '_hd' : key;
   if(typeof THREE.GLTFLoader === 'undefined'){ if(!MODELS[name]){ MODELS[name] = {state:'error'}; if(typeof log === 'function') log('<small>Chargeur de modèles 3D (GLTFLoader) indisponible : connexion au CDN jsdelivr requise.</small>'); } return null; }
   let m = MODELS[name]; if(m) return m.state === 'ready' ? m : null;
   m = MODELS[name] = {state:'loading', group:null};
@@ -1662,10 +1667,12 @@ function loadModel3d(name, spec){
   fromEmbedded().catch(() => tryBase(0)).then(scenes => {
     const g = new THREE.Group(); scenes.forEach(s => g.add(s));
     if(spec.rotX) g.rotation.x = spec.rotX;   // modèle exporté couché (axe vertical = Z) : on le redresse avant de le poser sur son socle
-    const paint = (spec.paintBy && spec.paintBy[name]) || spec.paint;   // paintBy : une peinture par variante de sculpture
+    let textured = false; g.traverse(o => { if(o.isMesh && o.material && o.material.map) textured = true; });   // peinture cuite : on garde le matériau du fichier
+    const paint = textured ? null : (spec.paintBy && spec.paintBy[key]) || spec.paint;   // paintBy : une peinture par variante de sculpture
     if(paint) paint(scenes);
-    g.traverse(o => { if(o.isMesh){ if(!paint) o.material = new THREE.MeshStandardMaterial({color:spec.tint, roughness:0.65, metalness:0.1}); o.castShadow = true; o.receiveShadow = true; } });
+    g.traverse(o => { if(o.isMesh){ if(textured){ o.material.side = THREE.FrontSide; if(typeof shineMat === 'function') shineMat(o.material, 0.5); } else if(!paint) o.material = new THREE.MeshStandardMaterial({color:spec.tint, roughness:0.65, metalness:0.1}); o.castShadow = true; o.receiveShadow = true; } });
     const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3());
+    g.traverse(o => { const bc = o.userData && o.userData.baseCenter; if(bc){ c.x = bc[0]; c.z = bc[1]; } });   // figurine décentrée (arme tendue) : le socle suit les pieds
     const wrap = new THREE.Group(); g.position.set(-c.x, -box.min.y, -c.z); wrap.add(g); wrap.scale.setScalar(spec.scale); wrap.rotation.y = spec.rotY;
     m.group = wrap; m.height = (box.max.y - box.min.y)*spec.scale; m.state = 'ready';
   }).catch(e => { m.state = 'error'; console.warn('Modèle 3D indisponible :', name, e); if(typeof log === 'function') log(`<small>Modèle 3D « ${name} » introuvable : servez le dossier du jeu par un serveur local (http://…) et vérifiez <code>public/models/</code>. Figurine générique utilisée.</small>`); });
