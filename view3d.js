@@ -1075,10 +1075,10 @@ Object.assign(MODEL3D, {
   'Communicant Anti-Tank Hunter':G3(['cath'], 'communicant', {paint:paint_cath}),
   'Grail Thrall':G3(['thrall_1', 'thrall_2', 'thrall_3', 'thrall_4'], 'thrall'),
   'Fly Thrall':G3(['flythrall_1', 'flythrall_2', 'flythrall_3'], 'thrall'),
-  'Castigator':G3(['castigator'], 'pilgrim', {paint:paint_castigator}),
-  'Lazarist Castigator':G3(['castigator'], 'pilgrim', {paint:paint_castigator}),
-  'Trench Pilgrim':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4', 'pilgrim_5'], 'pilgrim', {paintBy:{pilgrim_1:paint_pilgrim_1, pilgrim_2:paint_pilgrim_2, pilgrim_3:paint_pilgrim_3, pilgrim_4:paint_pilgrim_4}}),
-  'Leper-Pilgrims':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4', 'pilgrim_5'], 'pilgrim', {paintBy:{pilgrim_1:paint_pilgrim_1, pilgrim_2:paint_pilgrim_2, pilgrim_3:paint_pilgrim_3, pilgrim_4:paint_pilgrim_4}}),
+  'Castigator':G3(['castigator', 'castigator_flail'], 'pilgrim', {paint:paint_castigator}),
+  'Lazarist Castigator':G3(['castigator', 'castigator_flail'], 'pilgrim', {paint:paint_castigator}),
+  'Trench Pilgrim':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4', 'pilgrim_5', 'pilgrim_6', 'pilgrim_7', 'pilgrim_8', 'pilgrim_9'], 'pilgrim', {paintBy:{pilgrim_1:paint_pilgrim_1, pilgrim_2:paint_pilgrim_2, pilgrim_3:paint_pilgrim_3, pilgrim_4:paint_pilgrim_4}}),
+  'Leper-Pilgrims':G3(['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4', 'pilgrim_5', 'pilgrim_6', 'pilgrim_7', 'pilgrim_8', 'pilgrim_9'], 'pilgrim', {paintBy:{pilgrim_1:paint_pilgrim_1, pilgrim_2:paint_pilgrim_2, pilgrim_3:paint_pilgrim_3, pilgrim_4:paint_pilgrim_4}}),
   'War Prophet':G3(['warprophet'], 'pilgrim', {paint:paint_warprophet}),
   'Observer':G3(['observer'], 'observer'),
   'Mamluk Faris':G3(['mamluk'], 'sultan'),
@@ -1175,6 +1175,12 @@ const modelKey = u => { const base = u.def.n.replace(/\s*\(.*\)\s*$/, ''), fid_ 
     key = u.ranged?.length ? 'mhi_mg' : /polearm|halberd|lochaber|spear|glaive/.test(meleeName) ? 'mhi_polearm' : 'mhi_hammer';
   else if(spec.keys.includes('anointed_flamer') && spec.keys.includes('anointed_axe'))
     key = u.ranged?.length || /flame|flamer|fire|torch/.test(rangedName + ' ' + meleeName) ? 'anointed_flamer' : 'anointed_axe';
+  else if(spec.keys.includes('pilgrim_6')){   // pèlerins au fusil à pompe et bouclier (pilgrim_6 à 9) ; les autres pour le reste de l'équipement
+    const pool = (u.ranged || []).some(id => /shotgun/.test(id)) || (u.shield && u.shield !== 'none') ? ['pilgrim_6', 'pilgrim_7', 'pilgrim_8', 'pilgrim_9'] : ['pilgrim_1', 'pilgrim_2', 'pilgrim_3', 'pilgrim_4', 'pilgrim_5'];
+    key = pool[u.id % pool.length];
+  }
+  else if(spec.keys.includes('castigator_flail'))   // le Castigator au Punt Gun, ou celui au bouclier et au fléau
+    key = (u.ranged || []).includes('punt') ? 'castigator' : 'castigator_flail';
   else if(spec.keys.includes('sniper_mg') && spec.keys.includes('sniper_s'))
     key = /machine gun|machinegun|\bmg\b/.test(rangedName) ? 'sniper_mg' : 'sniper_s';
   return {key, spec}; };

@@ -13,6 +13,8 @@ du numpy sur les coordonnées du STL (mm, Z vers le haut, Y vers le dos, -Y = fa
   noise(cell, seed)            bruit lissé entre 0 et 1, grain cell en mm (ou [cx, cy, cz] : grain étiré, coulures)
   cyl(c, a)                    (hauteur, rayon, angle en degrés) autour de l'axe passant par c, de direction a
   part('nom', ...)             sommets des pièces nommées (modèle assemblé de plusieurs STL, spec 'parts')
+  blob(m, nmin, nmax)          sommets de m dont la composante connexe (dans m) compte entre nmin et nmax sommets :
+                               sépare une croix en relief de ses rivets, un fléau de sa chaîne…
 La spec peut aussi donner 'defs' : [nom, expression] évaluées dans l'ordre avant les règles, puis
 utilisables par nom (repère local d'une arme, distance à un axe…).
 Les fichiers sont écrits à la main pour ce projet : ils sont évalués tels quels.
@@ -73,6 +75,18 @@ def grain(P, N, F, smooth=6):
     return c
 
 
+def _blob(F, m, nmin=0, nmax=np.inf):
+    m = np.asarray(m, bool); E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); E = E[m[E[:, 0]] & m[E[:, 1]]]
+    lab = np.arange(len(m))
+    while True:
+        new = lab.copy(); mn = np.minimum(lab[E[:, 0]], lab[E[:, 1]])
+        np.minimum.at(new, E[:, 0], mn); np.minimum.at(new, E[:, 1], mn); new = new[new][new]
+        if (new == lab).all(): break
+        lab = new
+    cnt = np.bincount(lab[m], minlength=len(m))[lab]
+    return m & (cnt >= nmin) & (cnt <= nmax)
+
+
 def _cyl(P, c, a):
     """Coordonnées cylindriques autour de l'axe (c, a) : hauteur le long de a, rayon, angle en degrés
     (0 = vers le haut du monde projeté sur le plan, sens direct autour de a)."""
@@ -93,7 +107,7 @@ def zones(spec, P, N, F=None, part=None):
                box=lambda x0, x1, y0, y1, z0, z1: lim(x, x0, x1) & lim(y, y0, y1) & lim(z, z0, z1),
                ball=lambda cx, cy, cz, r: (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < r * r,
                tube=lambda pts, r: _tube(P, pts, r), noise=lambda cell, seed=0: noise(P, cell, seed), relief=rel,
-               cyl=lambda c, a: _cyl(P, c, a), relief_at=lambda c: relief(P, N, cell=c),
+               cyl=lambda c, a: _cyl(P, c, a), blob=lambda m, nmin=0, nmax=np.inf: _blob(F, m, nmin, nmax), relief_at=lambda c: relief(P, N, cell=c),
                part=lambda *ns: np.isin(part, [[p['name'] for p in spec['parts']].index(n) for n in ns]))
     for name, expr in spec.get('defs', []):
         env[name] = eval(expr, {'__builtins__': {}}, env)

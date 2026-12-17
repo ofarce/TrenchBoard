@@ -1,0 +1,176 @@
+{
+ "parts": [
+  {
+   "name": "pilgrim",
+   "file": "RawModels/Trench_Pilgrims/ShotgunShieldFlailPilgrim1.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    56.5,
+    -35.9,
+    0
+   ]
+  }
+ ],
+ "note": "Trench Pilgrim au fusil à pompe, bouclier à croix et fléau (ShotgunShieldFlailPilgrim1.stl, recentré). Repère : mm, Z vers le haut, -Y = face.",
+ "type": "rules",
+ "ground": true,
+ "names": [
+  "jute",
+  "cape",
+  "toile brune",
+  "peau",
+  "fer rouillé",
+  "fer",
+  "laiton",
+  "bois",
+  "cuir",
+  "parchemin",
+  "rouge héraldique",
+  "corde"
+ ],
+ "default": "jute",
+ "rules": [
+  [
+   "toile brune",
+   "z < 18.8"
+  ],
+  [
+   "jute",
+   "box(0.4, 4.9, None, -1.5, 9.3, 18.8)"
+  ],
+  [
+   "cape",
+   "(y > 1.8) & (z > 12.5) & (z < 27.8)"
+  ],
+  [
+   "cape",
+   "(x < -4.5) & (y > -1) & (z > 12) & (z < 21)"
+  ],
+  [
+   "cuir",
+   "box(-4.5, 5.5, -6, 1.3, 18.7, 20.3)"
+  ],
+  [
+   "peau",
+   "(z < 6.3) | ((x > 2.5) & (z < 7.0))"
+  ],
+  [
+   "fer rouillé",
+   "(z > 30.6) | box(-2.8, 3.8, -7, 1.5, 28.1, 30.6)"
+  ],
+  [
+   "fer rouillé",
+   "box(-3.4, 3.8, None, -1.0, 26.3, 28.2) | box(-3.4, 3.8, 1.0, None, 27.6, 29.5)"
+  ],
+  [
+   "fer rouillé",
+   "plank"
+  ],
+  [
+   "fer",
+   "box(-2.6, 3.6, None, -4.2, 24.5, 26.9)"
+  ],
+  [
+   "laiton",
+   "blob(box(-2.3, 3.3, 2.0, None, 20.9, 26.8) & (relief_at(1.2) > 0.12), 1500)"
+  ],
+  [
+   "parchemin",
+   "box(3.3, 5.4, 2.0, None, 23.4, 26.0) & (relief_at(1.2) > 0.05)"
+  ],
+  [
+   "parchemin",
+   "shield"
+  ],
+  [
+   "rouge héraldique",
+   "blob(shield & (sd > 1.4), 800)"
+  ],
+  [
+   "laiton",
+   "blob(shield & (sd > 1.4), 0, 799)"
+  ],
+  [
+   "fer",
+   "gun"
+  ],
+  [
+   "bois",
+   "gun & ((gt < 8) | ((gt > 14.2) & (gt < 17.4)))"
+  ],
+  [
+   "peau",
+   "ball(-2.3, -5.3, 22.7, 1.45) | ball(4.5, -9.6, 22.8, 1.5)"
+  ],
+  [
+   "bois",
+   "gun & (np.abs(gs) < 0.55) & (gt < 8) & (gu > -1.1) & (gu < 0.6)"
+  ],
+  [
+   "fer",
+   "box(None, -3.0, -1.3, 6.3, 10.2, 15.4)"
+  ],
+  [
+   "fer",
+   "box(-10, -5, 3.5, 7.6, 14.6, 18.6)"
+  ],
+  [
+   "corde",
+   "tube([[-3.2, -1.8, 19.8], [-3.6, -1.6, 17.5], [-4.1, -1.1, 15.8]], 0.65)"
+  ],
+  [
+   "fer",
+   "ball(-4.4, -0.2, 14.9, 0.85)"
+  ]
+ ],
+ "defs": [
+  [
+   "gt",
+   "(x + 8.419) * 0.8438 - (y + 1.446) * 0.5347 - (z - 23.9) * 0.0462"
+  ],
+  [
+   "gs",
+   "(x + 8.419) * 0.5353 + (y + 1.446) * 0.8447"
+  ],
+  [
+   "gu",
+   "z - 23.9 + gt * 0.0462"
+  ],
+  [
+   "gun",
+   "(gt > -1.5) & (gt < 23) & (((gt < 8) & (np.abs(gs) < 0.7) & (gu > -4.2) & (gu < 0.5)) | ((gt >= 8) & (np.abs(gs) < 1.0) & (gu > -1.7) & (gu < 1.1)))"
+  ],
+  [
+   "sd",
+   "(x - 6.91) * 0.983 + (y + 6.94) * 0.17 + (z - 21.46) * 0.067"
+  ],
+  [
+   "shield",
+   "(sd > -0.5) & (sd < 2.6) & box(None, None, -14.2, -0.2, 15, 31) & ~((y > -3.6) & (z > 24.4)) & ~((y > -1.2) & (z < 17.2))"
+  ],
+  [
+   "plank",
+   "(np.abs((x + 6.6) * -0.452 + (z - 26.9) * 0.892) < 0.8) & (x < -2.3) & (x > -11.2) & (y > -5.2) & (y < 0.8) & (z > 24)"
+  ]
+ ],
+ "feet": [
+  0.25,
+  3.77
+ ]
+}
