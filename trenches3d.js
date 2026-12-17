@@ -123,13 +123,13 @@ function trenchMaterials(){
     wood:M({map:wood,bumpMap:wood,bumpScale:.012}),woodV:M({map:woodV,bumpMap:woodV,bumpScale:.012}),
     bag:M({map:burlap,bumpMap:burlap,bumpScale:.01,roughness:1}),
     iron:M({map:iron,bumpMap:tex('ironBump'),bumpScale:.05,roughness:.7,metalness:.35}),
-    metal:M({roughness:.5,metalness:.65}),cloth:M({map:cloth,roughness:1}),plain:M({roughness:.92}),
+    metal:M({roughness:.55,metalness:.5}),cloth:M({map:cloth,roughness:1}),plain:M({roughness:.92}),
     dark:new THREE.MeshStandardMaterial({color:0x070605,roughness:1,metalness:0}),
     lamp:new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff7a1a,emissiveIntensity:1.6,roughness:.4}),
     sign:new THREE.MeshStandardMaterial({map:tex('signs'),roughness:.95,metalness:0}),
     water:new THREE.MeshStandardMaterial({color:0x17130d,roughness:.05,metalness:.15,transparent:true,opacity:.9}),
   };
-  if(typeof shineMat==='function'){shineMat(m.water,1.3);shineMat(m.metal,.5);}
+  if(typeof shineMat==='function'){shineMat(m.water,1.3);shineMat(m.metal,.22);}
   return m;
 }
 function trenchBagGeometry(){
@@ -216,7 +216,7 @@ function terrainKit3d(addMesh){
   const within=(x,y,z,rx,ry,rz,fn)=>{const keep=F;F=F.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)),new THREE.Vector3(1,1,1)));fn();F=keep;};
   // Libre de tout décor et sur le plateau : pour ce qui dépasse à l'extérieur du boyau.
   const clear=(x,z)=>{const p=world(x,0,z);return p.x>.15&&p.z>.15&&p.x<BW-.15&&p.z<BH-.15&&!G.terrain.some(t=>inRect(p.x,p.z,t));};
-  const WOOD=[0x5d4c39,0x6d5a44,0x4a3d2e,0x5a544b,0x77664c],BAGS=[0x7d7254,0x8c8060,0x696148,0x5e5643,0x847a5c,0x73705f],EARTH=[0x44321f,0x3a2a1c,0x4d3b28],RUST=[0x8a6a52,0x9a9a94,0x7a5038,0xa08468],STEEL=0x4a4d48,BRASS=0xb48a34,OLIVE=0x4d5238,COAT=[0x5a6a78,0x6a6654,0x4f5a4a,0x7a7262];
+  const WOOD=[0x5d4c39,0x6d5a44,0x4a3d2e,0x5a544b,0x77664c],BAGS=[0x9a8c66,0xa89a72,0x857a58,0x7a7054,0xa0946e,0x8d8870],EARTH=[0x44321f,0x3a2a1c,0x4d3b28],RUST=[0x8a6a52,0x9a9a94,0x7a5038,0xa08468],STEEL=0x4a4d48,BRASS=0xb48a34,OLIVE=0x4d5238,COAT=[0x5a6a78,0x6a6654,0x4f5a4a,0x7a7262];
   const wood=(j=.3)=>tint(pick(WOOD),j),earth=()=>tint(pick(EARTH),.25);
   const sandbag=(x,y,z,k=1,ry=0,name='trench-sandbag')=>part(BAG,M.bag,name,x,y,z,.19*r(.92,1.08),.095*r(.9,1.1),.125*r(.92,1.08),r(-.04,.04),ry+r(-.1,.1),r(-.05,.05),tint(pick(BAGS),.18).multiplyScalar(k));
   const signPlane=row=>{const n=TRENCH_SIGNS.length,plane=new THREE.PlaneGeometry(1,1),uv=plane.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-(row+1-uv.getY(i))/n);return plane;};
@@ -488,6 +488,28 @@ function buildIntactBunker3d(p,add){
   for(let x=p.x+.26;x<p.x+p.w-.18;x+=.56){const bag=add(bagGeometry,bagMat,x,top+.57,front);bag.scale.set(.31,.12,.19);bag.name='intact-bunker-roof-sandbag';roofs.push(bag);}
   // Remblai au pied des flancs, contenu dans l'emprise des bâtiments.
   for(const x of [p.x+.12,p.x+p.w-.12])for(let z=p.y+.7;z<p.y+p.h-.4;z+=.6){const bank=add(bagGeometry,earth,x,-.03,z);bank.scale.set(.18,.2,.47);bank.name='intact-bunker-earth-bank';}
+  // Vie de la casemate : mitrailleuses aux embrasures, visières blindées, coulures, aérations, antenne et lanterne d'entrée.
+  const R=trenchRng(Math.round(p.x*311+p.y*173)),r=(a,b)=>a+R()*(b-a),out=entryTop?1:-1,face=front+out*.2;
+  const gun=mat3(0x2b2d2a,.6),rust=mat3(0x5d4231,.95),stain=new THREE.MeshStandardMaterial({color:0x2e241b,roughness:1,transparent:true,opacity:.38}),glow=new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff7a1a,emissiveIntensity:1.6,roughness:.4});
+  for(const f of [.27,.73]){
+    const x=p.x+p.w*f,y=bottom+1.12;
+    const barrel=add(new THREE.CylinderGeometry(.028,.028,.5,7),gun,x+r(-.15,.15),y,face+out*.1);barrel.rotation.x=Math.PI/2;barrel.rotation.z=r(-.25,.25);barrel.name='intact-bunker-gun-barrel';
+    const jacket=add(new THREE.CylinderGeometry(.055,.055,.3,8),gun,barrel.position.x,y,face-out*.12);jacket.rotation.x=Math.PI/2;jacket.name='intact-bunker-gun-barrel';
+    const visor=box(1.14,.03,.24,steel,x,bottom+1.25,face+out*.1,'intact-bunker-embrasure-visor');visor.rotation.x=out*.38;
+    for(let i=0;i<4;i++){const h=r(.25,.8);box(r(.05,.14),h,.012,stain,x+r(-.5,.5),bottom+1.04-h/2,face+out*.008,'intact-bunker-rust-streak').castShadow=false;}
+    for(let i=0;i<6;i++){const casing=add(new THREE.CylinderGeometry(.016,.016,.085,6),mat3(0xb48a34,.5),x+r(-.4,.4),.02,face+out*r(.15,.6));casing.rotation.set(0,r(0,6),Math.PI/2);casing.name='intact-bunker-spent-casing';}
+  }
+  for(let i=0;i<7;i++){const h=r(.3,1),side=R()<.5?p.x-.008:p.x+p.w+.008;box(.012,h,r(.06,.16),stain,side,top-h/2,r(p.y+.5,p.y+p.h-.5),'intact-bunker-rust-streak').castShadow=false;}
+  for(const f of [.2,.8]){
+    const x=p.x+p.w*f,z=cz-out*p.h*.2;
+    const pipe=add(new THREE.CylinderGeometry(.07,.07,.5,8),rust,x,top+.69,z);pipe.name='intact-bunker-vent';roofs.push(pipe);
+    const cowl=add(new THREE.ConeGeometry(.14,.12,8),rust,x,top+.99,z);cowl.name='intact-bunker-vent';roofs.push(cowl);
+  }
+  {const mast=add(new THREE.CylinderGeometry(.012,.018,1.7,5),gun,cx-p.w*.38,top+1.29,cz-out*p.h*.3);mast.rotation.z=.04;mast.name='intact-bunker-antenna';roofs.push(mast);
+   for(const s of [-1,1]){const guy=add(new THREE.CylinderGeometry(.004,.004,1.5,4),gun,mast.position.x+s*.4,top+1.02,mast.position.z);guy.rotation.z=s*.6;guy.name='intact-bunker-antenna';guy.castShadow=false;roofs.push(guy);}}
+  for(let i=0;i<Math.round(p.w*p.h*.6);i++){const clod=add(bagGeometry,earth,r(p.x+.3,p.x+p.w-.3),top+.5,r(p.y+.3,p.y+p.h-.3));clod.scale.set(r(.12,.3),r(.04,.08),r(.12,.3));clod.rotation.y=r(0,3);clod.name='intact-bunker-roof-earth';roofs.push(clod);}
+  for(const x of [p.x+.14,p.x+p.w-.14])for(let z=p.y+.3;z<p.y+p.h-.2;z+=.56){if(R()<.25)continue;const bag=add(bagGeometry,bagMat,x,top+.57,z);bag.scale.set(.19,.12,.3);bag.rotation.y=r(-.1,.1);bag.name='intact-bunker-roof-sandbag';roofs.push(bag);}
+  {const z=entry-out*.24,x=cx+1.16;box(.07,.02,.07,gun,x,bottom+1.34,z,'intact-bunker-lantern');box(.05,.08,.05,glow,x,bottom+1.29,z,'intact-bunker-lantern').castShadow=false;box(.07,.02,.07,gun,x,bottom+1.24,z,'intact-bunker-lantern');}
   return roofs;
 }
 function drawIntactBunkers2d(g){

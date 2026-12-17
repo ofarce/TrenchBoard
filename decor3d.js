@@ -64,7 +64,7 @@ function buildDecorDetails3d(addMesh){
     if(t.k==='crater'){
       // ---- Cratère : mare au fond, mottes sur la lèvre, éjectas, éclats et épaves ----
       const rad=Math.min(t.w,t.h)/2,depth=craterBowlDepth(rad);at(cx,cz);
-      if(rad>=.9&&R()<.75)part(CYL,M.water,'crater-water',0,-depth*.62,0,rad*.27,.004,rad*.27);
+      if(rad>=.9&&R()<.75)part(CYL,M.water,'crater-water',0,-depth*.45,0,rad*.34,.004,rad*.34);
       for(let i=0,n=Math.round(rad*10);i<n;i++){const a=r(0,6.28),d=rad*r(.58,.93),s=rad*r(.05,.11)+.03;part(LUMP,M.earth,'crater-rim-clod',Math.cos(a)*d,r(.06,.2),Math.sin(a)*d,s*r(.9,1.5),s*r(.5,.9),s*r(.9,1.4),0,r(0,6),0,earth());}
       for(let i=0,n=Math.round(rad*12);i<n;i++){const a=r(0,6.28),d=rad*r(1.04,1.75),x=Math.cos(a)*d,z=Math.sin(a)*d,s=r(.03,.08);if(clear(x,z))part(LUMP,M.earth,'crater-ejecta',x,gy(x,z)+s*.3,z,s*r(.9,1.6),s*r(.5,.9),s,0,r(0,6),0,R()<.25?stone():earth());}
       for(let i=0,n=3+Math.round(rad*3);i<n;i++){const a=r(0,6.28),d=rad*r(.1,.9),x=Math.cos(a)*d,z=Math.sin(a)*d;part(BOX,M.metal,'crater-shrapnel',x,(d<rad*.45?gy(x,z):.1)+.02,z,r(.05,.14),.012,r(.03,.07),r(-.6,.6),r(0,6),r(-.6,.6),tint(0x2a2826,.3));}
@@ -141,7 +141,7 @@ function buildDecorDetails3d(addMesh){
         if(snag){const a=r(0,6),l=r(.4,.8);part(CYL,M.woodV,'forest-stump',x+Math.cos(a)*l*.4,h*.6,z+Math.sin(a)*l*.4,.035,l,.035,Math.sin(a)*1.1,0,-Math.cos(a)*1.1,bark);if(R()<.6)D.crow(x,h+.12,z);}
         else if(R()<.4)D.moss(x,h+.005,z,rad*.8);
       }
-      for(let i=0,n=Math.round(area*1.3);i<n;i++){const x=r(.2,t.w-.2),z=r(.2,t.h-.2);part(CYL,M.plain,'forest-leaf-litter',x,.006+R()*.006,z,r(.1,.3),.004,r(.08,.22),0,r(0,6),0,tint(pick([0x5a4424,0x6a5028,0x4a3a22,0x70582a]),.3));}
+      for(let i=0,n=Math.round(area*5);i<n;i++){const x=r(.2,t.w-.2),z=r(.2,t.h-.2);part(CYL,M.plain,'forest-leaf-litter',x,.006+R()*.006,z,r(.04,.1),.004,r(.03,.08),0,r(0,6),0,tint(pick([0x3a2c18,0x46341a,0x2e2416,0x4a3a1c]),.3));}
       for(let i=0,n=Math.round(area*1.1);i<n;i++){const x=r(.2,t.w-.2),z=r(.2,t.h-.2);if(R()<.55)D.grass(x,z,5+Math.floor(R()*3),r(.18,.36));else for(let k=0;k<6;k++){const a=k*1.05+r(0,.3);part(BOX,M.plain,'forest-fern',x+Math.cos(a)*.1,.08,z+Math.sin(a)*.1,.26,.006,.07,0,-a,.5,green());}}
       for(let i=0,n=Math.round(area/3);i<n;i++){const l=r(.5,1.3);part(CYL,M.woodV,'forest-fallen-branch',r(.4,t.w-.4),.035,r(.4,t.h-.4),.022,l,.022,0,r(0,6),PI/2+r(-.08,.08),tint(0x3a2c20,.3));}
       for(const [x,z] of trees){if(R()<.5)D.moss(x+r(-.15,.15),.02,z+r(-.15,.15),r(.18,.3));if(R()<.3)for(let k=0;k<3;k++){const a=r(0,6);part(BALL,M.plain,'forest-mushroom',x+Math.cos(a)*.24,.05,z+Math.sin(a)*.24,.03,.018,.03,0,0,0,tint(pick([0xb09070,0x9a3a2a,0xc8b89a]),.2));part(CYL,M.plain,'forest-mushroom',x+Math.cos(a)*.24,.02,z+Math.sin(a)*.24,.008,.045,.008,0,0,0,tint(WAX,.1));}}
