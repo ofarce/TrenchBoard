@@ -1,6 +1,6 @@
 {
- "source": "RawModels/Heretic/TCDM4009 Wretched/Unsupported/TCDM4010 Wretched_tronque.stl",
- "note": "Wretched, d'après le concept : chair blême couverte de coulures de sang, heaume, collier, jambières et plaques de fer rouillé, chaînes de fer, gourdin de bois clouté. Le STL d'origine est tronqué et couché (Y vers le haut) : TCDM4010 Wretched_tronque.stl en garde les triangles valides de la figurine, 'rotate' le redresse ; -Y = face. out : remplace la sculpture wretched du jeu.",
+ "source": "RawModels/Heretic/TCDM4009 Wretched/Unsupported/TCDM4010 Wretched_complet.stl",
+ "note": "Wretched, d'après le concept : chair blême couverte de coulures de sang, heaume, collier, jambières et plaques de fer rouillé, chaînes de fer, gourdin de bois clouté. Le STL Unsupported est tronqué (triangles manquants, la figurine paraissait percée) : TCDM4010 Wretched_complet.stl est la coque de la figurine extraite du STL Supported (sans ses supports), replacée exactement dans le repère du STL Unsupported. Couché (Y vers le haut), 'rotate' le redresse ; -Y = face. out : remplace la sculpture wretched du jeu.",
  "type": "rules",
  "rotate": [
   90,

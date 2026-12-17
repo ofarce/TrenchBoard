@@ -74,8 +74,8 @@
    ],
    "t": [
     -26.8317,
-    -284.7277,
-    8.2671
+    -284.4977,
+    9.0471
    ]
   }
  ],
@@ -84,7 +84,7 @@
   0,
   0
  ],
- "note": "Heretic Trooper 2 (kit multipièce : corps 2, fusil 2, tête 2, recalés comme models3d/trooper_2.js, voir tools/naval-raider-joints.json), d'après le concept : capote de drap noir, plastron et casque de fer rouillé, masque à gaz de caoutchouc noir, bandes molletières, brodequins et ceinturon de cuir, fusil de bois à baïonnette d'acier, gants noirs. Pièces en Y vers le haut, 'rotate' les redresse : Z vers le haut, -Y = face. out : remplace la sculpture trooper_2 du jeu.",
+ "note": "Heretic Trooper 2 (kit multipièce : corps 2, fusil 2, tête 2, recalés comme models3d/trooper_2.js, voir tools/naval-raider-joints.json), d'après le concept : capote de drap noir, plastron et casque de fer rouillé, masque à gaz de caoutchouc noir, bandes molletières, brodequins et ceinturon de cuir, fusil de bois à baïonnette d'acier, gants noirs. Pièces en Y vers le haut, 'rotate' les redresse : Z vers le haut, -Y = face. out : remplace la sculpture trooper_2 du jeu. Tête recalée sur le col (décalage mesuré contre la tête du modèle basse déf, et contrôlé en vue de profil : le masque doit sortir du col, pas rester derrière).",
  "type": "rules",
  "out": "trooper_2_hd",
  "feet": [
