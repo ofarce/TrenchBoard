@@ -139,3 +139,79 @@ function reliefProps3d(w, groundMat){
     const m = new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 3, .014, 4), wireMat); m.castShadow = true; w.add(m);
   }
 }
+
+// ---------- Grain fin du sol : motif répété, net de près ----------
+// Le tapis peint (114 px/pouce) s'étire dès que la caméra descend au ras du sol. On lui superpose, dans le shader du sol,
+// un motif calculé une fois par tapis (320 px/pouce) : pente (R, V) pour l'éclairage, teinte (B) pour les creux, les gravillons et les fissures.
+// Deux lectures du même motif, à deux échelles et tournées l'une par rapport à l'autre, cassent la répétition ; les mipmaps l'effacent de loin.
+const DETAIL_PX = 1024, DETAIL_TILE = 3.2;   // pixels et pouces par motif
+// motte : bosses de terre · galet / gravier : densité des cailloux · fissure : craquelures · pente : force de l'éclairage · teinte : contraste de couleur
+const DETAILS = {
+  wasteland:{motte:1, galet:.3, gravier:.45, fissure:1, pente:.34, teinte:.3},
+  herbe:{motte:1.2, galet:.12, gravier:.3, fissure:0, pente:.3, teinte:.26},
+  urbain:{motte:.25, galet:0, gravier:.95, fissure:.3, pente:.26, teinte:.22},
+  glace:{motte:.8, galet:.04, gravier:.22, fissure:0, pente:.17, teinte:.08}
+};
+const detailCache = {};
+function groundDetail(name){
+  if(detailCache[name]) return detailCache[name];
+  const P = DETAILS[name] || DETAILS.wasteland, n = DETAIL_PX, rnd = mulberry(90210), T = Float32Array.from({length:65536}, rnd);
+  const at = (i, j, p) => T[((((j % p) + p) % p) << 8) | (((i % p) + p) % p)];
+  // bruit de valeur périodique : p cellules par motif, raccord parfait d'un bord à l'autre
+  const noise = (x, y, p, o) => { x *= p; y *= p; const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (at(i + o, j, p) * (1 - u) + at(i + 1 + o, j, p) * u) * (1 - v) + (at(i + o, j + 1, p) * (1 - u) + at(i + 1 + o, j + 1, p) * u) * v; };
+  const W = {d:0, e:0, id:0};
+  const worley = (x, y, p, o) => { x *= p; y *= p; const i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9, id = 0; for(let v = j - 1; v <= j + 1; v++) for(let u = i - 1; u <= i + 1; u++){ const dx = u + at(u + o, v, p) - x, dy = v + at(u + o, v + 61, p) - y, d = dx * dx + dy * dy; if(d < a){ b = a; a = d; id = at(u + o, v + 127, p); } else if(d < b) b = d; } W.d = Math.sqrt(a); W.e = Math.sqrt(b) - W.d; W.id = id; return W; };
+  const H = new Float32Array(n * n), A = new Float32Array(n * n);
+  for(let j = 0, k = 0; j < n; j++) for(let i = 0; i < n; i++, k++){
+    const x = i / n, y = j / n;
+    const low = (noise(x, y, 4, 0) - .5) + (noise(x, y, 8, 40) - .5) * .6 + (noise(x, y, 16, 80) - .5) * .4;
+    const mid = (noise(x, y, 32, 120) - .5) + (noise(x, y, 64, 160) - .5) * .6, fine = (noise(x, y, 128, 200) - .5) + (noise(x, y, 256, 230) - .5) * .7;
+    let h = low * .05 * P.motte + mid * .016 + fine * .0045, a = mid * .5 + fine * .55 + low * .25;
+    if(P.fissure){   // craquelures : réseau de cellules déformé, par plaques
+      const e = worley(x + mid * .012, y + low * .02, 7, 11).e, gate = Math.min(1, Math.max(0, (noise(x, y, 4, 150) - .38) * 5)), c = e < .06 ? (1 - e / .06) * gate * P.fissure : 0;
+      h -= c * .03; a -= c * 1.1; if(e < .16) h += (1 - Math.abs(e - .1) / .06 > 0 ? (1 - Math.abs(e - .1) / .06) : 0) * gate * P.fissure * .006;   // lèvre relevée au bord de la fissure
+    }
+    for(const [p, dens, o] of [[22, P.galet, 17], [52, P.gravier, 53], [96, P.gravier * .8, 91]]){   // cailloux, gravillons, sable grossier : petits dômes
+      if(!dens) continue; const w = worley(x, y, p, o); if(w.id > dens) continue;
+      const rad = .16 + .3 * (w.id / dens), t = w.d / rad; if(t >= 1) continue;
+      const dome = Math.sqrt(1 - t * t), sz = rad / p * DETAIL_TILE; h += dome * sz * .55; a += (at(Math.floor(x * p) + o, Math.floor(y * p) + 33, p) - .42) * 1.5 * Math.min(1, (1 - t) * 4) - (t > .8 ? (t - .8) * 2.5 : 0);
+    }
+    H[k] = h; A[k] = a;
+  }
+  // pentes par différences centrées (motif refermé sur lui-même), ramenées à une force moyenne propre au tapis
+  const S = new Float32Array(n * n * 2); let sum = 0, am = 0, av = 0;
+  for(let j = 0, k = 0; j < n; j++) for(let i = 0; i < n; i++, k++){
+    const sx = (H[j * n + (i + 1) % n] - H[j * n + (i + n - 1) % n]) * n / (2 * DETAIL_TILE), sy = (H[((j + 1) % n) * n + i] - H[((j + n - 1) % n) * n + i]) * n / (2 * DETAIL_TILE);
+    S[k * 2] = sx; S[k * 2 + 1] = sy; sum += sx * sx + sy * sy; am += A[k];
+  }
+  am /= n * n; for(let k = 0; k < n * n; k++) av += (A[k] - am) * (A[k] - am);
+  const ks = P.pente / Math.sqrt(sum / (n * n)), ka = P.teinte / Math.sqrt(av / (n * n)), data = new Uint8Array(n * n * 4), q = v => v < 0 ? 0 : v > 255 ? 255 : v;
+  for(let k = 0; k < n * n; k++){ data[k * 4] = q(128 - S[k * 2] * ks * 127); data[k * 4 + 1] = q(128 - S[k * 2 + 1] * ks * 127); data[k * 4 + 2] = q(128 + (A[k] - am) * ka * 127); data[k * 4 + 3] = 255; }
+  const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8; tex.needsUpdate = true;
+  return detailCache[name] = {data, tex, n};
+}
+// Branche le grain sur le matériau du sol : pas d'effet sur l'eau ni la glace vive (rugosité faible), qui restent lisses.
+function reliefDetailMaterial(mat){
+  const d = groundDetail(matName), U = {detailMap:{value:d.tex}, detailRep:{value:new THREE.Vector2(BW / DETAIL_TILE, BH / DETAIL_TILE)}};
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.fragmentShader = 'uniform sampler2D detailMap;\nuniform vec2 detailRep;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    {
+      vec2 dUv = vUv * detailRep;
+      vec4 dA = texture2D(detailMap, dUv);
+      vec4 dB = texture2D(detailMap, vec2(.819 * dUv.x - .574 * dUv.y, .574 * dUv.x + .819 * dUv.y) * .37 + .31);
+      vec2 dG2 = dB.xy * 2. - 1.;
+      float dMask = smoothstep(.12, .5, roughnessFactor);
+      vec2 dG = ((dA.xy * 2. - 1.) + vec2(.819 * dG2.x + .574 * dG2.y, -.574 * dG2.x + .819 * dG2.y) * .75) * dMask;
+      diffuseColor.rgb *= max(0., 1. + ((dA.z - .5) * 2. + (dB.z - .5) * 1.3) * dMask);
+      vec3 dq0 = dFdx(-vViewPosition), dq1 = dFdy(-vViewPosition);
+      vec2 ds0 = dFdx(vUv), ds1 = dFdy(vUv);
+      vec3 dq1p = cross(dq1, normal), dq0p = cross(normal, dq0);
+      vec3 dT = dq1p * ds0.x + dq0p * ds1.x, dBt = dq1p * ds0.y + dq0p * ds1.y;
+      float dDet = max(dot(dT, dT), dot(dBt, dBt)), dS = dDet == 0. ? 0. : inversesqrt(dDet);
+      normal = normalize(normal + (dT * dG.x + dBt * dG.y) * dS);
+    }`);
+  };
+  mat.customProgramCacheKey = () => 'ground-detail';
+  return mat;
+}

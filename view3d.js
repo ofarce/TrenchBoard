@@ -70,8 +70,8 @@ function bind3d(){
   const pick = e => {
     const p = ndc(e); R3.ray.setFromCamera(p, R3.camera);
     if(G && G.phase==='terrain' && !G.terrainPlacement && !G.terrainMoving && R3.world){
-      const hit=R3.ray.intersectObjects(R3.world.children.filter(o=>o.userData.terrainPieceId!==undefined),false)[0];
-      if(hit){const piece=G.terrainPieces[hit.object.userData.terrainPieceId];if(piece)return {x:piece.x+piece.w/2,y:piece.y+piece.h/2};}
+      const hitId=worldPieceHit3(R3.ray);
+      if(hitId!==undefined){const piece=G.terrainPieces[hitId];if(piece)return {x:piece.x+piece.w/2,y:piece.y+piece.h/2};}
     }
     const hit = R3.ray.intersectObjects(R3.proxies, false)[0];
     if(hit && hit.object.userData.at) return {x:hit.object.userData.at.x, y:hit.object.userData.at.y};
@@ -696,9 +696,11 @@ function build3dWorld(){
   // sol
   reliefBuild(); reliefDrapeOverlay();   // altitude du sol peint et calque 2D posé dessus (relief3d.js)
   const gc = buildTerrainLayer(true, MAT_HI / cv.width).c;   // Armoured Train : sol sans le dessin 2D du train (il masquait le dessous du pont)
-  const gt = new THREE.CanvasTexture(gc); gt.encoding = THREE.sRGBEncoding; gt.anisotropy = 8;
-  const groundBump = new THREE.CanvasTexture(battlefieldMat().relief), rm = new THREE.CanvasTexture(matRoughness()); groundBump.anisotropy = rm.anisotropy = 8;
-  const groundMat = new THREE.MeshStandardMaterial({map:gt, bumpMap:groundBump, bumpScale:.055, roughnessMap:rm, roughness:1, metalness:0, color:new THREE.Color().setScalar(MATS[matName].gain)});   // flaques et glace brillantes : rugosité peinte avec le tapis (mats.js)
+  const aniso = Math.min(16, R3.renderer.capabilities.getMaxAnisotropy());
+  const gt = new THREE.CanvasTexture(gc); gt.encoding = THREE.sRGBEncoding; gt.anisotropy = aniso;
+  const groundBump = new THREE.CanvasTexture(battlefieldMat().relief), rm = new THREE.CanvasTexture(matRoughness()); groundBump.anisotropy = rm.anisotropy = aniso;
+  const groundMat = new THREE.MeshStandardMaterial({map:gt, bumpMap:groundBump, bumpScale:.075, roughnessMap:rm, roughness:1, metalness:0, color:new THREE.Color().setScalar(MATS[matName].gain)});   // flaques et glace brillantes : rugosité peinte avec le tapis (mats.js)
+  reliefDetailMaterial(groundMat);   // grain fin répété : le sol reste net et en relief de près (relief3d.js)
   shineMat(groundMat, 0.9); AM.groundMat = groundMat; if(AM.wxTarget) ambienceEnvUpdate(R3.hemi.intensity);
   const hasTrenches=G.terrain.some(t=>t.k==='trench');
   const ground = new THREE.Mesh(reliefGroundGeometry(),groundMat);   // sol irrégulier, troué par le réseau de tranchées
@@ -887,8 +889,74 @@ function build3dWorld(){
     else { for(let i = 0; i < 4; i++){ const m = add(new THREE.BoxGeometry(R(0.3, 0.8), 0.06, 0.12), mat3(i % 2 ? 0x6e5636 : 0x7b7a72), d.x + R(-0.5, 0.5), 0.05, d.y + R(-0.4, 0.4)); m.rotation.y = R(0, 3); } }
   }
   addBattlefieldDetails3(w);
+  batchStaticWorld3(w);
   w.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); });   // perf : le décor ne bouge plus, on évite de recalculer ses matrices à chaque image
   R3.scene.add(w);
+}
+// perf : le décor fixe (murs, planches, sacs, gravats, accessoires…) est fusionné par matériau : la carte graphique reçoit
+// un dessin par matériau au lieu d'un par objet, pour l'image comme pour la carte d'ombres. Restent à part ce qu'on masque,
+// recolore ou anime objet par objet (toits de bunker, portes du train, paysage et salle d'ambiance) et les matériaux translucides.
+// Chaque lot garde la table « triangles → décor » pour que le clic sur un décor (phase de terrain) retrouve sa pièce.
+function batchStaticWorld3(w){
+  const keep = new Set();
+  if(typeof AM !== 'undefined') for(const v of Object.values(AM)) if(v && v.isObject3D) keep.add(v);
+  for(const b of R3.bunkerRoofs || []) for(const r of b.roofs) keep.add(r);
+  for(const d of R3.trainDoors || []) keep.add(d.mesh);
+  w.updateMatrixWorld(true);
+  const groups = new Map();
+  const visit = o => {
+    if(o !== w && (keep.has(o) || !o.visible)) return;
+    for(const c of o.children) visit(c);
+    const g = o.geometry, m = o.material;
+    if(!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.children.length || !g || !g.isBufferGeometry || !g.attributes.position || !m || Array.isArray(m) || m.transparent || m.visible === false) return;
+    if(o.renderOrder || o.customDepthMaterial || o.customDistanceMaterial || Object.keys(g.morphAttributes || {}).length) return;
+    const names = Object.keys(g.attributes).sort();
+    if(names.some(n => g.attributes[n].isInterleavedBufferAttribute)) return;
+    const key = [m.uuid, o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0, o.layers.mask, names.map(n => n + g.attributes[n].itemSize).join(',')].join('|');
+    let list = groups.get(key); if(!list) groups.set(key, list = []); list.push(o);
+  };
+  visit(w);
+  const v = new THREE.Vector3(), nm = new THREE.Matrix3(), pieceOf = o => o.userData.terrainPieceId !== undefined && o.parent === w ? o.userData.terrainPieceId : -1;
+  for(const list of groups.values()){
+    if(list.length < 2) continue;
+    list.sort((a, b) => pieceOf(a) - pieceOf(b));
+    let nv = 0, ni = 0; for(const o of list){ const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const first = list[0].geometry, names = Object.keys(first.attributes), arrays = {};
+    for(const n of names) arrays[n] = new Float32Array(nv * first.attributes[n].itemSize);
+    const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), pieceFaces = [];
+    let vo = 0, io = 0;
+    for(const o of list){
+      const g = o.geometry, mw = o.matrixWorld, count = g.attributes.position.count, flip = mw.determinant() < 0, box = new THREE.Box3(); nm.getNormalMatrix(mw);
+      for(const n of names){
+        const a = g.attributes[n], size = a.itemSize, out = arrays[n];
+        if(n === 'position' || n === 'normal'){ for(let i = 0; i < count; i++){ v.fromBufferAttribute(a, i); if(n === 'position') box.expandByPoint(v.applyMatrix4(mw)); else v.applyMatrix3(nm).normalize(); out[(vo + i)*3] = v.x; out[(vo + i)*3 + 1] = v.y; out[(vo + i)*3 + 2] = v.z; } }
+        else if(a.array instanceof Float32Array && !a.normalized) out.set(a.array.subarray(0, count*size), vo*size);
+        else for(let i = 0; i < count; i++){ const k = (vo + i)*size; out[k] = a.getX(i); if(size > 1) out[k + 1] = a.getY(i); if(size > 2) out[k + 2] = a.getZ(i); if(size > 3) out[k + 3] = a.getW(i); }
+      }
+      const src = g.index, n = src ? src.count : count, start = io;
+      for(let i = 0; i < n; i += 3){ const a = src ? src.getX(i) : i, b = src ? src.getX(i + 1) : i + 1, c = src ? src.getX(i + 2) : i + 2; index[io++] = vo + a; index[io++] = vo + (flip ? c : b); index[io++] = vo + (flip ? b : c); }
+      const id = pieceOf(o), last = pieceFaces[pieceFaces.length - 1];
+      if(id >= 0){ if(last && last[2] === id){ last[1] = io/3; last[3].union(box); } else pieceFaces.push([start/3, io/3, id, box]); }   // [premier triangle, fin, pièce, boîte englobante]
+      vo += count; o.parent.remove(o);
+    }
+    const geo = new THREE.BufferGeometry();
+    for(const n of names) geo.setAttribute(n, new THREE.BufferAttribute(arrays[n], first.attributes[n].itemSize));
+    geo.setIndex(new THREE.BufferAttribute(index, 1));
+    const merged = new THREE.Mesh(geo, list[0].material); merged.name = 'world-batch'; merged.castShadow = list[0].castShadow; merged.receiveShadow = list[0].receiveShadow; merged.layers.mask = list[0].layers.mask;
+    if(pieceFaces.length) merged.userData.pieceFaces = pieceFaces;
+    w.add(merged);
+  }
+}
+// Décor touché par un rayon : maillage isolé (terrainPieceId) ou lot fusionné, dont on ne teste que les triangles des pièces que le rayon peut atteindre
+function worldPieceHit3(ray){
+  const hits = ray.intersectObjects(R3.world.children.filter(o => o.userData.terrainPieceId !== undefined), false);
+  for(const o of R3.world.children){
+    const ranges = o.userData.pieceFaces; if(!ranges) continue;
+    for(const r of ranges) if(ray.ray.intersectsBox(r[3])){ o.geometry.setDrawRange(r[0]*3, (r[1] - r[0])*3); const n = hits.length; o.raycast(ray, hits); for(let i = n; i < hits.length; i++) hits[i].pieceId = r[2]; }
+    o.geometry.setDrawRange(0, Infinity);
+  }
+  let best = null; for(const h of hits) if(!best || h.distance < best.distance) best = h;
+  return best ? (best.pieceId !== undefined ? best.pieceId : best.object.userData.terrainPieceId) : undefined;
 }
 // Texture de caisse militaire : planches, cerclage métallique, pochoir « SUPPLY »
 let _crateMats = null;
@@ -1693,32 +1761,78 @@ function loadModel3d(key, spec){
 
 // ---------- Figurines ----------
 function figH(u){ return Math.max(1.5, u.r*4.1); }
-// Dessus partagé : même terre que le tapis, à l’échelle d’un petit socle.
-let modelBaseTopMaterial3;
+// Dessus partagé : même terre que le tapis, à la même échelle et avec le même grain fin que le sol (relief3d.js).
+// Couleur et normales sont peintes à 320 px/pouce ; le socle lui-même est sculpté (modelBaseGeometry3).
+let modelBaseTopMaterial3, modelBaseStoneMaterial3;
 function refreshModelBases3(){   // recopie un coin du tapis courant sur les socles
-  if(!modelBaseTopMaterial3)return;const mat=battlefieldMat();
-  for(const [texture,src] of [[modelBaseTopMaterial3.map,mat],[modelBaseTopMaterial3.bumpMap,mat.relief]]){const k=src.width/BW;texture.image.getContext('2d').drawImage(src,10.9*k,15.5*k,4.1*k,4.1*k,0,0,128,128);texture.needsUpdate=true;}
+  if(!modelBaseTopMaterial3)return;const mat=battlefieldMat(),d=groundDetail(matName).data,n=DETAIL_PX,k=mat.width/BW;
+  const g=modelBaseTopMaterial3.map.image.getContext('2d'),h=modelBaseTopMaterial3.normalMap.image.getContext('2d');
+  g.imageSmoothingQuality='high';g.drawImage(mat,10.9*k,15.5*k,DETAIL_TILE*k,DETAIL_TILE*k,0,0,n,n);
+  const im=g.getImageData(0,0,n,n),c=im.data,nm=h.createImageData(n,n),o=nm.data;
+  for(let q=0;q<n*n*4;q+=4){
+    const f=1+(d[q+2]-128)/127*2.2;c[q]*=f;c[q+1]*=f;c[q+2]*=f;   // creux assombris, gravillons éclaircis
+    const x=(d[q]-128)/127*1.7,y=(d[q+1]-128)/127*1.7,l=127/Math.sqrt(x*x+y*y+1);o[q]=128+x*l;o[q+1]=128-y*l;o[q+2]=128+l;o[q+3]=255;   // la toile est retournée à l'envoi : pente verticale inversée
+  }
+  g.putImageData(im,0,0);h.putImageData(nm,0,0);modelBaseTopMaterial3.map.needsUpdate=modelBaseTopMaterial3.normalMap.needsUpdate=true;
+  const lip=MATS[matName].outer.lip.split(',').map(v=>v/255);modelBaseStoneMaterial3.color.setRGB(lip[0],lip[1],lip[2]).convertSRGBToLinear().multiplyScalar(.8);
 }
 function modelBaseMaterials3(col){
   if(!modelBaseTopMaterial3){
-    const [map,bump]=[0,0].map(()=>{const c=document.createElement('canvas');c.width=c.height=128;return new THREE.CanvasTexture(c);});map.encoding=THREE.sRGBEncoding;map.anisotropy=bump.anisotropy=8;
-    modelBaseTopMaterial3=new THREE.MeshStandardMaterial({map,bumpMap:bump,bumpScale:.025,roughness:.9,metalness:0});refreshModelBases3();
+    const [map,normalMap]=[0,0].map(()=>{const c=document.createElement('canvas');c.width=c.height=DETAIL_PX;const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.MirroredRepeatWrapping;t.anisotropy=8;return t;});map.encoding=THREE.sRGBEncoding;
+    modelBaseTopMaterial3=new THREE.MeshStandardMaterial({map,normalMap,roughness:.92,metalness:0});
+    modelBaseStoneMaterial3=new THREE.MeshStandardMaterial({roughness:.9,metalness:0,flatShading:true});refreshModelBases3();
   }
-  const edge=new THREE.MeshStandardMaterial({color:col,roughness:.65});
-  return [edge,modelBaseTopMaterial3,edge];
+  const edge=new THREE.MeshStandardMaterial({color:col,roughness:.5});
+  return [edge,modelBaseTopMaterial3];
+}
+// Socle sculpté : flanc biseauté à la couleur du camp, dessus bosselé (plat sous les pieds, relevé en mottes vers le bord) et quelques cailloux.
+// Quatre variantes par diamètre, pour que deux socles voisins ne se ressemblent pas.
+const modelBaseGeo3=new Map();
+function modelBaseGeometry3(r,variant){
+  const key=r.toFixed(3)+':'+variant;if(modelBaseGeo3.has(key))return modelBaseGeo3.get(key);
+  const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7+variant*74.7)*43758.5453;return v-Math.floor(v);};
+  const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j,u=a*a*(3-2*a),v=b*b*(3-2*b);return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v;};
+  const R0=r*1.18,R1=r*1.12,RT=R1-.03,NS=56,NR=12,pos=[],uv=[],idx=[],ox=hash(1,2)*.6,oz=hash(3,4)*.6;
+  // flanc : pied, biseau, lèvre
+  const prof=[[R0,0],[R0,.03],[R0,.03],[R1,.118],[R1,.118],[RT,.14]];
+  for(const [pr,py] of prof)for(let s=0;s<=NS;s++){const a=s/NS*Math.PI*2;pos.push(Math.cos(a)*pr,py,Math.sin(a)*pr);uv.push(0,0);}
+  for(let p=0;p<prof.length-1;p+=2)for(let s=0;s<NS;s++){const a=p*(NS+1)+s,b=a+NS+1;idx.push(a,b,a+1,a+1,b,b+1);}
+  const sideCount=idx.length,top0=pos.length/3;
+  // dessus : disque en anneaux, soulevé par un bruit à deux échelles
+  const height=(x,z)=>{const q=Math.hypot(x,z)/RT,rim=1-Math.min(1,Math.max(0,(q-.78)/.22)),foot=.3+.7*Math.min(1,Math.max(0,(q-.1)/.5));
+    return .14+rim*rim*(3-2*rim)*(.012+foot*((noise(x*6+9,z*6+4)-.5)*.07+(noise(x*17+2,z*17+7)-.5)*.03));};
+  pos.push(0,height(0,0),0);uv.push(.5+ox,.5+oz);
+  for(let q=1;q<=NR;q++)for(let s=0;s<NS;s++){const a=s/NS*Math.PI*2,x=Math.cos(a)*RT*q/NR,z=Math.sin(a)*RT*q/NR;pos.push(x,height(x,z),z);uv.push(x/DETAIL_TILE+.5+ox,z/DETAIL_TILE+.5+oz);}
+  for(let s=0;s<NS;s++)idx.push(top0,top0+1+(s+1)%NS,top0+1+s);
+  for(let q=1;q<NR;q++)for(let s=0;s<NS;s++){const a=top0+1+(q-1)*NS+s,b=top0+1+(q-1)*NS+(s+1)%NS,c=a+NS,d=b+NS;idx.push(a,b,c,b,d,c);}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);
+  geo.addGroup(0,sideCount,0);geo.addGroup(sideCount,idx.length-sideCount,1);geo.computeVertexNormals();
+  // cailloux : petits blocs à facettes sur le pourtour, à demi enfoncés
+  const sp=[],count=3+Math.floor(hash(5,6)*3+r*2);
+  for(let i=0;i<count;i++){
+    const a=hash(i,7)*Math.PI*2,d=RT*(.62+hash(i,8)*.3),x=Math.cos(a)*d,z=Math.sin(a)*d,sz=(.028+hash(i,9)*.04)*Math.min(1.6,.6+r),ico=new THREE.IcosahedronGeometry(1,0).toNonIndexed(),p=ico.attributes.position,m=new THREE.Matrix4();
+    for(let v=0;v<p.count;v++){const f=.7+hash(Math.round(p.getX(v)*50)+i*13,Math.round(p.getY(v)*50+p.getZ(v)*20))*.55;p.setXYZ(v,p.getX(v)*f,p.getY(v)*f,p.getZ(v)*f);}
+    m.compose(new THREE.Vector3(x,height(x,z)+sz*.25,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(hash(i,10)*3,hash(i,11)*6,0)),new THREE.Vector3(sz*(1+hash(i,12)*.6),sz*.7,sz));p.applyMatrix4(m);for(let v=0;v<p.count;v++)sp.push(p.getX(v),p.getY(v),p.getZ(v));
+  }
+  const stones=new THREE.BufferGeometry();stones.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));stones.computeVertexNormals();
+  const out={geo,stones};modelBaseGeo3.set(key,out);return out;
+}
+function makeBase3(u,col){
+  const v=modelBaseGeometry3(u.r,u.id%4),base=new THREE.Mesh(v.geo,modelBaseMaterials3(col)),stones=new THREE.Mesh(v.stones,modelBaseStoneMaterial3);
+  base.rotation.y=u.id*2.399;base.castShadow=stones.castShadow=true;base.receiveShadow=stones.receiveShadow=true;base.add(stones);return base;
 }
 function makeFigure(u){
   const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
   const r = u.r; let H = figH(u); const col = new THREE.Color(OWNER_COL[u.side]);
   const mk = modelKey(u), mdl = mk ? loadModel3d(mk.key, mk.spec) : null;
   if(mdl){
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(r*1.12, r*1.18, 0.14, 28), modelBaseMaterials3(col)); base.position.y = 0.07; base.castShadow = true; g.add(base);
+    const base = makeBase3(u, col); g.add(base);
     const fig = mdl.group.clone(true); fig.position.y = 0.14; inner.add(fig); H = mdl.height + 0.14;
     const proxy = new THREE.Mesh(new THREE.CylinderGeometry(r*1.3, r*1.3, H*1.05, 10), new THREE.MeshBasicMaterial({visible:false})); proxy.position.y = H*0.52; proxy.userData.at = {x:u.x, y:u.y}; g.add(proxy);
     g.userData = {inner, proxy, H, r, model:true}; return g;
   }
   const dark = col.clone().multiplyScalar(0.55), mid = col.clone().multiplyScalar(0.8);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(r*1.12, r*1.18, 0.14, 28), modelBaseMaterials3(col)); base.position.y = 0.07; g.add(base);
+  const base = makeBase3(u, col); g.add(base);
   const body = new THREE.Mesh(new THREE.CylinderGeometry(r*(0.38 + (u.strong ? 0.1 : 0)), r*(0.62 + (u.strong ? 0.15 : 0)), H*0.5, 14), new THREE.MeshStandardMaterial({color:mid, roughness:0.7})); body.position.y = 0.14 + H*0.25; inner.add(body);
   const sh = new THREE.Mesh(new THREE.BoxGeometry(r*(1.45 + (u.strong ? 0.35 : 0)), r*0.3, r*0.55), new THREE.MeshStandardMaterial({color:col.clone().multiplyScalar(0.7), roughness:0.7})); sh.position.y = 0.14 + H*0.46; inner.add(sh);
   const head = new THREE.Mesh(new THREE.SphereGeometry(r*0.36, 14, 10), new THREE.MeshStandardMaterial({color:0xd7b99a, roughness:0.8})); head.position.y = 0.14 + H*0.5 + r*0.32; inner.add(head);
