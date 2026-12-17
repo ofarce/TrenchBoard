@@ -94,7 +94,7 @@ function scenarioLayouts(id){
   if(id==='looters')return ['claimrandom'];
   if(id==='betrayal')return ['decimated'];
   if(['train','trench','breathe'].includes(id))return ['nml'];
-  if(id==='claim')return ['claimrandom','decimated','trenchlines','salient'];
-  if(id==='supply')return ['nml','decimated','trenchlines','salient'];
+  if(id==='claim')return ['claimrandom','decimated','trenchlines','salient','dedale'];
+  if(id==='supply')return ['nml','decimated','trenchlines','salient','dedale'];
   return Object.keys(LAYOUTS).filter(k=>!LAYOUTS[k].claimOnly);
 }

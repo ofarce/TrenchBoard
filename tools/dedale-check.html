@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>Le Dédale : aucune ligne de vue entre les zones</title><pre id="out">RUNNING</pre>
+<script src="../engine.js"></script><script src="../scenario.js"></script><script src="../dedale.js"></script><script>
+try{
+ const results=[],check=(v,m)=>{if(!v)throw Error(m);results.push(m);};
+ const objs=claimObjectives();
+ for(const vertical of [true,false]){
+  const name=vertical?'zones gauche/droite':'zones haut/bas',m=dedaleMap(objs,vertical);
+  G={scn:{id:'claim',layout:'dedale'},terrain:m.T,terrainPieces:m.pieces};
+  check(m.pieces.every(p=>p.x>=0&&p.y>=0&&p.x+p.w<=BW+1e-9&&p.y+p.h<=BH+1e-9&&p.w>0&&p.h>0),name+' : '+m.pieces.length+' pièces, toutes sur le plateau');
+  // 1) Géométrie brute : tout segment entre les deux zones (élargies de 1″ pour les socles) coupe un mur.
+  const walls=m.T.filter(t=>t.block&&!t.nolos),step=.05,n=Math.round(BH/step),a=7,b=BW-7;let open=0,first=null;
+  for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
+   const p=i*step,q=j*step,seg=vertical?[a,p,b,q]:[p,a,q,b];
+   if(!walls.some(w=>segRect(...seg,w))){open++;first=first||seg;}
+  }
+  check(open===0,name+' : '+(n+1)**2+' segments testés, '+open+' libre(s)'+(first?' — ex. '+first.join(', '):''));
+  // 2) Règles réelles : figurines posées partout dans les deux zones, y compris à cheval sur leur bord.
+  let seen=0,pairs=0;
+  for(const r of [.5,1])for(let u=.5;u<=BH-.5;u+=.5)for(let v=.5;v<=BH-.5;v+=.5)for(const da of [.5,3,6])for(const db of [.5,3,6]){
+   const A=vertical?{x:da,y:u,r}:{x:u,y:da,r},B=vertical?{x:BW-db,y:v,r}:{x:v,y:BH-db,r};
+   pairs+=2;if(hasLOS(A,B))seen++;if(hasLOS(B,A))seen++;
+  }
+  check(seen===0,name+' : '+pairs+' paires de figurines, '+seen+' ligne(s) de vue');
+  // 3) La table reste jouable : un socle de 1″ de rayon traverse et atteint chaque objectif.
+  for(const k in staticCache)delete staticCache[k];
+  for(const r of [.5,1]){
+   const S=getStatic(r,false,false),reach=new Uint8Array(GN*GN),queue=[];
+   for(let k=0;k<GN*GN;k++){const x=(k%GN+.5)*CS,y=(Math.floor(k/GN)+.5)*CS;if(!S.blocked[k]&&(vertical?x:y)<6){reach[k]=1;queue.push(k);}}
+   for(let h=0;h<queue.length;h++){const k=queue[h],i=k%GN,j=Math.floor(k/GN);for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const ii=i+di,jj=j+dj,kk=jj*GN+ii;if(ii<0||jj<0||ii>=GN||jj>=GN||reach[kk]||S.blocked[kk])continue;reach[kk]=1;queue.push(kk);}}
+   const at=(x,y,o)=>{for(let k=0;k<GN*GN;k++){const cx=(k%GN+.5)*CS,cy=(Math.floor(k/GN)+.5)*CS;if(reach[k]&&o(cx,cy))return true;}return false;};
+   check(at(0,0,(x,y)=>(vertical?x:y)>BW-6),name+' : traversée possible, socle de rayon '+r+'″');
+   const os=vertical?objs:objs.map(o=>({...o,x:o.y,y:o.x}));
+   check(os.every(o=>at(0,0,(x,y)=>onClaimRuin({r},o,{x,y}))),name+' : les 5 objectifs sont accessibles, rayon '+r+'″');
+  }
+ }
+ document.getElementById('out').textContent='PASS '+results.length+' checks\n'+results.join('\n');
+}catch(e){document.getElementById('out').textContent='FAIL '+e.stack;}
+</script>
