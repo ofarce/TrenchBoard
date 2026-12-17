@@ -1,0 +1,62 @@
+{
+ "source": "RawModels/Mercenaries/TCDM9905 Mendelist Ammo Monk/Unsupported/TCDM9906 Mendelist Ammo Monk.stl",
+ "note": "Moine munitionnaire mendéliste, d'après le concept (petite figure encapuchonnée) : cape et capuche noires, robe noire dessous, masque à gaz de fer aux verres cerclés de laiton, coffret-reliquaire à munitions de fer noirci aux reliefs et toit de laiton, mains de peau, cordelière de corde. Repère du STL : mm, Z vers le haut, -Y = face (pas de rotate ; bornes identiques au modèle du jeu). out : remplace la sculpture monk du jeu.",
+ "type": "rules",
+ "out": "monk_hd",
+ "feet": [
+  7.8,
+  -4.8
+ ],
+ "names": [
+  "cape noire",
+  "robe noire",
+  "fer noirci",
+  "laiton",
+  "fer",
+  "peau",
+  "corde"
+ ],
+ "default": "cape noire",
+ "rules": [
+  [
+   "robe noire",
+   "box(2.5, 12, None, -9, None, 18)"
+  ],
+  [
+   "robe noire",
+   "z < 4"
+  ],
+  [
+   "corde",
+   "box(8.6, 10.8, None, -11.3, 6.5, 20) & (relief_at(0.6) > 0.08)"
+  ],
+  [
+   "fer noirci",
+   "box(1.2, 13.9, None, -13.2, 20.2, 28)"
+  ],
+  [
+   "laiton",
+   "box(1.2, 13.9, None, -13.2, 20.2, 28) & (relief_at(0.25) > 0.1)"
+  ],
+  [
+   "peau",
+   "box(0, 5.5, None, -12.8, 16.2, 20.4)"
+  ],
+  [
+   "peau",
+   "box(8.3, 12.4, None, -12.5, 17.3, 20.4)"
+  ],
+  [
+   "peau",
+   "box(10.8, 13.8, None, -13.5, 20.4, 23.8) & (nx > -0.2)"
+  ],
+  [
+   "fer",
+   "box(4.5, 12, None, -12.5, 28, 34) & (relief_at(1.0) > -0.3)"
+  ],
+  [
+   "laiton",
+   "box(6.3, 11, None, -14, 29.5, 33) & (relief_at(0.4) > 0.12)"
+  ]
+ ]
+}

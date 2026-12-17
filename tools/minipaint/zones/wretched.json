@@ -1,0 +1,66 @@
+{
+ "source": "RawModels/Heretic/TCDM4009 Wretched/Unsupported/TCDM4010 Wretched_tronque.stl",
+ "note": "Wretched, d'après le concept : chair blême couverte de coulures de sang, heaume, collier, jambières et plaques de fer rouillé, chaînes de fer, gourdin de bois clouté. Le STL d'origine est tronqué et couché (Y vers le haut) : TCDM4010 Wretched_tronque.stl en garde les triangles valides de la figurine, 'rotate' le redresse ; -Y = face. out : remplace la sculpture wretched du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "out": "wretched_hd",
+ "feet": [
+  54.4,
+  -9.4
+ ],
+ "names": [
+  "chair blême",
+  "sang",
+  "fer rouillé",
+  "fer",
+  "bois"
+ ],
+ "default": "chair blême",
+ "rules": [
+  [
+   "sang",
+   "noise([0.7, 0.7, 3.0], 3) > 0.64"
+  ],
+  [
+   "fer rouillé",
+   "z > 29.2"
+  ],
+  [
+   "fer rouillé",
+   "(z > 27.3) & (z < 30.2) & (np.abs(x - 54.5) < 4.5) & (relief_at(0.8) > -0.1)"
+  ],
+  [
+   "fer rouillé",
+   "(z > 1.6) & (z < 9.6)"
+  ],
+  [
+   "fer",
+   "(z > 12) & (z < 26) & (relief_at(0.6) > 0.3)"
+  ],
+  [
+   "fer rouillé",
+   "box(49.5, 55.5, None, -6.2, 14, 21.3) & (ny < -0.3)"
+  ],
+  [
+   "fer rouillé",
+   "box(51.5, 57.5, -6.5, None, 14, 21)"
+  ],
+  [
+   "fer rouillé",
+   "((x < 47.2) | (x > 58.3)) & (z > 16) & (z < 27.5) & (relief_at(1.0) > 0.3)"
+  ],
+  [
+   "bois",
+   "(x < 46.3) & (z > 9.5) & (z < 22.5) & ~((x > 44.5) & (z > 17.5))"
+  ],
+  [
+   "fer",
+   "(x < 46.3) & (z > 9.5) & (z < 22.5) & ~((x > 44.5) & (z > 17.5)) & (relief_at(0.8) > 0.2)"
+  ]
+ ]
+}

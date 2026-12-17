@@ -1733,7 +1733,10 @@ const MODELS = {};
 const MODEL_BASES = ['public/models/', 'models/', '/models/', '/public/models/'];   // selon la racine du serveur local
 // Sculptures repeintes en textures (tools/minipaint/bake.py) : models3d/<clé>_hd.js remplace la peinture par sommets.
 // localStorage tc_hd = '0' revient à l'ancienne peinture pour comparer.
-const MODEL_HD = new Set(['pilgrim_1', 'stigmaticnun', 'shrine', 'communicant', 'castigator', 'prisoner_1', 'prisoner_2', 'warprophet']);
+const MODEL_HD = new Set(['pilgrim_1', 'stigmaticnun', 'shrine', 'communicant', 'castigator', 'prisoner_1', 'prisoner_2', 'warprophet',
+  'hereticpriest', 'deathcommando', 'chorister', 'anointed_flamer', 'anointed_axe', 'warwolf', 'artillerywitch', 'wretched', 'trooper_1', 'trooper_2', 'trooper_3',
+  'lieutenant', 'trenchcleric', 'sniper_s', 'engineer', 'mhi_mg', 'mhi_polearm', 'mhi_hammer', 'shock_1', 'shock_2', 'shock_3', 'shock_4', 'yeoman2_1', 'yeoman2_2', 'yeoman2_3', 'yeoman2_4',
+  'witchburner', 'cath', 'observer', 'monk', 'medic', 'sineater', 'guardian', 'mamluk', 'warlock']);
 let MODEL_HD_ON = true; try { MODEL_HD_ON = localStorage.getItem('tc_hd') !== '0'; } catch(e) {}
 
 function loadModel3d(key, spec){

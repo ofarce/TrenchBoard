@@ -1,0 +1,92 @@
+{
+ "source": "RawModels/Mercenaries/TCDM9901 Witchburner General/Unsupported/TCDM9901 Witchburner General.stl",
+ "note": "Witchburner General, d'après le concept : grande cape et soutane de drap rouge terni (soutane plus sombre, drap pourpre), heaume conique et spallières de rouge héraldique, écus blancs à chevron rouge sur les spallières, cartouchières d'os près du visage, gantelet blanc (lin), canne de gunmetal, jambière à tête de mort (fer noirci, crâne d'os) et bottes de fer noirci. Repère du STL : mm, Z vers le haut, -Y = face (pas de rotate ; bornes identiques au modèle du jeu). Recettes nouvelles drap rouge et drap pourpre : recipes_merc-1.json. out : remplace la sculpture witchburner du jeu.",
+ "type": "rules",
+ "out": "witchburner_hd",
+ "feet": [
+  10.9,
+  9.1
+ ],
+ "names": [
+  "drap rouge",
+  "drap pourpre",
+  "rouge héraldique",
+  "fer noirci",
+  "os",
+  "lin",
+  "gunmetal"
+ ],
+ "default": "drap rouge",
+ "defs": [
+  [
+   "shL",
+   "box(2.9, 7.1, None, 4.6 + 0.65 * (7.0 - x), 24.6, 30.2) & (ny < 0) & ((z > 26.5) | ((x - 5.0) ** 2 + (z - 26.5) ** 2 < 4.4))"
+  ],
+  [
+   "shR",
+   "box(13.5, 17.8, None, 3.2, 24.4, 30.4) & (ny < -0.2) & ((z > 26.5) | ((x - 15.65) ** 2 + (z - 26.5) ** 2 < 4.6))"
+  ],
+  [
+   "helm",
+   "(z > 31.3) & (np.abs(x - 11.2) < 3.4) & (y < 7)"
+  ],
+  [
+   "cane",
+   "tube([[15.6, 0.1, -0.5], [17.9, -2.0, 18], [18.0, -2.2, 20.6]], 1.2)"
+  ]
+ ],
+ "rules": [
+  [
+   "drap pourpre",
+   "box(6.3, 15.7, None, 7.5, 3.5, 27.3) & (ny < 0.3)"
+  ],
+  [
+   "rouge héraldique",
+   "(z > 27.3) & (y < 12.5)"
+  ],
+  [
+   "rouge héraldique",
+   "helm"
+  ],
+  [
+   "os",
+   "tube([[8.9, 3.0, 33.5], [7.3, 3.5, 27]], 1.5) & (y < 5) & (z > 27.6)"
+  ],
+  [
+   "lin",
+   "shL | shR"
+  ],
+  [
+   "rouge héraldique",
+   "shL & (z < 28.6 - 0.75 * np.abs(x - 5.0)) & (z > 27.3 - 0.75 * np.abs(x - 5.0))"
+  ],
+  [
+   "rouge héraldique",
+   "shR & (z < 28.6 - 0.75 * np.abs(x - 15.65)) & (z > 27.3 - 0.75 * np.abs(x - 15.65))"
+  ],
+  [
+   "fer noirci",
+   "box(7.5, 12.8, None, 6, 1, 16.6)"
+  ],
+  [
+   "fer noirci",
+   "box(6, 16, None, 9.5, None, 4.5)"
+  ],
+  [
+   "fer noirci",
+   "box(6, 17, 12, 21, None, 4.2)"
+  ],
+  [
+   "os",
+   "box(8.2, 11.3, None, 6, 10.8, 15.8) & (relief_at(0.8) > 0)"
+  ],
+  [
+   "gunmetal",
+   "cane"
+  ],
+  [
+   "lin",
+   "box(14, 19.8, -5.5, 0.8, 20.3, 24.5) & ~cane"
+  ]
+ ]
+}

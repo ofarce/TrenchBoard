@@ -1,0 +1,63 @@
+{
+ "source": "RawModels/Heretic/TCDM1009 Artillery Witch/Unsupported/TCDM1009 Artillery Witch.stl",
+ "note": "Artillery Witch, d'après le concept : robe noire brodée d'acier terni, cape vert-noir, corsage d'armure de fer noirci, fraise de lin gris, masque cornu de fer, bombe vert-de-gris sombre levée à bout de bras dans des flammes orange, main pâle. Repère du STL : mm, Z vers le haut, -Y = face. out : remplace la sculpture artillerywitch du jeu.",
+ "type": "rules",
+ "out": "artillerywitch_hd",
+ "feet": [
+  23.6,
+  35.1
+ ],
+ "names": [
+  "robe noire",
+  "cape verte",
+  "fer noirci",
+  "toile grise",
+  "bombe sombre",
+  "flamme",
+  "peau pâle",
+  "acier"
+ ],
+ "default": "robe noire",
+ "rules": [
+  [
+   "cape verte",
+   "((y > 41.5) | (x < 14.5) | (x > 27.5)) & (z < 33)"
+  ],
+  [
+   "acier",
+   "(z < 17) & (y < 41.5) & (x > 14.5) & (x < 27.5) & (relief_at(0.6) > 0.1)"
+  ],
+  [
+   "fer noirci",
+   "box(14.8, 27.2, None, 41.5, 17, 31.5)"
+  ],
+  [
+   "fer noirci",
+   "(z > 33) & (z < 44) & (x > 16.5)"
+  ],
+  [
+   "toile grise",
+   "(z > 30.5) & (z < 34.5) & (x > 16) & (x < 27)"
+  ],
+  [
+   "fer noirci",
+   "(z > 31) & (z < 43) & (x < 17.5)"
+  ],
+  [
+   "peau pâle",
+   "(z > 41.5) & (z < 46) & (x < 18.5)"
+  ],
+  [
+   "flamme",
+   "z > 44"
+  ],
+  [
+   "bombe sombre",
+   "(z > 44) & tube([[16, 32.5, 44], [19.2, 32.5, 64]], 4.4)"
+  ],
+  [
+   "bombe sombre",
+   "z > 63.5"
+  ]
+ ]
+}

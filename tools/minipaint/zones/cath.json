@@ -1,0 +1,88 @@
+{
+ "source": "RawModels/Mercenaries/TCDM9903 Communicant tank hunter (Female)/Unsupported/TCDM9903 Communicant tank hunter (Female).stl",
+ "note": "Communicant tank hunter (femme), d'après le concept : chair grise, casque, jambières et bottes de fer noirci, pagne de drap noir devant et sur les côtés, ceinture et poches de cuir, cartouches de laiton à la ceinture et bande de munitions pendante, fusil antichar de gunmetal (defs gt, gr : position le long de l'axe du canon et distance à cet axe), crosse de bois. Repère du STL : mm, Z vers le haut, -Y = face (pas de rotate ; bornes identiques au modèle du jeu). out : remplace la sculpture cath du jeu.",
+ "type": "rules",
+ "out": "cath_hd",
+ "feet": [
+  3.9,
+  -31.1
+ ],
+ "names": [
+  "chair grise",
+  "fer noirci",
+  "drap noir",
+  "cuir",
+  "laiton",
+  "gunmetal",
+  "bois"
+ ],
+ "default": "chair grise",
+ "defs": [
+  [
+   "gt",
+   "-0.68 * (x - 25.18) + 0.607 * (y + 58.7) + 0.411 * (z - 24.61)"
+  ],
+  [
+   "gr",
+   "np.sqrt(np.maximum((x - 25.18) ** 2 + (y + 58.7) ** 2 + (z - 24.61) ** 2 - gt ** 2, 0))"
+  ]
+ ],
+ "rules": [
+  [
+   "fer noirci",
+   "z < 26"
+  ],
+  [
+   "fer noirci",
+   "box(None, None, None, -31, 26, 30)"
+  ],
+  [
+   "drap noir",
+   "box(-9.5, 9.5, None, -31.5, 26, 38.5)"
+  ],
+  [
+   "drap noir",
+   "box(-10, 10, -31.5, None, 26, 33.5) & (np.abs(x - 0.3) > 5.2)"
+  ],
+  [
+   "cuir",
+   "box(-9.5, 9.5, -31.5, None, 32.5, 38.5)"
+  ],
+  [
+   "cuir",
+   "box(-7.8, 7.6, None, None, 37.3, 40.3)"
+  ],
+  [
+   "laiton",
+   "box(-7.8, 7.6, None, None, 37.3, 40.3) & (relief_at(0.6) > 0.15)"
+  ],
+  [
+   "laiton",
+   "box(-4.2, 1.6, None, -31.4, 24, 35.2) & ~box(-4.6, 1, None, None, 32.5, 40)"
+  ],
+  [
+   "fer noirci",
+   "ball(0, -30.5, 54.3, 4.6) & (z > 50.3)"
+  ],
+  [
+   "gunmetal",
+   "(gt > -17) & (gt < 18) & (gr < 2.9)"
+  ],
+  [
+   "gunmetal",
+   "(gt > 18) & (gt < 36) & (gr < 4.8)"
+  ],
+  [
+   "bois",
+   "(gt > 36) & (gt < 56) & (gr < 2.0)"
+  ],
+  [
+   "chair grise",
+   "box(-4.6, 0.9, None, None, 32.6, 37.4) & (gr > 3.0)"
+  ],
+  [
+   "chair grise",
+   "box(-13, -7.8, None, None, 34.5, 39.6)"
+  ]
+ ]
+}

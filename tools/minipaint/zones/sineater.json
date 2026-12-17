@@ -1,0 +1,122 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/Mercenaries/TCDM9909 Sin Eater/Unsupported/TCDM1010 Sin Eater_body.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "weapon",
+   "file": "RawModels/Mercenaries/TCDM9909 Sin Eater/Unsupported/TCDM1010 Sin Eater_weapon.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "note": "Sin Eater, d'après le concept : armure massive de fer sombre aux arêtes rouillées, maculée de sang sur le heaume, le visage et le torse, dents d'os dans la bouche du heaume, cape noire en lambeaux au dos et sur les bras, jupe de mailles de fer, crânes ensanglantés à la ceinture et trophées d'os au dos, marteau-masse à hampe de bois et têtes de fer sanglantes. Deux pièces (corps, arme) déjà en place dans le repère commun du STL : mm, Z vers le haut, -Y = face (pas de rotation, bornes identiques au modèle du jeu). out : remplace la sculpture sineater du jeu.",
+ "type": "rules",
+ "out": "sineater_hd",
+ "feet": [
+  0.05,
+  1.7
+ ],
+ "names": [
+  "fer rouillé",
+  "cape noire",
+  "fer",
+  "os",
+  "bois",
+  "sang"
+ ],
+ "default": "fer rouillé",
+ "rules": [
+  [
+   "cape noire",
+   "part('body') & (z > 9) & (z < 48.5) & (y > 9 + 2.5 * (z > 38) * (np.abs(x + 1) < 17)) & ~box(-18, -9.5, None, None, 37, None) & ~box(7.5, 16.5, None, None, 37, None)"
+  ],
+  [
+   "cape noire",
+   "part('body') & (box(None, -21, None, None, 20, 33.5) | box(None, -28, None, None, 33.5, 38) | box(17, None, -3, None, 27, 40) | box(20, None, -3, None, 40, 44) | box(None, -21, -5, None, 8, 33.5))"
+  ],
+  [
+   "fer",
+   "part('body') & box(-10, 3, None, 0, 2, 17)"
+  ],
+  [
+   "os",
+   "part('body') & box(-9, 3, None, -2, 15, 25)"
+  ],
+  [
+   "os",
+   "part('body') & box(-12, 10, 14, None, 24, 49) & (relief_at(1.0) > 0.3)"
+  ],
+  [
+   "os",
+   "part('body') & (y < -6) & (((x + 0.4) / 2.5) ** 2 + ((z - 46.7) / 1.2) ** 4 < 1)"
+  ],
+  [
+   "sang",
+   "part('body') & (y < 0) & (z > 22) & (np.abs(x + 3) < 8) & (noise(2.5, 1) > 0.5) & ~((y < -6) & (((x + 0.4) / 2.5) ** 2 + ((z - 46.7) / 1.2) ** 4 < 1))"
+  ],
+  [
+   "sang",
+   "part('body') & box(-9, 3, None, -2, 15, 25) & (noise(1.5, 4) > 0.45)"
+  ],
+  [
+   "sang",
+   "part('body') & (box(-23, -13, None, -4, 11, 21) | box(9, 18, None, -2, 8, 18)) & (noise(1.5, 3) > 0.5)"
+  ],
+  [
+   "fer",
+   "part('weapon')"
+  ],
+  [
+   "bois",
+   "part('weapon') & (x > -16.5) & (x < 12.5)"
+  ],
+  [
+   "sang",
+   "part('weapon') & ((x < -16.5) | (x > 12.5)) & (noise(2, 2) > 0.58)"
+  ]
+ ]
+}

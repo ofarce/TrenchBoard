@@ -1,0 +1,112 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/New_Antioch/TCDM2008 Yeomen/Unsupported/TCDM2008 Yeomen_Body 4.stl",
+   "R": [
+    [
+     1.0000000000000004,
+     -8.326672684688674e-17,
+     4.440892098500626e-16
+    ],
+    [
+     0.0,
+     -1.249000902703301e-16,
+     -1.0000000000000002
+    ],
+    [
+     -1.5265566588595902e-16,
+     1.0000000000000004,
+     -6.938893903907228e-17
+    ]
+   ],
+   "t": [
+    -7.105427357601002e-15,
+    3.552713678800501e-15,
+    -5.329070518200751e-15
+   ]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/New_Antioch/TCDM2008 Yeomen/Unsupported/TCDM2008 Yeomen_04_Head_Beret.stl",
+   "R": [
+    [
+     0.9999999999999998,
+     1.4767121206404887e-10,
+     3.652064956005674e-09
+    ],
+    [
+     3.652064872738947e-09,
+     1.118049908340954e-08,
+     -1.0000000000000007
+    ],
+    [
+     -1.4767135084192695e-10,
+     1.0000000000000002,
+     1.1180499474156003e-08
+    ]
+   ],
+   "t": [
+    -10.97703458594984,
+    -3.7557795570882186,
+    -3.8592193213782906
+   ]
+  }
+ ],
+ "note": "Yeoman New Antioch 4 (corps 4, fusil, béret et cape), d'après le concept : longue capote de drap vert-de-gris, béret de drap noir, visage nu, cartouchières, ceinturon et brodequins de cuir, bandes molletières kaki, cape vert sombre sur la capote, fusil de bois à canon d'acier bruni. Pièces en Y vers le haut : 'parts' les redresse (R = rotation x de 90°, Z haut, -Y = face) et les recale sur la pose de models3d/yeoman2_4.js (assemble-kits + tools/new-antioch-joints.json / oblique-model-joints.json), ajustement exact sur les sommets du modèle du jeu.",
+ "type": "rules",
+ "out": "yeoman2_4_hd",
+ "feet": [
+  11.1,
+  -7.0
+ ],
+ "names": [
+  "drap vert-de-gris",
+  "cuir",
+  "bandes",
+  "bois",
+  "gunmetal",
+  "peau",
+  "drap noir",
+  "cape verte"
+ ],
+ "default": "drap vert-de-gris",
+ "rules": [
+  [
+   "cape verte",
+   "part('body') & (z > 9.5)"
+  ],
+  [
+   "drap vert-de-gris",
+   "part('body') & box(5.5, 16.5, None, -7, 9.5, 29)"
+  ],
+  [
+   "bandes",
+   "part('body') & (z < 9.6) & (tube([[6.7, -4.4, 3.4], [5.8, -5.5, 9.7]], 3.4) | tube([[14.7, -9, 3.4], [15, -9.3, 9.7]], 3.4))"
+  ],
+  [
+   "cuir",
+   "part('body') & (z < 3.5)"
+  ],
+  [
+   "cuir",
+   "part('body') & box(5.5, 16.5, None, None, 16, 23.5) & (ny < -0.2) & (relief_at(1.2) > 0.3)"
+  ],
+  [
+   "bois",
+   "part('body') & tube([[9.1, -11.0, 23.2], [22.8, -23.5, 17.7]], 1.15)"
+  ],
+  [
+   "gunmetal",
+   "part('body') & tube([[9.1, -11.0, 23.2], [22.8, -23.5, 17.7]], 1.15) & (x > 19.5)"
+  ],
+  [
+   "peau",
+   "part('head')"
+  ],
+  [
+   "drap noir",
+   "part('head') & (z > 32.3)"
+  ]
+ ]
+}

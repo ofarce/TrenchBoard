@@ -1,0 +1,84 @@
+{
+ "source": "RawModels/Mercenaries/TCDM9906 Combat Medic (Misericordia)/Unsupported/TCDM9907 Combat Medic (Misericordia).stl",
+ "note": "Infirmière de combat (Misericordia), d'après le concept : robe et voile de lin blanc éclaboussés de sang (noise) sur les bras croisés et le devant de la robe, masque grillagé de fer noirci, épaulières rouge héraldique, corset et tassettes de fer, sacoches, étui du dos et ceinturons de cuir, scie-épée d'acier ensanglantée à poignée de cuir (defs st, sr : position le long de la lame et distance à son axe). Repère du STL : mm, Z vers le haut, -Y = face (pas de rotate ; bornes identiques au modèle du jeu). out : remplace la sculpture medic du jeu.",
+ "type": "rules",
+ "out": "medic_hd",
+ "feet": [
+  4.1,
+  12.0
+ ],
+ "names": [
+  "lin",
+  "fer",
+  "rouge héraldique",
+  "cuir",
+  "sang",
+  "acier",
+  "fer noirci"
+ ],
+ "default": "lin",
+ "defs": [
+  [
+   "st",
+   "-0.123 * (x - 10.81) - 0.258 * (y - 10.11) - 0.958 * (z - 27.51)"
+  ],
+  [
+   "sr",
+   "np.sqrt(np.maximum((x - 10.81) ** 2 + (y - 10.11) ** 2 + (z - 27.51) ** 2 - st ** 2, 0))"
+  ]
+ ],
+ "rules": [
+  [
+   "fer",
+   "box(-0.5, 9.8, None, 12.5, 18.2, 21.3)"
+  ],
+  [
+   "fer",
+   "(z > 10.3) & (z < 17.8) & (np.abs(x - 4.4) > 2.6) & (y < 14.5)"
+  ],
+  [
+   "cuir",
+   "box(None, 0.2, 12.5, None, 12.5, 21)"
+  ],
+  [
+   "cuir",
+   "box(9.3, None, 12.8, None, 11.3, 19.8)"
+  ],
+  [
+   "cuir",
+   "box(1.5, None, 15.3, None, 13.3, 20.8)"
+  ],
+  [
+   "sang",
+   "box(-1, 11, None, 11, 21, 26.5) & (noise(1.2, 3) > 0.55)"
+  ],
+  [
+   "sang",
+   "(y < 10.5) & (z > 2) & (z < 18) & (np.abs(x - 4.4) < 3.5) & (noise([1.0, 1.0, 2.5], 7) > 0.66)"
+  ],
+  [
+   "fer noirci",
+   "box(2.6, 6.8, None, 9.6, 27.4, 32.6)"
+  ],
+  [
+   "rouge héraldique",
+   "box(1.9, 3.8, 8.4, 13.5, 24.7, 29) & ((nx < -0.6) | (x < 2.6))"
+  ],
+  [
+   "rouge héraldique",
+   "box(8.5, 10.6, 8.4, 13.6, 24.3, 28.8) & (sr > 2.6)"
+  ],
+  [
+   "acier",
+   "(st > -7.5) & (st < 1.8) & (sr < 2.6) & (x > 9)"
+  ],
+  [
+   "cuir",
+   "(st >= 1.8) & (st < 9) & (sr < 1.05)"
+  ],
+  [
+   "sang",
+   "(st > -3) & (st < 1.8) & (sr < 2.6) & (x > 9) & (noise(0.9, 11) > 0.55)"
+  ]
+ ]
+}

@@ -1,0 +1,237 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/New_Antioch/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)/Unsupported/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_body.stl",
+   "R": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "t": [
+    -0.0133,
+    0.0093,
+    -0.0196
+   ]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/New_Antioch/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)/Unsupported/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_head.stl",
+   "R": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "t": [
+    -0.0143,
+    0.0079,
+    41.9963
+   ]
+  },
+  {
+   "name": "engine",
+   "file": "RawModels/New_Antioch/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)/Unsupported/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_engine.stl",
+   "R": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "t": [
+    0.0002,
+    10.9954,
+    35.0066
+   ]
+  },
+  {
+   "name": "hammer arm",
+   "file": "RawModels/New_Antioch/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)/Unsupported/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_hammer arm.stl",
+   "R": [
+    [
+     0.999999,
+     -0.000362,
+     -0.001193
+    ],
+    [
+     0.000362,
+     1.0,
+     0.000412
+    ],
+    [
+     0.001193,
+     -0.000412,
+     0.999999
+    ]
+   ],
+   "t": [
+    -13.5044,
+    2.0629,
+    34.0215
+   ]
+  },
+  {
+   "name": "hammer",
+   "file": "RawModels/New_Antioch/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)/Unsupported/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_hammer.stl",
+   "R": [
+    [
+     0.99734,
+     0.067688,
+     -0.027029
+    ],
+    [
+     -0.065647,
+     0.995359,
+     0.070369
+    ],
+    [
+     0.031667,
+     -0.068408,
+     0.997155
+    ]
+   ],
+   "t": [
+    -55.7782,
+    40.3609,
+    53.5207
+   ]
+  },
+  {
+   "name": "shield",
+   "file": "RawModels/New_Antioch/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)/Unsupported/TCDM2011 Heavy Mechanised Infantry (Hammer,Shield)_shield.stl",
+   "R": [
+    [
+     0.999991,
+     0.002049,
+     0.003733
+    ],
+    [
+     -0.002044,
+     0.999997,
+     -0.001255
+    ],
+    [
+     -0.003736,
+     0.001248,
+     0.999992
+    ]
+   ],
+   "t": [
+    13.8678,
+    -11.6183,
+    13.7687
+   ]
+  }
+ ],
+ "shift": [
+  500,
+  500,
+  0
+ ],
+ "note": "Heavy Mechanised Infantry (marteau et bouclier), kit en pièces (corps, tête, moteur dorsal, bras du marteau, marteau tenu en main, bouclier avec son bras) recalé comme models3d/mhi_hammer.js : rot x de tools/kits.json puis corrections rigides de tools/recheck-model-joints.json et oblique-model-joints.json, translations ajustées sur les composantes du GLB du jeu (écart médian 0,1 à 0,3 mm). STL centrés sur (500, 500) : 'shift' ramène l'origine au centre ; Z vers le haut, -Y = face ; figurine en marche, 'feet' = milieu des deux pieds. D'après le concept New Antioch : armure et pavois d'acier peints vert olive (recette 'armure verte'), cotte de mailles de fer (jupe, coudes ; rumple), ceinturon de cuir, moteur dorsal de fer et durites de caoutchouc. Marteau : defs hx, hy, hz = coordonnées du STL de l'arme (hz le long du manche) ; manche de bois clouté, tête, pointe et pommeau d'acier, gantelet de fer. out : remplace la sculpture mhi_hammer du jeu.",
+ "type": "rules",
+ "out": "mhi_hammer_hd",
+ "feet": [
+  -0.1,
+  -0.75
+ ],
+ "names": [
+  "armure verte",
+  "fer",
+  "cuir",
+  "caoutchouc",
+  "acier",
+  "bois"
+ ],
+ "default": "armure verte",
+ "defs": [
+  [
+   "mail0",
+   "((part('body') & (z > 11.5) & (z < 28.5)) | part('hammer arm') | (part('shield') & (x < 15.5) & (z > 32))) & (rumple(0.3) > 0.14)"
+  ],
+  [
+   "hx",
+   "(0.997340 * (x + 555.7782) + -0.065647 * (y + 459.6391) + 0.031667 * (z - 53.5207)) - 499.1"
+  ],
+  [
+   "hy",
+   "(0.067688 * (x + 555.7782) + 0.995359 * (y + 459.6391) + -0.068408 * (z - 53.5207)) - 500.0"
+  ],
+  [
+   "hz",
+   "(-0.027029 * (x + 555.7782) + 0.070369 * (y + 459.6391) + 0.997155 * (z - 53.5207))"
+  ],
+  [
+   "hr",
+   "np.sqrt(hx * hx + hy * hy)"
+  ]
+ ],
+ "rules": [
+  [
+   "fer",
+   "blob(mail0, 1500)"
+  ],
+  [
+   "cuir",
+   "part('body') & (z > 29.8) & (z < 32.2)"
+  ],
+  [
+   "fer",
+   "part('body') & (z > 44.5) & (y > 5.5) & (np.abs(x + 1.5) < 2.6)"
+  ],
+  [
+   "fer",
+   "part('engine')"
+  ],
+  [
+   "caoutchouc",
+   "part('engine') & (z < 39.6)"
+  ],
+  [
+   "bois",
+   "part('hammer')"
+  ],
+  [
+   "acier",
+   "part('hammer') & ((hz > 29.5) | (hz < 5.5))"
+  ],
+  [
+   "fer",
+   "part('hammer') & (hr > 1.3) & (hz > 5.5) & (hz < 13.8)"
+  ]
+ ]
+}

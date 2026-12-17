@@ -1,0 +1,237 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/New_Antioch/TCDM2007 Heavy Mechanised Infantry (polearm)/Unsupported/TCDM2007 Heavy Mechanised Infantry (polearm)_body.stl",
+   "R": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "t": [
+    -0.0042,
+    0.0163,
+    -0.0332
+   ]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/New_Antioch/TCDM2007 Heavy Mechanised Infantry (polearm)/Unsupported/TCDM2007 Heavy Mechanised Infantry (polearm)_head.stl",
+   "R": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "t": [
+    -0.0036,
+    -0.014,
+    41.9137
+   ]
+  },
+  {
+   "name": "engine",
+   "file": "RawModels/New_Antioch/TCDM2007 Heavy Mechanised Infantry (polearm)/Unsupported/TCDM2007 Heavy Mechanised Infantry (polearm)_engine.stl",
+   "R": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "t": [
+    -0.0048,
+    12.994,
+    35.0
+   ]
+  },
+  {
+   "name": "halberd arm L",
+   "file": "RawModels/New_Antioch/TCDM2007 Heavy Mechanised Infantry (polearm)/Unsupported/TCDM2007 Heavy Mechanised Infantry (polearm)_halberd arm L.stl",
+   "R": [
+    [
+     0.999975,
+     0.001024,
+     -0.006988
+    ],
+    [
+     -0.001553,
+     0.997098,
+     -0.076118
+    ],
+    [
+     0.006889,
+     0.076127,
+     0.997074
+    ]
+   ],
+   "t": [
+    11.9921,
+    -0.3789,
+    -15.7223
+   ]
+  },
+  {
+   "name": "halberd arm R",
+   "file": "RawModels/New_Antioch/TCDM2007 Heavy Mechanised Infantry (polearm)/Unsupported/TCDM2007 Heavy Mechanised Infantry (polearm)_halberd arm R.stl",
+   "R": [
+    [
+     0.999945,
+     -0.005385,
+     0.009019
+    ],
+    [
+     0.004686,
+     0.997113,
+     0.075785
+    ],
+    [
+     -0.009401,
+     -0.075739,
+     0.997083
+    ]
+   ],
+   "t": [
+    -8.5858,
+    -4.9814,
+    73.4737
+   ]
+  },
+  {
+   "name": "halberd",
+   "file": "RawModels/New_Antioch/TCDM2007 Heavy Mechanised Infantry (polearm)/Unsupported/TCDM2007 Heavy Mechanised Infantry (polearm)_halberd.stl",
+   "R": [
+    [
+     0.074688,
+     -0.524511,
+     -0.848121
+    ],
+    [
+     0.949214,
+     0.298065,
+     -0.100745
+    ],
+    [
+     0.305637,
+     -0.797524,
+     0.520135
+    ]
+   ],
+   "t": [
+    747.0569,
+    -136.6972,
+    262.5746
+   ]
+  }
+ ],
+ "shift": [
+  500,
+  500,
+  0
+ ],
+ "note": "Heavy Mechanised Infantry (hallebarde), kit en pièces (corps, tête, moteur dorsal, deux bras, hallebarde tenue à deux mains) recalé comme models3d/mhi_polearm.js : rot x de tools/kits.json, hallebarde couchée en travers (tools/repair-mhi.py) puis corrections rigides de tools/recheck-model-joints.json et oblique-model-joints.json, translations ajustées sur les composantes du GLB du jeu (écart médian 0,1 à 0,3 mm). STL centrés sur (500, 500) : 'shift' ramène l'origine au centre ; Z vers le haut, -Y = face. D'après le concept New Antioch : armure d'acier peinte vert olive (recette 'armure verte'), cotte de mailles de fer (rumple), ceinturon de cuir, moteur dorsal de fer et durites de caoutchouc. Hallebarde : defs hx, hy, hz = coordonnées du STL de l'arme (hz le long de la hampe) ; hampe de bois, fer de hache, pointes et talon d'acier, gantelets de fer (renflements autour de la hampe). 'feet' = milieu des deux pieds. out : remplace la sculpture mhi_polearm du jeu.",
+ "type": "rules",
+ "out": "mhi_polearm_hd",
+ "feet": [
+  0.0,
+  0.3
+ ],
+ "names": [
+  "armure verte",
+  "fer",
+  "cuir",
+  "caoutchouc",
+  "acier",
+  "bois"
+ ],
+ "default": "armure verte",
+ "defs": [
+  [
+   "mail0",
+   "part('body') & (z > 11.5) & (z < 28.5) & (rumple(0.3) > 0.14)"
+  ],
+  [
+   "hx",
+   "(0.074688 * (x + -247.0569) + 0.949214 * (y + 636.6972) + 0.305637 * (z - 262.5746)) - 501.25"
+  ],
+  [
+   "hy",
+   "(-0.524511 * (x + -247.0569) + 0.298065 * (y + 636.6972) + -0.797524 * (z - 262.5746)) - 499.75"
+  ],
+  [
+   "hz",
+   "(-0.848121 * (x + -247.0569) + -0.100745 * (y + 636.6972) + 0.520135 * (z - 262.5746))"
+  ],
+  [
+   "hr",
+   "np.sqrt(hx * hx + hy * hy)"
+  ]
+ ],
+ "rules": [
+  [
+   "fer",
+   "blob(mail0, 3000)"
+  ],
+  [
+   "cuir",
+   "part('body') & (z > 29.8) & (z < 32.2)"
+  ],
+  [
+   "fer",
+   "part('body') & (z > 44.5) & (y > 5.5) & (np.abs(x + 1.5) < 2.6)"
+  ],
+  [
+   "fer",
+   "part('engine')"
+  ],
+  [
+   "caoutchouc",
+   "part('engine') & (z < 39.6)"
+  ],
+  [
+   "bois",
+   "part('halberd')"
+  ],
+  [
+   "acier",
+   "part('halberd') & ((hz > 50.5) | (hz < 8.5))"
+  ],
+  [
+   "fer",
+   "part('halberd') & (hr > 1.4) & (((hz > 10.5) & (hz < 18.5)) | ((hz > 35) & (hz < 45)))"
+  ]
+ ]
+}

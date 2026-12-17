@@ -9,6 +9,7 @@ du numpy sur les coordonnées du STL (mm, Z vers le haut, Y vers le dos, -Y = fa
   tube([[x, y, z], ...], r)    distance à une ligne brisée inférieure à r (r peut varier par point)
   relief                       hauteur au-dessus de la surface lissée (mm) : chaînes, rivets, bijoux en saillie
   relief_at(cell)              idem, surface lissée sur un rayon d'environ 1,5 × cell mm (pièces plus larges : croix, plaques)
+  rumple(cell)                 dispersion des normales sur un rayon d'environ 1,5 × cell mm (0 plaque lisse … ≈ 0,5 fourrure, mailles)
   grain                        rugosité fine (≈ 0,05 peau lisse … 0,3 cordes torsadées, bois veiné)
   noise(cell, seed)            bruit lissé entre 0 et 1, grain cell en mm (ou [cx, cy, cz] : grain étiré, coulures)
   cyl(c, a)                    (hauteur, rayon, angle en degrés) autour de l'axe passant par c, de direction a
@@ -63,6 +64,20 @@ def relief(P, N, F=None, cell=0.5):
     return ((P - S / C[:, None]) * N).sum(1)
 
 
+def rumple(P, N, cell=1.0):
+    """1 - longueur de la normale moyenne des sommets voisins (même voisinage que relief) : nulle sur une
+    plaque ou une peau lisse, élevée sur la fourrure, les mailles, les cheveux (normales en tous sens)."""
+    k = np.floor(P / cell).astype(np.int64); k -= k.min(0); dim = k.max(0) + 3
+    key = lambda kk: ((kk[:, 0] + 1) * dim[1] + (kk[:, 1] + 1)) * dim[2] + (kk[:, 2] + 1)
+    uk, inv = np.unique(key(k), return_inverse=True)
+    cnt = np.bincount(inv).astype(float); sn = np.stack([np.bincount(inv, N[:, a]) for a in range(3)], 1)
+    S = np.zeros_like(P); C = np.zeros(len(P))
+    for d in np.array(np.meshgrid([-1, 0, 1], [-1, 0, 1], [-1, 0, 1])).reshape(3, -1).T:
+        q = key(k + d); pos = np.searchsorted(uk, q); pos = np.minimum(pos, len(uk) - 1); ok = uk[pos] == q
+        S[ok] += sn[pos[ok]]; C[ok] += cnt[pos[ok]]
+    return 1 - np.linalg.norm(S, axis=1) / C
+
+
 def grain(P, N, F, smooth=6):
     """Rugosité fine de la surface : courbure locale en valeur absolue, moyennée sur quelques arêtes.
     Élevée sur les cordes torsadées, le bois veiné, les arêtes vives ; faible sur la peau et les tissus lisses."""
@@ -107,7 +122,7 @@ def zones(spec, P, N, F=None, part=None):
                box=lambda x0, x1, y0, y1, z0, z1: lim(x, x0, x1) & lim(y, y0, y1) & lim(z, z0, z1),
                ball=lambda cx, cy, cz, r: (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < r * r,
                tube=lambda pts, r: _tube(P, pts, r), noise=lambda cell, seed=0: noise(P, cell, seed), relief=rel,
-               cyl=lambda c, a: _cyl(P, c, a), blob=lambda m, nmin=0, nmax=np.inf: _blob(F, m, nmin, nmax), relief_at=lambda c: relief(P, N, cell=c),
+               cyl=lambda c, a: _cyl(P, c, a), blob=lambda m, nmin=0, nmax=np.inf: _blob(F, m, nmin, nmax), relief_at=lambda c: relief(P, N, cell=c), rumple=lambda c=1.0: rumple(P, N, c),
                part=lambda *ns: np.isin(part, [[p['name'] for p in spec['parts']].index(n) for n in ns]))
     for name, expr in spec.get('defs', []):
         env[name] = eval(expr, {'__builtins__': {}}, env)

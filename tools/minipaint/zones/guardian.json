@@ -1,0 +1,79 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/Mercenaries/TCDM9910_Scripture_Guardian/Unsupported/TCDM9910_Scripture_Guardian_Body.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "note": "Scripture Guardian, d'après le concept : grande robe de drap noir-ardoise en lambeaux, sommet couvert de cierges et de cire coulante (lin), deux croix de fer rouillé plantées dans la cire (cierges à leurs extrémités), masque, coiffe et auréole de laiton, médaillons, plaques d'icônes et lanterne de laiton, bande inférieure avant rouge. Seul le corps est utilisé (le modèle du jeu n'a pas les bras au rouleau et au livre, livrés à part et non positionnés). Le STL est couché (Y vers le haut, coordonnées brutes dans le jeu) : parts le redresse (R = rotation de 90° autour de X), Z vers le haut, -Y = face. out : remplace la sculpture guardian du jeu.",
+ "type": "rules",
+ "out": "guardian_hd",
+ "feet": [
+  14.6,
+  -14.5
+ ],
+ "names": [
+  "drap noir",
+  "lin",
+  "fer rouillé",
+  "laiton",
+  "rouge héraldique"
+ ],
+ "default": "drap noir",
+ "rules": [
+  [
+   "lin",
+   "(z > 38) | ((z > 33) & (noise([1.2, 1.2, 4], 5) > 0.62 - 0.04 * (z - 33)))"
+  ],
+  [
+   "fer rouillé",
+   "(z > 38) & ((x < 9.5) | (x > 20.5) | ((x < 11.3) & (z < 45.5)))"
+  ],
+  [
+   "lin",
+   "box(None, 6.5, None, None, 49.5, None) | box(21.5, None, None, None, 46.5, None)"
+  ],
+  [
+   "laiton",
+   "(x < 12) & (tube([[0, -12.7, 32.5], [12, -12.7, 32.5]], 1.5) | tube([[0, -15, 29.7], [12, -15, 29.7]], 1.8) | tube([[0, -18.7, 30.5], [12, -18.7, 30.5]], 1.9) | tube([[0, -24.8, 29.3], [12, -24.8, 29.3]], 1.7) | tube([[0, -11.5, 18.3], [12, -11.5, 18.3]], 1.6) | tube([[0, -18.3, 15.4], [12, -18.3, 15.4]], 1.8) | tube([[0, -18.3, 13.5], [12, -18.3, 13.5]], 1.5))"
+  ],
+  [
+   "laiton",
+   "box(None, 11, -9.7, -5.8, 12.5, 22.5)"
+  ],
+  [
+   "laiton",
+   "tube([[22.4, -40, 17.5], [22.4, 0, 17.5]], 1.9) & (x > 20)"
+  ],
+  [
+   "laiton",
+   "ball(12.5, -37, 36, 8) & (y < -31)"
+  ],
+  [
+   "rouge héraldique",
+   "box(9.5, 20.5, None, -22, None, 3.4)"
+  ]
+ ]
+}

@@ -1,0 +1,142 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/Heretic/TCDM1007 Heretic Troopers (multipart)/Unsupported/TCPM1007 Heretic Troopers Bodies/TCDM1007 Heretic Troopers_Body 2.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "arms",
+   "file": "RawModels/Heretic/TCDM1007 Heretic Troopers (multipart)/Unsupported/TCPM1007 Heretic Troopers Arms/TCDM1007 Heretic Troopers_Arms_Rifle Arms 2.stl",
+   "R": [
+    [
+     0.9998353548225534,
+     0.016457498055217196,
+     -0.0076429055091145285
+    ],
+    [
+     -0.016458192585028446,
+     0.9998645543841637,
+     -2.7981993444817484e-05
+    ],
+    [
+     0.007641409797468369,
+     0.00015376579712272329,
+     0.999970792179645
+    ]
+   ],
+   "t": [
+    -0.43301742495073503,
+    -0.5172971419043115,
+    5.75603177446339
+   ]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/Heretic/TCDM1007 Heretic Troopers (multipart)/Unsupported/TCPM1007 Heretic Troopers Heads/TCDM1007 Heretic Troopers_Head 2.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    -26.8317,
+    -284.7277,
+    8.2671
+   ]
+  }
+ ],
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "note": "Heretic Trooper 2 (kit multipièce : corps 2, fusil 2, tête 2, recalés comme models3d/trooper_2.js, voir tools/naval-raider-joints.json), d'après le concept : capote de drap noir, plastron et casque de fer rouillé, masque à gaz de caoutchouc noir, bandes molletières, brodequins et ceinturon de cuir, fusil de bois à baïonnette d'acier, gants noirs. Pièces en Y vers le haut, 'rotate' les redresse : Z vers le haut, -Y = face. out : remplace la sculpture trooper_2 du jeu.",
+ "type": "rules",
+ "out": "trooper_2_hd",
+ "feet": [
+  3.1,
+  -9.3
+ ],
+ "names": [
+  "drap noir",
+  "fer rouillé",
+  "caoutchouc",
+  "bandes",
+  "cuir",
+  "bois",
+  "acier"
+ ],
+ "default": "drap noir",
+ "rules": [
+  [
+   "bandes",
+   "part('body') & (z > 2.6) & (z < 10.6)"
+  ],
+  [
+   "cuir",
+   "part('body') & (z <= 2.6)"
+  ],
+  [
+   "cuir",
+   "part('body') & (z > 17) & (z < 20) & (relief_at(0.8) > -0.05)"
+  ],
+  [
+   "fer rouillé",
+   "part('body') & (ny < -0.55) & (z > 20.5) & (z < 29.5) & (np.abs(x - 2.5) < 3.3)"
+  ],
+  [
+   "caoutchouc",
+   "part('head')"
+  ],
+  [
+   "fer rouillé",
+   "part('head') & (z > 32.5)"
+  ],
+  [
+   "caoutchouc",
+   "part('arms') & (ball(-1, -14, 19.5, 1.9) | ball(8.5, -19, 25, 1.9))"
+  ],
+  [
+   "bois",
+   "part('arms') & tube([[-6, -11.5, 17.5], [22, -25.6, 32.5]], 0.95)"
+  ],
+  [
+   "acier",
+   "part('arms') & tube([[-6, -11.5, 17.5], [22, -25.6, 32.5]], 0.95) & ball(22, -25.6, 32.5, 6)"
+  ]
+ ]
+}

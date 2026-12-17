@@ -1,0 +1,72 @@
+{
+ "source": "RawModels/Heretic/TCDM1002 Heretic Priest (staff)/Unsupported/TCDM1002 Heretic Priest (staff).stl",
+ "note": "Prêtre hérétique (bâton au pentagramme), d'après le concept : robe noire, armure de fer noirci, crâne de bouc et cornes au dos, bâton de fer au pentagramme rouillé, chaînes, cadenas et triangle à l'œil en laiton. Repère du STL : mm, Z vers le haut, -Y = face. out : remplace la sculpture hereticpriest du jeu.",
+ "type": "rules",
+ "out": "hereticpriest_hd",
+ "feet": [
+  -0.3,
+  -1.7
+ ],
+ "names": [
+  "robe noire",
+  "fer noirci",
+  "fer",
+  "fer rouillé",
+  "os",
+  "bois",
+  "laiton",
+  "caoutchouc",
+  "cuir"
+ ],
+ "default": "robe noire",
+ "rules": [
+  [
+   "fer noirci",
+   "box(-6.5, 4.5, -7, 4, 18, 32)"
+  ],
+  [
+   "fer noirci",
+   "box(-5.5, 3, -8, 1.5, 0, 12.5)"
+  ],
+  [
+   "fer noirci",
+   "box(None, -7, -12, 0, 19, 27.5)"
+  ],
+  [
+   "fer noirci",
+   "box(3, 11, -10, -1, 27, 38)"
+  ],
+  [
+   "fer noirci",
+   "ball(-1, -0.5, 36, 6.5) & (z > 29)"
+  ],
+  [
+   "fer",
+   "(relief > 0.3) & (z < 22) & (z > 5)"
+  ],
+  [
+   "laiton",
+   "box(-4, 1.5, -9, -2.5, 16.5, 23.5)"
+  ],
+  [
+   "fer",
+   "tube([[7.6, -6.6, 0], [8.6, -5, 40]], 1.3)"
+  ],
+  [
+   "fer rouillé",
+   "(z > 39.5) & (x > 1.5)"
+  ],
+  [
+   "os",
+   "(y > 3.2) & (z > 28) & (np.abs(x + 1.5) > 4)"
+  ],
+  [
+   "os",
+   "box(-5, 5, 5, None, 20, 33)"
+  ],
+  [
+   "bois",
+   "(y > 7.5) & (z > 18.3) & (z < 23.5)"
+  ]
+ ]
+}

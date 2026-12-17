@@ -1,0 +1,69 @@
+{
+ "source": "RawModels/Heretic/TCDM1006 Anointed (Axe)/Unsupported/TCDM1006 Anointed (Axe).stl",
+ "note": "Anointed (hache), d'après le concept : armure de fer rouillé, bras écorchés rouge sang, jupe de mailles, ceinturon et poches de cuir, crête de crins gris, cornes d'os, hache à hampe de bois et fer d'acier, réservoirs de fer au dos. Repère du STL : mm, Z vers le haut ; la figurine regarde vers (0.6, -0.8) : defs fwd (vers l'avant), back, lat (vers sa gauche) autour du torse (-8, 1). out : remplace la sculpture anointed_axe du jeu.",
+ "type": "rules",
+ "out": "anointed_axe_hd",
+ "feet": [
+  -7.0,
+  1.0
+ ],
+ "names": [
+  "fer rouillé",
+  "chair écorchée",
+  "fer",
+  "cuir",
+  "toile grise",
+  "os",
+  "bois",
+  "acier"
+ ],
+ "default": "fer rouillé",
+ "rules": [
+  [
+   "chair écorchée",
+   "(z > 23.5) & (z < 31) & (back < 1.5) & ((np.abs(lat) > 5.5) | (fwd > 6.5))"
+  ],
+  [
+   "fer",
+   "(z > 13.5) & (z < 21.3) & (np.abs(lat) < 5.5)"
+  ],
+  [
+   "cuir",
+   "(z > 21.3) & (z < 25.5) & (relief_at(1.0) > -0.2) & (np.abs(lat) < 7.5) & (back < 4)"
+  ],
+  [
+   "toile grise",
+   "(np.abs(lat - 0.4) < 1.4) & (z > 41) & ~ball(-6, -1, 40.5, 3.6)"
+  ],
+  [
+   "os",
+   "(z > 40) & (np.abs(lat - 0.4) > 1.6) & ball(-6, -1, 41, 6.5)"
+  ],
+  [
+   "bois",
+   "tube([[-1, -18, 22], [10, 15, 41.5]], 1.05)"
+  ],
+  [
+   "acier",
+   "box(5, None, 8, None, 35, None)"
+  ],
+  [
+   "fer",
+   "ball(-1, -17.5, 22, 1.9)"
+  ]
+ ],
+ "defs": [
+  [
+   "fwd",
+   "0.6 * (x + 8) - 0.8 * (y - 1)"
+  ],
+  [
+   "back",
+   "-fwd"
+  ],
+  [
+   "lat",
+   "0.8 * (x + 8) + 0.6 * (y - 1)"
+  ]
+ ]
+}

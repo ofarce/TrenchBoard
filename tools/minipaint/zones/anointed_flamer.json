@@ -1,0 +1,51 @@
+{
+ "source": "RawModels/Heretic/TCDM1005 Anointed (Heavy Flamer)/Unsupported/TCDM1005 Anointed (Heavy Flamer).stl",
+ "note": "Anointed (lance-flammes lourd), d'après le concept : armure de fer rouillé, bras écorchés rouge sang, jupe et cape noires, crête de crins gris, corne d'os, lance-flammes de fer rouillé et plaque peinte en rouge. Repère du STL : mm, Z vers le haut, -Y = face. out : remplace la sculpture anointed_flamer du jeu.",
+ "type": "rules",
+ "out": "anointed_flamer_hd",
+ "feet": [
+  -9.8,
+  0.5
+ ],
+ "names": [
+  "fer rouillé",
+  "cape noire",
+  "chair écorchée",
+  "os",
+  "rouge héraldique",
+  "fer",
+  "toile grise",
+  "cuir"
+ ],
+ "default": "fer rouillé",
+ "rules": [
+  [
+   "cape noire",
+   "(z < 22.5) & (y > 0)"
+  ],
+  [
+   "chair écorchée",
+   "((x < -20.3) | ((x > -9.8) & (x < -3) & (y > -11) & ~((z < 27) & (y > -3.5)))) & (z > 22) & (z < 31)"
+  ],
+  [
+   "cuir",
+   "(z > 21) & (z < 24) & (x > -21) & (x < -8) & (y > -3)"
+  ],
+  [
+   "fer",
+   "(y < -4.5) & (z > 16) & (z < 29) & (relief_at(1.0) < 0.6)"
+  ],
+  [
+   "rouge héraldique",
+   "box(-15.5, -4, None, -3, 10.5, 22)"
+  ],
+  [
+   "toile grise",
+   "(z > 41) & (x < -11.5) & ~ball(-16, -1.5, 40.3, 4.3)"
+  ],
+  [
+   "os",
+   "(z > 39) & (x > -12)"
+  ]
+ ]
+}

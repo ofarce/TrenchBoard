@@ -1,0 +1,77 @@
+{
+ "source": "RawModels/Mercenaries/TCDM9912 Mamluk Faris/Unsupported/TCDM9912 Mamluk Faris.stl",
+ "note": "Mamluk Faris (sans concept dans le dossier : palette de la Sultanat, laiton, acier, soieries rouge et vert) : armure lamellaire et casque à pointe d'acier sombre aux ornements de laiton (relief), grand disque pectoral de laiton, ceinture et pantalons bouffants de soie rouge, cape de soie verte sur l'épaule droite et le dos, bottes et carquois de cuir, arc de bois au dos, cimeterre à lame d'acier bruni et poignée de laiton, visage peau. Source : l'objet unique du 3MF Unsupported (aucun STL non supporté fourni), converti en STL binaire avec la transformation de l'item 3MF (échelle 0,92, Y→Z) : le repère reproduit les bornes du modèle mamluk du jeu (mm, Z vers le haut, -Y = face). Le modèle faris du jeu est une autre sculpture (bouclier, lance) absente de ce dossier. Recettes nouvelles soie rouge / soie verte : voir le fichier de recettes merc-2. out : remplace la sculpture mamluk du jeu.",
+ "type": "rules",
+ "out": "mamluk_hd",
+ "feet": [
+  -2.2,
+  -4.5
+ ],
+ "names": [
+  "acier",
+  "soie verte",
+  "soie rouge",
+  "laiton",
+  "cuir",
+  "peau",
+  "bois",
+  "gunmetal"
+ ],
+ "default": "acier",
+ "defs": [
+  [
+   "cape",
+   "((((y > 0.5) | ((x > 2) & (y > -0.5))) & (x > -1) & (z < 35)) | ((x > 7.5) & (z > 9) & (z < 35.5) & ~box(None, None, None, -4, 17.5, 24.5))) | ((y > 4) & (z < 12))"
+  ]
+ ],
+ "rules": [
+  [
+   "laiton",
+   "(relief_at(0.6) > 0.3) & (z > 10) & (z < 34)"
+  ],
+  [
+   "soie rouge",
+   "(z > 22.8) & (z < 25.3) & (np.abs(x + 1) < 8.5)"
+  ],
+  [
+   "soie rouge",
+   "(z > 5.5) & (z < 10.5)"
+  ],
+  [
+   "cuir",
+   "z < 5.5"
+  ],
+  [
+   "soie verte",
+   "cape"
+  ],
+  [
+   "laiton",
+   "ball(-2.5, -9, 26.5, 3.8) & (y < -5)"
+  ],
+  [
+   "gunmetal",
+   "box(-6, None, None, -4, 17.5, 24.5) & ~cape"
+  ],
+  [
+   "laiton",
+   "box(None, -6, None, -4, 18, 23)"
+  ],
+  [
+   "cuir",
+   "box(-13.2, -8.5, None, -4, 18.3, 23.5)"
+  ],
+  [
+   "peau",
+   "box(-4.5, 0.5, None, -4.8, 32.5, 36.8)"
+  ],
+  [
+   "bois",
+   "(x < -5) & (z > 35.5) & (y > -6)"
+  ],
+  [
+   "cuir",
+   "box(None, -8, 1.5, 5, 28, 36)"
+  ]
+ ]
+}

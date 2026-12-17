@@ -1,0 +1,78 @@
+{
+ "source": "RawModels/Mercenaries/TCDM9904 Observer (Trench Halberd)/Unsupported/TCDM9904 Observer (Trench Halberd) NEW.stl",
+ "note": "Observer (hallebarde de tranchée), d'après le concept : armure et heaume de bronze rouillé (cuivre terni), jupe de mailles de fer (rumple), cape noire à croix rouge sur l'épaule droite, écu rouge héraldique à étoiles et épée en relief de lin, radio du dos en gunmetal, antenne de fer, bottes de cuir, hallebarde à hampe de bois et fer rouillé (defs ht, hr : position le long de la hampe et distance à son axe). Repère du STL : mm, Z vers le haut, -Y = face (pas de rotate ; bornes identiques au modèle du jeu). out : remplace la sculpture observer du jeu.",
+ "type": "rules",
+ "out": "observer_hd",
+ "feet": [
+  -1.9,
+  6.8
+ ],
+ "names": [
+  "bronze rouillé",
+  "fer",
+  "cape noire",
+  "rouge héraldique",
+  "lin",
+  "gunmetal",
+  "bois",
+  "fer rouillé",
+  "cuir"
+ ],
+ "default": "bronze rouillé",
+ "defs": [
+  [
+   "ht",
+   "-0.046 * (x - 6.89) - 0.757 * (y - 24.26) - 0.652 * (z - 29.84)"
+  ],
+  [
+   "hr",
+   "np.sqrt(np.maximum((x - 6.89) ** 2 + (y - 24.26) ** 2 + (z - 29.84) ** 2 - ht ** 2, 0))"
+  ],
+  [
+   "shield",
+   "box(None, None, 2.3, 11.8, 22.6, 34.4) & (x > 5.4 - 0.2 * (z - 24)) & (hr > 1.0) & (z > 24.1 + 0.84 * (y - 8.7))"
+  ]
+ ],
+ "rules": [
+  [
+   "fer",
+   "(z < 22) & (z > 2.5) & (rumple(0.5) > 0.25)"
+  ],
+  [
+   "cape noire",
+   "((x < -7.2) | ((y > 10.5) & (x < 3))) & (z < 31.5) & (z > 2.5)"
+  ],
+  [
+   "rouge héraldique",
+   "(x < -7) & (nx < -0.4) & (((np.abs(y - 8) < 0.55) & (np.abs(z - 26) < 2.6)) | ((np.abs(y - 8) < 1.9) & (np.abs(z - 26.8) < 0.55)))"
+  ],
+  [
+   "gunmetal",
+   "box(-4.6, 2.6, 11.5, None, 25.5, 33.8)"
+  ],
+  [
+   "fer",
+   "(z > 37.5) & (np.abs(x + 0.8) < 1.2)"
+  ],
+  [
+   "cuir",
+   "z < 3.2"
+  ],
+  [
+   "rouge héraldique",
+   "shield"
+  ],
+  [
+   "lin",
+   "shield & (nx > 0.3) & (relief_at(0.25) > 0.05)"
+  ],
+  [
+   "bois",
+   "(ht > -12) & (ht < 26) & (hr < 1.15)"
+  ],
+  [
+   "fer rouillé",
+   "(ht >= 26) & (ht < 44) & (hr < 3.2)"
+  ]
+ ]
+}

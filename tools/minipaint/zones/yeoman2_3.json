@@ -1,0 +1,103 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/New_Antioch/TCDM2008 Yeomen/Unsupported/TCDM2008 Yeomen_Body 3.stl",
+   "R": [
+    [
+     0.9999999999999998,
+     1.734723475976807e-16,
+     -3.3306690738754696e-16
+    ],
+    [
+     0.0,
+     4.2327252813834093e-16,
+     -0.9999999999999993
+    ],
+    [
+     1.491862189340054e-16,
+     0.9999999999999991,
+     -5.204170427930421e-17
+    ]
+   ],
+   "t": [
+    1.7763568394002505e-15,
+    -1.4210854715202004e-14,
+    1.7763568394002505e-14
+   ]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/New_Antioch/TCDM2008 Yeomen/Unsupported/TCDM2008 Yeomen_03_Head_Brodie+Mask.stl",
+   "R": [
+    [
+     0.9999999999999997,
+     2.81156208870037e-08,
+     -8.650637012275197e-10
+    ],
+    [
+     -8.650619665040438e-10,
+     -6.219142228980346e-08,
+     -0.9999999999999982
+    ],
+    [
+     -2.811562108129273e-08,
+     0.9999999999999973,
+     -6.21914222342923e-08
+    ]
+   ],
+   "t": [
+    -31.00092801145032,
+    -6.205149859901137,
+    -6.42398760554185
+   ]
+  }
+ ],
+ "note": "Yeoman New Antioch 3 (corps 3, arme à barillet, casque plat et masque à gaz), d'après le concept : longue capote de drap vert-de-gris, casque plat d'acier et masque à gaz de toile cirée, cartouchières, ceinturon et brodequins de cuir, bandes molletières kaki, sac de toile brune et couverture roulée grise, arme à canons multiples d'acier bruni. Pièces en Y vers le haut : 'parts' les redresse (R = rotation x de 90°, Z haut, -Y = face) et les recale sur la pose de models3d/yeoman2_3.js (assemble-kits + tools/new-antioch-joints.json / oblique-model-joints.json), ajustement exact sur les sommets du modèle du jeu.",
+ "type": "rules",
+ "out": "yeoman2_3_hd",
+ "feet": [
+  7.6,
+  -10.1
+ ],
+ "names": [
+  "drap vert-de-gris",
+  "acier",
+  "cuir",
+  "bandes",
+  "toile brune",
+  "gunmetal",
+  "masque"
+ ],
+ "default": "drap vert-de-gris",
+ "rules": [
+  [
+   "bandes",
+   "part('body') & (z >= 3.3) & (z < 7.2)"
+  ],
+  [
+   "cuir",
+   "part('body') & (z < 3.3)"
+  ],
+  [
+   "cuir",
+   "part('body') & box(3, 15, None, None, 16, 23.5) & (ny < -0.2) & (relief_at(1.2) > 0.3)"
+  ],
+  [
+   "toile brune",
+   "part('body') & (y > -5.3) & (z > 15)"
+  ],
+  [
+   "gunmetal",
+   "part('body') & (tube([[8.5, -13.8, 27.3], [24.7, -19.0, 26.8]], 2.4) | ball(12, -15.5, 23, 2.2))"
+  ],
+  [
+   "masque",
+   "part('head')"
+  ],
+  [
+   "acier",
+   "part('head') & (z > 32.4)"
+  ]
+ ]
+}

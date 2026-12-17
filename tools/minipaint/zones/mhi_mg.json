@@ -1,0 +1,207 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/New_Antioch/TCDM2006 Heavy Mechanised Infantry (MG)/Unsupported/TCDM2006 Heavy Mechanised Infantry (MG)_body.stl",
+   "R": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "t": [
+    0.0051,
+    0.012,
+    -0.0064
+   ]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/New_Antioch/TCDM2006 Heavy Mechanised Infantry (MG)/Unsupported/TCDM2006 Heavy Mechanised Infantry (MG)_head.stl",
+   "R": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "t": [
+    0.6171,
+    0.5188,
+    41.9194
+   ]
+  },
+  {
+   "name": "engine",
+   "file": "RawModels/New_Antioch/TCDM2006 Heavy Mechanised Infantry (MG)/Unsupported/TCDM2006 Heavy Mechanised Infantry (MG)_engine.stl",
+   "R": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "t": [
+    0.007,
+    11.9927,
+    34.9998
+   ]
+  },
+  {
+   "name": "hmg arm",
+   "file": "RawModels/New_Antioch/TCDM2006 Heavy Mechanised Infantry (MG)/Unsupported/TCDM2006 Heavy Mechanised Infantry (MG)_hmg arm.stl",
+   "R": [
+    [
+     1.0,
+     -0.000335,
+     0.000736
+    ],
+    [
+     0.000335,
+     1.0,
+     -0.000867
+    ],
+    [
+     -0.000736,
+     0.000867,
+     0.999999
+    ]
+   ],
+   "t": [
+    6.5837,
+    -10.4305,
+    30.1359
+   ]
+  },
+  {
+   "name": "hmg",
+   "file": "RawModels/New_Antioch/TCDM2006 Heavy Mechanised Infantry (MG)/Unsupported/TCDM2006 Heavy Mechanised Infantry (MG)_hmg.stl",
+   "R": [
+    [
+     0.999995,
+     -0.00169,
+     -0.002545
+    ],
+    [
+     0.001698,
+     0.999994,
+     0.002998
+    ],
+    [
+     0.00254,
+     -0.003002,
+     0.999992
+    ]
+   ],
+   "t": [
+    -8.2895,
+    -12.7834,
+    25.436
+   ]
+  }
+ ],
+ "shift": [
+  500,
+  500,
+  0
+ ],
+ "note": "Heavy Mechanised Infantry (MG), kit en pièces (corps, tête, moteur dorsal, bras droit, bras gauche + mitrailleuse) recalé comme models3d/mhi_mg.js : rot x de tools/kits.json puis corrections rigides de tools/recheck-model-joints.json et oblique-model-joints.json, translations ajustées sur les composantes du GLB du jeu (écart médian 0,1 à 0,3 mm). Les STL sont centrés sur (500, 500) : 'shift' ramène l'origine au centre ; Z vers le haut, -Y = face. D'après le concept New Antioch : armure d'acier peinte vert olive (recette 'armure verte'), cotte de mailles de fer (jupe et arrière des genoux, détectée par rumple), ceinturon de cuir, mitrailleuse d'acier bruni avec chargeur-tambour et gantelets de fer, bague de laiton sur le manchon du canon, moteur dorsal (grille et bidons) de fer, durites de caoutchouc. 'feet' = milieu des deux pieds. out : remplace la sculpture mhi_mg du jeu.",
+ "type": "rules",
+ "out": "mhi_mg_hd",
+ "feet": [
+  -0.15,
+  0.6
+ ],
+ "names": [
+  "armure verte",
+  "fer",
+  "cuir",
+  "gunmetal",
+  "caoutchouc",
+  "laiton"
+ ],
+ "default": "armure verte",
+ "defs": [
+  [
+   "mail0",
+   "part('body') & (z > 11.5) & (z < 28.5) & (rumple(0.3) > 0.14)"
+  ],
+  [
+   "gun",
+   "part('hmg') & (y < -1.5) & ~((z < 31.5) & (y > -8.5) & (x > -13)) & ~((y < -14.5) & (x > -7.5))"
+  ]
+ ],
+ "rules": [
+  [
+   "fer",
+   "blob(mail0, 3000)"
+  ],
+  [
+   "cuir",
+   "part('body') & (z > 28.8) & (z < 31.3)"
+  ],
+  [
+   "fer",
+   "part('body') & (z > 44.5) & (y > 5.5) & (np.abs(x + 1.5) < 2.6)"
+  ],
+  [
+   "gunmetal",
+   "gun"
+  ],
+  [
+   "fer",
+   "part('hmg') & (x < -13) & (y < -8) & (y > -15)"
+  ],
+  [
+   "laiton",
+   "gun & (y > -17.6) & (y < -15.9) & (x > -13)"
+  ],
+  [
+   "fer",
+   "part('hmg') & (y < -2.5) & (z < 31.5) & (y > -8.5) & (x > -13)"
+  ],
+  [
+   "fer",
+   "part('hmg') & (y < -14.5) & (x > -7.5)"
+  ],
+  [
+   "fer",
+   "part('engine')"
+  ],
+  [
+   "caoutchouc",
+   "part('engine') & (z < 39.6)"
+  ]
+ ]
+}

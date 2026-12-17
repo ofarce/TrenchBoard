@@ -1,0 +1,111 @@
+{
+ "source": "RawModels/New_Antioch/TCDM2002 Lieutenant/Unsupported/TCDM2002 Lieutenant.stl",
+ "note": "Lieutenant de la Nouvelle-Antioche (sabre à l'épaule, bouclier dans le dos), d'après le concept : capote et uniforme de drap kaki vert-de-gris, casque rouge (rouge héraldique), camail de mailles de fer, médailles de laiton, ceinturon et baudrier de cuir, bandes molletières, brodequins de cuir, sabre d'acier, pistolet (gunmetal) à la hanche gauche. Le bouclier, absent du concept, est peint aux couleurs du casque : champ rouge, croix et rivets en relief de laiton. Repère : STL couché Y vers le haut, 'rotate' [90, 0, 0] le redresse (Z haut, -Y = face), bornes identiques à models3d/lieutenant.js. Recette nouvelle : drap kaki. out : remplace la sculpture lieutenant du jeu.",
+ "type": "rules",
+ "out": "lieutenant_hd",
+ "feet": [
+  11.0,
+  -9.7
+ ],
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "names": [
+  "drap kaki",
+  "cuir",
+  "bandes",
+  "laiton",
+  "fer",
+  "peau",
+  "rouge héraldique",
+  "acier",
+  "gunmetal"
+ ],
+ "default": "drap kaki",
+ "defs": [
+  [
+   "strap",
+   "(np.abs((x - 4) * 7.4 - (z - 22.3) * 11.2) / 13.42 < 0.75) & (x > 3.5) & (x < 15.6) & (y < -9)"
+  ],
+  [
+   "helm",
+   "ball(10.3, -9.5, 34.5, 5.6) & (z > 32.4) & ~box(8.6, 12, -17, -9.3, 30.8, 35.0)"
+  ],
+  [
+   "blade",
+   "tube([[15.2, -15, 28], [14.8, -14, 28.6], [13.5, -10, 31.5], [12.2, -6, 34.2], [10.9, -2, 35.3], [10.2, 0.2, 35.3]], 1.15) & ~helm"
+  ],
+  [
+   "st",
+   "np.clip(((x - 17) * -10.5 + (z - 13) * 16.5) / 382.5, 0, 1)"
+  ],
+  [
+   "sd",
+   "np.sqrt((x - 17 + 10.5 * st) ** 2 + (z - 13 - 16.5 * st) ** 2)"
+  ],
+  [
+   "shield",
+   "(sd < 3.2 + 4.8 * st) & (y > -5.3) & ~box(None, 2.2, -7, -2.5, 10, 25) & ~blade & ~helm"
+  ]
+ ],
+ "rules": [
+  [
+   "cuir",
+   "z < 2.9"
+  ],
+  [
+   "bandes",
+   "(z >= 2.9) & (z < 10.6) & (((x - 8.3) ** 2 + (y + 6.8) ** 2 < 6.5) | ((x - 13.6) ** 2 + (y + 12.6) ** 2 < 6.5))"
+  ],
+  [
+   "cuir",
+   "box(4.5, 15.5, -17, -8, 21.4, 23.1)"
+  ],
+  [
+   "cuir",
+   "strap"
+  ],
+  [
+   "laiton",
+   "box(4, 8.6, -17, -11, 25.2, 29) & (relief_at(0.5) > 0.08)"
+  ],
+  [
+   "laiton",
+   "box(12, 13.8, -17, -11, 25.5, 29.6) & (relief_at(0.5) > 0.08)"
+  ],
+  [
+   "fer",
+   "ball(10.2, -11, 30.5, 3.3) & (z > 27.9) & (z < 31.9)"
+  ],
+  [
+   "peau",
+   "box(8.6, 12, -17, -9.3, 30.8, 35.0) & (z > 31.9)"
+  ],
+  [
+   "rouge héraldique",
+   "helm"
+  ],
+  [
+   "peau",
+   "ball(16.4, -16, 27, 1.7) | ball(3.6, -12, 21, 1.6)"
+  ],
+  [
+   "rouge héraldique",
+   "shield"
+  ],
+  [
+   "laiton",
+   "shield & blob(relief_at(0.3) > 0.12, 0, 3000)"
+  ],
+  [
+   "acier",
+   "blade"
+  ],
+  [
+   "gunmetal",
+   "box(None, 2.2, -7, -2.5, 10, 25)"
+  ]
+ ]
+}

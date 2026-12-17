@@ -1,0 +1,159 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/Mercenaries/TCDM9913 Goetic Warlock/Unsupported/TCDM9913 Goetic Warlock_BODY_SHELLED.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "larm",
+   "file": "RawModels/Mercenaries/TCDM9913 Goetic Warlock/Unsupported/TCDM9913 Goetic Warlock_L_ARM_FIXED.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rarm",
+   "file": "RawModels/Mercenaries/TCDM9913 Goetic Warlock/Unsupported/TCDM9913 Goetic Warlock_R_ARM_FIXED.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "note": "Goetic Warlock (sans concept dans le dossier : sorcier occultiste, palette sombre) : tête chauve blême au pentagramme, respirateur de fer, cuirasse et tassettes de fer noirci, sceaux et plaque de laiton sur la poitrine, tuyaux de caoutchouc sous la cuirasse, robe pourpre d'occultiste, jambes et pieds mécaniques de fer, bras mécaniques de fer rouillé aux épaulières de bronze gravées de sceaux et aux griffes d'acier bruni. Trois pièces (corps, bras gauche, bras droit) déjà en place dans le repère commun des STL ; le STL est couché (Y vers le haut, coordonnées brutes dans le jeu) : parts les redresse (rotation de 90° autour de X), Z vers le haut, -Y = face, sans 'ground' pour garder les bornes du modèle du jeu. Recette nouvelle robe pourpre : voir le fichier de recettes merc-2. out : remplace la sculpture warlock du jeu.",
+ "type": "rules",
+ "out": "warlock_hd",
+ "feet": [
+  18.0,
+  -20.8
+ ],
+ "names": [
+  "robe pourpre",
+  "fer noirci",
+  "bronze",
+  "fer rouillé",
+  "gunmetal",
+  "laiton",
+  "chair blême",
+  "caoutchouc",
+  "fer"
+ ],
+ "default": "robe pourpre",
+ "rules": [
+  [
+   "fer noirci",
+   "part('body') & (z > -6.5)"
+  ],
+  [
+   "fer noirci",
+   "part('body') & (z > -20.5) & (z < -6) & ((x < 15.5) | (x > 20.5))"
+  ],
+  [
+   "caoutchouc",
+   "part('body') & box(14.5, 22, None, None, -7, -2.3)"
+  ],
+  [
+   "chair blême",
+   "part('body') & ball(18.5, -25, 7.5, 3.9) & (z > 2.5)"
+  ],
+  [
+   "fer",
+   "part('body') & box(16, 21, None, -26, 2.5, 6)"
+  ],
+  [
+   "laiton",
+   "part('body') & ball(12.5, -23.5, 3, 2.6)"
+  ],
+  [
+   "laiton",
+   "part('body') & ball(22.8, -25, 0.8, 2.4) & (y < -22)"
+  ],
+  [
+   "fer",
+   "part('body') & (((np.abs(x - 12.8) < 2.8) & (y < -19.5) & (z < -18)) | ((np.abs(x - 22.6) < 2.8) & (y < -15.5 + 3.5 * (z < -26)) & (z < -16.5)))"
+  ],
+  [
+   "fer",
+   "part('body') & (z < -35.5) & ((np.abs(x - 12.5) < 4.2) | (np.abs(x - 23) < 4.2))"
+  ],
+  [
+   "fer",
+   "part('body') & (np.abs(x - 22.6) < 2.6) & (z < -28) & (y < -8)"
+  ],
+  [
+   "fer",
+   "part('body') & box(19.5, 28, None, -17, None, -30)"
+  ],
+  [
+   "fer rouillé",
+   "part('larm', 'rarm')"
+  ],
+  [
+   "bronze",
+   "part('larm', 'rarm') & (z > 1)"
+  ],
+  [
+   "gunmetal",
+   "part('larm', 'rarm') & (z < -17)"
+  ]
+ ]
+}

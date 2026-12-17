@@ -1,0 +1,140 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/New_Antioch/TCDM2009 Shocktroopers/Unsupported/TCDM2009 Shocktroopers_body 3.stl",
+   "R": [
+    [
+     0.9999999999999993,
+     2.7755575615628914e-16,
+     9.71445146547012e-17
+    ],
+    [
+     5.551115123125783e-17,
+     0.9999999999999993,
+     -2.220446049250313e-16
+    ],
+    [
+     -1.8041124150158794e-16,
+     0.0,
+     0.9999999999999996
+    ]
+   ],
+   "t": [
+    2.2737367544323206e-13,
+    3.410605131648481e-13,
+    9.592326932761353e-14
+   ]
+  },
+  {
+   "name": "arms",
+   "file": "RawModels/New_Antioch/TCDM2009 Shocktroopers/Unsupported/TCDM2009 Shocktroopers_greatsword.stl",
+   "R": [
+    [
+     0.9934808321939768,
+     -0.10846458247867258,
+     -0.0350894629609913
+    ],
+    [
+     0.11392005995406335,
+     0.9560633370981543,
+     0.2701205571532891
+    ],
+    [
+     0.004249235604929291,
+     -0.27235698963762267,
+     0.9621868915092875
+    ]
+   ],
+   "t": [
+    52.999682638056754,
+    -39.73068616186225,
+    149.59887989336784
+   ]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/New_Antioch/TCDM2009 Shocktroopers/Unsupported/TCDM2009 Shocktroopers_head 3.stl",
+   "R": [
+    [
+     0.9999999999999999,
+     4.5373246826407865e-11,
+     1.1162822263766081e-09
+    ],
+    [
+     -4.537325376530177e-11,
+     0.9999999999999999,
+     -1.8424933238728007e-09
+    ],
+    [
+     -1.1162822263766081e-09,
+     1.842493266139035e-09,
+     0.9999999999999998
+    ]
+   ],
+   "t": [
+    -2.900238064672692,
+    -1.080902068833609,
+    27.443784117997613
+   ]
+  }
+ ],
+ "note": "Shocktrooper New Antioch 3 (corps 3, épée à deux mains flamboyante, tête 3), d'après le concept : casque fermé et armure d'acier (plastron, épaulières, canons d'avant-bras, genouillères et jambières à rivets), tenue de drap vert-de-gris, ceinturon, bretelles, sacoches et brodequins de cuir, cotte de mailles de fer, épée d'acier poli à garde de laiton et fusée de cuir. Repère du jeu : STL brut du kit (mm, Z haut, -Y = face, figurine centrée vers x = y = 500 comme dans le kit) ; pièces recalées par 'parts' (R, t) sur la pose de models3d/shock_3.js (assemble-kits + tools/oblique-model-joints.json), ajustement exact sur les sommets du modèle du jeu.",
+ "type": "rules",
+ "out": "shock_3_hd",
+ "feet": [
+  500.0,
+  500.0
+ ],
+ "names": [
+  "drap vert-de-gris",
+  "acier",
+  "cuir",
+  "fer",
+  "acier poli",
+  "laiton"
+ ],
+ "default": "drap vert-de-gris",
+ "rules": [
+  [
+   "cuir",
+   "part('body') & (z < 3.5)"
+  ],
+  [
+   "acier",
+   "part('body') & (z >= 3.5) & (z < 13.2)"
+  ],
+  [
+   "cuir",
+   "part('body') & (z > 21.4) & (z < 24.2) & (relief_at(0.8) > -0.05)"
+  ],
+  [
+   "acier",
+   "part('body') & box(491, 509, None, 499, 24, 32) & (ny < -0.2)"
+  ],
+  [
+   "fer",
+   "part('body') & box(490.5, 498, None, 499, 12.5, 21.8) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "acier",
+   "part('head')"
+  ],
+  [
+   "acier",
+   "part('arms')"
+  ],
+  [
+   "acier poli",
+   "part('arms') & tube([[494.8, 489, 19], [483.6, 513.5, 57.5]], 3.4) & (z > 29.6)"
+  ],
+  [
+   "cuir",
+   "part('arms') & tube([[494.8, 489, 19], [483.6, 513.5, 57.5]], 3.8) & (z < 29.6)"
+  ],
+  [
+   "laiton",
+   "part('arms') & tube([[494.8, 489, 19], [483.6, 513.5, 57.5]], 5) & ((z < 20.6) | (((z > 29.6) & (z < 34.5)) | ((z > 35.8) & (z < 39.6))) & ~tube([[494.8, 489, 19], [483.6, 513.5, 57.5]], 1.25))"
+  ]
+ ]
+}

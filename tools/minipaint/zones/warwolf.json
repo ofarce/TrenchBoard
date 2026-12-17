@@ -1,0 +1,110 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/Heretic/TCDM1008 War Wolf/Unsupported/TCDM1008 War Wolf_Body.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock",
+   "file": "RawModels/Heretic/TCDM1008 War Wolf/Unsupported/TCDM1008 War Wolf_Rock.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "note": "War Wolf, d'après le concept : chair écorchée sanglante, crinière de fourrure noire, plaques d'armure, bras et heaume-mâchoire de fer rouillé, tuyaux de caoutchouc, sur son rocher (pierre et planche). Le STL est couché (Y vers le haut) : parts le redresse, Z vers le haut, -Y = face. out : remplace la sculpture warwolf du jeu (qui n'avait pas le rocher).",
+ "type": "rules",
+ "out": "warwolf_hd",
+ "feet": [
+  9.7,
+  -23.0
+ ],
+ "names": [
+  "chair écorchée",
+  "fer rouillé",
+  "fourrure noire",
+  "pierre",
+  "bois",
+  "caoutchouc"
+ ],
+ "default": "chair écorchée",
+ "rules": [
+  [
+   "fourrure noire",
+   "(z > 41) & (y > -37)"
+  ],
+  [
+   "fourrure noire",
+   "(z > 30) & (y > -30) & (rumple(0.15) > 0.06)"
+  ],
+  [
+   "fer rouillé",
+   "(y < -33) & (z > 32.5) & (x > -2) & (x < 22)"
+  ],
+  [
+   "fer rouillé",
+   "box(None, None, -21.5, -8.5, 19, 38) & (np.abs(nx) > 0.5)"
+  ],
+  [
+   "fer rouillé",
+   "box(None, None, -41, -27, 37, 52) & ((np.abs(nx) > 0.45) | (nz > 0.5)) & (rumple(0.15) < 0.06)"
+  ],
+  [
+   "fer rouillé",
+   "(x > 14) & (z > 30) & (y < -24)"
+  ],
+  [
+   "fer rouillé",
+   "(x < 0) & (z > 22) & (z < 44) & (y < -24)"
+  ],
+  [
+   "pierre",
+   "part('rock')"
+  ],
+  [
+   "bois",
+   "part('rock') & (z > 7)"
+  ]
+ ]
+}

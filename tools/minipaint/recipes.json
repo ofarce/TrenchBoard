@@ -516,5 +516,195 @@
   "hl": 0.5,
   "grime": 0.6,
   "rust": 0
+ },
+ "fer noirci": {
+  "name": "fer noirci",
+  "base": "#4a4542",
+  "metal": 0.6,
+  "rough": 0.5,
+  "wash": 0.9,
+  "hl": 0.9,
+  "grime": 0.2,
+  "rust": 0.6
+ },
+ "chair grise": {
+  "name": "chair grise",
+  "base": "#7d827a",
+  "metal": 0,
+  "rough": 0.6,
+  "wash": 0.9,
+  "hl": 0.45,
+  "grime": 0.4,
+  "rust": 0
+ },
+ "griffes": {
+  "name": "griffes",
+  "base": "#5a1513",
+  "metal": 0.15,
+  "rough": 0.25,
+  "wash": 0.85,
+  "hl": 0.55,
+  "grime": 0.1,
+  "rust": 0
+ },
+ "toile sombre": {
+  "name": "toile sombre",
+  "base": "#514a40",
+  "metal": 0,
+  "rough": 0.93,
+  "wash": 0.95,
+  "hl": 0.55,
+  "grime": 0.55,
+  "rust": 0
+ },
+ "chair écorchée": {
+  "name": "chair écorchée",
+  "base": "#7e2b22",
+  "metal": 0.05,
+  "rough": 0.35,
+  "wash": 0.9,
+  "hl": 0.5,
+  "grime": 0.2,
+  "rust": 0
+ },
+ "cape verte": {
+  "name": "cape verte",
+  "base": "#323a33",
+  "metal": 0,
+  "rough": 0.9,
+  "wash": 0.85,
+  "hl": 0.65,
+  "grime": 0.5,
+  "rust": 0
+ },
+ "bombe sombre": {
+  "name": "bombe sombre",
+  "base": "#3c423b",
+  "metal": 0.45,
+  "rough": 0.5,
+  "wash": 0.85,
+  "hl": 0.7,
+  "grime": 0.3,
+  "rust": 0.5
+ },
+ "flamme": {
+  "name": "flamme",
+  "base": "#e07a2a",
+  "metal": 0,
+  "rough": 0.6,
+  "wash": 0.35,
+  "hl": 0.9,
+  "grime": 0,
+  "rust": 0
+ },
+ "drap noir": {
+  "name": "drap noir",
+  "base": "#3c3d3a",
+  "metal": 0,
+  "rough": 0.9,
+  "wash": 0.9,
+  "hl": 0.6,
+  "grime": 0.55,
+  "rust": 0
+ },
+ "armure verte": {
+  "name": "acier peint vert olive (armure New Antioch)",
+  "base": "#4e5f45",
+  "metal": 0.3,
+  "rough": 0.5,
+  "wash": 0.9,
+  "hl": 0.7,
+  "grime": 0.35,
+  "rust": 0.6
+ },
+ "drap rouge": {
+  "name": "drap rouge terni",
+  "base": "#6b1e19",
+  "metal": 0,
+  "rough": 0.9,
+  "wash": 0.85,
+  "hl": 0.6,
+  "grime": 0.55,
+  "rust": 0
+ },
+ "drap pourpre": {
+  "name": "drap pourpre sombre",
+  "base": "#4a1715",
+  "metal": 0,
+  "rough": 0.9,
+  "wash": 0.85,
+  "hl": 0.6,
+  "grime": 0.5,
+  "rust": 0
+ },
+ "soie rouge": {
+  "name": "soie rouge passée",
+  "base": "#7a2622",
+  "metal": 0,
+  "rough": 0.55,
+  "wash": 0.85,
+  "hl": 0.6,
+  "grime": 0.35,
+  "rust": 0
+ },
+ "soie verte": {
+  "name": "soie verte passée",
+  "base": "#2f4836",
+  "metal": 0,
+  "rough": 0.58,
+  "wash": 0.85,
+  "hl": 0.6,
+  "grime": 0.4,
+  "rust": 0
+ },
+ "robe pourpre": {
+  "name": "robe pourpre d'occultiste",
+  "base": "#4f1a1c",
+  "metal": 0,
+  "rough": 0.88,
+  "wash": 0.9,
+  "hl": 0.55,
+  "grime": 0.5,
+  "rust": 0
+ },
+ "drap vert-de-gris": {
+  "name": "drap vert-de-gris (capote et tenue New Antioch)",
+  "base": "#4f553f",
+  "metal": 0,
+  "rough": 0.9,
+  "wash": 0.9,
+  "hl": 0.6,
+  "grime": 0.55,
+  "rust": 0
+ },
+ "bleu héraldique": {
+  "name": "bleu-vert héraldique (écu New Antioch)",
+  "base": "#2f6f78",
+  "metal": 0.1,
+  "rough": 0.45,
+  "wash": 0.75,
+  "hl": 0.5,
+  "grime": 0.2,
+  "rust": 0.3
+ },
+ "acier poli": {
+  "name": "acier poli (lame)",
+  "base": "#a6a9ae",
+  "metal": 0.65,
+  "rough": 0.34,
+  "wash": 0.6,
+  "hl": 0.9,
+  "grime": 0.2,
+  "rust": 0
+ },
+ "drap kaki": {
+  "name": "drap kaki vert-de-gris (capote, uniforme)",
+  "base": "#5f6244",
+  "metal": 0,
+  "rough": 0.9,
+  "wash": 0.9,
+  "hl": 0.55,
+  "grime": 0.55,
+  "rust": 0
  }
 }
