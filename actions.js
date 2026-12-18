@@ -117,7 +117,7 @@ async function skirmishDodge(t, u){
   log(`${ulabel(t)} esquive la charge (Skirmisher, D3 = ${d}) : ${moved}'' parcourus.`); fx(t.x, t.y, 'Esquive', '#9cf');
 }
 async function doCharge(u, t){
-  u.hidden = false; note(u, 'Charge sur ' + t.name);
+  u.hidden = false; note(u, 'Charge sur ' + t.name); await aiAnnounce(u, 'charge', '', t);
   await skirmishDodge(t, u);
   let bonus = 0, nt = '', fixed12 = false, chargeDice = [], chargeKept = [], chargeSides = 6;
   if(typeof hasP === 'function' && hasP(u, 'Charge of Hatred')){
@@ -192,6 +192,7 @@ async function doShoot(u, wid, t){
   const w = WEAPONS[wid];
   if(w.t !== 'g') u.used.smgShots = w.quickBursts && (!u.used.shoot || u.used.smgShots === 1) ? (u.used.smgShots || 0) + 1 : 2;
   (w.t === 'g' ? u.used.throw = true : u.used.shoot = true); u.hidden = false; note(u, (w.t === 'g' ? 'Lancer ' : 'Tir ') + w.n + ' → ' + t.name);
+  await aiAnnounce(u, w.t === 'g' ? 'lance' : 'tire avec', w.n, t);
   if(!w.kw.includes('assault')) u.shotNonAssault = true;
   let target = t;
   const swid = (typeof itemsShootWid === 'function') ? await itemsShootWid(u, wid) : wid, w2 = WEAPONS[swid], results = [];
@@ -253,7 +254,7 @@ async function nextMeleeTarget(u, t, cands, i){
 async function doFight(u, t){
   if(u.noAtk){ log(`<small>${u.name} n'a aucune arme et ne peut pas attaquer.</small>`); return; }
   if(lootersActive()&&t.carryingCrate)lootersDropCarrier(t);
-  note(u, 'Combat : ' + t.name);
+  note(u, 'Combat : ' + t.name); await aiAnnounce(u, 'attaque', '', t);
   u.used.fight = true; u.fought = true; u.fort = false;
   let ws = u.melee;
   if(u.chooseMelee && ws.length > 1){

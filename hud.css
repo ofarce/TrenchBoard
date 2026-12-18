@@ -238,7 +238,9 @@ body:not(.hud-dice) #dicebox .dice-participants,body:not(.hud-dice) #dicebox .dl
 .fiche .fcap summary{font:15px "IM Fell English SC",serif;letter-spacing:.06em;color:var(--sepia);margin-top:10px}
 .fiche .fcap summary:hover{color:var(--blood)}
 /* piste à dés : seulement en partie, et décalée quand le tiroir de droite est ouvert */
-body:not(.playing) #diceTray{display:none}.hud-drawer #diceTray{right:392px!important}
+body:not(.playing) #diceTray,body[data-phase=terrain] #diceTray,body[data-phase=deploy] #diceTray{display:none}.hud-drawer #diceTray{right:392px!important}
+.pcol:not(.active){cursor:pointer}.pcol:not(.active) .pside{border-bottom-style:dashed;border-color:var(--oc)}.pside-hint{font-size:13px;font-weight:500;color:var(--tx);opacity:.8}
+#pickrail .prlab{position:sticky;left:-24px;z-index:1;align-self:stretch;display:flex;flex-direction:column;justify-content:center;background:var(--bg);margin-left:-24px;padding-left:24px;box-sizing:content-box}
 /* ---------- Décisions (ask) : feuillet « Parchemin » comme la fiche d'unité et le livre de règles ---------- */
 :is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box){--blood:#af1f24;--ink:#1a1714;--sepia:#5b5446;width:min(560px,calc(100vw - 32px));max-width:none;box-sizing:border-box;padding:26px 30px 24px;border:0;color:var(--ink);
   font:17px/1.4 "EB Garamond",Garamond,Georgia,serif;background:radial-gradient(130% 90% at 50% 0,#f4eedf 0,#e5dbc3 70%,#d6c9ab 100%);

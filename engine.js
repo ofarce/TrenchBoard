@@ -137,7 +137,20 @@ function testModelSight(a,b,entire=false){
   const walls = G.terrain.filter(t => t.block && !t.nolos), wagons = G.terrain.filter(t => t.k === 'wagon'), embs = G.terrain.filter(t => t.k === 'embank');   // wagons et remblais : franchissables, mais ils masquent la vue depuis le sol (pas depuis le dessus)
   const onTop = (q, w) => q.x >= w.x && q.x <= w.x + w.w && q.y >= w.y && q.y <= w.y + w.h;
   const trn = G.scn && G.scn.id === 'train' && typeof trainLevel === 'function', lv = q => (trn && q.side !== undefined) ? trainLevel(q) : true, ua = lv(a), ub = lv(b), onRoof = q => (q.side === undefined || lv(q)) && wagons.some(w => onTop(q, w));   // depuis un toit de wagon, on voit par-dessus les autres wagons
-  const visible=p => !walls.some(w => segRect(a.x, a.y, p[0], p[1], w)) && !(!onRoof(a) && !onRoof(b) && wagons.some(w => !(w.wid === 1 && !(ua && ub)) && segRect(a.x, a.y, p[0], p[1], w))) && !embs.some(e => !onTop(a, e) && !onTop(b, e) && segRect(a.x, a.y, p[0], p[1], e));   // wagon central : sur le pont, il ne masque pas la vue de dessous
+  const visible=p => !walls.some(w => segRect(a.x, a.y, p[0], p[1], w)) && !(!onRoof(a) && !onRoof(b) && wagons.some(w => !(w.wid === 1 && !(ua && ub)) && segRect(a.x, a.y, p[0], p[1], w))) && !embs.some(e => !onTop(a, e) && !onTop(b, e) && segRect(a.x, a.y, p[0], p[1], e)) && insideTrench(p);   // wagon central : sur le pont, il ne masque pas la vue de dessous
+  // Deux modèles dans le réseau de tranchées ne se voient que si la ligne reste dans la tranchée : les coudes et les parois coupent la vue.
+  const trenches = G.terrain.filter(o => o.k === 'trench' && o.cover), inTr = q => trenches.some(o => inRect(q.x, q.y, o));
+  const both = trenches.length && inTr(a) && inTr(b), ra = a.r || 0, rb = b.r || 0;
+  function insideTrench(p){
+    if(!both) return true;
+    const dx = p[0]-a.x, dy = p[1]-a.y, n = Math.max(1, Math.ceil(Math.hypot(dx, dy)/0.2));
+    for(let i = 1; i < n; i++){
+      const x = a.x + dx*i/n, y = a.y + dy*i/n;
+      if(Math.hypot(x-a.x, y-a.y) <= ra || Math.hypot(x-b.x, y-b.y) <= rb) continue;   // le socle qui déborde de la tranchée ne coupe pas sa propre vue
+      if(!trenches.some(o => inRect(x, y, o))) return false;
+    }
+    return true;
+  }
   return entire?pts.every(visible):pts.some(visible);
 }
 function hasLOS(a,b){return testModelSight(a,b);}
@@ -215,19 +228,44 @@ const unitMove = u => (u.tripped ? .5 : 1) * (u.slowDash ? 3 : u.standing ? Math
 // Mouvement restant : un Déplacement (ou un Dash) peut être fractionné en plusieurs trajets tant qu'il reste du mouvement
 const moveBudget = (u, mode) => { const left = mode === 'dash' ? u.dashLeft : mode === 'move' ? u.moveLeft : null; return left != null ? Math.min(left, unitMove(u)) : unitMove(u); };
 
-// Déplacement affiché en ligne droite du départ à l'arrivée, figurine légèrement soulevée (u.hop), à 6″ par seconde (4x plus vite en mode rapide).
-// Les règles (mines, détonations) restent vérifiées case par case sur le vrai chemin, au rythme de l'animation.
+// Déplacement affiché le long du vrai chemin (raccourci en segments droits là où rien ne bloque), figurine légèrement soulevée (u.hop),
+// à 6″ par seconde (4x plus vite en mode rapide). Jadis tracé en ligne droite du départ à l'arrivée : la figurine traversait murs et
+// bâtiments que le chemin contournait, et disparaissait dedans. Les règles (mines, détonations) restent vérifiées case par case.
+function smoothPath(u, path){
+  const st = typeof getStatic === 'function' ? getStatic(u.r, u.fly, u.negDiff) : null; if(!st || path.length < 3) return path;
+  const s0 = Math.floor(path[0][1]/CS)*GN + Math.floor(path[0][0]/CS);
+  const ok = (i, j) => { if(i < 0 || j < 0 || i >= GN || j >= GN) return false; const k = j*GN + i; return k === s0 || st.blocked[k] !== 1; };
+  const clear = (a, b) => {   // toutes les cases touchées par le segment (parcours de grille exact ; au ras d'un coin, les deux voisines comptent)
+    let i = Math.floor(a[0]/CS), j = Math.floor(a[1]/CS); const ie = Math.floor(b[0]/CS), je = Math.floor(b[1]/CS), dx = b[0] - a[0], dy = b[1] - a[1];
+    const sx = Math.sign(dx), sy = Math.sign(dy), tdx = sx ? CS/Math.abs(dx) : Infinity, tdy = sy ? CS/Math.abs(dy) : Infinity;
+    let tx = sx ? ((sx > 0 ? (i + 1)*CS : i*CS) - a[0])/dx : Infinity, ty = sy ? ((sy > 0 ? (j + 1)*CS : j*CS) - a[1])/dy : Infinity;
+    for(let guard = 0; guard < 4*GN && (i !== ie || j !== je); guard++){
+      if(Math.abs(tx - ty) < 1e-9){ if(!ok(i + sx, j) || !ok(i, j + sy)) return false; i += sx; j += sy; tx += tdx; ty += tdy; }
+      else if(tx < ty){ i += sx; tx += tdx; } else { j += sy; ty += tdy; }
+      if(!ok(i, j)) return false;
+    }
+    return true; };
+  const out = [path[0]]; let i = 0;
+  while(i < path.length - 1){ let j = i + 1; while(j + 1 < path.length && clear(path[i], path[j + 1])) j++; out.push(path[j]); i = j; }
+  return out;
+}
 async function animatePath(u, path){
   if(path.length < 2) return;
-  const n = path.length - 1, [sx, sy] = path[0], [ex, ey] = path[n];
-  const len = Math.hypot(ex - sx, ey - sy), dur = len/6*1000*(G.fast ? .22 : 1), hop = Math.min(0.6, 0.2 + len*0.03), t0 = performance.now();
-  if(len > .01) u.hopDir = [(ex - sx)/len, (ey - sy)/len];
-  // position recalculée à chaque image (et non plus à chaque case de 0,5″, ce qui saccadait) ; les règles restent vérifiées case par case
-  const at = t => { u.x = sx + (ex - sx)*t; u.y = sy + (ey - sy)*t; u.hop = hop*Math.sin(Math.PI*t); u.lean = .2*Math.sin(Math.PI*Math.min(1, t*1.15)); };   // penchée vers l'avant, redressée avant de toucher la table
+  const n = path.length - 1, [ex, ey] = path[n];
+  const cumOf = p => { const c = [0]; for(let i = 1; i < p.length; i++) c.push(c[i-1] + Math.hypot(p[i][0] - p[i-1][0], p[i][1] - p[i-1][1])); return c; };
+  const cum = cumOf(path), total = cum[n] || 1e-6;   // chemin réel : sert au rythme des vérifications case par case
+  const view = smoothPath(u, path), vc = cumOf(view), vlen = vc[vc.length - 1] || 1e-6;   // chemin affiché
+  const dur = vlen/6*1000*(G.fast ? .22 : 1), hop = Math.min(0.6, 0.2 + vlen*0.03), t0 = performance.now();
+  let seg = 1;
+  // position recalculée à chaque image le long du chemin affiché ; penchée vers l'avant, redressée avant de toucher la table
+  const at = t => { const d = vlen*Math.min(1, Math.max(0, t)); while(seg < view.length - 1 && vc[seg] < d) seg++;
+    const a = view[seg-1], b = view[seg], L = vc[seg] - vc[seg-1] || 1e-6, k = (d - vc[seg-1])/L;
+    u.x = a[0] + (b[0] - a[0])*k; u.y = a[1] + (b[1] - a[1])*k; u.hopDir = [(b[0] - a[0])/L, (b[1] - a[1])/L];
+    u.hop = hop*Math.sin(Math.PI*t); u.lean = .2*Math.sin(Math.PI*Math.min(1, t*1.15)); };
   const frame = () => new Promise(r => { const id = setTimeout(r, 50); requestAnimationFrame(() => { clearTimeout(id); r(); }); });   // image suivante (repli si l'onglet est en arrière-plan)
   try{
     for(let i = 1; i <= n; i++){
-      const ti = i/n, last = i === n;
+      const ti = cum[i]/total, last = i === n;
       for(let f; (f = (performance.now() - t0)/dur) < ti; ){ at(f); await frame(); }
       u.x = path[i][0]; u.y = path[i][1];
       if(typeof breatheFlushDetonation==='function')await breatheFlushDetonation(); await trenchMineStep(u, last); if(typeof breatheMineStep==='function')await breatheMineStep(u, last); if(u.dead || u.down)return;
@@ -291,9 +329,28 @@ function showDice(label, r, outcome, cls, detail = {}){
   el.prepend(card); el.scrollTop = 0;
   while(el.children.length > 30) el.lastChild.remove();
   if(typeof SFX !== 'undefined' && SFX.dice) SFX.dice();
-  if(typeof DiceTray !== 'undefined') DiceTray.roll(label, r, outcome, cls, detail);   // dés qui roulent dans la piste en bas à droite
+  if(typeof DiceTray !== 'undefined' && !detail.noTray) DiceTray.roll(label, r, outcome, cls, detail);   // dés qui roulent dans la piste en bas à droite
   return card;
 }
+
+// Bannière « l'IA agit » : qui fait quoi, et sur qui (ex. « Praetor lance Light of Samael sur Trench Cleric »)
+// Une seule annonce par intention : le jet qui suit (même figurine, peu après) ne la répète pas.
+let aiBannerTimer = null;
+async function aiAnnounce(u, verb, what = '', t = null){
+  if(!G || !u || !isAI(u.side) || G.phase === 'deploy' || G.phase === 'terrain') return;
+  const now = Date.now(), last = G.aiAnnounced;
+  if(last && last.uid === u.id && now - last.t < 2500) return;
+  G.aiAnnounced = {uid:u.id, t:now};
+  let el = document.getElementById('aiBanner');
+  if(!el){ el = document.createElement('div'); el.id = 'aiBanner'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+  const tgt = t && t !== u && t.name ? ` <span class="aib-on">sur</span> <b style="color:${t.side != null ? HUD_COL[t.side] : 'inherit'}">${esc(t.name)}</b>` : '';
+  el.style.setProperty('--oc', HUD_COL[u.side]);
+  el.innerHTML = `<small>${esc(SETUP[u.side].name)}</small><div><b style="color:${HUD_COL[u.side]}">${esc(u.name)}</b> ${esc(verb)}${what ? ` <em>${esc(what)}</em>` : ''}${tgt}</div>`;
+  el.classList.remove('hidden', 'show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(aiBannerTimer); aiBannerTimer = setTimeout(() => el.classList.remove('show'), G.fast ? 1200 : 2600);
+  if(!G.fast) await sleep(550);   // le temps de lire avant que les dés ne roulent
+}
+const AI_GENERIC_ROLL = /^(Attaque|Dash|Terrain dangereux|Piller|Détruire|Jet de réussite|Unlock Wagon)/;
 
 function ask(title, buttons, sub = ''){
   return new Promise(res => {
@@ -344,6 +401,7 @@ async function successRoll(u, o = {}){
     else n = await askFor(u.side,`Dépenser des bénédictions ?`, spendButtons(u.bless), `${u.name} : chaque bénédiction dépensée donne +1D à ce jet (${o.label || 'jet de réussite'}).`);
     if(n){ u.bless -= n; mod += n; notes.push(`bénédiction +${n}D`); }
   }
+  if(o.label && !AI_GENERIC_ROLL.test(o.label)) await aiAnnounce(u, 'utilise', o.label, o.opp);
   let r = roll2(mod); G.lastRoll = r.total;
   if(betrayalActive()) btNatural(u, r);   // 2 ou 12 avant relance : une carte de trahison
   const holder = alive(u.side).find(f => f.silver > 0);   // porteur de la Piece of Silver : la réserve de 3 dés sert à toute la bande tant qu'il est en jeu
@@ -353,11 +411,12 @@ async function successRoll(u, o = {}){
   }
   const criticalThreshold=typeof prideCriticalThreshold==='function'?prideCriticalThreshold(u,o):12;
   let res = r.total >= criticalThreshold ? 'crit' : r.total >= 7 ? 'success' : 'fail', fell = false;
-  if(res === 'fail' && typeof pilReroll === 'function'){ const initialCard = showDice(`${u.name} — ${o.label || 'Jet de réussite'} [${modStr(mod)}]`, r, 'Échec — avant relance éventuelle', 'fail', {actor:u, target:o.opp, notes, net:mod, threshold:7}); const rr = await pilReroll(u, mod, o, r, res); if(rr){ notes.push('Relance de pèlerin'); r = rr.r; res = rr.res; G.lastRoll = r.total; fell = !!rr.fell; } else initialCard?.remove(); }
+  let trayShown = false;   // la piste a déjà roulé ces dés (carte « avant relance ») : ne pas les relancer à l'identique
+  if(res === 'fail' && typeof pilReroll === 'function' && hasAb(u, 'Eye of God') && !o.noReroll){ const initialCard = showDice(`${u.name} — ${o.label || 'Jet de réussite'} [${modStr(mod)}]`, r, 'Échec — avant relance éventuelle', 'fail', {actor:u, target:o.opp, notes, net:mod, threshold:7}); const rr = await pilReroll(u, mod, o, r, res); if(rr){ notes.push('Relance de pèlerin'); r = rr.r; res = rr.res; G.lastRoll = r.total; fell = !!rr.fell; } else { initialCard?.remove(); trayShown = true; } }
   if(res==='success' && r.total>=criticalThreshold)res='crit';
   if(criticalThreshold !== 12) notes.push(`Seuil critique : ${criticalThreshold}+`);
   const txt = res === 'crit' ? 'RÉUSSITE CRITIQUE' : res === 'success' ? 'Réussite' : 'Échec';
-  showDice(`${u.name} — ${o.label || 'Jet de réussite'}${risky ? ' (risqué)' : ''} [${modStr(mod)}]`, r, txt, res, {actor:u, target:o.opp, notes, net:mod, threshold:7, effect:o.attack ? (res === 'fail' ? 'Attaque ratée' : `Touche${res === 'crit' ? ' critique' : ''} : résolution de la blessure`) : (risky && res === 'fail' && o.endOnFail !== false && !o.noEnd ? 'Échec risqué : fin d’activation (sauf protection).' : txt)});
+  showDice(`${u.name} — ${o.label || 'Jet de réussite'}${risky ? ' (risqué)' : ''} [${modStr(mod)}]`, r, txt, res, {actor:u, target:o.opp, notes, net:mod, threshold:7, noTray:trayShown, effect:o.attack ? (res === 'fail' ? 'Attaque ratée' : `Touche${res === 'crit' ? ' critique' : ''} : résolution de la blessure`) : (risky && res === 'fail' && o.endOnFail !== false && !o.noEnd ? 'Échec risqué : fin d’activation (sauf protection).' : txt)});
   G.lastRollInfo = {r, res, txt, mod};
   log(`${ulabel(u)} ${o.label || 'jet'} ${modStr(mod)}${notes.length ? ' ('+notes.join(', ')+')' : ''} : ${diceHTML(r)} = ${r.total} → <b class="${res}">${res === 'fail' ? '✘' : '✔'} ${txt}</b>`);
   if(crucifixProtects && res === 'fail') G.fx.push({kind:'crucifix', x:u.x, y:u.y-u.r-1.2, t:0, started:Date.now(), duration:1500});

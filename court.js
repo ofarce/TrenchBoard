@@ -308,12 +308,12 @@ async function castSpell(u, key){
   const c = await payGoetic(u, sp.n, sp.costs, sp.txt); if(!c) return;
   u.cast = u.cast || {}; u.cast[key] = true; note(u, '✦ ' + sp.n);
   if(!impl){ log(`<small>Sort payé — appliquez l'effet décrit : ${sp.txt.slice(0, 320)}</small>`); return; }
-  if(impl.target === 'none'){ await impl.run(u, c); return; }
+  if(impl.target === 'none'){ await aiAnnounce(u, 'lance', sp.n); await impl.run(u, c); return; }
   const targets = spellTargetsFor(u, impl);
   if(!targets.length){ log('<small>Aucune cible valide : le sort est perdu.</small>'); return; }
-  if(isAI(u.side)){ const caches = targets.filter(t => t.alive === true && !t.def); if(caches.length && isSupply() && u.side === G.attacker){ await impl.run(u, c, caches.sort((a, b) => edge(u, a) - edge(u, b))[0]); return; } targets.splice(0, targets.length, ...targets.filter(t => !(t.alive === true && !t.def)));
+  if(isAI(u.side)){ const caches = targets.filter(t => t.alive === true && !t.def); if(caches.length && isSupply() && u.side === G.attacker){ const cc = caches.sort((a, b) => edge(u, a) - edge(u, b))[0]; await aiAnnounce(u, 'lance', sp.n, {name:'une caisse'}); await impl.run(u, c, cc); return; } targets.splice(0, targets.length, ...targets.filter(t => !(t.alive === true && !t.def)));
     if(!targets.length){ log('<small>Aucune cible valide : le sort est perdu.</small>'); return; }
-    const enemy = targets.filter(t => t.side !== u.side); const t = (enemy.length ? enemy : targets).sort((a, b) => b.cost - a.cost)[0]; await impl.run(u, c, t); return; }
+    const enemy = targets.filter(t => t.side !== u.side); const t = (enemy.length ? enemy : targets).sort((a, b) => b.cost - a.cost)[0]; await aiAnnounce(u, 'lance', sp.n, t); await impl.run(u, c, t); return; }
   G.mode = {type:'spell', key, c, targets};
 }
 async function doGaze(u, t){

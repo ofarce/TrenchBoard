@@ -310,9 +310,9 @@ function renderPick(){
     const gallery=loaded?S.roster.map(entry=>({def:unitDef(S.fid,entry.t),cost:unitDef(S.fid,entry.t).merc?unitDef(S.fid,entry.t).glory:entryCost(S.fid,entry)})):F.units.filter(def=>!def.merc).map(def=>({def,cost:def.cost}));
     const units=gallery.map(({def,cost})=>{const tip=`${def.n}, ${cost}${def.est?'*':''} ${def.merc?'gloire':'ducats'}${!def.merc&&def.glory?` + ${def.glory} gloire`:''}`.replace(/"/g,'&quot;');return `<span class="pu" title="${tip}">${def.img?`<img src="${IMG_BASE}${def.img}" alt="${tip}" data-initials="${portraitInitials(def.n)}" loading="lazy" onerror="imageFallback(this)">`:`<span class="portrait-fallback">${portraitInitials(def.n)}</span>`}<small>${!def.merc&&!cost&&def.glory?def.glory:cost}${def.merc||(!cost&&def.glory)?' G':def.est?'*':''}</small></span>`;}).join('');
     const validation=loaded?validate(side):null,warns=(S.importWarnings || []).filter(w=>!(S.pickMessage || '').includes(w));
-    return `<section class="pcol${side===PICK_SIDE?' active':''} ${side%2?'r':'l'}" style="--oc:${tint(side)}" aria-label="Joueur ${side+1}">
+    return `<section class="pcol${side===PICK_SIDE?' active':''} ${side%2?'r':'l'}" data-side="${side}" style="--oc:${tint(side)}" aria-label="Joueur ${side+1}">
       ${look[1]?`<img class="plead" src="hud/${look[1]}.webp" alt="">`:''}
-      <div class="phead"><div class="pwho"><button type="button" class="pside" data-pside="${side}" aria-pressed="${side===PICK_SIDE}" title="Le bandeau du bas change la faction de ce joueur">Joueur ${side+1}</button><label class="ck"><input type="checkbox" data-ps="${side}" data-pf="ai" ${S.ai?'checked':''}> Contrôlé par l’IA</label></div>
+      <div class="phead"><div class="pwho"><button type="button" class="pside" data-pside="${side}" aria-pressed="${side===PICK_SIDE}" title="Le bandeau du bas change la faction de ce joueur">Joueur ${side+1}${side===PICK_SIDE?'':' <small class="pside-hint">· choisir sa faction</small>'}</button><label class="ck"><input type="checkbox" data-ps="${side}" data-pf="ai" ${S.ai?'checked':''}> Contrôlé par l’IA</label></div>
       <h2 style="--fs:${title.length>26?34:title.length>18?44:64}px">${deedText(title)}</h2><p>${F.parent?'Variante de '+deedText(FACTIONS[F.parent].name):F.name===title?'Bande de base':deedText(F.name)+', bande de base'}</p></div>
       <div class="pbody">
       <div class="pick-roster-summary">${loaded?`<b>${validation.total}</b> / ${effBudget(S)} ducats, ${S.roster.length} modèles <small>(${S.rosterSource==='favorite'?'favori chargé':S.rosterSource==='import'?'roster importé':'roster en cours'})</small>`:`${gallery.length} profils disponibles, coût en ducats`}</div>
@@ -341,8 +341,13 @@ function pickEvents(){
     S.fid=key;S.roster=[];rosterEdited(PICK_SIDE);renderPick();$('#pickrail').querySelector(`[data-prail="${key}"]`)?.focus();
   });
   $('#pickgrid').addEventListener('click',event=>{
-    const button=event.target.closest('button');if(!button)return;
-    if(button.dataset.pside!==undefined){PICK_SIDE=+button.dataset.pside;renderPick();return;}
+    const button=event.target.closest('button');
+    if(!button){   // un clic ailleurs dans la colonne d'un joueur le désigne pour le bandeau des factions
+      if(event.target.closest('input,select,label,summary,details,a'))return;
+      const col=event.target.closest('.pcol[data-side]');if(col && +col.dataset.side!==PICK_SIDE){PICK_SIDE=+col.dataset.side;renderPick();$('#pickrail [aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});}
+      return;
+    }
+    if(button.dataset.pside!==undefined){PICK_SIDE=+button.dataset.pside;renderPick();$('#pickrail [aria-pressed="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});return;}
     if(button.dataset.pimport!==undefined){openRosterImport(+button.dataset.pimport);return;}
     if(button.dataset.pfavadd!==undefined){const side=+button.dataset.pfavadd,result=favAdd(side);if(result){SETUP[side].pickMessage=result.msg;SETUP[side].pickMessageError=!result.ok;renderPick();}return;}
     if(button.dataset.pdel!==undefined){
