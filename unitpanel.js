@@ -222,7 +222,47 @@ function drawBullet(s){
   } else { const k = (s.t - TR) / 0.3; if(k < 1){ ctx.strokeStyle = rgb(1 - k); ctx.lineWidth = 2; ctx.fillStyle = rgb(0.35 * (1 - k)); ctx.beginPath(); ctx.arc(px(s.bx), px(s.by), 4 + k * 16, 0, 7); ctx.fill(); ctx.stroke(); } }   // impact
   ctx.restore();
 }
+// Planches rendues dans Blender (tools/fx/shotgun.py → models3d/shotgun_fx.js), vues de dessus, chargées à la demande.
+// Tant qu'elles ne sont pas là (ou hors serveur sans le fichier), la gerbe garde le dessin à la main (drawPelletsFlat).
+const ShotgunFx = (() => {
+  const img = {}; let asked = false;
+  function load(){
+    if(asked) return; asked = true;
+    const take = () => Object.entries(window.FX_SHEETS || {}).forEach(([k, m]) => { if(!/^shotgun_/.test(k) || img[k]) return; const im = new Image(); im.onload = () => { img[k] = {im, m}; }; im.src = m.src; });
+    if(window.FX_SHEETS && window.FX_SHEETS.shotgun_muzzle) return take();
+    const sc = document.createElement('script'); sc.src = 'models3d/shotgun_fx.js'; sc.onload = take; document.head.appendChild(sc);
+  }
+  // Image i de la planche k, la bouche (ax) posée en (x, y) pouces, tournée de ang, à l'échelle sc
+  function put(k, i, x, y, ang, sc, alpha){
+    const e = img[k]; if(!e || alpha <= 0) return; const m = e.m; i = Math.max(0, Math.min(m.n - 1, i | 0));
+    const c = i % m.cols, r = (i / m.cols) | 0, w = px(m.wi * sc), h = px(m.hi * sc);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(px(x), px(y)); ctx.rotate(ang); ctx.drawImage(e.im, c * m.fw, r * m.fh, m.fw, m.fh, -m.ax * w, -h / 2, w, h); ctx.restore();
+  }
+  // Instant t (s) d'une planche animée : image courante, et la suivante en fondu par-dessus pour adoucir le pas des images
+  function play(k, t, x, y, ang, sc, alpha = 1){
+    const e = img[k]; if(!e || t < 0) return; const m = e.m, u = t / m.dur * m.n; if(u >= m.n) return;
+    const i = Math.floor(u), fr = u - i, fade = alpha * Math.min(1, (m.n - u) / 1.5);   // les dernières images s'effacent
+    put(k, i, x, y, ang, sc, fade); if(i + 1 < m.n) put(k, i + 1, x, y, ang, sc, fade * fr);
+  }
+  window.addEventListener('load', () => setTimeout(load, 2500));
+  return {load, put, play, ready: k => { load(); return !!img[k]; }};
+})();
+const SHOT_TINT = {red:'hue-rotate(-28deg) saturate(1.7)', green:'hue-rotate(95deg) saturate(1.5)'};   // flamme démoniaque, salve du Graal
 function drawPellets(s){
+  if(!ShotgunFx.ready('shotgun_muzzle') || !ShotgunFx.ready('shotgun_pellet') || !ShotgunFx.ready('shotgun_hit')) return drawPelletsFlat(s);
+  const punt = s.sv === 'punt' && ShotgunFx.ready('shotgun_punt'), big = {punt:punt ? 1 : 1.7, blunder:1.45, hpump:1.3, auto:1.1}[s.sv] || 1.2;
+  const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux, TR = 0.3, q = Math.min(1, s.t / TR);
+  const mx = s.ax + ux * 0.9, my = s.ay + uy * 0.9, ang = Math.atan2(dy, dx), pb = s.sv === 'punt' ? 1.35 : s.sv === 'blunder' ? 1.15 : 1;
+  ctx.save(); if(SHOT_TINT[s.kind]) ctx.filter = SHOT_TINT[s.kind];
+  s.pellets.forEach((p, i) => {   // tous les plombs partent en même temps ; à l'arrivée, chacun soulève sa motte de terre
+    const off = s.W * (p.f + p.j), ex = s.bx + nx * off, ey = s.by + ny * off, pa = Math.atan2(ey - my, ex - mx), d = Math.hypot(ex - mx, ey - my);
+    if(q < 1){ const hx = mx + (ex - mx) * q, hy = my + (ey - my) * q; ShotgunFx.put('shotgun_pellet', 0, hx, hy, pa, pb * Math.min(1, d * q / 1.3 + .25), 1); }
+    else ShotgunFx.play('shotgun_hit', s.t - TR - (i % 4) * 0.015, ex, ey, pa + p.j * 4, pb * (1.6 + (i % 3) * 0.2));
+  });
+  ShotgunFx.play(punt ? 'shotgun_punt' : 'shotgun_muzzle', s.t, mx, my, ang, big);   // flamme et fumée par-dessus les plombs qui partent
+  ctx.restore();
+}
+function drawPelletsFlat(s){
   const c = SHOT_COL[s.kind] || SHOT_COL.def, rgb = a => `rgba(${c[0]},${c[1]},${c[2]},${a})`, big = s.sv === 'punt' ? 1.5 : s.sv === 'blunder' ? 1.25 : 1;
   const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux, TR = 0.3, q = Math.min(1, s.t / TR);
   const mx = s.ax + ux * 0.9, my = s.ay + uy * 0.9;
