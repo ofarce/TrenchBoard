@@ -7,7 +7,10 @@ const allWeapons = u => [...new Set([...u.ranged, ...u.gren])];
 const touching = u => engagedWith(u);
 const fightable = u => engagedWith(u).filter(t => mayAttack(u, t));   // au contact et que l'on a le droit d'attaquer
 // Cibles de charge : en vue (sauf Papillal Hide), à 12'' au plus
-const chargeCandidates = u => foes(u).filter(t => edge(u, t) <= 12 && (u.noLOSCharge || hasLOS(u, t)) && !isHidden(t));
+// Charge : la cible doit être à 12″ et en vue AU DÉBUT de l'activation (liste figée par runActivation).
+// Une cible qui n'apparaît qu'après un Dash ou un autre déplacement n'est pas éligible.
+const chargeReachNow = u => foes(u).filter(t => edge(u, t) <= 12 && (u.noLOSCharge || hasLOS(u, t)) && !isHidden(t));
+const chargeCandidates = u => (G.act && !G.act.done && G.act.set.includes(u) && u.chargeIds) ? foes(u).filter(t => u.chargeIds.includes(t.id) && !isHidden(t)) : chargeReachNow(u);
 
 // HEAVY : STRONG et Negate Heavy ignorent le mot-clé
 const heavyNegated = u => u.kw.has('strong') || (u.neg && u.neg.has('heavy'));
@@ -153,7 +156,7 @@ async function doCharge(u, t){
   }
   // Chercher un point d'arrivée légal au contact de deux cibles visibles.
   let multiDistance=Infinity;
-  for(const other of foes(u).filter(e=>e!==t && edge(e,t)<=2+2*u.r && edge(u,e)<=12 && hasLOS(u,e) && !isHidden(e))){
+  for(const other of chargeCandidates(u).filter(e=>e!==t && edge(e,t)<=2+2*u.r)){
     const reach=reachOf(u,total,'charge',new Set([t,other]));
     for(let k=0;k<GN*GN;k++){
       if(reach.dist[k]>total || reach.dist[k]>=multiDistance || reach.blockedCell(k))continue;
@@ -373,6 +376,7 @@ async function runActivation(u){
     if(x.sac) x.sac.started = true;
     if(x.down && typeof standBlocked === 'function' && standBlocked(x)) log(`<small>Standard of Mammon : ${x.name} ne peut pas se relever.</small>`);
     else if(x.down){ x.down = false; x.standing = true; log(`${ulabel(x)} se relève (mouvement divisé par 2).`); } });
+  set.forEach(x => { x.chargeIds = chargeReachNow(x).map(t => t.id); });   // cibles de charge éligibles : figées au début de l'activation
   if(typeof breatheActivationStart==='function')for(const x of set)await breatheActivationStart(x);
   if(typeof courtActivationStart === 'function') for(const x of set) await courtActivationStart(x);
   if(typeof pilActivationStart === 'function') for(const x of set) await pilActivationStart(x);
@@ -795,8 +799,7 @@ async function aiMove(u, dash){
 }
 function aiChargeTarget(u){
   let best = null;
-  for(const t of foes(u)){
-    if(edge(u, t) > 12 || !hasLOS(u, t)) continue;
+  for(const t of chargeCandidates(u)){
     if(typeof aiScenarioChargeAllowed === 'function' && !aiScenarioChargeAllowed(u,t))continue;
     const R = reachOf(u, unitMove(u)+3.5, 'charge', t); let d = Infinity;
     for(let k = 0; k < GN*GN; k++){ if(!(R.dist[k] < d)) continue; const [cx, cy] = cellXY(k); const e = Math.hypot(cx-t.x, cy-t.y)-u.r-t.r; if(e <= 1.0 && e > 0.02) d = R.dist[k]; }
