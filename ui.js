@@ -1116,6 +1116,8 @@ function draw(){
     [[-0.45, 0], [0, 0.12], [0.45, 0.24]].forEach(([ox, dl]) => { const p = Math.min(1, Math.max(0, (k - dl)/0.5)); if(p <= 0) return; const a = (1 - k) ; ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 3.2*(1 - k*0.5); ctx.beginPath(); ctx.moveTo(px(ox*R - R*0.9), px(-R*0.9 + 0.0)); ctx.lineTo(px(ox*R - R*0.9 + 1.8*R*p), px(-R*0.9 + 1.8*R*p)); ctx.stroke(); }); ctx.restore(); });
   (G.lobs || []).forEach(L => { const k = L.t, x = L.ax + (L.bx - L.ax)*k, y = L.ay + (L.by - L.ay)*k, h = Math.sin(Math.PI*k), r = 0.28 + 0.22*h;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px(x), px(y), px(r), px(r*0.7), 0, 0, 7); ctx.fill();
+    if(L.cross){ const s = px(r*1.5); ctx.save(); ctx.translate(px(x), px(y) - px(h*1.6)); ctx.rotate(k*Math.PI*2*2.4); ctx.shadowColor = '#ffb040'; ctx.shadowBlur = 10;   // War-Cross : croix de fer qui tourne en vol
+      ctx.fillStyle = '#1b1714'; ctx.strokeStyle = '#c99a3c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.rect(-s*.16, -s, s*.32, s*2); ctx.rect(-s*.62, -s*.5, s*1.24, s*.3); ctx.fill(); ctx.stroke(); ctx.restore(); return; }
     ctx.fillStyle = '#0a0a0a'; ctx.strokeStyle = '#6a6a6a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px(x), px(y) - px(h*1.6), px(r), 0, 7); ctx.fill(); ctx.stroke(); });
   if(!V3 && typeof AbilityFx !== 'undefined') AbilityFx.draw2d();   // effets des capacités, vus de dessus
   if(!V3) drawRollTags();

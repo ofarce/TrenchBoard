@@ -1972,6 +1972,7 @@ function render3d(){
   R3.fxLive = fxLive;
   forestFrame3();
   if(typeof Tabletop3D !== 'undefined') Tabletop3D.frame();   // jetons, gabarits, dés sur la table
+  if(typeof WarCross3D !== 'undefined') WarCross3D.frame();   // grenade War-Cross : croix en vol et explosion (warcross3d.js)
   if(typeof ambienceFrame === 'function') ambienceFrame();
   if(typeof AbilityFx !== 'undefined') AbilityFx.frame3d();   // effets des capacités (abilityfx.js)
   if(!(typeof postRender === 'function' && postRender())) renderer.render(scene, camera);   // post-traitement (postfx3d.js) ou rendu direct

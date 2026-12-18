@@ -47,6 +47,7 @@ const Tabletop3D = (() => {
     const dir = u.hopDir, lean = u.lean || 0;
     if(dir && lean) QL.setFromAxisAngle(AX.set(dir[1], 0, -dir[0]).normalize(), lean); else QL.identity();   // le haut part dans le sens du déplacement
     g.quaternion.copy(QL).multiply(QF).multiply(QY);
+    if(d.throwQ) g.quaternion.premultiply(d.throwQ);   // geste du lancer de grenade (warcross3d.js)
     return R*Math.sin(fall) + bounce;   // le bord du socle reste sur la table
   }
 

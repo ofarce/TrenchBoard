@@ -729,6 +729,17 @@ async function lobBlast(att, target){
   while(L.t < 1){ await sleep(16); L.t = Math.min(1, (Date.now() - t0)/dur); }
   G.lobs = G.lobs.filter(x => x !== L);
 }
+// Grenade War-Cross : en 3D, la figurine arme son bras et la croix part en cloche (warcross3d.js) ; en 2D, une croix dessinée vole
+// puis un petit éclat doré. Rend la main à l'impact ; un lancer raté retombe à côté de la cible.
+async function lobCross(att, tgt, miss){
+  if(typeof WarCross3D !== 'undefined' && await WarCross3D.lob(att, tgt, miss)) return;
+  if(typeof SFX !== 'undefined') SFX.whoosh();
+  const off = miss ? (tgt.r || .5) + 1 : 0, L = {ax:att.x, ay:att.y, bx:tgt.x + off, by:tgt.y + off*.3, t:0, cross:true}; (G.lobs = G.lobs || []).push(L);
+  const t0 = Date.now(); while(L.t < 1){ await sleep(16); L.t = Math.min(1, (Date.now() - t0)/650); }
+  G.lobs = G.lobs.filter(x => x !== L);
+  if(typeof SFX !== 'undefined') SFX.boom();
+  G.blastFx = {x:L.bx, y:L.by, r:miss ? .8 : 1.1, t:0};
+}
 // Résout une attaque complète. opts: melee, offhand, tgt. Retourne 'miss'|'hit'
 async function resolveAttack(att, tgt, wid, o = {}){
   const game=G, previousAttack=game.attackContext;game.attackContext={attacker:att};
@@ -753,11 +764,13 @@ async function resolveAttack(att, tgt, wid, o = {}){
     if(!G.fast && !w.kw.includes('flamethrower')) await sleep(1000);   // d'abord les dés : on les laisse rouler et s'arrêter
     { const li = G.lastRollInfo; rollTag(tgt, li ? `🎯 Toucher ${diceTxt(li.r)} = ${li.r.total} → ${res === 'fail' ? '✘' : '✔'} ${li.txt}` : '🎯 Touche automatique', res === 'fail' ? 'fail' : res, true); }
     const shotKind = att.kw.has('demonic') ? 'red' : att.kw.has('blackGrail') ? 'green' : shotgunVariant(w); let shotHeard = false;
-    if(!melee && !w.blast){ G.shots.push(makeShot(att, tgt, w)); if(shotKind && w.t !== 'g' && typeof SFX !== 'undefined'){ SFX.gun(shotKind); shotHeard = true; }   // salve / gerbe : le bruit part avec les projectiles
+    const crossLob = !melee && !w.blast && wid === 'warcross' && !G.fast;   // War-Cross : croix lancée en cloche, puis explosion (warcross3d.js en 3D)
+    if(crossLob) await lobCross(att, tgt, res === 'fail');
+    else if(!melee && !w.blast){ G.shots.push(makeShot(att, tgt, w)); if(shotKind && w.t !== 'g' && typeof SFX !== 'undefined'){ SFX.gun(shotKind); shotHeard = true; }   // salve / gerbe : le bruit part avec les projectiles
       await sleep(G.fast ? 0 : (shotgunVariant(w) ? 450 : 350)); }
     else if(!melee){ await sleep(G.fast ? 0 : 150); }
     else { slashFx(att, tgt); await sleep(G.fast ? 0 : 300); }
-    if(typeof SFX !== 'undefined'){ if(!melee && w.t === 'g') SFX.whoosh(); else if(!melee && !shotHeard) SFX.gun(shotKind); }
+    if(typeof SFX !== 'undefined' && !crossLob){ if(!melee && w.t === 'g') SFX.whoosh(); else if(!melee && !shotHeard) SFX.gun(shotKind); }
     if(w.n === 'Jaws of Iron' && res !== 'fail') att.jawsTarget = tgt.id;       // Snap Shut
     // FUMBLE (v1.1) : un jet d'attaque de 2 ou moins touche l'attaquant lui-même
     if(w.kw.includes('fumble') && res === 'fail' && G.lastRollInfo && G.lastRollInfo.r.total <= 2){ log(`<b class="fail">Fumble :</b> ${ulabel(att)} se touche avec ${w.n} !`); fx(att.x, att.y, 'Fumble !', '#fa4'); tgt = att; res = 'success'; }

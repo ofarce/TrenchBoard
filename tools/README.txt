@@ -46,3 +46,9 @@ repair-all-models.py applique enfin oblique-model-joints.json (neuf modèles).
 Le marqueur modelObliqueAssemblyV1 évite de répéter ces déplacements. Le contrôle
 global vérifie désormais 37 contraintes relatives et 33 assemblages suivis.
 Rapport : docs/MODEL-RECHECK-OBLIQUE-2026-10-20.md.
+
+Effets faits dans Blender (tools/fx/) :
+  ~/Applications/blender-5.3.1-linux-x64/blender -b -P tools/fx/warcross.py            (≈ 7 min, rendu Cycles sur le processeur)
+  ~/Applications/blender-5.3.1-linux-x64/blender -b -P tools/fx/warcross.py -- --reuse (refait seulement la croix et la planche)
+Grenade War-Cross : croix animée « Vol » (GLB) + planche WebP de l’explosion → models3d/warcross_fx.js, joués par warcross3d.js.
+Images intermédiaires dans RawModels/fx/warcross/ (non versionné).
