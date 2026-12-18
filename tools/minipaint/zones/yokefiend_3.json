@@ -1,0 +1,74 @@
+{
+ "source": "RawModels/Court/TCDM4005 Yoke Fiends/Unsupported/TCPM4006 Yoke Fiends_3 (Halbard).stl",
+ "note": "Yoke Fiend à la hallebarde, d'après le concept : chair démoniaque rouge sombre, heaume de fer noirci, chaînes de fer rouillé croisées sur le torse, épaulière de fer noirci teinté de sang, ceinturon de cuir aux crânes d'os et pièces de bronze, pagne, bracelets et toisons de fourrure noire, hallebarde à hampe de bois et fer rouillé. Le STL est couché (Y vers le haut, comme le modèle du jeu qui reprend ses coordonnées brutes) : 'rotate' le redresse, 'ground' le pose à z = 0 ; -Y = face. out : remplace la sculpture yokefiend_3 du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "out": "yokefiend_3_hd",
+ "feet": [
+  0.4,
+  1.0
+ ],
+ "names": [
+  "chair démon",
+  "fourrure noire",
+  "cuir",
+  "fer noirci",
+  "armure sanglante",
+  "fer rouillé",
+  "os",
+  "bronze",
+  "bois"
+ ],
+ "default": "chair démon",
+ "rules": [
+  [
+   "fourrure noire",
+   "(z < 19) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "fourrure noire",
+   "(z > 8) & (z < 18)"
+  ],
+  [
+   "fourrure noire",
+   "(z > 18) & (rumple(0.5) > 0.33)"
+  ],
+  [
+   "fer rouillé",
+   "(z > 20) & (z < 37) & (relief_at(0.8) > 0.25) & (rumple(0.5) > 0.2)"
+  ],
+  [
+   "cuir",
+   "(z > 18) & (z < 23)"
+  ],
+  [
+   "os",
+   "(z > 18) & (z < 28) & (y > 2) & (np.abs(x) < 9) & (relief_at(1.5) > 0.3)"
+  ],
+  [
+   "bronze",
+   "(z > 12) & (z < 18.5) & (y < -6) & (x > -6) & (x < 6) & (relief_at(1.0) > 0.25)"
+  ],
+  [
+   "fer noirci",
+   "ball(0.5, -6, 37.5, 5.6) & (z > 33.2)"
+  ],
+  [
+   "armure sanglante",
+   "(x > 7) & (z > 21) & (z < 35) & (x > 5.5 + (35 - z) * 0.1)"
+  ],
+  [
+   "bois",
+   "tube([[8.5, -22.3, 4.5], [4.4, -17.6, 13], [-25, 2.5, 48]], 1.7)"
+  ],
+  [
+   "fer rouillé",
+   "(z > 38.5) & (x < -15)"
+  ]
+ ]
+}

@@ -1,0 +1,85 @@
+{
+ "source": "RawModels/Iron_Sultanate(1)/TCDM5007 Janissaries/Unsupported/TCDM5007 Janissaries_03.stl",
+ "note": "Janissaire (Sultanat de fer), d'après le concept : haut bonnet et voile de drap rouge, masque de laiton, plumet sombre, cotte de mailles de fer, épaulière d'acier à droite, peau de léopard (fourrure fauve tachetée de noir par bruit) sur l'épaule gauche et le dos, doublure lisse de la peau en drap rouge, flasque de laiton au dos, bottes et ceinturon de cuir. Ici : grand sabre à pointe fourchue tenu droit devant (lame d'acier, garde et pommeau de laiton, poignée de cuir), mains nues ; tête inclinée, règles du torse reprises de janissary_1 décalées de (43,3 ; 155,5) puis retouchées. Repère du STL : mm, Z vers le haut, -Y = face, coordonnées brutes (décalées de l'origine) ; le modèle janissary_3 du jeu a les mêmes bornes en (x, z, -y), pas de rotate. Recette nouvelle : fourrure fauve (fichier de recettes iron-b). out : remplace la sculpture janissary_3 du jeu.",
+ "type": "rules",
+ "out": "janissary_3_hd",
+ "feet": [
+  53.1,
+  156.1
+ ],
+ "names": [
+  "drap rouge",
+  "fer",
+  "acier",
+  "laiton",
+  "cuir",
+  "fourrure fauve",
+  "fourrure noire",
+  "peau"
+ ],
+ "default": "drap rouge",
+ "defs": [
+  [
+   "pelt",
+   "(((y > 160.0) & (z < 34) & ~((z > 29.5) & (np.abs(x - 52.8) < 4.5) & (y < 163.5))) | box(55.3, 65.3, 150.5, 160.0, 26.5, 33.5)) & ~((x < 49.8) & (z < 24))"
+  ]
+ ],
+ "rules": [
+  [
+   "cuir",
+   "z < 10"
+  ],
+  [
+   "fer",
+   "box(None, None, None, 160.0, 21.5, 31.5)"
+  ],
+  [
+   "cuir",
+   "box(None, None, None, 160.0, 18.5, 22.5) & (relief_at(1.0) > 0.15)"
+  ],
+  [
+   "acier",
+   "ball(46.8, 155, 29.8, 4.8) & (z > 26.5)"
+  ],
+  [
+   "fourrure fauve",
+   "pelt"
+  ],
+  [
+   "fourrure noire",
+   "pelt & (noise(1.4, 7) > 0.62)"
+  ],
+  [
+   "drap rouge",
+   "pelt & (z < 18.5) & (nx < -0.3) & (x < 52)"
+  ],
+  [
+   "laiton",
+   "box(49.6, 54.1, 161.0, 165.5, 21.5, 31.8)"
+  ],
+  [
+   "laiton",
+   "box(49.8, 56.8, None, 154.5, 31, 40)"
+  ],
+  [
+   "fourrure noire",
+   "box(52, 56, 151.5, 155, 38.5, None)"
+  ],
+  [
+   "peau",
+   "box(48.5, 57.5, 145.5, 152, 23.8, 29.3)"
+  ],
+  [
+   "cuir",
+   "box(50.5, 55, 146, 151.5, 23, 29.5) & ~box(48.5, 57.5, 145.5, 152, 23.8, 29.3) | (box(50.5, 55, 147, 151.5, 21, 30) & (np.abs(x - 52.6) < 1.1))"
+  ],
+  [
+   "laiton",
+   "box(48, 57.5, 144, 150.8, 29.4, 31.2) | box(50, 55.5, 145, 149.5, 19.5, 23.6)"
+  ],
+  [
+   "acier",
+   "(z > 31.2) & (y < 152.3 - 0.17 * (z - 31)) & (x > 48) & (x < 57)"
+  ]
+ ]
+}

@@ -1,0 +1,120 @@
+{
+ "source": "RawModels/Iron_Sultanate(1)/TCDM5002 Yubazi Captain/Unsupported/TCDM5002 Yubazi Captain.stl",
+ "note": "Capitaine yubazi, d'après le concept : armure d'écailles, cuirasse, épaulières, gantelets et solerets de laiton, masque du casque de fer noirci, panache de crins de drap rouge, écharpe-ceinture et doublure de la cape (peau de bête aux griffes d'os) de drap rouge, fourrure claire (laine) au dos et au col, hache d'acier à la lame tachée de sang ; harpie sur le poing : chair blême, ailes de plumes brunes, cheveux noirs. Le STL est couché (Y vers le haut, coordonnées brutes = celles du GLB du jeu) : 'rotate' le redresse ; repère des règles : mm, Z vers le haut, -Y = face (bornes x -1.7..48.8, y -26.8..0, z -1.6..46.6, comme le jeu, sans 'ground'). defs : helmet (ellipsoïde du casque), plume (panache), harpy (tronc de la harpie). Recette nouvelle : plumes brunes (scratchpad recipes_iron-a.json). out : remplace la sculpture yubazi du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "out": "yubazi_hd",
+ "feet": [
+  19.7,
+  -15.5
+ ],
+ "names": [
+  "laiton",
+  "laine",
+  "drap rouge",
+  "os",
+  "acier",
+  "sang",
+  "chair blême",
+  "plumes brunes",
+  "cheveux",
+  "fer noirci"
+ ],
+ "default": "laiton",
+ "defs": [
+  [
+   "helmet",
+   "((x - 17.9) / 3.1) ** 2 + ((y + 14.8) / 3.6) ** 2 + ((z - 34.0) / 3.6) ** 2 < 1"
+  ],
+  [
+   "plume",
+   "box(10.5, 22.5, -19, -7, 32.5, 43.5) & ~helmet & ~((z > 39) & (y > -12.5))"
+  ],
+  [
+   "harpy",
+   "tube([[29.5, -16.5, 34.5], [30.5, -16.5, 38], [31, -16.5, 45.5]], [3.2, 4, 3.6])"
+  ]
+ ],
+ "rules": [
+  [
+   "laine",
+   "(y > -10.3) & (z < 33)"
+  ],
+  [
+   "laine",
+   "(y > -13) & (z > 28.5) & (z < 33)"
+  ],
+  [
+   "laiton",
+   "box(11, 17, -10.5, -5, None, 4.3)"
+  ],
+  [
+   "drap rouge",
+   "(x > 29.5) & (z > 1) & (z < 29.5) & (y < -9.5)"
+  ],
+  [
+   "drap rouge",
+   "(x > 7) & (x < 11.5) & (z > 4) & (z < 28) & (y < -9.5) & ~tube([[11.5, -15, 27], [5, -17, 22]], 2.6)"
+  ],
+  [
+   "os",
+   "(x > 29.5) & (z < 8.5) & (y < -9.5) & (relief_at(1.0) > 0.15)"
+  ],
+  [
+   "drap rouge",
+   "box(11, 29, None, -13, 19.5, 21.8)"
+  ],
+  [
+   "fer noirci",
+   "box(15, 20.5, None, -16.5, 30.5, 35.8)"
+  ],
+  [
+   "plumes brunes",
+   "(z > 33.5) & (x > 11) & ~harpy & ~plume & ~helmet"
+  ],
+  [
+   "plumes brunes",
+   "(z > 30.5) & ((x > 35) | (x < 13)) & ~plume & (y > -16)"
+  ],
+  [
+   "drap rouge",
+   "plume"
+  ],
+  [
+   "chair blême",
+   "harpy"
+  ],
+  [
+   "chair blême",
+   "box(23.5, 34.5, -21, -11, 30.5, 35.5)"
+  ],
+  [
+   "laiton",
+   "ball(27.4, -22, 34.2, 3.5)"
+  ],
+  [
+   "cheveux",
+   "tube([[31, -14.3, 46], [31, -13.3, 36.5]], 3.2) & (y > -16.7)"
+  ],
+  [
+   "acier",
+   "tube([[4.7, -12.9, 5.5], [4.7, -25.2, 39]], 1.9)"
+  ],
+  [
+   "acier",
+   "ball(4.7, -23.5, 36.5, 7.5) & (z > 31) & (x < 13)"
+  ],
+  [
+   "sang",
+   "ball(4.7, -23.5, 36.5, 7.5) & (z > 31) & (x < 2.5) & (noise(1.2, 5) > 0.55)"
+  ],
+  [
+   "laiton",
+   "ball(5, -17, 22.5, 2.4)"
+  ]
+ ]
+}

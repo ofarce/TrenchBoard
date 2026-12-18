@@ -1,0 +1,100 @@
+{
+ "source": "RawModels/Iron_Sultanate(1)/TCDM5009 Sapper/Unsupported/TCDM5006 Sapper.stl",
+ "note": "Sapeur, d'après le concept : robe de drap écarlate (manches, pans avant et arrière), cuirasse, épaulières, brassards, casque à bulbe cannelé et jupe lamellaire de fer, masque à gaz de cuir à filtre de laiton, deux bombes de fer noirci à la ceinture, ceinturon, baudrier, sacoches et bottes de cuir, tromblon au canon d'acier poli et à crosse de bois, bouclier rond : face intérieure en planches de bois, face extérieure gainée de cuir, bord, umbo et bossettes de fer (defs sh = coordonnées cylindriques autour de l'axe du bouclier, out = sommets tournés vers l'extérieur). Repère du STL (debout, comme le jeu) : mm, Z vers le haut, -Y = face. Recette nouvelle : drap écarlate (scratchpad recipes_iron-a.json). out : remplace la sculpture sapper du jeu.",
+ "type": "rules",
+ "out": "sapper_hd",
+ "feet": [
+  6,
+  10
+ ],
+ "names": [
+  "drap écarlate",
+  "fer",
+  "acier poli",
+  "cuir",
+  "bois",
+  "laiton",
+  "fer noirci"
+ ],
+ "default": "drap écarlate",
+ "defs": [
+  [
+   "sh",
+   "cyl([12.75, 4.35, 21.4], [0.898, -0.439, 0])"
+  ],
+  [
+   "out",
+   "(0.898 * nx - 0.439 * ny > 0.3)"
+  ]
+ ],
+ "rules": [
+  [
+   "fer",
+   "box(-0.8, 9.3, None, None, 20.5, 29.5)"
+  ],
+  [
+   "fer",
+   "ball(-1.8, 11, 26.5, 3.2) | ball(10.3, 11, 26.5, 3.2)"
+  ],
+  [
+   "fer",
+   "box(None, None, None, None, 9, 19.8) & (np.abs(x - 4.3) > 2.9)"
+  ],
+  [
+   "cuir",
+   "box(None, None, None, None, 19.3, 21.0)"
+  ],
+  [
+   "fer noirci",
+   "ball(1.2, 6, 19, 1.6) | ball(3.6, 6, 17.8, 1.6)"
+  ],
+  [
+   "cuir",
+   "z < 6.5"
+  ],
+  [
+   "fer",
+   "z > 29.8"
+  ],
+  [
+   "cuir",
+   "box(1, 7.5, None, 7.5, 27.4, 30.5)"
+  ],
+  [
+   "laiton",
+   "ball(3.3, 4.6, 27.6, 1.3)"
+  ],
+  [
+   "cuir",
+   "(y > 14) & (z > 17.5) & (z < 22) & (np.abs(x - 4) < 6)"
+  ],
+  [
+   "cuir",
+   "(y > 14) & (z > 25.5) & (z < 30.5) & (x > 4.5) & (x < 10)"
+  ],
+  [
+   "bois",
+   "(sh[0] > -2.3) & (sh[0] < 3.8) & (sh[1] < 7.9)"
+  ],
+  [
+   "cuir",
+   "(sh[0] > -2.3) & (sh[0] < 3.8) & (sh[1] < 7.9) & (sh[0] > -0.5) & out"
+  ],
+  [
+   "fer",
+   "(sh[0] > -2.3) & (sh[0] < 3.8) & (sh[1] < 7.9) & (sh[1] > 6.3)"
+  ],
+  [
+   "fer",
+   "(sh[0] > -2.3) & (sh[0] < 3.8) & (sh[1] < 7.9) & (sh[0] > -0.5) & out & ((sh[1] < 1.9) | (relief_at(1.2) > 0.95) & (sh[1] < 6.3))"
+  ],
+  [
+   "bois",
+   "tube([[-6.5, 0.3, 10.5], [-1.5, 9.5, 21.5]], 1.4)"
+  ],
+  [
+   "acier poli",
+   "tube([[-6.5, 0.3, 10.5], [-4.0, 4.9, 16]], 1.4)"
+  ]
+ ]
+}

@@ -1,0 +1,86 @@
+{
+ "source": "RawModels/Iron_Sultanate(1)/TCDM5004 Assassin/Unsupported/TCDM5004 Assassin.stl",
+ "note": "Assassin, d'après le concept : armure de bronze rouillé (épaulières, côtes, jambières), turban et écharpe de drap noir, grande cape noire déchirée au dos, jupe de peau claire à bordure de fourrure (laine), crâne d'os à la ceinture, ceinturon de cuir à pièces de laiton, médaillons de laiton du baudrier, lames courbes d'acier poli, rocher de pierre sous le pied arrière. Repère du STL (debout, comme le jeu) : mm, Z vers le haut, -Y = face ; la figurine court penchée vers -Y (tête vers y 10, pieds vers y 25 et 42) ; defs legs (tubes des deux jambes) et rarm (avant-bras et main droits) pour séparer l'armure de la jupe et du sabre. feet : milieu des deux pieds. out : remplace la sculpture assassin du jeu.",
+ "type": "rules",
+ "out": "assassin_hd",
+ "feet": [
+  28,
+  33
+ ],
+ "names": [
+  "bronze rouillé",
+  "cape noire",
+  "drap noir",
+  "laine",
+  "os",
+  "laiton",
+  "acier poli",
+  "cuir",
+  "pierre"
+ ],
+ "default": "bronze rouillé",
+ "defs": [
+  [
+   "legs",
+   "tube([[32.5, 22, 19], [32, 13.5, 11], [32.5, 24, 6], [33, 26, 0]], 3.6) | tube([[25.5, 22, 16], [24.5, 32, 9.5], [24, 41, 4]], 3.6)"
+  ],
+  [
+   "rarm",
+   "tube([[36, 21, 28.5], [39.5, 27, 22]], 2.2) | ball(39.7, 27.5, 21, 2.7)"
+  ]
+ ],
+ "rules": [
+  [
+   "cape noire",
+   "(y > 21) & (z > 12.5)"
+  ],
+  [
+   "laine",
+   "box(17, 37.5, None, 24, 8.5, 19.6) & ~legs | box(17, 37.5, 24, None, 11, 15.5) & ~legs"
+  ],
+  [
+   "bronze rouillé",
+   "tube([[21, 15, 27], [22, 12.5, 16]], 2.6) | ball(22.5, 11, 15, 2.4)"
+  ],
+  [
+   "bronze rouillé",
+   "rarm | tube([[35, 17, 31], [37.5, 22.5, 27.5]], 3.6)"
+  ],
+  [
+   "cuir",
+   "box(19, 36, None, 21.5, 19.3, 21.5)"
+  ],
+  [
+   "laiton",
+   "box(19, 36, None, 21.5, 19.3, 21.5) & (relief_at(0.8) > 0.12)"
+  ],
+  [
+   "laiton",
+   "box(29, 37.5, 17, 30, 15.5, 22.5) & (relief_at(0.8) > 0.12)"
+  ],
+  [
+   "os",
+   "ball(27.5, 19.8, 17, 2.4)"
+  ],
+  [
+   "drap noir",
+   "box(24.5, 33, None, 18, 31.3, None)"
+  ],
+  [
+   "drap noir",
+   "box(26.5, 32.5, None, 16, 23.5, 31.3) & ~box(26.5, 31.5, None, 12.5, 27.8, 31.3)"
+  ],
+  [
+   "acier poli",
+   "box(12.3, 21.3, 9, 18.5, 13.5, 19.5)"
+  ],
+  [
+   "acier poli",
+   "box(37.3, 42.5, 17.5, 34, 12, 28) & ~rarm"
+  ],
+  [
+   "pierre",
+   "(y > 41.5) | ((y > 39.5) & (z < 3))"
+  ]
+ ]
+}

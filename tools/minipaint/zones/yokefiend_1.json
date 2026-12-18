@@ -1,0 +1,83 @@
+{
+ "source": "RawModels/Court/TCDM4005 Yoke Fiends/Unsupported/TCPM4006 Yoke Fiends_1 (Axe, Shield).stl",
+ "note": "Yoke Fiend à la hache et au bouclier, d'après le concept : chair démoniaque rouge sombre, cornes d'os, crânes d'os à la ceinture, plaques d'armure de fer noirci teinté de sang (brassard, épaulière, tassettes), disque de fer sur la panse, pagne de cuir et ceinturon, toisons de fourrure noire aux jambes, bouclier de fer noirci à l'emblème de bronze, hache à manche de bois et fer rouillé. Le STL est couché (Y vers le haut, comme le modèle du jeu qui reprend ses coordonnées brutes) : 'rotate' le redresse, 'ground' le pose à z = 0 ; -Y = face. out : remplace la sculpture yokefiend_1 du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "out": "yokefiend_1_hd",
+ "feet": [
+  2.9,
+  -13.5
+ ],
+ "names": [
+  "chair démon",
+  "os",
+  "fourrure noire",
+  "cuir",
+  "armure sanglante",
+  "fer",
+  "fer noirci",
+  "bronze",
+  "bois",
+  "fer rouillé"
+ ],
+ "default": "chair démon",
+ "rules": [
+  [
+   "fourrure noire",
+   "(z < 11) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "cuir",
+   "(y > -16) & (z > 8.5) & (z < 24.5) & (x > -11) & (x < 11)"
+  ],
+  [
+   "armure sanglante",
+   "box(-12, -3.5, None, -15, 9, 18)"
+  ],
+  [
+   "armure sanglante",
+   "box(2.5, 9.5, None, -15, 5, 18.5)"
+  ],
+  [
+   "armure sanglante",
+   "box(-21.5, -7.5, None, None, 27.5, 34.5)"
+  ],
+  [
+   "armure sanglante",
+   "(x > 6.5) & (x < 11) & (z > 17) & (z < 34) & (y < -9)"
+  ],
+  [
+   "os",
+   "box(-6.5, 2.5, None, -19, 10.5, 17.5) & (relief_at(1.0) > -0.3)"
+  ],
+  [
+   "fer",
+   "ball(5, -25.5, 23.8, 3.0) & (y < -21.5)"
+  ],
+  [
+   "os",
+   "ball(-1, -25, 33, 13) & (z > 31) & ~ball(-0.5, -27.5, 31.5, 4.6) & (y < -21.5)"
+  ],
+  [
+   "fer noirci",
+   "(x > 11) & (z < 33)"
+  ],
+  [
+   "bronze",
+   "(x > 11) & (z < 33) & (relief_at(0.8) > 0.45)"
+  ],
+  [
+   "bois",
+   "(x < -21.5) & (z < 35)"
+  ],
+  [
+   "fer rouillé",
+   "(x < -21.5) & (z >= 35)"
+  ]
+ ]
+}

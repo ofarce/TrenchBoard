@@ -1,0 +1,178 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/Black_Grail/TCDM6008 Amalgam/Unsupported/TCDM6008 Amalgam_Body.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "arm1",
+   "file": "RawModels/Black_Grail/TCDM6008 Amalgam/Unsupported/TCDM6008 Amalgam_arm 1.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    -0.7,
+    1.2,
+    0.7
+   ]
+  },
+  {
+   "name": "arm2",
+   "file": "RawModels/Black_Grail/TCDM6008 Amalgam/Unsupported/TCDM6008 Amalgam_arm 2.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "crate",
+   "file": "RawModels/Black_Grail/TCDM6008 Amalgam/Unsupported/TCDM6008 Amalgam_ammo crate.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "note": "Amalgam (kit : corps, bras 1 aux fusils et mitrailleuse, bras 2 aux machettes, caisse et bande de munitions), d'après le concept : chair blême marbrée de chair malade verdâtre (bruit), cavités et plaies en sang, tuyaux annelés des masques à gaz en caoutchouc, armes du bras 1, caisse et plaques rivetées du dos en fer rouillé, trois canons d'épaule et deux machettes très rouillés, machettes tachées de sang. Pièces en coordonnées brutes (Y vers le haut) comme models3d/amalgam.js, avec la réparation de tools/all-model-joints.json (repairs.amalgam : bras 1 décalé de [-0,7, 1,2, 0,7] mm, rotation commune de redressement) ; 'rotate' [90,0,0] et 'ground' redressent l'ensemble (Z vers le haut, -Y = face). Bornes identiques au jeu : x -46,4..68,5, profondeur 38,1, hauteur 73,3. out : remplace la sculpture amalgam du jeu.",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "type": "rules",
+ "out": "amalgam_hd",
+ "feet": [
+  2.07,
+  -17.96
+ ],
+ "names": [
+  "chair blême",
+  "chair malade",
+  "sang",
+  "fer rouillé",
+  "rouille",
+  "caoutchouc"
+ ],
+ "default": "chair blême",
+ "rules": [
+  [
+   "chair malade",
+   "noise(7, 21) > 0.57"
+  ],
+  [
+   "sang",
+   "relief_at(1.0) < -0.45"
+  ],
+  [
+   "caoutchouc",
+   "part('body') & box(-12, 28, None, None, 42, None) & (rumple(0.35) > 0.4)"
+  ],
+  [
+   "fer rouillé",
+   "part('body') & (box(11, 23, -12, None, 49, 64) | box(-10.5, 0.5, -12, None, 49, 63))"
+  ],
+  [
+   "fer rouillé",
+   "part('crate')"
+  ],
+  [
+   "fer rouillé",
+   "part('arm1')"
+  ],
+  [
+   "rouille",
+   "cannons"
+  ],
+  [
+   "rouille",
+   "blades"
+  ],
+  [
+   "sang",
+   "blades & (noise(1.5, 4) > 0.62)"
+  ]
+ ],
+ "defs": [
+  [
+   "cannons",
+   "part('body') & (tube([[-37, -1, 52.2], [-12.5, -14.5, 56]], 3.3) | tube([[-30, -18.5, 68.5], [-2, -22.5, 63.4]], 3.3) | tube([[15, -16.4, 57.5], [43, -3, 66.5]], 2.9))"
+  ],
+  [
+   "blades",
+   "part('arm2') & (tube([[-38, -24.5, 29], [-46, -36.5, 47.5]], 3.0) | tube([[-30.5, -12.5, 18.5], [-34, -23.5, 12], [-39.5, -35.5, 7.5]], 2.6))"
+  ]
+ ]
+}

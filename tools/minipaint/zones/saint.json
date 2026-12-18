@@ -1,0 +1,234 @@
+{
+ "parts": [
+  {
+   "name": "cape",
+   "file": "RawModels/Court/TCDM4008 Desecrated Saint/Unsupported/TCDM4008 Desecrated Saint_Cape.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    -19.811,
+    6.521,
+    15.518
+   ]
+  },
+  {
+   "name": "body",
+   "file": "RawModels/Court/TCDM4008 Desecrated Saint/Unsupported/TCDM4008 Desecrated Saint_Body.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    -0.069,
+    0.014,
+    38.137
+   ]
+  },
+  {
+   "name": "legl",
+   "file": "RawModels/Court/TCDM4008 Desecrated Saint/Unsupported/TCDM4008 Desecrated Saint_LegL.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    3.78,
+    -3.097,
+    -0.164
+   ]
+  },
+  {
+   "name": "legr",
+   "file": "RawModels/Court/TCDM4008 Desecrated Saint/Unsupported/TCDM4008 Desecrated Saint_LegR.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    16.348,
+    -6.846,
+    -0.255
+   ]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/Court/TCDM4008 Desecrated Saint/Unsupported/TCDM4008 Desecrated Saint_Head.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    8.568,
+    -7.359,
+    99.718
+   ]
+  },
+  {
+   "name": "swords",
+   "file": "RawModels/Court/TCDM4008 Desecrated Saint/Unsupported/TCDM4008 Desecrated Saint_Arms swords.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     -1
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "t": [
+    0.953,
+    4.296,
+    19.899
+   ]
+  }
+ ],
+ "note": "Desecrated Saint, d'après le concept : grande cape noire aux capuches, chaînes de fer rouillé en travers des épaules, franges et tentacules de chair démoniaque rouge sombre en bas de la cape, corps et jambes en armure de fer teinté de sang, dos de chair démoniaque, reliquaire au saint de chair pâle, écu rouge héraldique et bouclier rond de bronze, faisceau d'épées d'acier ensanglantées tenu par une main de chair démoniaque, heaume à cornes. Assemblage identique au modèle du jeu, retrouvé par recalage sur models3d/saint.js : cape, corps, jambe gauche, jambe droite, tête et bras aux épées (les bras encensoir, hache et petit bras ne sont pas utilisés par le jeu : le jeu est entièrement expliqué par ces six pièces), chaque pièce couchée (Y haut) redressée (R = rotation de 90° autour de X) puis translatée. Repère : Z haut, -Y = face. out : remplace la sculpture saint du jeu. Cuisson : bake_stl.py -- saint --faces 160000 (10,8 millions de triangles en six pièces : à 40 000, la décimation détruit les cornes et la cape).",
+ "type": "rules",
+ "out": "saint_hd",
+ "feet": [
+  21.4,
+  -14.7
+ ],
+ "names": [
+  "cape noire",
+  "chair démon",
+  "fer rouillé",
+  "armure sanglante",
+  "peau pâle",
+  "rouge héraldique",
+  "bronze",
+  "acier",
+  "sang",
+  "fer noirci"
+ ],
+ "default": "cape noire",
+ "rules": [
+  [
+   "chair démon",
+   "part('cape') & (z + noise(6, 3) * 14 < 60)"
+  ],
+  [
+   "fer rouillé",
+   "part('cape') & (z > 92) & (relief_at(1.0) > 0.3) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "armure sanglante",
+   "part('body', 'legl', 'legr', 'head')"
+  ],
+  [
+   "fer noirci",
+   "part('legl', 'legr') & (z < 7)"
+  ],
+  [
+   "chair démon",
+   "part('body') & (y > -11)"
+  ],
+  [
+   "peau pâle",
+   "part('body') & box(12.5, 26.5, None, -21, 75, 99) & (relief_at(1.0) > 0.2)"
+  ],
+  [
+   "rouge héraldique",
+   "part('body') & box(-2, 11, None, -14, 75.5, 97) & (relief_at(2.0) > -0.3)"
+  ],
+  [
+   "bronze",
+   "part('body') & box(26, 40, None, -14, 88, 101)"
+  ],
+  [
+   "acier",
+   "part('body') & (z < 75)"
+  ],
+  [
+   "acier",
+   "part('swords') & ((z < 81) | ((x < 11) & (z > 91)))"
+  ],
+  [
+   "chair démon",
+   "part('swords') & box(2, 14, None, None, 80, 93)"
+  ],
+  [
+   "bronze",
+   "part('swords') & (x > 19.5) & (z > 74)"
+  ],
+  [
+   "sang",
+   "part('swords', 'body') & (noise([0.8, 0.8, 4.0], 5) > 0.7) & (z < 81)"
+  ]
+ ]
+}

@@ -1,0 +1,83 @@
+{
+ "source": "RawModels/Court/TCDM4008 Hunter of the Left Hand Path/Unsupported/TCDM4004 Hunter of the Left Hand Path_Body.stl",
+ "note": "Hunter of the Left Hand Path, d'après le concept : capuche pâle, cuirasse musculeuse et jupe d'écailles de fer, col clouté de bronze, ceinturon de cuir, cape et arme organiques de chair écorchée rouge (pustules grises), cornes d'épaule et pointe de l'arme en os, faucille d'acier, jambes de toile sombre et pieds griffus de chair démoniaque. Corps seul (le modèle du jeu exclut le rocher). Repère : le modèle du jeu reprend le STL tel quel (couché, Y vers le haut) et le jeu le redresse (rotX = π/2 dans view3d.js) : pas de 'rotate' ici. Les règles s'écrivent dans le repère redressé via les defs X = x, Y = -z, Z = y (Z vers le haut, -Y = face) ; 'feet' est donné dans ce repère redressé [X, Y], ce qui donne bien la position du socle après le rotX du jeu. out : remplace la sculpture hunter du jeu.",
+ "type": "rules",
+ "out": "hunter_hd",
+ "feet": [
+  4.1,
+  -8.0
+ ],
+ "defs": [
+  [
+   "X",
+   "x"
+  ],
+  [
+   "Y",
+   "-z"
+  ],
+  [
+   "Z",
+   "y"
+  ]
+ ],
+ "names": [
+  "chair écorchée",
+  "toile sombre",
+  "chair démon",
+  "fer",
+  "cuir",
+  "bronze",
+  "peau pâle",
+  "os",
+  "acier",
+  "chair grise"
+ ],
+ "default": "chair écorchée",
+ "rules": [
+  [
+   "toile sombre",
+   "(Z < -18)"
+  ],
+  [
+   "chair démon",
+   "(Z < -21.5) & (Y < -6) & (relief_at(1.0) > -0.2) & (Z < -23)"
+  ],
+  [
+   "fer",
+   "((X >= -8) & (X <= 4.5) & (Y <= -7.5) & (Z >= -21) & (Z <= -3.5)) & (rumple(0.5) > 0.15)"
+  ],
+  [
+   "cuir",
+   "((X >= -8) & (X <= 4.5) & (Z >= -4) & (Z <= -1)) & (Y < -9)"
+  ],
+  [
+   "fer",
+   "((X >= -7.5) & (X <= 4.5) & (Y <= -9) & (Z >= -1) & (Z <= 9.5))"
+  ],
+  [
+   "bronze",
+   "((X >= -9) & (X <= 5) & (Y <= -8) & (Z >= 9) & (Z <= 11.5)) & (relief_at(0.8) > 0.2)"
+  ],
+  [
+   "peau pâle",
+   "((X - 0) ** 2 + (Y - (-11)) ** 2 + (Z - (14)) ** 2 < 42.25) & (Z > 8.5)"
+  ],
+  [
+   "os",
+   "(((X - -9) ** 2 + (Y - (-9)) ** 2 + (Z - (14.5)) ** 2 < 6.760000000000001) | ((X - 7) ** 2 + (Y - (-9)) ** 2 + (Z - (14.5)) ** 2 < 6.760000000000001)) & (Z > 12.5)"
+  ],
+  [
+   "acier",
+   "((X >= -19) & (X <= -11.8) & (Z >= -6) & (Z <= 7.5))"
+  ],
+  [
+   "os",
+   "(X > 25.5) & (Z > 6) & (Z < 14)"
+  ],
+  [
+   "chair grise",
+   "((X > 4.5) | (X < -8)) & (Z < 9) & (Z > -20) & (relief_at(1.5) > 1.0)"
+  ]
+ ]
+}

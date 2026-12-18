@@ -1,0 +1,191 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/Iron_Sultanate(1)/TCDM5008 Brazen Bull/Unsupported/TCDM5008 Brazen Bull_Body.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "arm",
+   "file": "RawModels/Iron_Sultanate(1)/TCDM5008 Brazen Bull/Unsupported/TCDM5008 Brazen Bull_Arm.stl",
+   "R": [
+    [
+     0.9997117930418596,
+     -0.005500039449968019,
+     -0.02336836363715883
+    ],
+    [
+     0.0054284755504748206,
+     0.9999803835710226,
+     -0.003124760206554361
+    ],
+    [
+     0.023385091537721003,
+     0.002997005038261419,
+     0.9997220390961543
+    ]
+   ],
+   "t": [
+    4.646535787636214,
+    0.10742827317614712,
+    16.176205337025756
+   ]
+  },
+  {
+   "name": "cannon",
+   "file": "RawModels/Iron_Sultanate(1)/TCDM5008 Brazen Bull/Unsupported/TCDM5008 Brazen Bull_Cannon.stl",
+   "R": [
+    [
+     0.9999341500925021,
+     -0.00902555873537477,
+     -0.007087648996689733
+    ],
+    [
+     0.00909214951989576,
+     0.9999142945984414,
+     0.009419993355064049
+    ],
+    [
+     0.00700202084357332,
+     -0.00948381501379541,
+     0.9999305120641586
+    ]
+   ],
+   "t": [
+    -4.197935582609084,
+    -0.8668396443950641,
+    33.44983317200382
+   ]
+  },
+  {
+   "name": "shield",
+   "file": "RawModels/Iron_Sultanate(1)/TCDM5008 Brazen Bull/Unsupported/TCDM5008 Brazen Bull_Shield.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    -30,
+    7,
+    6
+   ]
+  }
+ ],
+ "note": "Taureau d'airain, d'après le concept : armure de laiton (épaulière en capuchon, bras gauche annelé, plaque ventrale à tête de taureau, médaillons, jupe d'écailles, canon et épaule droite), chair blême du torse, de la tête et de la main gauche avec quelques coulures de sang, cornes de laiton, frange rouge (drap rouge) au bas de la jupe, jambes de fourrure noire et sabots de fer noirci, tuyaux tressés de caoutchouc du dos au canon (defs hoses : tubes suivant chaque tuyau), lames d'acier (sabre de la main gauche, lame sous le canon) tachées de sang. Assemblage : pièces Body, Arm, Cannon et Shield (le Shield est l'épaulière posée sur l'épaule gauche) avec les transformations rigides de tools/all-model-joints.json (clé bull, composantes 1332 = bras, 1172 = canon, 800 = épaulière), appliquées dans le repère brut des STL (= celui du GLB du jeu), puis 'rotate' redresse l'ensemble (STL couchés, Y vers le haut) ; TacRock n'est pas dans le modèle du jeu (bornes) et n'est pas inclus. Repère des règles : mm, Z vers le haut, -Y = face ; bornes x -47.8..70.3, y -78.4..0, z 2.1..78.9, comme le jeu. out : remplace la sculpture bull du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "out": "bull_hd",
+ "feet": [
+  8,
+  -28
+ ],
+ "names": [
+  "laiton",
+  "chair blême",
+  "drap rouge",
+  "fourrure noire",
+  "fer noirci",
+  "caoutchouc",
+  "acier",
+  "sang"
+ ],
+ "default": "laiton",
+ "defs": [
+  [
+   "hoses",
+   "tube([[9.9, -11, 61], [10.6, -10.5, 48], [16, -14.7, 41.2], [21.6, -20.9, 36.4], [26, -27, 33], [34, -32.5, 30.3], [35.5, -36, 33], [36, -37.3, 39.2]], 3.2) | tube([[34, -30, 41], [35, -26, 33], [34, -20, 27.5], [32, -14.7, 26.5], [28, -9.2, 29.5], [24, -5.5, 35], [19, -4.5, 40.5], [14.7, -5, 43.6]], 3.0) | tube([[34, -21, 42], [31, -14.7, 36.4], [27, -9.2, 33], [22, -5.1, 36.4], [17, -4.4, 42.6], [12.6, -6, 45.3]], 3.0) | tube([[31, -23, 46], [25.7, -20, 42.6], [20, -14.7, 40], [14.7, -10.6, 39.5]], 2.8) | tube([[36.5, -34.6, 39.9], [35.4, -30.5, 30.3], [33, -24.3, 25], [30, -17.5, 24.5], [26, -12, 26.2], [22.3, -7.9, 30.3], [17.4, -5.1, 35.8], [13.3, -5, 39.9]], 3.0) | tube([[34, -29, 42.6], [32, -25, 35.8], [25.7, -18.5, 32.5], [18.8, -12.5, 35.5], [14.7, -11, 39.2]], 2.8)"
+  ]
+ ],
+ "rules": [
+  [
+   "chair blême",
+   "part('body') & box(-17, 33, None, None, 35, 67)"
+  ],
+  [
+   "sang",
+   "part('body') & box(-17, 33, None, None, 40, 66) & (noise([0.7, 0.7, 3.0], 7) > 0.78)"
+  ],
+  [
+   "laiton",
+   "part('body') & box(-7.5, 14, None, -30, 27, 46.5)"
+  ],
+  [
+   "laiton",
+   "part('body') & box(-6, 11, None, -33, 49, 58)"
+  ],
+  [
+   "laiton",
+   "part('body') & (z > 35) & (relief_at(0.6) > 0.3)"
+  ],
+  [
+   "drap rouge",
+   "part('body') & box(None, None, None, None, 9.5, 14.2)"
+  ],
+  [
+   "fourrure noire",
+   "part('body') & (z < 9.5)"
+  ],
+  [
+   "fer noirci",
+   "part('body') & (z < 4)"
+  ],
+  [
+   "chair blême",
+   "part('arm') & (x < -33) & (z < 40)"
+  ],
+  [
+   "acier",
+   "part('arm') & (x < -38) & (z < 36)"
+  ],
+  [
+   "caoutchouc",
+   "part('body') & hoses"
+  ],
+  [
+   "acier",
+   "part('cannon') & (z < 38.5)"
+  ],
+  [
+   "sang",
+   "(part('cannon') & (z < 38.5) | part('arm') & (x < -38) & (z < 36)) & (noise([1.0, 1.0, 2.0], 4) > 0.6)"
+  ]
+ ]
+}

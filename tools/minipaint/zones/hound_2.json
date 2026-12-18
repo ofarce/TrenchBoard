@@ -1,0 +1,41 @@
+{
+ "source": "RawModels/Black_Grail/TCDM6005 Grail Hounds-2/Unsupported/TCDM6005 Grail Hounds_2.stl",
+ "note": "Chien du Graal (2), d'après le concept : chair malade jaunâtre, plaies et cavités creusées en chair écorchée (relief négatif), sac ventral gonflé rouge sang (ellipsoïde), trompe recourbée rouge sombre, épines noires (relief en saillie sur le dos et la queue), pattes grisâtres. STL debout : mm, Z vers le haut, -Y = face (tête), pas de rotation ; bornes identiques à models3d/hound_2.js (x -6,6..9,8, profondeur 49,9, hauteur 28,2). out : remplace la sculpture hound_2 du jeu.",
+ "type": "rules",
+ "out": "hound_2_hd",
+ "feet": [
+  1.53,
+  -9.2
+ ],
+ "names": [
+  "chair jaunâtre",
+  "chair écorchée",
+  "sang",
+  "griffes",
+  "épines",
+  "chair grise"
+ ],
+ "default": "chair jaunâtre",
+ "rules": [
+  [
+   "chair grise",
+   "z < 2.5"
+  ],
+  [
+   "chair écorchée",
+   "relief_at(1.0) < -0.3"
+  ],
+  [
+   "sang",
+   "(((x - 0.8) / 5.2) ** 2 + ((y + 3.2) / 6.9) ** 2 + ((z - 10.4) / 6.4) ** 2 < 1) & (z < 15.5)"
+  ],
+  [
+   "griffes",
+   "(y < -28) & (z < 21)"
+  ],
+  [
+   "épines",
+   "(relief_at(0.6) > 0.3) & (z > 12)"
+  ]
+ ]
+}

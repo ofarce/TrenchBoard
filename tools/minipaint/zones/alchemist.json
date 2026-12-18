@@ -1,0 +1,89 @@
+{
+ "source": "RawModels/Iron_Sultanate(1)/TCDM5003 Jabirean Alchemist/Unsupported/TCDM5003 Jabirean Alchemist.stl",
+ "note": "Alchimiste jabiréenne, d'après le concept : armure ouvragée de laiton (épaulières à pointes, gantelets, solerets), robe et capuche de drap rouge, masque d'acier poli serti d'un cadre de laiton, tablier d'écailles de bronze à médaillons d'acier poli, jambière gauche d'acier, fiole de verre fumé à flamme, réservoir de cuivre au dos et tuyau tressé de caoutchouc. Le STL est couché (Y vers le haut, coordonnées brutes = celles du GLB du jeu) : 'rotate' le redresse ; repère des règles : mm, Z vers le haut, -Y = face (bornes x 0..20.6, y -19.9..0, z 0..38, comme le jeu). Recette nouvelle : verre fumé (scratchpad recipes_iron-a.json). out : remplace la sculpture alchemist du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "out": "alchemist_hd",
+ "feet": [
+  11.2,
+  -12.0
+ ],
+ "names": [
+  "laiton",
+  "drap rouge",
+  "acier",
+  "bronze",
+  "acier poli",
+  "verre fumé",
+  "flamme",
+  "caoutchouc",
+  "cuivre"
+ ],
+ "default": "laiton",
+ "rules": [
+  [
+   "drap rouge",
+   "(z < 17.5) & (x < 13.4)"
+  ],
+  [
+   "drap rouge",
+   "(z < 19) & (y > -9.5)"
+  ],
+  [
+   "drap rouge",
+   "(z < 17.5) & (x >= 13.4) & (y > -11)"
+  ],
+  [
+   "laiton",
+   "box(-1, 5.4, -17, -9.8, 10.5, 19)"
+  ],
+  [
+   "acier",
+   "box(13.3, 19, -21, -11, 1.6, 15.5)"
+  ],
+  [
+   "bronze",
+   "box(9.6, 13.8, -21, -14, 0, 21.5)"
+  ],
+  [
+   "acier poli",
+   "(y < -13) & (((x - 11.4)**2 + (z - 19.9)**2 < 2.1) | ((x - 11.4)**2 + (z - 15.9)**2 < 2.1) | ((x - 11.4)**2 + (z - 12.1)**2 < 2.1) | ((x - 11.4)**2 + (z - 8.3)**2 < 2.1) | ((x - 11.4)**2 + (z - 4.6)**2 < 2.1))"
+  ],
+  [
+   "drap rouge",
+   "box(7.4, 13.6, -11.6, 0, 25.5, None)"
+  ],
+  [
+   "drap rouge",
+   "box(7.4, 13.6, None, 0, 30.9, None)"
+  ],
+  [
+   "laiton",
+   "box(8.4, 12.8, -12.6, -11.3, 30.5, 36)"
+  ],
+  [
+   "acier poli",
+   "box(9.65, 12.55, -14.5, -11.9, 30.95, 35.5)"
+  ],
+  [
+   "verre fumé",
+   "box(15.8, 21, -21, -14.5, 29.4, 35.4)"
+  ],
+  [
+   "flamme",
+   "box(15.8, 21, -21, -14.5, 35.4, None)"
+  ],
+  [
+   "cuivre",
+   "box(4.2, 17.2, -9.6, -1.5, 18.3, 26)"
+  ],
+  [
+   "caoutchouc",
+   "box(-1, 6.2, -9.8, 1, 3, 22.5) & ~box(4.2, 7, -9.6, -1.5, 18.3, 26)"
+  ]
+ ]
+}

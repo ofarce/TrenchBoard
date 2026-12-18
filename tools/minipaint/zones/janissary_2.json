@@ -1,0 +1,102 @@
+{
+ "source": "RawModels/Iron_Sultanate(1)/TCDM5007 Janissaries/Unsupported/TCDM5007 Janissaries_02.stl",
+ "note": "Janissaire (Sultanat de fer), d'après le concept : haut bonnet et voile de drap rouge, masque de laiton, plumet sombre, cotte de mailles de fer, épaulière d'acier à droite, peau de léopard (fourrure fauve tachetée de noir par bruit) sur l'épaule gauche et le dos, doublure lisse de la peau en drap rouge, flasque de laiton au dos, bottes et ceinturon de cuir. Ici : cimeterre nu (lame d'acier, garde de laiton), bouclier en croissant de bois aux rivets d'acier au bras gauche (plan du bouclier en defs), fourreau de cuir au dos. Même torse que janissary_1 décalé de (43,3 ; 147,5). Repère du STL : mm, Z vers le haut, -Y = face, coordonnées brutes (décalées de l'origine) ; le modèle janissary_2 du jeu a les mêmes bornes en (x, z, -y), pas de rotate. Recette nouvelle : fourrure fauve (fichier de recettes iron-b). out : remplace la sculpture janissary_2 du jeu.",
+ "type": "rules",
+ "out": "janissary_2_hd",
+ "feet": [
+  53.1,
+  147.6
+ ],
+ "names": [
+  "drap rouge",
+  "fer",
+  "acier",
+  "laiton",
+  "cuir",
+  "fourrure fauve",
+  "fourrure noire",
+  "bois",
+  "peau"
+ ],
+ "default": "drap rouge",
+ "defs": [
+  [
+   "pelt",
+   "(((y > 151.97) & (z < 34) & ~((z > 29.5) & (np.abs(x - 52.83) < 4.5) & (y < 155.47))) | box(55.33, 65.33, 142.47, 151.97, 26.5, 33.5)) & ~((x < 49.83) & (z < 24))"
+  ],
+  [
+   "shield",
+   "(0.879 * x + 0.476 * y - 127.3 > -0.6) & (0.879 * x + 0.476 * y - 127.3 < 2.6) & (z > 11.5) & (z < 33.5) & (x > 57) & ((((y - 146.5) ** 2 + (z - 23) ** 2 < 92) & ((z > 17.5) | (y < 148.5) | (rumple(0.6) < 0.25))) | ((rumple(0.6) < 0.22) & (z > 17.5))) | (box(56, 62, 152, 159.5, 16.5, 28.5) & (0.879 * x + 0.476 * y - 127.3 > -1.8))"
+  ]
+ ],
+ "rules": [
+  [
+   "cuir",
+   "z < 10"
+  ],
+  [
+   "fer",
+   "box(None, None, None, 151.97, 21.5, 31.5)"
+  ],
+  [
+   "cuir",
+   "box(None, None, None, 151.97, 18.5, 22.5) & (relief_at(1.0) > 0.15)"
+  ],
+  [
+   "acier",
+   "ball(46.83, 147.97, 29.5, 4.6) & (z > 26.5)"
+  ],
+  [
+   "fourrure fauve",
+   "pelt"
+  ],
+  [
+   "fourrure noire",
+   "pelt & (noise(1.4, 7) > 0.62)"
+  ],
+  [
+   "drap rouge",
+   "pelt & (z < 18.5) & (nx < -0.3) & (x < 52)"
+  ],
+  [
+   "laiton",
+   "box(49.63, 54.13, 152.97, 157.47, 21.5, 31.8)"
+  ],
+  [
+   "cuir",
+   "tube([[47, 146, 20.5], [48.7, 151.4, 18], [49.9, 155.3, 15.5], [51.4, 159.6, 14.9], [53, 164.5, 16]], 2.0)"
+  ],
+  [
+   "laiton",
+   "tube([[47, 146, 20.5], [48.7, 151.4, 18], [49.9, 155.3, 15.5], [51.4, 159.6, 14.9], [53, 164.5, 16]], 2.4) & ((relief_at(0.6) > 0.35) | (y < 147.5))"
+  ],
+  [
+   "laiton",
+   "box(49.83, 56.83, None, 147.67, 31.5, 39)"
+  ],
+  [
+   "fourrure noire",
+   "box(52.33, 56.33, None, 146.17, 38.5, None)"
+  ],
+  [
+   "bois",
+   "shield"
+  ],
+  [
+   "acier",
+   "shield & (relief_at(0.6) > 0.5)"
+  ],
+  [
+   "peau",
+   "ball(40.8, 142, 22.3, 2.4) | ball(60, 147, 23, 2.4)"
+  ],
+  [
+   "acier",
+   "(x < 46) & (z > 23.5) & (y < 143.3 - 0.15 * (z - 22))"
+  ],
+  [
+   "laiton",
+   "box(None, 42.5, None, 145, 17.5, 21)"
+  ]
+ ]
+}

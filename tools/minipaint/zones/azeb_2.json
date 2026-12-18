@@ -1,0 +1,79 @@
+{
+ "source": "RawModels/Iron_Sultanate(1)/TCDM5005 Azebs/Unsupported/TCDM5005 Azebs_02.stl",
+ "note": "Azeb (Sultanat de fer), d'après le concept : robe de lin écru, turban de soie rouge, masque à gaz et bottes de cuir gris, épaulières rondes, filtre et bijoux de laiton, manches de mailles de fer, ceinturons de cuir. Ici : lance-flammes — réservoirs de laiton dans un cadre de fer au dos, tuyau de caoutchouc, lance d'acier au corps de laiton ; pas d'épaulettes visibles au dos. Repère du STL : mm, Z vers le haut, -Y = face, coordonnées brutes (décalées de l'origine) ; le modèle azeb_2 du jeu a les mêmes bornes en (x, z, -y), pas de rotate. Recette nouvelle : cuir gris (fichier de recettes iron-b). out : remplace la sculpture azeb_2 du jeu.",
+ "type": "rules",
+ "out": "azeb_2_hd",
+ "feet": [
+  8.4,
+  26.8
+ ],
+ "names": [
+  "lin",
+  "soie rouge",
+  "cuir gris",
+  "cuir",
+  "laiton",
+  "fer",
+  "caoutchouc",
+  "acier"
+ ],
+ "default": "lin",
+ "rules": [
+  [
+   "cuir gris",
+   "z < 6.8"
+  ],
+  [
+   "cuir",
+   "box(None, None, None, 29, 15.5, 19.5) & (relief_at(1.0) > 0.15)"
+  ],
+  [
+   "fer",
+   "box(None, 4, 19, 27, 19, 24.5)"
+  ],
+  [
+   "fer",
+   "box(13, None, 13, 20, 18.5, 24)"
+  ],
+  [
+   "laiton",
+   "ball(1.5, 25, 27.2, 3.0) & (x < 3)"
+  ],
+  [
+   "laiton",
+   "ball(16.5, 22, 27.2, 3.0) & (x > 15)"
+  ],
+  [
+   "fer",
+   "(y > 30.8) & (z > 18.5) & (x > 4.3)"
+  ],
+  [
+   "laiton",
+   "box(5.5, 13.8, 29.5, 36.5, 18.8, 31.5)"
+  ],
+  [
+   "caoutchouc",
+   "((((x < 3.8) & (y > 20) & ((z < 18.3) | (x < 1.6)) & (z < 21) & ~box(1.6, None, 20.5, 25.5, 17, None)) | ((x < 5.2) & (y > 28) & (z < 19.5))) & (z > 12.3)) | tube([[10.3, 32.3, 20.6], [6, 31.6, 15.5], [3.8, 30.5, 13.2]], 1.3)"
+  ],
+  [
+   "soie rouge",
+   "ball(8.5, 25.5, 32.8, 4.6) & (z > 30.5)"
+  ],
+  [
+   "cuir gris",
+   "box(4.5, 11, None, 23, 25.5, 32.5)"
+  ],
+  [
+   "laiton",
+   "box(4.5, 11, None, 21.5, 24.5, 28.5)"
+  ],
+  [
+   "acier",
+   "(y < 16.5) & (z > 17) & (z < 23.5)"
+  ],
+  [
+   "laiton",
+   "ball(10.5, 15.5, 19.8, 3.0)"
+  ]
+ ]
+}

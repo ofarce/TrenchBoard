@@ -1,0 +1,143 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/Black_Grail/TCDM6004 Corpse Guard/Unsupported/TCDM6004 Corpse Guard_02_body.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "arms",
+   "file": "RawModels/Black_Grail/TCDM6004 Corpse Guard/Unsupported/TCDM6004 Corpse Guard_02_arms.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/Black_Grail/TCDM6004 Corpse Guard/Unsupported/TCDM6004 Corpse Guard_02_head.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    15.5,
+    -60.07,
+    6.6
+   ]
+  }
+ ],
+ "note": "Corpse Guard 2 (kit : corps 02, bras au canon ouvragé 02, heaume 02), d'après le concept et le rendu du fabricant : buste couvert de tumeurs en chair malade gris-vert, plaies en sang, jupe de tissu pourri en lambeaux, ceinture et nœud coulant de corde, chaînes de fer (relief froissé sous la ceinture), jambières, épaulière et canon en bronze doré verdi, grand heaume de fer rouillé verdâtre. Pièces en coordonnées brutes (Y vers le haut) comme models3d/corpseguard_2.js : corps et bras sans déplacement (bornes identiques : x 1,5..31,8, profondeur 18,9) ; 'rotate' [90,0,0] et 'ground' redressent l'ensemble (Z vers le haut, -Y = face). Le heaume 02 n'est pas dans le modèle du jeu (figurine sans tête) : il est ajouté ici sans rotation (même orientation que le corps), le plafond de sa cavité posé sur le sommet de la rotule du cou (x 15,5), ce qui hausse la figurine de 3,5 mm (hauteur 39,7). out : remplace la sculpture corpseguard_2 du jeu.",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "type": "rules",
+ "out": "corpseguard_2_hd",
+ "feet": [
+  16.63,
+  -11.64
+ ],
+ "names": [
+  "chair malade",
+  "tissu pourri",
+  "bronze vert-de-gris",
+  "fer vert-de-gris",
+  "fer",
+  "sang",
+  "corde"
+ ],
+ "default": "chair malade",
+ "rules": [
+  [
+   "tissu pourri",
+   "part('body') & (z < 22.5)"
+  ],
+  [
+   "bronze vert-de-gris",
+   "part('body') & (z < 15) & (y < -8) & (((x > 4) & (x < 10.2)) | ((x > 19.5) & (x < 26.8))) & (relief_at(1.0) > -0.6)"
+  ],
+  [
+   "bronze vert-de-gris",
+   "part('body') & (z < 3.5)"
+  ],
+  [
+   "fer",
+   "part('body') & (z > 6) & (z < 21.8) & (rumple(0.4) > 0.33)"
+  ],
+  [
+   "corde",
+   "part('body') & (z >= 21.8) & (z < 23.8)"
+  ],
+  [
+   "corde",
+   "part('body') & tube([[16, -15.8, 21.5], [16.6, -17, 15], [15.5, -16.5, 11.5], [14.5, -15, 6.5]], 1.7)"
+  ],
+  [
+   "sang",
+   "relief_at(1.0) < -0.35"
+  ],
+  [
+   "bronze vert-de-gris",
+   "part('arms') & ((x > 12.5) | (z > 34))"
+  ],
+  [
+   "fer vert-de-gris",
+   "part('head')"
+  ]
+ ]
+}

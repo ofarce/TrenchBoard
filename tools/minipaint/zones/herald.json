@@ -1,0 +1,46 @@
+{
+ "source": "RawModels/Black_Grail/TCDM6007 Heralds of Beelzebub/Unsupported/TCDM6007 Heralds of Beelzebub_Body.stl",
+ "note": "Héraut de Belzébuth (corps seul, sans le rocher : le modèle du jeu ne l'inclut pas), d'après le concept : grosse mouche à chair cadavérique gris pâle marbrée de chair malade verdâtre (bruit), plaies et cavités en sang (relief négatif), ailes membraneuses gris-vert, yeux à facettes noir-vert irisé, trompe et griffes du dessous rouge sombre, fusil rouillé (tube le long de l'arme). STL : mm, Z vers le haut, -Y = face, pas de rotation ; bornes identiques à models3d/herald.js (x -35,6..17,3, y -8,4..41,8, z -3,6..53,8). 'feet' = dessous des griffes (la figurine vole, le socle s'y centre). out : remplace la sculpture herald du jeu.",
+ "type": "rules",
+ "out": "herald_hd",
+ "feet": [
+  -5.84,
+  12.45
+ ],
+ "names": [
+  "chair cadavérique",
+  "chair malade",
+  "sang",
+  "ailes",
+  "mouches",
+  "griffes",
+  "rouille"
+ ],
+ "default": "chair cadavérique",
+ "rules": [
+  [
+   "chair malade",
+   "noise(6, 11) > 0.58"
+  ],
+  [
+   "sang",
+   "relief_at(1.0) < -0.35"
+  ],
+  [
+   "ailes",
+   "(z > 35.5) | ((x < -11) & (z > 27.5))"
+  ],
+  [
+   "mouches",
+   "ball(9, 4.5, 31, 3.6)"
+  ],
+  [
+   "griffes",
+   "tube([[10, 3, 28], [16.8, -1.7, 19.2]], 1.1) | (z < 1.8)"
+  ],
+  [
+   "rouille",
+   "tube([[9, 1.5, 14], [17, -8.6, 8.6]], 1.7)"
+  ]
+ ]
+}

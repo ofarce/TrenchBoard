@@ -1,0 +1,64 @@
+{
+ "source": "RawModels/Court/TCDM4006 Pit Locust/Unsupported/TCDM4007 Pit Locust.stl",
+ "note": "Pit Locust, d'après le concept : armure de fer noirci (plaques du corps, ailes de plumes de fer, queue), lames dentelées des pattes avant et pointe de la queue rouge sang, chair démoniaque rouge sombre sur les pattes, face de lion écorchée rouge pâle, crocs d'os, crinière noire, couronne de laiton, cloches de bronze sous la gorge, coulures de sang sur l'armure. Repère : STL debout (Z haut, -Y = face), identique au modèle du jeu (x, z, -y). out : remplace la sculpture locust du jeu.",
+ "type": "rules",
+ "out": "locust_hd",
+ "feet": [
+  -0.8,
+  2.3
+ ],
+ "names": [
+  "fer noirci",
+  "chair démon",
+  "chair écorchée",
+  "os",
+  "cheveux",
+  "laiton",
+  "bronze",
+  "griffes",
+  "sang"
+ ],
+ "default": "fer noirci",
+ "rules": [
+  [
+   "chair démon",
+   "(z < 3.5) | ((y > 10) & (y < 30) & (z < 11))"
+  ],
+  [
+   "griffes",
+   "(y > 30) & (noise(3, 5) * 6 + y > 34)"
+  ],
+  [
+   "griffes",
+   "(np.abs(x) > 13.2) & (z < 24) & (y < 6) & (y > -16)"
+  ],
+  [
+   "sang",
+   "(z > 6) & (noise([0.7, 0.7, 3.0], 3) > 0.72)"
+  ],
+  [
+   "cheveux",
+   "ball(0, -19, 24, 11.5) & (np.abs(x) < 8.5) & (z > 13)"
+  ],
+  [
+   "chair écorchée",
+   "ball(0, -24.5, 21, 6.2) & (y < -22.3) & (z > 13.5) & (z < 27.5)"
+  ],
+  [
+   "os",
+   "box(-6.5, 6.5, -31, -22, 13.5, 23) & (relief_at(0.6) > 0.25)"
+  ],
+  [
+   "laiton",
+   "(np.hypot(x - 0.7, y + 22.4) > 2.75) & (np.hypot(x - 0.7, y + 22.4) < 3.85) & (np.abs(z - 28.8 + (y + 26.5) * 0.07) < 0.85)"
+  ],
+  [
+   "laiton",
+   "ball(0, -26.8, 30.2, 1.6) & (y < -25.6)"
+  ],
+  [
+   "bronze",
+   "box(-4, 4, -24.5, -15.5, 9, 14.6) & (np.abs(x) < 3.6)"
+  ]
+ ]
+}

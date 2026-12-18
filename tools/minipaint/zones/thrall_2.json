@@ -1,0 +1,47 @@
+{
+ "source": "RawModels/Black_Grail/TCDM6006 Grail Thralls/Unsupported/TCDM6006 Grail Thralls_02.stl",
+ "note": "Grail Thrall 2 (tête de mouche), d'après le concept : chair cadavérique gris pâle, cage thoracique et ventre ouverts en viscères, trous en sang, gros yeux à facettes noir-vert irisé (recette mouches), trompe et pièces buccales pendantes rouge sombre, arme à feu tenue basse en fer rouillé (tube le long de l'arme). STL debout (TCDM6006 Grail Thralls_02) : mm, Z vers le haut, -Y = face, pas de rotation ; bornes identiques à models3d/thrall_2.js (x -0,3..20,2, y 7,4..30,4, hauteur 38,8). out : remplace la sculpture thrall_2 du jeu.",
+ "type": "rules",
+ "out": "thrall_2_hd",
+ "feet": [
+  10.47,
+  21.18
+ ],
+ "names": [
+  "chair cadavérique",
+  "viscères",
+  "sang",
+  "mouches",
+  "griffes",
+  "fer rouillé"
+ ],
+ "default": "chair cadavérique",
+ "defs": [
+  [
+   "wound",
+   "box(3, 17, None, 16, 15, 33)"
+  ]
+ ],
+ "rules": [
+  [
+   "viscères",
+   "wound & (rumple(0.5) > 0.18)"
+  ],
+  [
+   "sang",
+   "(relief_at(1.0) < -0.3) | (wound & (relief_at(1.0) < -0.15))"
+  ],
+  [
+   "mouches",
+   "(z > 35) & (y < 18.5)"
+  ],
+  [
+   "griffes",
+   "(z > 31.5) & (y < 13)"
+  ],
+  [
+   "fer rouillé",
+   "tube([[5.6, 11.3, 6.4], [1.3, 26, 13.6]], 1.7)"
+  ]
+ ]
+}

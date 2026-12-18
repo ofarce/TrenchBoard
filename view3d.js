@@ -1736,7 +1736,10 @@ const MODEL_BASES = ['public/models/', 'models/', '/models/', '/public/models/']
 const MODEL_HD = new Set(['pilgrim_1', 'stigmaticnun', 'shrine', 'communicant', 'castigator', 'prisoner_1', 'prisoner_2', 'warprophet',
   'hereticpriest', 'deathcommando', 'chorister', 'anointed_flamer', 'anointed_axe', 'warwolf', 'artillerywitch', 'wretched', 'trooper_1', 'trooper_2', 'trooper_3',
   'lieutenant', 'trenchcleric', 'sniper_s', 'engineer', 'mhi_mg', 'mhi_polearm', 'mhi_hammer', 'shock_1', 'shock_2', 'shock_3', 'shock_4', 'yeoman2_1', 'yeoman2_2', 'yeoman2_3', 'yeoman2_4',
-  'witchburner', 'cath', 'observer', 'monk', 'medic', 'sineater', 'guardian', 'mamluk', 'warlock']);
+  'witchburner', 'cath', 'observer', 'monk', 'medic', 'sineater', 'guardian', 'mamluk', 'warlock',
+  'plagueknight', 'hound_1', 'hound_2', 'thrall_1', 'thrall_2', 'thrall_3', 'thrall_4', 'tumours', 'herald', 'corpseguard_1', 'corpseguard_2', 'amalgam',
+  'locust', 'hellknight_1', 'hellknight_2', 'hellknight_3', 'yokefiend_1', 'yokefiend_2', 'yokefiend_3', 'sorcerer', 'hunter', 'praetor', 'saint',
+  'alchemist', 'assassin', 'sapper', 'lion', 'yubazi', 'bull', 'azeb_1', 'azeb_2', 'azeb_3', 'azeb_4', 'janissary_1', 'janissary_2', 'janissary_3', 'janissary_4']);
 let MODEL_HD_ON = true; try { MODEL_HD_ON = localStorage.getItem('tc_hd') !== '0'; } catch(e) {}
 
 function loadModel3d(key, spec){

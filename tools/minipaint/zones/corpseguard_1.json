@@ -1,0 +1,171 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/Black_Grail/TCDM6004 Corpse Guard/Unsupported/TCDM6004 Corpse Guard_01_body.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "armL",
+   "file": "RawModels/Black_Grail/TCDM6004 Corpse Guard/Unsupported/TCDM6004 Corpse Guard_01_arm_L.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "armR",
+   "file": "RawModels/Black_Grail/TCDM6004 Corpse Guard/Unsupported/TCDM6004 Corpse Guard_01_arm_R.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "head",
+   "file": "RawModels/Black_Grail/TCDM6004 Corpse Guard/Unsupported/TCDM6004 Corpse Guard_01_head.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    -154.555,
+    225.68,
+    3.561
+   ]
+  }
+ ],
+ "note": "Corpse Guard 1 (kit : corps 01, bras gauche au bouclier, bras droit à l'épée, tête-crâne 01), d'après le concept : chair blême, ventre ouvert en viscères et plaies en sang, robe de lin déchirée, ceinturon de cuir, jambières ouvragées, bouclier au calice et lame en bronze doré verdi, crâne en os. Pièces en coordonnées brutes (Y vers le haut) comme models3d/corpseguard_1.js : corps et bras sans déplacement (bornes identiques : x 5,9..39,3, hauteur 40,8, profondeur 39,2) ; 'rotate' [90,0,0] et 'ground' redressent l'ensemble (Z vers le haut, -Y = face). La tête 01 (exportée à x 170, y -250) n'est pas dans le modèle du jeu, qui laissait nue la rotule du cou : elle est ajoutée ici, sans rotation, sa cavité sphérique (r 1,74) recalée sur la rotule du cou (r 2,4, orientée vers l'avant et le haut), comme sur le rendu du fabricant. out : remplace la sculpture corpseguard_1 du jeu.",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "type": "rules",
+ "out": "corpseguard_1_hd",
+ "feet": [
+  18.23,
+  1.96
+ ],
+ "names": [
+  "chair blême",
+  "lin",
+  "bronze vert-de-gris",
+  "viscères",
+  "sang",
+  "cuir",
+  "os"
+ ],
+ "default": "chair blême",
+ "defs": [
+  [
+   "blade",
+   "part('armR') & tube([[12.8, -13.5, 11.6], [26.3, -26.8, 2.4]], 1.35)"
+  ]
+ ],
+ "rules": [
+  [
+   "lin",
+   "part('body') & (z < 20.5)"
+  ],
+  [
+   "bronze vert-de-gris",
+   "part('body') & (z < 15) & ((x < 13.6) | (x > 20.8)) & (y < 2)"
+  ],
+  [
+   "cuir",
+   "part('body') & (z >= 18.3) & (z < 21.2)"
+  ],
+  [
+   "viscères",
+   "part('body') & box(11.5, 21.5, None, -3, 17, 27.5) & (rumple(0.5) > 0.2)"
+  ],
+  [
+   "sang",
+   "relief_at(1.0) < -0.35"
+  ],
+  [
+   "bronze vert-de-gris",
+   "part('armL') & (x > 29.2)"
+  ],
+  [
+   "bronze vert-de-gris",
+   "blade"
+  ],
+  [
+   "os",
+   "part('head')"
+  ]
+ ]
+}

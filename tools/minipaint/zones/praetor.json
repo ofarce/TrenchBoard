@@ -1,0 +1,180 @@
+{
+ "parts": [
+  {
+   "name": "body",
+   "file": "RawModels/Court/TCDM4002 Praetor/Unsupported/TCDM4002 Praetor_Body.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tail",
+   "file": "RawModels/Court/TCDM4002 Praetor/Unsupported/TCDM4002 Praetor_Tail.stl",
+   "R": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "t": [
+    11.986,
+    45.95,
+    -0.04
+   ]
+  },
+  {
+   "name": "wings",
+   "file": "RawModels/Court/TCDM4002 Praetor/Unsupported/TCDM4002 Praetor_Wings.stl",
+   "R": [
+    [
+     0.843521,
+     7.3e-05,
+     -0.537096
+    ],
+    [
+     0.0,
+     1.0,
+     0.000137
+    ],
+    [
+     0.537096,
+     -0.000116,
+     0.843521
+    ]
+   ],
+   "t": [
+    32.1313,
+    8.0104,
+    10.339
+   ]
+  }
+ ],
+ "note": "Praetor, d'après le concept : torse et bras d'épée en chair blême, cuirasse, épaulière, gantelet et grève de fer noirci, flamme dans la main gauche, heaume de fer noirci à couronne de bois de cerf rouge sang, crinière noire, ceinture de crânes d'os, pendeloques de chaînes rouillées, jupe de cuir, pattes de bouc en chair démoniaque rouge sombre et sabots noirs, épée d'acier poli à garde de laiton, ailes de chair blême aux bords et coulures de sang, queue de chair écorchée. Assemblage identique au modèle du jeu (corps, queue et ailes, rocher exclu) : corps tel quel, queue translatée, ailes tournées de 32,5° autour de Y ('parts', recalage ICP sur models3d/praetor.js, écart médian 0,5 mm). Repère : Z haut, -Y = face (le jeu tourne ensuite la figurine de 180°). out : remplace la sculpture praetor du jeu.",
+ "type": "rules",
+ "out": "praetor_hd",
+ "feet": [
+  17.2,
+  38.4
+ ],
+ "names": [
+  "chair blême",
+  "chair démon",
+  "fer noirci",
+  "flamme",
+  "armure sanglante",
+  "cheveux",
+  "os",
+  "fer rouillé",
+  "caoutchouc",
+  "acier poli",
+  "laiton",
+  "cuir",
+  "sang",
+  "chair écorchée"
+ ],
+ "default": "chair blême",
+ "rules": [
+  [
+   "chair démon",
+   "part('body') & (z < 36)"
+  ],
+  [
+   "caoutchouc",
+   "part('body') & (z < 3.2)"
+  ],
+  [
+   "cuir",
+   "part('body') & (z > 23) & (z < 37.5)"
+  ],
+  [
+   "fer rouillé",
+   "part('body') & (z > 9) & (z < 38) & (rumple(0.5) > 0.3) & (y < 30)"
+  ],
+  [
+   "fer noirci",
+   "part('body') & box(-13, -2, None, None, 8, 26) & (y < 32)"
+  ],
+  [
+   "fer noirci",
+   "part('body') & box(-2, 22, None, None, 37.5, 57.5)"
+  ],
+  [
+   "chair blême",
+   "part('body') & box(16, 23, None, 29, 40, 52) & (x > 17.5)"
+  ],
+  [
+   "fer noirci",
+   "part('body') & box(-12, 2, None, None, 38, 58)"
+  ],
+  [
+   "cheveux",
+   "part('body') & (y > 29) & (z > 40) & (z < 62) & (x > -1) & (x < 21)"
+  ],
+  [
+   "os",
+   "part('body') & (z > 33.5) & (z < 42.5) & (relief_at(1.5) > 0.6)"
+  ],
+  [
+   "fer noirci",
+   "part('body') & box(1, 19, None, None, 55, 66.5)"
+  ],
+  [
+   "armure sanglante",
+   "part('body') & (z > 61.5) & ~box(28, 41, None, None, None, None)"
+  ],
+  [
+   "flamme",
+   "part('body') & box(-13, -3.5, None, None, 40.5, 54) & (x < -4 - (z - 40.5) * 0.1)"
+  ],
+  [
+   "acier poli",
+   "part('body') & (x > 27) & ((z > 55) | (z < 46))"
+  ],
+  [
+   "laiton",
+   "part('body') & (x > 26) & (z > 46) & (z < 55)"
+  ],
+  [
+   "chair écorchée",
+   "part('tail')"
+  ],
+  [
+   "sang",
+   "part('wings') & (noise([1.5, 1.5, 6.0], 9) > 0.7)"
+  ],
+  [
+   "chair écorchée",
+   "part('wings') & (z < 40) & (noise(2.5, 4) > 0.35)"
+  ]
+ ]
+}

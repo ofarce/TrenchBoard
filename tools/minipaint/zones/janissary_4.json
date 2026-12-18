@@ -1,0 +1,86 @@
+{
+ "source": "RawModels/Iron_Sultanate(1)/TCDM5007 Janissaries/Unsupported/TCDM5007 Janissaries_04_Rifle.stl",
+ "note": "Janissaire (Sultanat de fer), d'après le concept : haut bonnet et voile de drap rouge, masque de laiton, plumet sombre, cotte de mailles de fer, épaulière d'acier à droite, peau de léopard (fourrure fauve tachetée de noir par bruit) sur l'épaule gauche et le dos, doublure lisse de la peau en drap rouge, flasque de laiton au dos, bottes et ceinturon de cuir. Ici : fusil épaulé (bois, bout du canon en fer), cimeterre au fourreau de cuir au dos ; même sculpture que janissary_1 décalée de (67,5 ; -102,5). Repère du STL : mm, Z vers le haut, -Y = face, coordonnées brutes (décalées de l'origine) ; le modèle janissary_4 du jeu a les mêmes bornes en (x, z, -y), pas de rotate. Recette nouvelle : fourrure fauve (fichier de recettes iron-b). out : remplace la sculpture janissary_4 du jeu.",
+ "type": "rules",
+ "out": "janissary_4_hd",
+ "feet": [
+  76.4,
+  -103.5
+ ],
+ "names": [
+  "drap rouge",
+  "fer",
+  "acier",
+  "laiton",
+  "cuir",
+  "fourrure fauve",
+  "fourrure noire",
+  "bois",
+  "peau"
+ ],
+ "default": "drap rouge",
+ "defs": [
+  [
+   "pelt",
+   "(((y > -97.98) & (z < 34) & ~((z > 29.5) & (np.abs(x - 76.97) < 4.5) & (y < -94.48))) | box(79.47, 89.47, -107.48, -97.98, 26.5, 33.5)) & ~((x < 73.97) & (z < 24))"
+  ]
+ ],
+ "rules": [
+  [
+   "cuir",
+   "z < 10"
+  ],
+  [
+   "fer",
+   "box(None, None, None, -97.98, 21.5, 31.5)"
+  ],
+  [
+   "cuir",
+   "box(None, None, None, -97.98, 18.5, 22.5) & (relief_at(1.0) > 0.15)"
+  ],
+  [
+   "acier",
+   "ball(70.97, -101.98, 29.5, 4.6) & (z > 26.5)"
+  ],
+  [
+   "fourrure fauve",
+   "pelt"
+  ],
+  [
+   "fourrure noire",
+   "pelt & (noise(1.4, 7) > 0.62)"
+  ],
+  [
+   "drap rouge",
+   "pelt & (y > -97.98) & (z < 18.5) & (x > 82.47) & (nx > 0.2)"
+  ],
+  [
+   "laiton",
+   "box(73.77, 78.27, -96.98, -92.48, 21.5, 31.8)"
+  ],
+  [
+   "cuir",
+   "tube([[67.67, -108.98, 20.5], [70.77, -102.48, 19.5], [73.97, -97.48, 17.3], [76.97, -92.48, 16.3], [79.97, -86.98, 17.5]], 1.8)"
+  ],
+  [
+   "laiton",
+   "tube([[67.67, -108.98, 20.5], [70.77, -102.48, 19.5], [73.97, -97.48, 17.3], [76.97, -92.48, 16.3], [79.97, -86.98, 17.5]], 2.2) & ((relief_at(0.6) > 0.35) | (y < -103.98))"
+  ],
+  [
+   "laiton",
+   "box(73.97, 80.97, None, -102.28, 31.5, 39)"
+  ],
+  [
+   "fourrure noire",
+   "box(76.47, 80.47, None, -103.78, 38.5, None)"
+  ],
+  [
+   "bois",
+   "tube([[77.5, -108.2, 24.6], [96.2, -118.9, 32.6]], 1.9)"
+  ],
+  [
+   "fer",
+   "tube([[77.5, -108.2, 24.6], [96.2, -118.9, 32.6]], 1.6) & (x > 90.5)"
+  ]
+ ]
+}

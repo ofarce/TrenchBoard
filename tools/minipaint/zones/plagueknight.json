@@ -1,0 +1,48 @@
+{
+ "source": "RawModels/Black_Grail/TCDM6003 Plague Knight/Unsupported/TCDM6003 Plague Knight.stl",
+ "note": "Plague Knight (Hémagogue), d'après le concept : armure de plates très rouillée brun-rouge (casque à bec compris), cape noire en lambeaux pendue aux épaules et au bras gauche, hampe de la hallebarde en fer noirci, fer de hallebarde rouillé taché de sang. STL couché (Y vers le haut, comme le modèle du jeu qui en garde les coordonnées brutes) : 'rotate' [90,0,0] le redresse, 'ground' pose les pieds à z = 0 ; Z vers le haut, -Y = face. Bornes vérifiées : x -22,4..35,8, profondeur 38, hauteur 45 comme models3d/plagueknight.js. out : remplace la sculpture plagueknight du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "out": "plagueknight_hd",
+ "feet": [
+  14.07,
+  -22.95
+ ],
+ "names": [
+  "rouille",
+  "cape noire",
+  "fer noirci",
+  "fer rouillé",
+  "sang"
+ ],
+ "default": "rouille",
+ "defs": [
+  [
+   "spear",
+   "tube([[-24, -19.0, 44.6], [36.5, -37.5, 11.7]], 1.15)"
+  ]
+ ],
+ "rules": [
+  [
+   "cape noire",
+   "((y > -15) & (z < 37) & (z > 9)) | ((y > -19.5) & (x > 13) & (z < 36) & (z > 9)) | (box(22.5, None, None, None, None, 24) & (y > -30))"
+  ],
+  [
+   "fer noirci",
+   "spear"
+  ],
+  [
+   "fer rouillé",
+   "tube([[-24, -19.0, 44.6], [-8, -24.0, 35.4]], 3.2)"
+  ],
+  [
+   "sang",
+   "tube([[-24, -19.0, 44.6], [-8, -24.0, 35.4]], 3.2) & (noise(1.2, 7) > 0.6)"
+  ]
+ ]
+}

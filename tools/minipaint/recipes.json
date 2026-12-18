@@ -706,5 +706,175 @@
   "hl": 0.55,
   "grime": 0.55,
   "rust": 0
+ },
+ "cuir gris": {
+  "name": "cuir gris-brun (bottes, masque à gaz des azebs)",
+  "base": "#5a534b",
+  "metal": 0,
+  "rough": 0.62,
+  "wash": 0.9,
+  "hl": 0.55,
+  "grime": 0.45,
+  "rust": 0
+ },
+ "fourrure fauve": {
+  "name": "peau de léopard fauve (cape des janissaires)",
+  "base": "#a87c46",
+  "metal": 0,
+  "rough": 0.92,
+  "wash": 0.85,
+  "hl": 0.6,
+  "grime": 0.35,
+  "rust": 0
+ },
+ "chair malade": {
+  "name": "chair malade gris-vert",
+  "base": "#8e9478",
+  "metal": 0,
+  "rough": 0.58,
+  "wash": 0.9,
+  "hl": 0.45,
+  "grime": 0.45,
+  "rust": 0
+ },
+ "fer vert-de-gris": {
+  "name": "fer rouillé verdâtre (armure du Graal)",
+  "base": "#4f5546",
+  "metal": 0.45,
+  "rough": 0.6,
+  "wash": 0.9,
+  "hl": 0.8,
+  "grime": 0.35,
+  "rust": 0.8
+ },
+ "tissu pourri": {
+  "name": "tissu pourri brun-vert",
+  "base": "#57533b",
+  "metal": 0,
+  "rough": 0.93,
+  "wash": 0.95,
+  "hl": 0.5,
+  "grime": 0.7,
+  "rust": 0
+ },
+ "mouches": {
+  "name": "mouches noir-vert irisé",
+  "base": "#1e241b",
+  "metal": 0.35,
+  "rough": 0.3,
+  "wash": 0.5,
+  "hl": 0.7,
+  "grime": 0,
+  "rust": 0
+ },
+ "chair jaunâtre": {
+  "name": "chair malade jaunâtre (chiens du Graal)",
+  "base": "#b8ac82",
+  "metal": 0,
+  "rough": 0.55,
+  "wash": 0.95,
+  "hl": 0.45,
+  "grime": 0.4,
+  "rust": 0
+ },
+ "épines": {
+  "name": "épines et griffes noires",
+  "base": "#241d19",
+  "metal": 0.05,
+  "rough": 0.35,
+  "wash": 0.6,
+  "hl": 0.6,
+  "grime": 0,
+  "rust": 0
+ },
+ "chair cadavérique": {
+  "name": "chair cadavérique gris pâle",
+  "base": "#b3b0a0",
+  "metal": 0,
+  "rough": 0.55,
+  "wash": 0.9,
+  "hl": 0.4,
+  "grime": 0.35,
+  "rust": 0
+ },
+ "viscères": {
+  "name": "viscères à vif rose-rouge",
+  "base": "#9b4740",
+  "metal": 0.05,
+  "rough": 0.3,
+  "wash": 0.9,
+  "hl": 0.55,
+  "grime": 0.15,
+  "rust": 0
+ },
+ "ailes": {
+  "name": "ailes de mouche membraneuses gris-vert",
+  "base": "#8f9384",
+  "metal": 0.05,
+  "rough": 0.35,
+  "wash": 0.95,
+  "hl": 0.6,
+  "grime": 0.25,
+  "rust": 0
+ },
+ "bronze vert-de-gris": {
+  "name": "bronze doré verdi (armures, bouclier et lame du Graal)",
+  "base": "#7a7444",
+  "metal": 0.6,
+  "rough": 0.42,
+  "wash": 0.9,
+  "hl": 0.85,
+  "grime": 0.25,
+  "rust": 0.45
+ },
+ "verre fumé": {
+  "name": "verre fumé (fiole)",
+  "base": "#8c9497",
+  "metal": 0.35,
+  "rough": 0.18,
+  "wash": 0.5,
+  "hl": 0.95,
+  "grime": 0.15,
+  "rust": 0
+ },
+ "drap écarlate": {
+  "name": "drap écarlate (robe des sapeurs et janissaires)",
+  "base": "#9e2c1c",
+  "metal": 0,
+  "rough": 0.88,
+  "wash": 0.85,
+  "hl": 0.6,
+  "grime": 0.5,
+  "rust": 0
+ },
+ "plumes brunes": {
+  "name": "plumes brunes (ailes de harpie)",
+  "base": "#5b4331",
+  "metal": 0,
+  "rough": 0.85,
+  "wash": 0.9,
+  "hl": 0.65,
+  "grime": 0.4,
+  "rust": 0
+ },
+ "chair démon": {
+  "name": "chair démoniaque rouge sombre, presque noire",
+  "base": "#4a1a17",
+  "metal": 0.05,
+  "rough": 0.45,
+  "wash": 0.85,
+  "hl": 0.55,
+  "grime": 0.2,
+  "rust": 0
+ },
+ "armure sanglante": {
+  "name": "fer noirci teinté de rouge sang (armure de la Cour)",
+  "base": "#4a2623",
+  "metal": 0.55,
+  "rough": 0.45,
+  "wash": 0.9,
+  "hl": 0.85,
+  "grime": 0.2,
+  "rust": 0.5
  }
 }

@@ -1,0 +1,50 @@
+{
+ "source": "RawModels/Black_Grail/TCDM6002 Lord of Tumours/Unsupported/TCDM6002 Lord of Tumours.stl",
+ "note": "Lord of Tumours, d'après le concept : robe de tissu pourri brun-vert, buste, épaules et bras gauche couverts de tumeurs en chair malade gris-vert criblées de cavités sanglantes (relief négatif), voile de lin pâle sur la nuque et le dos de la tête, orfèvrerie en laiton : heaume-masque et cornes, plaque pectorale au calice, grand médaillon et petits médaillons de ceinture, bande de tabard, gantelet ouvragé du bras droit. Seule la figurine principale (sans les deux Supplicants, absents du modèle du jeu). STL debout : mm, Z vers le haut, -Y = face, pas de rotation ; bornes identiques à models3d/tumours.js (x -18,6..18,0, y 29,9..63,7, hauteur 77,1). out : remplace la sculpture tumours du jeu.",
+ "type": "rules",
+ "out": "tumours_hd",
+ "feet": [
+  -1.35,
+  49.01
+ ],
+ "names": [
+  "tissu pourri",
+  "chair malade",
+  "sang",
+  "lin",
+  "laiton"
+ ],
+ "default": "tissu pourri",
+ "defs": [
+  [
+   "tum",
+   "(z > 45.5) | ((x > 8.5) & (z > 17)) | box(-6.5, -0.5, None, 37.5, 14, 28.5)"
+  ],
+  [
+   "veil",
+   "box(-6.5, 8.5, 43.5, None, 58, 73.5)"
+  ],
+  [
+   "gold",
+   "box(-1.2, 6.2, None, 43.5, 62, 74) | box(0.8, 7.8, None, 42.5, 52, 61.5) | (ball(4.6, 39, 43.3, 4.4) & (z < 47.2)) | (ball(-5.5, 39, 44.5, 2.6) | ball(-2.5, 39, 38.5, 2.6) | ball(9, 39, 39.5, 2.6)) & (y < 43) | box(1, 6.5, None, 41.5, 20, 40) | tube([[-9.3, 37.7, 43.0], [-6.5, 36.5, 37], [-3.3, 35, 29.5]], 2.9) | ((z > 67) & ((x < -2.2) | (x > 6.6)))"
+  ]
+ ],
+ "rules": [
+  [
+   "chair malade",
+   "tum"
+  ],
+  [
+   "sang",
+   "tum & (relief_at(1.0) < -0.35)"
+  ],
+  [
+   "lin",
+   "veil"
+  ],
+  [
+   "laiton",
+   "gold"
+  ]
+ ]
+}

@@ -1,0 +1,69 @@
+{
+ "source": "RawModels/Iron_Sultanate(1)/TCDM5006 Lion of Jabir (standing)/Unsupported/TCDM5006 Lion of Jabir (standing).stl",
+ "note": "Lion de Jabir, d'après le concept : chair blême violacée, crinière de fourrure noire sur la tête et l'échine, barbe imbibée de sang, masque-casque de laiton, disques, plaques gravées et pendentifs de laiton (poitrine, épaule arrière, bras gauche, pagne), pagne de toile sombre à ceinture de cuir, mains, avant-bras et griffes des pieds tachés de sang (bruit). Repère du STL (debout, comme le jeu) : mm, Z vers le haut, -Y = face (tête vers y -5, la bête est accroupie, buste penché en avant). out : remplace la sculpture lion du jeu.",
+ "type": "rules",
+ "out": "lion_hd",
+ "feet": [
+  17,
+  15
+ ],
+ "names": [
+  "chair blême",
+  "fourrure noire",
+  "sang",
+  "laiton",
+  "toile sombre",
+  "cuir"
+ ],
+ "default": "chair blême",
+ "rules": [
+  [
+   "sang",
+   "(noise(1.6, 2) > 0.52) & (((z < 18) & ((x < 4.5) | (x > 23.5))) | (z < 2.5))"
+  ],
+  [
+   "fourrure noire",
+   "tube([[15.5, 0, 33], [15, 10, 38], [16, 20, 38], [16, 27, 34]], [9.5, 7.5, 5.5, 4.5]) & (z > 23)"
+  ],
+  [
+   "sang",
+   "box(10.5, 21.5, None, 1.5, 21.5, 32.5)"
+  ],
+  [
+   "laiton",
+   "box(10.5, 20.5, None, 3.4, 31.5, None)"
+  ],
+  [
+   "laiton",
+   "ball(26.2, 7, 30.2, 5) & (y < 8.5)"
+  ],
+  [
+   "laiton",
+   "box(20.3, 25.5, None, 7, 18.5, 26.5)"
+  ],
+  [
+   "laiton",
+   "ball(24, 21.5, 31.5, 5) & (y > 19.5)"
+  ],
+  [
+   "laiton",
+   "(((y - 8.3) / 3.7) ** 2 + ((z - 25.3) / 5.0) ** 2 < 1) & (x < 6.2) & (nx < 0.3)"
+  ],
+  [
+   "toile sombre",
+   "box(8.5, 23, 14, None, 2.5, 18.5)"
+  ],
+  [
+   "cuir",
+   "box(8, 24, 14, None, 18.5, 20.5)"
+  ],
+  [
+   "laiton",
+   "ball(12.5, 30, 17.3, 5.3) & (y > 28.5)"
+  ],
+  [
+   "laiton",
+   "box(11.5, 22.5, 14, 21.5, 7.5, 17.5) & (relief_at(1.0) > 0.1)"
+  ]
+ ]
+}

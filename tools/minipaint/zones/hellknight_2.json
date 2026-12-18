@@ -1,0 +1,79 @@
+{
+ "source": "RawModels/Court/TCDM4004 Hell Knights/Unsupported/TCDM4005_2 Hell Knights (Mace, Shield).stl",
+ "note": "Hell Knight à la masse et au bouclier, d'après le concept : armure de fer noirci teinté de rouge sang, jupe de mailles de fer, cape de chaînes de fer rouillé, dépouille de fourrure noire sur les épaules, cornes d'os sur le heaume, grand bouclier de fer noirci aux chaînes et ferrures rouillées, masse de fer à tête d'acier. Le STL est couché (Y vers le haut, comme le modèle du jeu qui reprend ses coordonnées brutes) : 'rotate' le redresse, 'ground' le pose à z = 0 ; la figurine regarde vers -Y en tournant le buste. defs : sh = distance au plan du bouclier (négative devant), back = distance derrière le torse. out : remplace la sculpture hellknight_2 du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "out": "hellknight_2_hd",
+ "feet": [
+  2.2,
+  -28.5
+ ],
+ "defs": [
+  [
+   "sh",
+   "(x + 12) * 0.64 + (y + 47.5) * 0.77"
+  ],
+  [
+   "back",
+   "-(x - 0) * 0.55 + (y + 34) * 0.83"
+  ]
+ ],
+ "names": [
+  "armure sanglante",
+  "fer",
+  "fer rouillé",
+  "fer noirci",
+  "fourrure noire",
+  "os",
+  "acier",
+  "sang"
+ ],
+ "default": "armure sanglante",
+ "rules": [
+  [
+   "fer rouillé",
+   "(back > 4) & (z < 45) & (rumple(0.5) > 0.25)"
+  ],
+  [
+   "fer",
+   "(back < 4) & (z > 18) & (z < 33) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "fer rouillé",
+   "(back > 8) & (z > 17) & (z < 33) & ~box(0.5, 11, -31, -15, None, 23)"
+  ],
+  [
+   "fourrure noire",
+   "(back > 2.5) & (z > 33) & (z < 50)"
+  ],
+  [
+   "fer noirci",
+   "(sh > -3.5) & (sh < 2.5) & (x < 1) & (z > 10) & (z < 52)"
+  ],
+  [
+   "fer rouillé",
+   "(sh > -3.5) & (sh < 2.5) & (x < 1) & (z > 10) & (z < 52) & (relief_at(1.0) > 0.35)"
+  ],
+  [
+   "os",
+   "(z > 52) & (x < 8) & (x > -8) & ((np.abs(x) > 3.3) | (z > 55.8))"
+  ],
+  [
+   "fer",
+   "tube([[17.4, -27.0, 35], [21.8, -28.2, 60]], 1.3)"
+  ],
+  [
+   "acier",
+   "(z > 59.5) & (x > 12)"
+  ],
+  [
+   "sang",
+   "(z > 60) & (x > 12) & (noise([0.6, 0.6, 2.5], 4) > 0.6)"
+  ]
+ ]
+}

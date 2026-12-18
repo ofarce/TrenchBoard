@@ -1,0 +1,50 @@
+{
+ "source": "RawModels/Court/TCDM4004 Hell Knights/Unsupported/TCDM4005_3 Hell Knights (Cannon).stl",
+ "note": "Hell Knight au canon, d'après le concept : armure de fer noirci teinté de rouge sang, jupe de mailles de fer, cape de chaînes de fer rouillé, dépouille de fourrure noire sur le dos, canon à fût carré d'acier bruni. Le STL est couché (Y vers le haut, comme le modèle du jeu qui reprend ses coordonnées brutes) : 'rotate' le redresse, 'ground' le pose à z = 0 ; -Y = face. out : remplace la sculpture hellknight_3 du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "out": "hellknight_3_hd",
+ "feet": [
+  0.7,
+  -27.2
+ ],
+ "names": [
+  "armure sanglante",
+  "fer",
+  "fer rouillé",
+  "fourrure noire",
+  "gunmetal"
+ ],
+ "default": "armure sanglante",
+ "rules": [
+  [
+   "fer rouillé",
+   "(y > -22) & (z < 44) & ((rumple(0.5) > 0.27) | ((rumple(1.0) > 0.2) & (z > 20)))"
+  ],
+  [
+   "fer rouillé",
+   "(x > 8) & (z < 30) & ((rumple(0.5) > 0.27) | ((rumple(1.0) > 0.2) & (z > 20)))"
+  ],
+  [
+   "fer rouillé",
+   "(y > -18.5) & (z > 17) & (z < 33)"
+  ],
+  [
+   "fer",
+   "(y < -22) & (z > 14) & (z < 31) & (np.abs(x) < 9) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "fourrure noire",
+   "(y > -21) & (z > 32.5) & (z < 48.5) & (np.abs(x) < 9.5)"
+  ],
+  [
+   "gunmetal",
+   "tube([[-14.5, -26.6, 30.0], [26.5, -49.5, 37.5]], 2.4)"
+  ]
+ ]
+}

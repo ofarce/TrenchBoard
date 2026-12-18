@@ -1,0 +1,70 @@
+{
+ "source": "RawModels/Black_Grail/TCDM6006 Grail Thralls/Unsupported/TCDM6006 Grail Thralls_04.stl",
+ "note": "Grail Thrall 4 (tête tumorale, pantalon et bandes molletières), d'après le concept : buste nu en chair cadavérique marbrée de chair malade verdâtre, entrailles pendant sur le ventre en viscères, plaies en sang, pantalon de toile brune, ceinturon et brodequins de cuir, bandes molletières, pistolet à silex (fût de bois, canon et platine de fer) dans la main droite. STL debout (TCDM6006 Grail Thralls_04) : mm, Z vers le haut, -Y = face, pas de rotation ; bornes identiques à models3d/thrall_4.js (x -0,3..19,8, y 6,2..27,9, hauteur 35,1). out : remplace la sculpture thrall_4 du jeu.",
+ "type": "rules",
+ "out": "thrall_4_hd",
+ "feet": [
+  7.36,
+  15.5
+ ],
+ "names": [
+  "chair cadavérique",
+  "chair malade",
+  "viscères",
+  "sang",
+  "toile brune",
+  "bandes",
+  "cuir",
+  "bois",
+  "fer"
+ ],
+ "default": "chair cadavérique",
+ "defs": [
+  [
+   "pistol",
+   "(x < 3.5) & (y < 13.5) & (z < 17) & (z > 8)"
+  ],
+  [
+   "legs",
+   "(x > 2.9) & (x < 14.3)"
+  ]
+ ],
+ "rules": [
+  [
+   "chair malade",
+   "(z > 21.8) & (noise(3, 5) > 0.45)"
+  ],
+  [
+   "toile brune",
+   "legs & (z < 19.3)"
+  ],
+  [
+   "cuir",
+   "(z >= 19.3) & (z < 21.8) & (relief_at(1.5) > -0.2) & (x > 1.5) & (x < 14.8)"
+  ],
+  [
+   "bandes",
+   "legs & (z < 9.6)"
+  ],
+  [
+   "cuir",
+   "z < 3.6"
+  ],
+  [
+   "viscères",
+   "box(5.5, 15, None, 14, 11, 23) & (rumple(0.5) > 0.15)"
+  ],
+  [
+   "sang",
+   "relief_at(1.0) < -0.3"
+  ],
+  [
+   "bois",
+   "pistol"
+  ],
+  [
+   "fer",
+   "pistol & (y < 11.5)"
+  ]
+ ]
+}

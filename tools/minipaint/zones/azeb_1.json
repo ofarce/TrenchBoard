@@ -1,0 +1,84 @@
+{
+ "source": "RawModels/Iron_Sultanate(1)/TCDM5005 Azebs/Unsupported/TCDM5005 Azebs_01.stl",
+ "note": "Azeb (Sultanat de fer), d'après le concept : robe de lin écru, turban de soie rouge, masque à gaz et bottes de cuir gris, épaulières rondes, filtre et bijoux de laiton, manches de mailles de fer, ceinturons de cuir. Ici : mousquet (fût de bois, canon de fer), sac à dos de toile brune, plumes du turban couleur os. Repère du STL : mm, Z vers le haut, -Y = face, coordonnées brutes (décalées de l'origine) ; le modèle azeb_1 du jeu a les mêmes bornes en (x, z, -y), pas de rotate. Recette nouvelle : cuir gris (fichier de recettes iron-b). out : remplace la sculpture azeb_1 du jeu.",
+ "type": "rules",
+ "out": "azeb_1_hd",
+ "feet": [
+  7.5,
+  24.1
+ ],
+ "names": [
+  "lin",
+  "soie rouge",
+  "cuir gris",
+  "cuir",
+  "laiton",
+  "fer",
+  "bois",
+  "toile brune",
+  "os"
+ ],
+ "default": "lin",
+ "rules": [
+  [
+   "cuir gris",
+   "z < 6.8"
+  ],
+  [
+   "toile brune",
+   "box(None, None, 27.5, None, 17, 31.5)"
+  ],
+  [
+   "cuir",
+   "box(None, None, None, 28, 16.3, 19.7) & (relief_at(1.0) > 0.15)"
+  ],
+  [
+   "laiton",
+   "box(None, 7, None, 27.5, 13.3, 16.4) & (relief_at(1.0) > 0.2)"
+  ],
+  [
+   "fer",
+   "box(None, 3.2, 20, 27, 19.5, 24.5)"
+  ],
+  [
+   "fer",
+   "box(9, None, 13, 20, 16.5, 21.5)"
+  ],
+  [
+   "laiton",
+   "ball(1, 25.5, 26.8, 3.0) & (x < 2.5)"
+  ],
+  [
+   "laiton",
+   "ball(13.5, 21.5, 26.8, 2.7) & (x > 12.5)"
+  ],
+  [
+   "soie rouge",
+   "ball(5.5, 24, 33.2, 4.6) & (z > 30.5)"
+  ],
+  [
+   "cuir gris",
+   "box(2.5, 8.5, None, 22, 26.5, 32.8)"
+  ],
+  [
+   "laiton",
+   "box(2.5, 8.5, None, 20.5, 25.5, 29.5)"
+  ],
+  [
+   "laiton",
+   "z > 35.6"
+  ],
+  [
+   "os",
+   "(z > 32) & ((x < 3.6) | (z > 36.3))"
+  ],
+  [
+   "bois",
+   "tube([[9.6, 3.5, 14.3], [4.8, 20, 24.8]], 1.8) & (y > 13)"
+  ],
+  [
+   "fer",
+   "tube([[10.0, 1.5, 13.2], [7.0, 13, 20.3]], 2.2) & (y < 13.5)"
+  ]
+ ]
+}

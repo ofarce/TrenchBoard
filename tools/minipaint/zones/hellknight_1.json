@@ -1,0 +1,77 @@
+{
+ "source": "RawModels/Court/TCDM4004 Hell Knights/Unsupported/TCDM4005_1 Hell Knights (Axe).stl",
+ "note": "Hell Knight à la hache, d'après le concept : armure de fer noirci teinté de rouge sang, jupe de mailles de fer, cape de chaînes de fer rouillé dans le dos et sur les flancs, dépouille de fourrure noire sur les épaules, cornes d'os sur le heaume, hache à hampe de bois et fer d'acier ensanglanté. Le STL est couché (Y vers le haut, comme le modèle du jeu qui reprend ses coordonnées brutes) : 'rotate' le redresse, 'ground' le pose à z = 0 ; -Y = face. out : remplace la sculpture hellknight_1 du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "out": "hellknight_1_hd",
+ "feet": [
+  0.3,
+  -23.6
+ ],
+ "names": [
+  "armure sanglante",
+  "fer",
+  "fer rouillé",
+  "fourrure noire",
+  "os",
+  "bois",
+  "acier",
+  "sang"
+ ],
+ "default": "armure sanglante",
+ "rules": [
+  [
+   "fer rouillé",
+   "(y > -19) & (z < 41) & (rumple(1.0) > 0.25) & ~((np.abs(x) < 9) & (z < 21) & (y < -12.5))"
+  ],
+  [
+   "fer rouillé",
+   "((x < -10.5) | (x > 11)) & (z < 31) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "fer rouillé",
+   "(y > -15.5) & (z < 38) & ~((np.abs(x) < 9) & (z < 21) & (y < -12.5))"
+  ],
+  [
+   "fer rouillé",
+   "(y > -18) & (z > 21) & (z < 38) & (np.abs(x) < 10)"
+  ],
+  [
+   "fer rouillé",
+   "(y > -23) & (z > 12) & (z < 38) & (np.abs(x) < 11) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "fer rouillé",
+   "(y > -19) & (z > 5) & (z < 21) & (np.abs(x) < 6) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "fer",
+   "box(-6.5, 7.5, -34, -21, 15.5, 30.5) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "fourrure noire",
+   "(y > -21) & (z > 36) & (z < 49) & (np.abs(x) < 11)"
+  ],
+  [
+   "os",
+   "(z > 49.8) & (np.abs(x) > 2.8)"
+  ],
+  [
+   "bois",
+   "tube([[-22, -33.8, 23.5], [0, -29.3, 26.0], [12, -26.8, 27.4]], 1.3)"
+  ],
+  [
+   "acier",
+   "box(8.5, 24.5, -28, -20, 16, 35.5) & ~tube([[-22, -33.8, 23.5], [0, -29.3, 26.0], [14, -26.4, 27.6]], 1.1) & (x > 9.5)"
+  ],
+  [
+   "sang",
+   "box(8.5, 24.5, -28, -20, 16, 24) & (noise([0.6, 0.6, 2.5], 4) > 0.55)"
+  ]
+ ]
+}

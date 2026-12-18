@@ -1,0 +1,65 @@
+{
+ "source": "RawModels/Court/TCDM4005 Yoke Fiends/Unsupported/TCPM4006 Yoke Fiends_2 (Cannon).stl",
+ "note": "Yoke Fiend au canon, d'après le concept : chair démoniaque rouge sombre, cornes d'os, épaulière à pointes de fer noirci teinté de sang, baudrier de chaîne de fer rouillé, ceinturon de cuir, tablier riveté de fer, pagne et toisons de fourrure noire, canon d'acier bruni cerclé de bronze. Le STL est couché (Y vers le haut, comme le modèle du jeu qui reprend ses coordonnées brutes) : 'rotate' le redresse, 'ground' le pose à z = 0 ; -Y = face. out : remplace la sculpture yokefiend_2 du jeu.",
+ "type": "rules",
+ "rotate": [
+  90,
+  0,
+  0
+ ],
+ "ground": true,
+ "out": "yokefiend_2_hd",
+ "feet": [
+  -0.4,
+  0.4
+ ],
+ "names": [
+  "chair démon",
+  "os",
+  "fourrure noire",
+  "cuir",
+  "armure sanglante",
+  "fer rouillé",
+  "gunmetal",
+  "bronze"
+ ],
+ "default": "chair démon",
+ "rules": [
+  [
+   "fourrure noire",
+   "(z < 17.5) & (rumple(0.5) > 0.3)"
+  ],
+  [
+   "fourrure noire",
+   "(z > 8) & (z < 17.4)"
+  ],
+  [
+   "cuir",
+   "(z > 17.3) & (z < 21.3) & (relief_at(1.5) > -0.5) & ~box(None, None, None, -12, None, None)"
+  ],
+  [
+   "armure sanglante",
+   "box(-1.5, 7, None, -6, 5, 17.5)"
+  ],
+  [
+   "armure sanglante",
+   "box(3, 12, None, None, 29.5, 37)"
+  ],
+  [
+   "fer rouillé",
+   "tube([[-8, -8, 21.5], [4, -8, 31], [6, -1, 35], [3, 5, 33], [-5, 6, 21]], 2.4) & (relief_at(0.8) > 0.15)"
+  ],
+  [
+   "os",
+   "(z > 36.5) & ~ball(-1, -7, 35.5, 3.6)"
+  ],
+  [
+   "gunmetal",
+   "tube([[-10, -20.4, 21.6], [6.5, -8.2, 21.4]], 2.5)"
+  ],
+  [
+   "bronze",
+   "tube([[-10, -20.4, 21.6], [6.5, -8.2, 21.4]], 2.5) & (relief_at(0.6) > 0.2)"
+  ]
+ ]
+}
