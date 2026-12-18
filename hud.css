@@ -239,3 +239,152 @@ body:not(.hud-dice) #dicebox .dice-participants,body:not(.hud-dice) #dicebox .dl
 .fiche .fcap summary:hover{color:var(--blood)}
 /* piste à dés : seulement en partie, et décalée quand le tiroir de droite est ouvert */
 body:not(.playing) #diceTray{display:none}.hud-drawer #diceTray{right:392px!important}
+/* ---------- Décisions (ask) : feuillet « Parchemin » comme la fiche d'unité et le livre de règles ---------- */
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box){--blood:#af1f24;--ink:#1a1714;--sepia:#5b5446;width:min(560px,calc(100vw - 32px));max-width:none;box-sizing:border-box;padding:26px 30px 24px;border:0;color:var(--ink);
+  font:17px/1.4 "EB Garamond",Garamond,Georgia,serif;background:radial-gradient(130% 90% at 50% 0,#f4eedf 0,#e5dbc3 70%,#d6c9ab 100%);
+  clip-path:polygon(0 .8%,4% 0,9% .6%,15% .1%,22% .9%,30% .2%,37% .7%,45% 0,52% .6%,60% .1%,68% .8%,75% .2%,83% .9%,90% .1%,96% .6%,100% 0,
+    100% 99.2%,95% 100%,89% 99.4%,82% 99.9%,74% 99.2%,67% 99.8%,59% 99.3%,51% 100%,44% 99.4%,36% 99.9%,28% 99.2%,20% 99.8%,13% 99.3%,6% 100%,0 99.4%)}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) h3{margin:0 0 4px;font:700 30px/1.05 "UnifrakturCook",serif;color:var(--ink);display:flex;align-items:center;gap:12px}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) h3:after{content:"";flex:1;height:1px;margin-top:6px;background:linear-gradient(90deg,var(--blood),transparent)}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box)>p{margin:10px 0 0;color:var(--ink)}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) .btns{gap:10px;margin-top:20px}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) .btns button{display:inline-flex;align-items:baseline;gap:8px;min-height:36px;padding:6px 14px;background:rgba(255,255,255,.18);border:1px solid rgba(26,23,20,.55);color:var(--ink);
+  font:17px/1.2 "IM Fell English SC",serif;letter-spacing:.04em;box-shadow:3px 3px 0 rgba(26,23,20,.18);transition:background .12s,color .12s,box-shadow .12s,transform .12s}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) .btns button .acost{font:italic 15px "EB Garamond",Garamond,Georgia,serif;letter-spacing:0;color:var(--blood)}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) .btns button:hover:not(:disabled){background:var(--blood);border-color:var(--blood);color:#f4eedf;box-shadow:3px 3px 0 var(--ink);transform:translate(-1px,-1px)}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) .btns button:hover:not(:disabled) .acost{color:#f4eedf}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) .btns button:focus-visible{outline:2px solid var(--blood);outline-offset:3px}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) .btns button:disabled{opacity:.5}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) .online-reconnect{margin-top:16px;min-height:0;padding:2px 0;background:none;border:0;color:var(--sepia);font:italic 14px "EB Garamond",Garamond,Georgia,serif;text-decoration:underline}
+:is(#modal .box.ask,body.playing #modal .box:not(.wide),body.playing #restartDlg .box,#gameRestoreModal .box) b{color:var(--blood)}
+#aiBanner{position:fixed;left:50%;top:78px;z-index:45;transform:translate(-50%,-14px);opacity:0;pointer-events:none;max-width:min(760px,calc(100vw - 32px));box-sizing:border-box;padding:8px 26px 10px;text-align:center;background:linear-gradient(90deg,transparent,rgba(10,15,17,.94) 12%,rgba(10,15,17,.94) 88%,transparent);border-top:2px solid var(--oc,#f1d38c);border-bottom:2px solid var(--oc,#f1d38c);transition:opacity .25s,transform .25s}
+#aiBanner.show{opacity:1;transform:translate(-50%,0)}#aiBanner small{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}#aiBanner div{font-size:20px;line-height:1.3}#aiBanner em{font-style:normal;color:#f1d38c;font-weight:650}#aiBanner .aib-on{color:var(--mut)}
+@media(prefers-reduced-motion:reduce){#aiBanner{transition:none}}
+
+/* =====================================================================
+   Interface de partie « Encre & Parchemin » (charte du livre de règles)
+   Encre : ce qui flotte au-dessus de la table. Parchemin : ce qu'on lit et ce qu'on décide.
+   Rouge sang : seul accent (choix, bouton principal, résultats graves).
+   ===================================================================== */
+body.playing{--ink:#141110;--bone:#e9e0cc;--bone2:#b9ad95;--blood:#af1f24;--bloodhi:#e5574c;--quill:#1a1714;--sepia:#5b5446;
+  --glass:rgba(20,17,16,.92);--bg:#141110;--pn:#1d1916;--bd:#4a4236;--tx:var(--bone);--mut:var(--bone2);--gold:var(--bloodhi);
+  --parch:radial-gradient(130% 90% at 50% 0,#f4eedf 0,#e5dbc3 70%,#d6c9ab 100%);
+  --rag:polygon(0 3%,4% 0,9% 2%,15% .5%,22% 3%,30% 1%,37% 2.5%,45% 0,52% 2%,60% .5%,68% 3%,75% 1%,83% 3%,90% .5%,96% 2%,100% 0,100% 97%,95% 100%,89% 98%,82% 99.5%,74% 97.5%,67% 99.5%,59% 98%,51% 100%,44% 98%,36% 99.5%,28% 97.5%,20% 99.5%,13% 98%,6% 100%,0 98%);
+  --rag-s:polygon(0 1%,5% 0,12% .8%,20% .2%,30% 1%,40% 0,50% .8%,60% .2%,70% 1%,80% 0,90% .8%,100% 0,100% 99%,92% 100%,82% 99.2%,72% 100%,62% 99.2%,50% 100%,40% 99.2%,30% 100%,20% 99.2%,10% 100%,0 99.2%);
+  font-family:"EB Garamond",Garamond,Georgia,serif;font-size:16px}
+:where(body.playing) button,:where(body.playing) select{background:rgba(20,17,16,.85);border-color:#6d6452;font-family:"IM Fell English SC",serif;font-weight:400;letter-spacing:.04em}
+:where(body.playing) button:hover:not(:disabled){background:#2c2520}
+body.playing ::selection{background:var(--blood);color:#f4eedf}
+body.playing *{scrollbar-color:#6d6452 transparent}
+
+/* barre haute */
+.playing #hudTop{background:var(--glass);border-bottom:1px solid rgba(233,224,204,.16)}
+.playing #hudTitle{align-items:baseline;gap:18px}
+.playing #hudTitle h1{font:700 25px/1 "UnifrakturCook",serif;letter-spacing:0}
+.playing .tlab{font:italic 16px "EB Garamond",serif;font-variant-numeric:lining-nums;color:var(--bone2)}
+.playing .segs{align-self:center;gap:6px}.playing .segs i{width:26px;height:3px;background:rgba(233,224,204,.25)}.playing .segs i.on{background:var(--blood)}
+.playing #hudScore b{font:600 32px/1 "EB Garamond",serif;font-variant-numeric:lining-nums tabular-nums;font-stretch:normal}
+.playing #hudScore small{font:13px "IM Fell English SC",serif;letter-spacing:.06em}
+.playing .pips{gap:10px}
+.playing .pip{width:17px;height:17px;border:0;transform:none;background:rgba(233,224,204,.3);clip-path:polygon(35% 0,65% 0,60% 30%,85% 25%,100% 35%,100% 65%,85% 75%,60% 70%,65% 100%,35% 100%,40% 70%,15% 75%,0 65%,0 35%,15% 25%,40% 30%)}
+.playing .hb{color:var(--bone)}.playing .hb[aria-pressed=true],.playing .hb[aria-expanded=true]{color:var(--bone);box-shadow:inset 0 -2px 0 var(--blood)}
+.playing header{background:var(--ink);border-left:1px solid rgba(233,224,204,.16)}
+
+/* rails des figurines : médaillons de parchemin, liseré du camp */
+.playing #hudStripL{padding:0 4px 4px 0}.playing #hudStripR{padding:0 0 4px 4px}
+.playing .scount{font:15px "IM Fell English SC",serif;letter-spacing:.06em;background:var(--glass)}.playing .scount small{color:var(--bone2);font-weight:400}
+.playing .sp{width:50px;height:50px;background:var(--parch);border:1px solid var(--quill);border-left:4px solid var(--oc)}
+.playing #hudStripR .sp{border-left:1px solid var(--quill);border-right:4px solid var(--oc)}
+.playing .sp .portrait-fallback{background:none;color:var(--quill);font:700 17px "UnifrakturCook",serif;align-items:center;justify-content:center}
+.playing .sp.pick{width:56px}.playing .sp.cur{width:64px;border-color:var(--quill)!important;border-width:1px 1px 1px 6px;border-left-color:var(--oc)!important;box-shadow:3px 3px 0 var(--blood)}
+.playing #hudStripR .sp.cur{border-width:1px 6px 1px 1px;border-left-color:var(--quill)!important;border-right-color:var(--oc)!important;box-shadow:-3px 3px 0 var(--blood)}
+.playing .sp.dead::after{border-top-color:var(--blood)}
+.playing .marks em{font:11px/15px "IM Fell English SC",serif;letter-spacing:.03em;background:var(--quill)}.playing .marks .bl,.playing .marks .dn{background:var(--blood)}.playing .marks .bl{font-family:"EB Garamond",serif;font-weight:600}
+
+/* cercle d'actions : boutons d'encre, étiquettes de parchemin */
+.playing .ring{border:1px dashed rgba(233,224,204,.45)}.playing .rlink{border-top-color:rgba(233,224,204,.6)}
+.playing .rn2 i{background:rgba(20,17,16,.94);border:2px solid var(--bone);color:var(--bone)}
+.playing .rn2:not(.off):hover i,.playing .rn2:not(.off):focus-visible i,.playing .rn2[aria-expanded=true] i{background:var(--blood);border-color:#f4eedf;color:#f4eedf}
+.playing .rn2 span{background:var(--parch);color:var(--quill);clip-path:var(--rag);padding:6px 12px 7px}
+.playing .rn2 b{font:16px/1.15 "IM Fell English SC",serif;letter-spacing:.04em}
+.playing .rn2 small{font:italic 14px/1.2 "EB Garamond",serif;color:var(--sepia)}.playing .rn2:not(.off) small{color:var(--blood)}
+.playing .rn2.off{color:#8f8670}.playing .rn2.off i{border-color:#6d6452;color:#8f8670}.playing .rn2.off span{opacity:.82}.playing .rn2.off b{color:var(--sepia)}
+.playing .rpop{background:var(--parch);color:var(--quill);border-left:4px solid var(--blood)}
+.playing .rpop button{color:var(--quill);border-bottom:1px solid rgba(26,23,20,.18);font:16px "IM Fell English SC",serif;letter-spacing:.03em}
+.playing .rpop button:not(.off):hover{background:rgba(175,31,36,.1)}.playing .rpop small{font:italic 14px "EB Garamond",serif;color:var(--sepia);letter-spacing:0}.playing .rpop .off{color:#8a7f6b}
+
+/* barre d'activation : feuillet de parchemin */
+.playing #hudBar{background:var(--parch);color:var(--quill);clip-path:var(--rag);padding:12px 16px 12px 20px;gap:18px;min-height:72px}
+.playing #hudBar .bport{flex:none;width:50px;height:58px;border:1px solid var(--quill);box-shadow:3px 3px 0 var(--oc);background:#cbbd9c;overflow:hidden;margin-right:3px}
+.playing #hudBar .bport img,.playing #hudBar .bport .portrait-fallback{width:100%;height:100%;object-fit:cover;object-position:50% 18%;border:0;border-radius:0;display:flex;align-items:center;justify-content:center;background:none;color:var(--quill);font:700 20px "UnifrakturCook",serif}
+.playing #hudBar h2{font:700 29px/1.05 "UnifrakturCook",serif;font-stretch:normal;border-bottom:0;max-width:300px}
+.playing .bstats{gap:0;border-top:1.5px solid var(--quill);border-bottom:1.5px solid var(--quill)}
+.playing .bst{display:flex;flex-direction:column;align-items:center;padding:2px 11px;font:11px/1.3 "IM Fell English SC",serif;letter-spacing:.06em;color:var(--sepia)}.playing .bst+.bst{border-left:1px solid rgba(26,23,20,.3)}
+.playing .bst b{font:600 20px/1.15 "EB Garamond",serif;font-variant-numeric:lining-nums tabular-nums;color:var(--quill);letter-spacing:0}
+.playing .bhint{color:var(--quill);font-size:17px}.playing .bhint b{filter:brightness(.55) saturate(1.6)}
+.playing .kw{font:14px "IM Fell English SC",serif;letter-spacing:.04em;color:var(--sepia);text-decoration-color:rgba(26,23,20,.35)}.playing .kw.st{color:var(--blood);font-weight:400}
+.playing #hudBar>button{align-self:center;min-height:42px;margin:0;padding:0 15px;border:1px solid rgba(26,23,20,.55);background:rgba(255,255,255,.2);color:var(--quill);font:16px "IM Fell English SC",serif;letter-spacing:.04em;box-shadow:3px 3px 0 rgba(26,23,20,.18);transition:background .12s,color .12s,box-shadow .12s,transform .12s}
+.playing #hudBar>button+button{margin-left:-8px}.playing #hudBar>button:last-child{margin-right:4px}
+.playing #hudBar>button.main{background:var(--blood);border-color:var(--blood);color:#f4eedf;font-weight:400;font-size:16px;padding:0 18px;box-shadow:3px 3px 0 var(--quill)}
+.playing #hudBar>button:hover:not(:disabled),.playing #hudBar>button.main:hover:not(:disabled){background:var(--blood);border-color:var(--blood);color:#f4eedf;box-shadow:3px 3px 0 var(--quill);transform:translate(-1px,-1px)}
+.playing #hudBar button:focus-visible{outline:2px solid var(--blood);outline-offset:2px}
+.playing #hudPreview .pv{background:var(--parch);color:var(--quill);border-left-color:var(--blood);font-size:15px}
+
+/* dés : bande d'encre filetée de sang ; dés retenus couleur os */
+.playing #dicebox{bottom:110px;background:var(--glass);border-top:2px solid var(--blood)}
+.playing .dice-entry h4{font:16px "IM Fell English SC",serif;letter-spacing:.04em;color:var(--bone)}
+.playing .die{border-radius:0;font-family:"EB Garamond",serif;font-variant-numeric:lining-nums}.playing .die.k{background:#efe7d4;color:var(--quill);border-color:#efe7d4}
+.playing .dice-results .die:not(.k){background:#2c2520;color:#8f8670;border-color:#4a4236}
+.playing #dicebox .fail,.playing #dicebox .down,.playing #dicebox .ooa{color:var(--bloodhi)}
+
+/* textes flottants sur la table */
+.playing .fx3{font:19px "IM Fell English SC",serif;letter-spacing:.04em}
+.playing .rt3{font:13px "IM Fell English SC",serif;letter-spacing:.03em;background:rgba(20,17,16,.82);border-radius:0}
+
+/* survol d'une figurine : la fiche seule, sans cadre */
+.playing #hover{background:none;border:0;padding:0}
+
+/* tiroir de droite */
+.playing #game>aside{background:var(--ink);border-left:1px solid rgba(233,224,204,.14)}
+.playing #game>aside>div{border-bottom-color:rgba(233,224,204,.14)}
+.playing #status b{font-weight:600}
+.playing #deeds details{background:none;border:1px solid rgba(233,224,204,.2)}
+.playing #deeds summary{font:16px "IM Fell English SC",serif;letter-spacing:.04em;color:var(--bone)}
+.playing .deed-row{border-top-color:rgba(233,224,204,.14)}.playing .deed-row p{font-size:14px;color:var(--bone2)}
+.playing .hint{color:var(--bone);font-style:italic}
+.playing .actp{background:var(--parch);color:var(--quill);border:0;padding:12px 12px 14px;clip-path:var(--rag-s)}
+.playing .actp .lab{font:14px "IM Fell English SC",serif;letter-spacing:.06em;color:var(--blood);gap:8px}
+.playing .actp .lab>span:first-child{display:flex;align-items:center;gap:8px;flex:1;text-transform:lowercase}.playing .actp .lab>span:first-child::first-letter{text-transform:uppercase}
+.playing .actp .lab>span:first-child::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--blood),transparent)}
+.playing .actp button{background:rgba(255,255,255,.2);border:1px solid rgba(26,23,20,.55);color:var(--quill);box-shadow:2px 2px 0 rgba(26,23,20,.18)}
+.playing .actp button:hover:not(:disabled),.playing .actp button.on{background:var(--blood);border-color:var(--blood);color:#f4eedf;box-shadow:2px 2px 0 var(--quill)}
+.playing .actp button:disabled{background:none;border-color:rgba(26,23,20,.55);border-style:dashed;box-shadow:none;filter:none;opacity:.5;color:var(--sepia)}
+.playing .actp button.mini{padding:1px 8px;font-size:13px}.playing .mvb{font-size:14px}.playing .mvb b{filter:grayscale(1) contrast(1.4)}
+.playing .exleg{color:var(--bone2)}
+.playing #histbox h4{font:16px "IM Fell English SC",serif;letter-spacing:.04em;color:var(--bone)}.playing #histbox h4 small{font:italic 13px "EB Garamond",serif;color:var(--bone2);letter-spacing:0}
+.playing #log{font-size:14.5px;line-height:1.4}.playing #log div{border-bottom:1px solid rgba(233,224,204,.08)}
+.playing #log h3{font:700 20px "UnifrakturCook",serif;color:var(--bone)}.playing #log hr{border-top-color:var(--blood)}
+
+/* déploiement */
+.playing #deployBar{background:var(--glass);border-top:2px solid var(--blood)}
+.playing #deployBar .dbl{font:15px "IM Fell English SC",serif;letter-spacing:.04em}.playing #deployBar .dbl small{font:600 26px "EB Garamond",serif;font-variant-numeric:lining-nums;color:var(--bloodhi)}
+.playing .dport i{font:12px/1.05 "IM Fell English SC",serif;letter-spacing:.02em;color:var(--bone2)}.playing .dport.hand i{color:var(--bone)}
+.playing .dimg{border-color:var(--oc,var(--blood))}.playing .dport.hand .dimg{box-shadow:0 0 0 2px var(--bone),3px 3px 0 2px var(--blood)}
+
+/* bandeau de tour */
+.playing #banner.turn{background:linear-gradient(90deg,transparent,rgba(20,17,16,.95) 14%,rgba(20,17,16,.95) 86%,transparent);border-top:1px solid var(--blood);border-bottom:1px solid var(--blood)}
+.playing #banner.turn h1{font:700 78px/1 "UnifrakturCook",serif;letter-spacing:.02em;padding-left:0;color:var(--bone);text-shadow:0 3px 0 #000}
+.playing #banner.turn .tsub{font:20px "IM Fell English SC",serif;letter-spacing:.06em}.playing #banner.turn .tsub b{font:600 24px "EB Garamond",serif}
+.playing #banner.turn .tstamp{font:15px "IM Fell English SC",serif;letter-spacing:.18em;text-transform:none;color:var(--bloodhi);border:1.5px solid var(--blood);border-radius:0}
+
+/* Haut Fait et test de moral : feuillets de parchemin */
+.playing #deedBanner,.playing #moraleBanner{background:var(--parch);color:var(--quill);border:0;border-radius:0;box-shadow:none;clip-path:var(--rag-s)}
+.playing #moraleBanner{border-left:6px solid var(--blood)}
+.playing #deedBanner .deed-kicker,.playing .morale-card .morale-kicker{font:15px "IM Fell English SC",serif;letter-spacing:.1em;text-transform:none;color:var(--blood)}
+.playing #deedBanner h1,.playing .morale-card h1{font:700 clamp(32px,5vw,52px)/1.08 "UnifrakturCook",serif;color:var(--quill)}
+.playing .morale-card h1.fail{color:var(--blood)}.playing .morale-card h1.success{color:var(--quill)}
+.playing #deedBanner p,.playing .morale-card p{color:var(--quill)}
+.playing .morale-roll{background:var(--blood);border:1px solid var(--blood);color:#f4eedf;font:20px "IM Fell English SC",serif;letter-spacing:.04em;box-shadow:3px 3px 0 var(--quill)}
+.playing .morale-roll:hover:not(:disabled){background:#8f171b}
+.playing .morale-dice b{font-family:"EB Garamond",serif}.playing .morale-dice small{color:var(--sepia)}
+@media(max-width:760px){.playing #hudBar .bport{display:none}.playing #hudBar{clip-path:none}}

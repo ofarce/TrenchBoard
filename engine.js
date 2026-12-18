@@ -298,7 +298,7 @@ function showDice(label, r, outcome, cls, detail = {}){
 function ask(title, buttons, sub = ''){
   return new Promise(res => {
     const m = $('#modal'); m.classList.remove('hidden');
-    m.innerHTML = `<div class="box"><h3>${title}</h3><p>${sub}</p><div class="btns">${buttons.map((b, i) => `<button data-i="${i}">${b.label}</button>`).join('')}</div></div>`;
+    m.innerHTML = `<div class="box ask" role="dialog" aria-modal="true"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}<div class="btns">${buttons.map((b, i) => `<button data-i="${i}">${String(b.label).replace(/\s*\((\d+)\)$/, ' <span class="acost">$1</span>')}</button>`).join('')}</div></div>`;
     m.querySelectorAll('button').forEach(btn => btn.onclick = () => { m.classList.add('hidden'); res(buttons[+btn.dataset.i].value); });
   });
 }

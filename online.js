@@ -238,7 +238,7 @@ function onlineRenderDecision() {
   const pending=ONLINE.pending,m=$('#modal');
   if (!pending) { if(m.dataset.onlineDecision){m.classList.add('hidden');delete m.dataset.onlineDecision;} return; }
   m.dataset.onlineDecision=pending.id;m.classList.remove('hidden');m.replaceChildren();
-  const box=document.createElement('div');box.className='box';
+  const box=document.createElement('div');box.className='box ask';
   const heading=document.createElement('h3');heading.textContent=pending.title;box.append(heading);
   const text=document.createElement('p');text.append(...safeGameLog(pending.sub||''));box.append(text);
   if (pending.side!==onlineLocalSide()) {const waiting=document.createElement('p');waiting.textContent=`En attente du Joueur ${pending.side+1}…`;box.append(waiting);}
