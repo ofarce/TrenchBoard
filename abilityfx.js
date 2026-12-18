@@ -488,7 +488,15 @@ function setup3d(){
   return R3.afx = {cvs, c:cvs.getContext('2d'), group, pool:[], dirty:false};
 }
 function wipe(){ if(typeof R3 !== 'undefined' && R3 && R3.afx && R3.afx.dirty){ const {cvs, c} = R3.afx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cvs.width, cvs.height); R3.afx.dirty = false; } }
-function restore(m){ if(!m) return; if(m.mats) m.mats.forEach(([o, orig, cl2]) => { o.material = orig; (Array.isArray(cl2) ? cl2 : [cl2]).forEach(x => x.dispose()); }); m.mats = null; if(m.fig){ m.fig.scale.setScalar(1); m.fig.rotation.z = 0; } }
+// Transparence d'une figurine : un seul clone translucide par maillage, partagé par tous les effets en cours (FADED, hors de userData que clone() recopie en JSON).
+// Avant, chaque effet gardait « son » matériau d'origine : deux effets qui se chevauchaient se le volaient, et le premier fini
+// rendait au maillage le clone de l'autre, déjà jeté, figé à une opacité presque nulle : la figurine restait invisible.
+let fadeFrame = 0; const FADED = new WeakMap();
+function fadeOn(fig){ const list = []; fig.traverse(o => { if(!o.isMesh || o === fig.userData.proxy) return; let s = FADED.get(o);
+  if(!s){ s = {base:o.material, clone:fade(o.material), n:0, a:1, at:-1}; FADED.set(o, s); o.material = s.clone; } s.n++; list.push(o); }); return list; }
+function fadeSet(list, a){ for(const o of list){ const s = FADED.get(o); if(!s) continue; s.a = s.at === fadeFrame ? Math.min(s.a, a) : a; s.at = fadeFrame; (Array.isArray(s.clone) ? s.clone : [s.clone]).forEach(y => { y.opacity = s.a; }); } }
+function fadeOff(list){ for(const o of list){ const s = FADED.get(o); if(!s || --s.n > 0) continue; o.material = s.base; (Array.isArray(s.clone) ? s.clone : [s.clone]).forEach(x => x.dispose()); FADED.delete(o); } }
+function restore(m){ if(!m) return; if(m.mats) fadeOff(m.mats); m.mats = null; if(m.fig){ m.fig.scale.setScalar(1); m.fig.rotation.z = 0; } }
 // Doublure d'une figurine retirée de la table, le temps de son effet
 function standIn(e, k, u, S, f){
   let m = e.fig[k];
@@ -508,10 +516,8 @@ function pose(e, k, u, f, f0, S){
   const dx = f.x - f0.x, dy = f.y - f0.y;
   if(dx || dy || f.z){ fig.position.x += dx*S.cs - dy*S.sn; fig.position.z += dx*S.sn + dy*S.cs; fig.position.y += f.z; }
   if(!G.lhpFx){ fig.scale.setScalar(Math.max(.02, f.s)); fig.rotation.z = f.rot; }
-  if(f.a < .995){
-    if(!m.mats){ m.mats = []; fig.traverse(o => { if(o.isMesh && o !== fig.userData.proxy){ const c = fade(o.material); m.mats.push([o, o.material, c]); o.material = c; } }); }
-    m.mats.forEach(x => (Array.isArray(x[2]) ? x[2] : [x[2]]).forEach(y => { y.opacity = f.a; }));
-  } else if(m.mats){ m.mats.forEach(([o, orig, c]) => { o.material = orig; (Array.isArray(c) ? c : [c]).forEach(x => x.dispose()); }); m.mats = null; }
+  if(f.a < .995){ if(!m.mats) m.mats = fadeOn(fig); fadeSet(m.mats, f.a); }
+  else if(m.mats){ fadeOff(m.mats); m.mats = null; }
 }
 function tints(e, S){   // halos, peaux, images rémanentes : copies de la figurine avec un matériau uni
   e.req.forEach((q, i) => {
@@ -553,7 +559,7 @@ function decals(e, S){   // cercles, runes, fissures… posés à plat sur le so
 // Avant le rendu : pose des figurines, décalques, copies teintées. Après : calque d'écran
 function before3d(){
   if(!R3 || !live.length) return;
-  const X = setup3d(), now = performance.now(), cam = R3.camera, W = R3.W, H = R3.H;
+  const X = setup3d(), now = performance.now(), cam = R3.camera, W = R3.W, H = R3.H; fadeFrame++;
   for(let i = live.length - 1; i >= 0; i--) if(now > live[i].t0 + live[i].dur || live[i].g !== G) drop(i);
   if(!live.length) return;
   let sx = 0, sy = 0;
